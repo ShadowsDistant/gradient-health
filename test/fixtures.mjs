@@ -125,6 +125,9 @@ export function seedState(o) {
   // (notifyAsk: they've answered Today's card about notifications; test/ui-notify.mjs asks it.
   // disclaimer: they've read Before you start; test/ui-onboarding.mjs shows it.)
   S.seen = { disclaimer: 1, tour: true, checklistHidden: true, lastVersion: window.GH.VERSION, tip_plan: true, tip_health: true, tip_progress: true, tip_moves: true, playerHint: true, rirCount: 5, moveSheet: true, notifyAsk: true };
+  // Five weeks in, they've been walked through every move: a new move's walk-through in the workout
+  // player (1.16) is test/ui-player.mjs's and the smoke test's to check, on a first day.
+  S.seen.howto = Object.fromEntries(Object.keys(window.GH.moves.MOVES).map((id) => [id, 1]));
   S.measurements = [{ day: start + 1, waist: 81.5, armL: 30.4, armR: 31.6 }, { day: today - 1, waist: 80.6, armL: 31.1, armR: 31.8 }];
   window.GH.store.save(S);
 }

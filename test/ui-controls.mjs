@@ -756,7 +756,7 @@ await targets('a sheet (Close and Save, a stepper, the day chips)', async () => 
 await page.evaluate(() => window.GH.ui.closeSheets());
 await wait(500);
 await targets('the player, a set (its weight, Did fewer\'s stepper)', async () => {
-  await page.evaluate(() => { const GH = window.GH, U = GH.ui; GH.store.saveSoon = () => {}; U.act.startWorkout(); const a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && !st.leadOnly); U.openPlayer(); });
+  await page.evaluate(() => { const GH = window.GH, U = GH.ui; GH.store.saveSoon = () => {}; U.act.startWorkout(); const a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && !st.leadOnly); U.openPlayer(); U.act.plFewer(); });
 });
 await targets('the player, resting (+15 s, Skip rest, Change, the four answers)', () => page.evaluate(() => { const U = window.GH.ui, a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && st.askRir && st.rest); U.openPlayer(); U.act.plDone(); }));
 await targets('the check-in (its answers and chips)', () => page.evaluate(() => window.GH.ui.openCheckin()));

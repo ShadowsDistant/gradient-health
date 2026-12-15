@@ -44,7 +44,10 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // setup and review parts), the plan code's styles and hooks and the motion's (about 3 KB) and the
 // AI's safety checks (about 4 KB), and moves Build me a plan out of the page (about 16 KB less); it
 // ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000.
-const BUDGET = 2136000;
+// 1.16's workout player says sides, counts and one cue in words, tells the voice coach and lock
+// screen what it's doing, and gives every one-sided move both sides (about 13.4 KB; the how-to words
+// load as a part of their own): the budget moves up by 11,000.
+const BUDGET = 2147000;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

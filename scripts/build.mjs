@@ -331,6 +331,10 @@ export const APP_CHUNKS = [
   // Motion for particular moments (a picture travelling into its sheet, rings filling, the workout
   // player's set, rest and finish): nothing the first frame needs, and nothing of it plays at launch.
   { name: 'moments', scripts: ['src/ui/moments.js'] },
+  // How to do each move: the walk-through a move gets the first time someone meets it in the workout
+  // player, and the How to sheet's steps (its words for every move, then how they're drawn). Asked for
+  // as the player or a move's sheet opens, and warmed after launch.
+  { name: 'howto', scripts: ['src/data/howto.js', 'src/ui/howto.js'] },
   // Set-up: only someone who isn't set up yet, or who edits their answers, needs it.
   // (Why this plan's words, src/explain.js, come with it and with the review: either loads them.)
   { name: 'setup', scripts: ['src/explain.js', 'src/ui/onboarding.js'] },

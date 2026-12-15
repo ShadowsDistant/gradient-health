@@ -686,7 +686,7 @@ check('the rest running out by itself: the same, nothing moves and Continue come
 // Up next keeps a number with its unit ("10 reps", "25 lb"), however its line wraps, and no line
 // starts with a "·".
 const nextLine = await page.evaluate(() => (document.querySelector('#player .pl-next .t-footnote') || {}).textContent || '');
-check('Up next keeps each number with its unit, and each "·" on the line it ends', /\d\u00a0(reps?|lb|kg|s)\b/.test(nextLine) && !/\d (reps?|lb|kg)\b/.test(nextLine) && !/ · /.test(nextLine), JSON.stringify(nextLine));
+check('Up next keeps each number with its unit, and each "·" on the line it ends', /\d\u00a0(reps?|lb|kg|seconds?|minutes?)\b/.test(nextLine) && !/\d (reps?|lb|kg|seconds?|minutes?)\b/.test(nextLine) && !/ · /.test(nextLine), JSON.stringify(nextLine));
 // While resting, Up next opens how to do the next move.
 const howNext = await page.evaluate(async () => {
   const row = document.querySelector('#player button.pl-next-row[data-act="plHowTo"]');

@@ -1,5 +1,7 @@
 /* Moves: every ladder with its current level (Plan's Moves section, or a page of its own), and the
- * move sheets (animated diagram, cues, the common mistake and how to breathe) used across the app.
+ * move sheets used across the app: How to do a move, with the moving figure, where to start, the
+ * move and where it ends (a still and a sentence each, src/ui/howto.js), the common mistake and what
+ * to do instead, where it should be felt and how to breathe.
  */
 (function (G) {
   'use strict';
@@ -35,6 +37,7 @@
   function moveBody(m, opts) {
     const S = U.S;
     const load = B().loadInfo(S, m);
+    const side = opts && opts.side;
     const cues = (m.cues || []).slice(0, S.complexity > 0 ? 1 : 3);
     // The muscles doing the work (the move's first `prime`), then the ones helping.
     const muscles = (m.muscles || []).map(MUSCLE_NAME);
@@ -44,23 +47,34 @@
     const group = B().GROUP_NAME[m.group] || m.group;
     const what = works && works.toLowerCase().startsWith(String(group).toLowerCase()) ? [works] : [group].concat(works ? [works] : []);
     const views = U.figure3dOk && U.figure3dOk();
+    const sideWords = side ? M().sideWords(m, side, B().sideKind({ moveId: m.id })) : null;
+    const turns = M().countWords(m);
     // The figure always moves (the movement is the instruction); with reduced motion on there's a
     // button to stop it.
     const pause = U.reduced() ? '<button type="button" class="rf-btn fig-pause" data-size="sm" data-act="figPause" aria-pressed="false">Pause</button>' : '';
     return `<div class="sheet-fig-card"><div class="sheet-fig"></div>${U.tempoHtml ? U.tempoHtml(m) : ''}${views || pause ? `<div class="fig-view" data-key="figview">${views ? U.seg('figView', [['three-quarter', 'Angle'], ['side', 'Side'], ['front', 'Front']], 'three-quarter', 'View', ' data-size="sm" data-on="figView"') : ''}${pause}</div>` : ''}</div>
       <div class="sheet-pad">
-        <p class="t-footnote rf-muted">${U.esc(what.join(' · '))}${load && load.label ? ` · ${U.esc(load.label)}` : ''}${m.uni ? ' · one side at a time' : ''}</p>
-        ${opts && opts.side ? `<p class="pl-side${opts.side === (S.catchup.arm.side || 'L') ? ' is-lead' : ''}">${U.side(opts.side)} side shown</p>` : ''}
-        <ol class="cue-list">${cues.map((c) => `<li class="t-body">${U.esc(c)}</li>`).join('')}</ol>
-        ${m.mistake ? `<p class="t-callout"><b>Watch out:</b> ${U.esc(m.mistake)}</p>` : ''}
-        ${m.breathe ? `<p class="t-callout rf-muted">${U.esc(m.breathe)}</p>` : ''}
+        <p class="t-footnote rf-muted">${U.esc(what.join(' · '))}${load && load.label ? ` · ${U.esc(load.label)}` : ''}${m.uni ? ' · one side at a time, both sides' : turns ? ` · ${U.esc(turns)}` : ''}</p>
+        ${side ? `<p class="sheet-side t-headline${side === B().leadSide(S, { moveId: m.id }) ? ' is-lead' : ''}">${U.esc(sideWords.label)} shown${sideWords.note ? `<span class="t-footnote rf-muted"> · ${U.esc(sideWords.note)}</span>` : ''}</p>` : ''}
+        ${U.howTo ? U.howTo.html(m.id, { side, more: true }) : `<ol class="cue-list">${cues.map((c) => `<li class="t-body">${U.esc(c)}</li>`).join('')}</ol>
+        ${m.mistake ? `<p class="t-callout"><b>Common mistake:</b> ${U.esc(m.mistake)}</p>` : ''}
+        ${m.breathe ? `<p class="t-callout rf-muted">${U.esc(m.breathe)}</p>` : ''}`}
+        ${opts && opts.effort ? `<p class="t-callout rf-muted how-more"><b>How hard:</b> ${U.esc(opts.effort)}</p>` : ''}
       </div>`;
   }
-  const sideOf = (moveId, side) => side || ((M().MOVES[moveId] || {}).uni ? (U.S.catchup.arm.side || 'L') : null);
+  // (A one-sided move opened from a list is shown on the side that goes first.)
+  const sideOf = (moveId, side) => side || ((M().MOVES[moveId] || {}).uni ? B().leadSide(U.S, { moveId }) : null);
   function mountSheetFig(ctl, moveId, side) {
     dropSheetFig(ctl);
     const host = ctl.el.querySelector('.sheet-fig');
     if (host && U.figureFor) figs.set(ctl.el, U.figureFor(host, moveId, sideOf(moveId, side), true));
+    if (U.howTo) U.howTo.stills(ctl.el, moveId, sideOf(moveId, side));
+  }
+  // The steps come with their own part (src/ui/howto.js): a sheet opened before it's in shows the
+  // move's cues, and is drawn again with the steps once it is.
+  function withHow(ctl, body, moveId, side) {
+    if (U.howTo || !GH.lazy) return;
+    GH.lazy('howto').then(() => { if (!U.howTo || !ctl.el.isConnected || !ctl.el.open) return; ctl.update(body()); mountSheetFig(ctl, moveId, side); }, () => {});
   }
   // A sheet's figure: a kept 3D still goes in with the sheet's first frame (an <img>); a figure
   // that has to be drawn (the flat one, the live 3D one) right after it (src/ui/sheet.js, later),
@@ -73,12 +87,16 @@
     const m = M().MOVES[moveId];
     if (!m) return null;
     const first = U.markSeen ? U.markSeen('moveSheet') : false;
+    // (Someone who opened a move's How to has met it: its walk-through won't come by itself.)
+    if (U.moveMet) U.moveMet(moveId);
+    const body = () => moveBody(m, Object.assign({}, opts, { side: sideOf(moveId, opts && opts.side) }));
     const ctl = U.sheet({
       title: m.name, size: 'auto', detent: 'large',
-      body: moveBody(m, opts),
+      body: body(),
       ...sheetFig(moveId, opts && opts.side),
       onClose: () => { dropSheetFig(ctl); if (opts && opts.onClose) opts.onClose(); if (first && U.els().playerEl.hidden) { U.render(); if (U.checklistCheck) U.checklistCheck(); } },
     });
+    withHow(ctl, body, moveId, opts && opts.side);
     return ctl;
   };
   U.act.figPause = (el) => {
@@ -119,6 +137,7 @@
         ${hidden ? `<div class="sheet-pad"><button type="button" class="rf-btn" data-act="unhide" data-arg="${showing}">Show this move again</button></div>` : ''}`;
     };
     const ctl = U.sheet({ title: lad.name, size: 'auto', body: body(), ...sheetFig(showing), onClose: () => dropSheetFig(ctl) });
+    withHow(ctl, body, showing);
     U.act.ladderShow = (b) => {
       showing = b.dataset.arg;
       U.haptic('select');

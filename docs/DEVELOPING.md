@@ -7,7 +7,10 @@ Android SDK: the APK is built with Ubuntu's packaged Android tools.
 ## Layout
 
 ```
-src/data/moves.js        exercises (home and gym), ladders and gym pools, equipment tags, cues
+src/data/moves.js        exercises (home and gym), ladders and gym pools, equipment tags, cues, and
+                         what a side and a count are in words (sideWords, countWords)
+src/data/howto.js        how to do each move, in words (GH.howto, the `howto` part): where to start,
+                         the move, where it ends, the fix for its common mistake, where to feel it
 src/data/science.js      the rules behind the plan, with their research (the "How it works" page)
 src/data/changelog.js    What's new, newest first
 src/data/privacy.js      the privacy policy (the in-app page and docs/PRIVACY.md come from it)
@@ -101,6 +104,8 @@ src/ui/motion.js         route changes, glides, collapse and expand, glass that 
                          shape (U.motion), menus (U.menu)
 src/ui/moments.js        motion for particular moments, a part that loads after launch: a picture that
                          travels into its sheet, rings and bars that fill, the workout player's own
+src/ui/howto.js          how to do a move, on screen (U.howTo, the `howto` part): the three beats with a
+                         still of the figure at each, for the player's walk-through and the How to sheet
 src/ui/lazy.js           stand-ins for the parts that load when they're needed (APP_CHUNKS)
 src/ui/stills.js         the 3D figure's stills of the moves, kept on the phone (U.stills): Plan's
                          tiles, the plan builder's, set-up's reveal, Settings' preview
@@ -134,13 +139,17 @@ scripts/make-tiny-gguf.py  a tiny random-weight model for test/llm.mjs
 npm ci
 npm test          # simulations, insights, AI (mocked API), what a model is told about the person and the
                   # plans it builds (person), coach, poses, persistence, food, health, gym,
-                  # your plans, activities, release notes, the plan engine and every combination of
-                  # answers (combos; --full before a release), badges, haptics, security, the build
+                  # your plans, one-sided moves (sides), every move's how-to (howto), activities,
+                  # release notes, the plan engine and every combination of answers (combos; --full
+                  # before a release), badges, haptics, security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/, docs/PRIVACY.md and docs/p/index.html
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
-npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, controls
-                  # (real touches), haptics, motion, the You tab, badges, the plan review, icons, toasts,
-                  # speed, scrolling and Plan's cold 3D stills budgets, barcodes on a filmed camera
+npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, the
+                  # workout player (ui-player), controls (real touches), haptics, motion, the You tab,
+                  # badges, the plan review, icons, toasts, speed, scrolling and Plan's cold 3D stills
+                  # budgets, barcodes on a filmed camera
+GH_DIST=<dir> node test/ui-<name>.mjs   # a screen suite on a copy of dist/ (cp -r dist <dir>), so the
+                  # build can be made again while it runs
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
@@ -284,7 +293,9 @@ left alone. A few conventions:
   `U.toastWhenFree(fn)`, which waits until no sheet, dialog, menu or other toast is up, and not the
   player or set-up. `test/ui-toast.mjs` checks all of it.
 
-**Parts that load when they're needed.** The moments' motion (`src/ui/moments.js`, above), set-up (`src/ui/onboarding.js`), the plan review with
+**Parts that load when they're needed.** The moments' motion (`src/ui/moments.js`, above), how to do
+each move (`src/data/howto.js`, `src/ui/howto.js`: asked for as the workout player or a move's sheet
+opens), set-up (`src/ui/onboarding.js`), the plan review with
 Why this plan (`src/planreview.js`, `src/ui/review.js`), How it works (`src/data/science.js`,
 `src/ui/science.js`), a badge's share card (`src/ui/sharecard.js`), notifications' planner
 (`src/notify.js`, loaded by `src/ui/notify.js` for someone who has them on) and the Food page with
@@ -749,6 +760,113 @@ The test renders every move in Chromium (SwiftShader), plus gym fixtures for bar
 benches, machines and cardio kit. It checks the frames, the API and the fallback, and writes
 contact sheets to `build/fig3d/`. For looking at details, use `--size=WxH`, `--cols=N`,
 `--view=side|front|three-quarter` and `--focus=head|hand|foot|trunk`.
+
+## The workout player
+
+`src/ui/player.js` plays a workout one step at a time: `S.active.steps`, which `steps()` in
+`src/brain.js` makes from a session (the coach's, or a plan of your own: `GH.customPlan.buildSession`
+makes the session, the brain its steps). A step is a `warmup`, a `test`, a `set`, an `interval` (a
+finisher round) or a `cooldown`; the light day's mobility flow is `cooldown` steps too
+(`brain.mobilitySteps`). The player's own state (`P`: the phase, the clock) isn't saved; the workout
+is, after every step, so a closed app opens where it stopped.
+
+**A step's screen** says where it is in the workout, the move's name, its figure, how many or how
+long, one instruction, and has one main button (`mainBtn`; a quiet one may sit above it, `quietBtn`).
+- The amount is in words: "12 reps", "30 seconds", "2 minutes" from two minutes up (`amountParts`).
+- One instruction at a time (R21 of the 1.16 research): `cueOf` shows the move's first cue on set 1,
+  the second on set 2, the third on set 3 (a finisher by round; the first only for someone who
+  asked for simpler workouts). How hard to go (`effortLine`) is the quiet line under it, and is in
+  the How to sheet in full.
+- The reps done are asked only after Did fewer? (`plFewer` puts the stepper in its place), or
+  changed on the rest screen (Change).
+- A superset is said in words: the first move of a pair says "Then straight into …" (`straightInto`),
+  the short break between them is "Change over" with "Then straight into" over what's next. The
+  plan's A1 and A2 never show.
+- A clock (a 3-2-1, a hold, a changeover, a rest) can be paused (`pause`, `resume`): the time marks
+  move on by what was held, and `loop()` reads a paused clock at the moment it was paused. Anything
+  that moves on from a paused clock ends the pause first (`unpause`).
+- Circles and halos (`half` on the move) are told to change direction when half their time is up.
+
+**One-sided moves** (`uni` on the move) are done on both sides wherever they come up, the weaker
+side first:
+- `steps()` gives each side a step: a set or a test in full on each side; a timed warm-up, stretch
+  or finisher round half its time on each (`sideSecs`: to the next 5 s, 10 s at least), so the step
+  is no longer than it was planned. A one-sided finisher does both sides in every round (it used to
+  change sides from round to round, and an odd number of rounds gave one side more). The light
+  day's flow keeps each side's whole time. The first step of the two has `first: true`, the second
+  `first: false`.
+- The lead side is `leadSide(S, item)`: `S.catchup`'s weaker side for the limb that works
+  (`sideKind`: the limb the figure leads with, `leadLimbs[0]`, else the family), left when neither
+  is weaker.
+- The time estimate (`estimate`) counts both sides (`flowSecs`) and a one-sided finisher's
+  changeover; a plan of your own is summed by the same function.
+- The player says the side in words under the number (`sideLine`): "Left leg first", then "Switch
+  sides" with "Right leg" (R26). `GH.moves.sideWords(m, side, kind)` has the words: forms that say
+  it their own way (`SIDE_LABEL`: "Left arm, right leg" for a bird dog, "Left side down" for a side
+  plank) and which limb that is where the name alone leaves it open (`SIDE_NOTE`: "the one in
+  front"). A second side that's timed starts by itself after a changeover (`startTimer(true)`:
+  `switchSecs`, 5 s standing or sitting, 8 s on the floor or kneeling; Start now and Pause are one
+  tap). A counted one waits for its Done under "Switch sides". Skip on a first side skips both.
+- A move that takes turns between sides inside a rep says what its count means: `count: 'alt'` (each
+  rep is one side: a dead bug's reaches, "Alternating sides") or `'each'` (the count is for each
+  side: a standing side bend), with a cue that says what one rep is (`GH.moves.countWords`).
+- `test/sides.mjs` walks every move through every kind of step and fails if a one-sided move
+  doesn't get both sides, lead side first; it also holds the times, the estimate and the words.
+
+**How to do it.** The first time someone meets a move, its walk-through comes before its first step
+(`viewHowTo`, phase `howto`): where to start, the move and where it ends, each with a still of the
+figure at that moment and one sentence, then the common mistake, named as one, and what to do
+instead (R23, R25). Got it goes on to the step. It never comes by itself twice (`U.moveMet` writes
+`S.seen.howto[id]`), and How to is on the figure's card on every step, and on Up next in the rest.
+- A move is met (`met`) once it's been walked through or its How to opened, once a workout in the
+  log has a set of it, or, for warm-ups and stretches (which no log names), after three workouts.
+- The words are `GH.howto.of(move)` (`src/data/howto.js`): `HOW[id]` is `[start, move, finish]`, a
+  number meaning that cue of the move and a string the sentence itself; a move with no entry uses
+  its three cues as they stand, with a finish made from how its rep goes when the third cue is a
+  form tip (`endOf`). A slower, paused or faster version (`LIKE`) reads as its plain version plus
+  its own pace line. `FIX` has what to do instead of each common mistake, and `feelOf` says where a
+  move should be felt, from its muscles. A new move needs nothing here if its cues are a set-up, a
+  move and a finish; `test/howto.mjs` reads every move and says what's missing.
+- The stills are the figure at `GH.howto.times(move)`: the start, the far end of the rep (the move's
+  `key` pose), and the start again. `U.howTo.stills` draws the flat figure at once and puts the 3D
+  figure's still over it (`figure3d.stillAsync` with `t`, cropped to the figure) when 3D is the
+  setting.
+- The How to sheet (`U.moveSheet`, `src/ui/moves.js`) has the moving figure with its angles, the
+  same three beats, the mistake and the fix, where it should be felt, how to breathe, and, from the
+  player, how hard to go. Opened before the `howto` part is in, it shows the move's cues and is
+  drawn again once it is.
+
+**What the workout tells other parts.** The voice coach and the lock-screen controls hear the
+workout through `U.live(type, data)` (theirs; the player calls it only if it's there, and works the
+same without it). Each moment is told from one place, so the order is always `start`, then for each
+step `step`, `count`…, (`switch`, `count`…), (`rest`, `count`…, `restEnd`), and `done` or `close`:
+
+| type | when | data |
+|---|---|---|
+| `start` | the player comes on screen (`sayStart`) | `{ title, steps, at }` |
+| `step` | a step is on screen (`draw`) | `{ i, kind, name, side, reps, secs, set, of, load, cue, first, next }` |
+| `count` | once a second on a running clock (`sayCount`; not while paused) | `{ left, of, rest }` |
+| `switch` | the changeover between sides begins (`saySwitch`) | `{ side, secs }`: `secs` is 0 before a counted side |
+| `rest` | a rest begins (`sayRest`) | `{ secs, next, nextSide }`: `secs` is 0 when only the reps-left question shows |
+| `restEnd` | its time is up, it's skipped, or Continue is tapped (`sayRestEnd`) | `{ skipped }` |
+| `pause`, `resume` | a clock is held, or goes on | `{}` |
+| `done` | the check-in is saved (a mobility flow: its last stretch) | `{ title, minutes }` |
+| `close` | the player goes without finishing (`hide`) | `{}` |
+
+A changeover's own seconds are counted before the second side's `step` (which is told as that side
+starts); a second side that's counted gets `switch` and then its `step` at once.
+`U.player.command(name)` takes `next` (what the main button does now: done with the set, start,
+start now, skip the rest, got it; a paused clock resumes), `pause` and `resume`, and answers false
+when it doesn't apply (no player on screen, a sheet over it, the check-in or the finish).
+
+Other parts add to the player without editing it: `U.playerMenu.push((step) => ({ act, icon,
+label }))` adds a row to its menu, and `U.finishParts.push((result, S) => markup)` a block at the
+end of the finish screen.
+
+`test/ui-player.mjs` runs all of this on a first day (the walk-through, a step's face, the clock and
+Pause, both sides and the changeover, the rest, supersets, the events over a whole workout driven
+by the commands), with the clock held still between its moves; `test/smoke.mjs` meets the
+walk-through and the changeovers in a real first workout.
 
 ## Android build
 
