@@ -292,11 +292,11 @@
         "hi": 0.6
       }
     ],
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Knees straight, body upright, heels up high and all the way back down, the front of the foot stays planted."
   },
   "sitStand": {
-    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: 30-second chair stand (arms across the chest, feet flat, standing fully and sitting back down); ACE Exercise Library: Sit to stand",
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: 30-second chair stand (feet flat, standing fully and sitting back down); ACE Exercise Library: Sit to stand (arms reaching forward as a counterweight, nose over toes)",
     "rules": [
       {
         "say": "Feet flat on the floor all the way",
@@ -332,7 +332,7 @@
         "hi": 5
       }
     ],
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Feet flat, lean forward over the feet, stand all the way up, then sit back down under control."
   }
 }
