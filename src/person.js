@@ -206,6 +206,18 @@
       if (p.floorOk === false) add('floor', 'Nothing on the floor', 'standing and seated moves only', { only: 'device' });
       if (p.gentle) add('gentle', 'A gentle plan', 'fewer sets to start', { only: 'device' });
     }
+    // 1.16: How you like to train (src/kinds.js answers), to Claude only with the OK as it is since
+    // 1.16 (GH.ai.train); the on-device model reads it on the phone.
+    if (p.workouts !== false && (!claude || (GH.ai && GH.ai.train && GH.ai.train(S)))) {
+      const q = GH.kinds ? GH.kinds.answers(p) : null;
+      if (q && q.asked) {
+        const LIKE = { strength: 'strength workouts', circuits: 'fast circuits', walks: 'walks', flows: 'stretching and flows', bursts: 'short bursts through the day' };
+        const BREATH = { hard: 'likes pushing hard', bursts: 'fine with getting out of breath in short bursts', easy: 'would rather keep it comfortable' };
+        const BLOCK = { time: 'not enough time', bored: 'getting bored', hard: 'it feeling too hard or too sore', restart: 'stopping after a break', new: 'nothing yet (new to this)' };
+        const SURE = { very: 'very sure', fairly: 'fairly sure', not: 'not sure' };
+        add('train', 'How they like to train', `looks forward to ${q.likes[0] === 'auto' ? 'whatever the app chooses' : list(q.likes.map((k) => LIKE[k]))}; ${BREATH[q.breath]}; what gets in the way: ${BLOCK[q.blocker]}; ${SURE[q.sure]} of two workouts next week`, { tag: 'How you like to train' });
+      }
+    }
     if (wide) {
       // (A reading of their food log rather than their answer goes only to the on-device model: what
       // Claude is told is how they said they eat.)
@@ -285,6 +297,8 @@
     const fl = (f && Array.isArray(f.fields)) ? f.fields : [];
     if (fl.includes('heightCm')) return !!o.wide && build(S, day) === 'lean';
     if (fl.includes('weightKg') || fl.includes('eats')) return !!o.wide;
+    // (1.16: a line that reads how they like to train, src/kindswhy.js, with the OK since 1.16.)
+    if (['likes', 'breath', 'blocker', 'sure'].some((k) => fl.includes(k))) return !!(GH.ai && GH.ai.train && GH.ai.train(S));
     return true;
   }
   // The same, as lines for a model.

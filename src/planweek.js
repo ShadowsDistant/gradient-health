@@ -111,7 +111,8 @@
       e.light = null;
       if (kind === 'light' || kind === 'rest') {
         const l = S.log.find((x) => x.type === 'light' && x.day === d);
-        e.light = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: prog.walkMin };
+        // [kinds] (1.16: a week planned with the other kinds sets its light days' walk, brain.js lightPlan.)
+        e.light = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin };
         e.light.done = e.light.walk && e.light.mobility;
       }
       e.missed = kind === 'missed' || kind === 'frozen' ? { frozen: kind === 'frozen', broken: !!(info && info.broken) } : null;
@@ -132,13 +133,14 @@
     const cur = b.settingsAt(S, ws);
     // The split the engine will use that week (it depends on more than the days: time, how simple
     // sessions are, the person's tweaks), with 1.5's for weeks before the new engine took over.
-    const tpl = b.templateOf ? b.templateOf(S, nws, set) : b.templateFor(Object.assign({}, p, { days: set.days, weekdays: set.weekdays }), b.programFor(Object.assign({}, p, { days: set.days })));
+    // [kinds] (1.16: with the week's sessions of other kinds, brain.js weekTemplate.)
+    const tpl = b.weekTemplate ? b.weekTemplate(S, nws, set) : b.templateOf ? b.templateOf(S, nws, set) : b.templateFor(Object.assign({}, p, { days: set.days, weekdays: set.weekdays }), b.programFor(Object.assign({}, p, { days: set.days })));
     // A custom plan in force next week shapes it instead (src/customplan.js).
     const custom = GH.customPlan ? GH.customPlan.weekSessions(S, nws, tpl) : null;
     const slot = (d) => {
       if (!custom) return tpl.find((x) => x.offset === b.weekday(d)) || null;
       const x = custom.find((c) => c.day === d);
-      return x ? { idx: x.tpl, units: x.units, title: x.title } : null;
+      return x ? { idx: x.tpl, units: x.units, title: x.title || (tpl.find((t) => t.idx === x.tpl) || {}).title } : null;
     };
     const nextDays = [];
     for (let d = nws; d < nws + 7; d++) {
@@ -150,7 +152,7 @@
       e.units = t ? t.units.slice() : [];
       e.title = t ? t.title || b.templateTitle(t.units) : e.kind === 'light' ? 'Light day' : 'Rest day';
       e.active = null; e.log = null; e.missed = null; e.movedFrom = null; e.moveTo = []; e.canMove = false; e.canTrainToday = false;
-      e.light = e.kind === 'light' ? { walk: false, mobility: false, walkSrc: null, walkMin: prog.walkMin, done: false } : null;
+      e.light = e.kind === 'light' ? { walk: false, mobility: false, walkSrc: null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, done: false } : null;
       sessionFields(e, t ? () => b.buildSession(S, d, t.idx, { cal, noReadiness: true }) : null);
       nextDays.push(e);
     }

@@ -97,16 +97,54 @@
   U.whyLink = (ruleId, label) => `<button type="button" class="rf-btn why-link" data-variant="plain" data-size="sm" data-act="openScience" data-arg="${U.esc(ruleId)}">${U.esc(label || 'Why?')}</button>`;
   U.whyChip = (ruleId) => `<button type="button" class="why-chip" data-act="openScience" data-arg="${U.esc(ruleId)}" aria-label="Why: the research behind this">${U.icon('info', 'sm')}Why</button>`;
 
+  /* ---------------------------------------------------------------- while you train (src/live.js, src/ui/live.js) */
+  // The voice coach and the lock-screen controls: their rows in the workout player's menu, each
+  // saying what a tap does (the lock-screen one only in the Android app). The tap loads the part.
+  stand(U.act, 'liveToggle', 'live');
+  U.liveMenu = () => {
+    const p = (U.S && U.S.profile.prefs.live) || {}, b = G.AndroidBridge;
+    const row = (arg, icon, name, on) => ({ act: 'liveToggle', arg, icon, label: `Turn ${name} ${on === true ? 'off' : 'on'}` });
+    return [row('voice', 'volume', 'voice coach', p.voice)].concat(b && b.liveCard ? row('lock', 'lock', 'lock-screen controls', p.lock) : []);
+  };
+  // (In the workout player's menu, as rows other parts add: U.playerMenu.)
+  (U.playerMenu = U.playerMenu || []).push(() => U.liveMenu());
+
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
+
+  /* ---------------------------------------------------------------- home-screen widgets (src/widget.js, src/ui/widgets.js) */
+  // In the Android app with widgets, what they show is worked out in a part of its own, in from a
+  // moment after launch (it follows each saved change from there, and takes a widget's tap).
+  // Settings' Widgets page draws its rows once its own part is in.
+  if (G.AndroidBridge && G.AndroidBridge.widgetSnapshot) setTimeout(() => GH.lazy('widget').catch(() => {}), 1200);
+  U.widgetRows = () => { part('widgetUi').then(() => { if (U.route.view === 'settings') U.render(); }, () => {}); return null; };
+
+  /* ---------------------------------------------------------------- progress photos (src/photos.js, src/ui/photos.js) */
+  // Their page, Progress's one row for it, and where a photo reminder's tap lands.
+  screen('photos', 'photos', 'Photos');
+  U.act.openPhotos = () => U.open('photos');
+  U.photosRow = () => `<div class="section" data-key="photos"><ul class="rf-list">${U.row({ icon: 'camera', tone: 'indigo', title: 'Photos', sub: 'Private, kept on this phone', act: 'openPhotos', chevron: true })}</ul></div>`;
+  if (GH.platform) GH.platform.on('route', (r) => { if (r === 'photos' && U.S && U.S.profile.onboarded) { if (U.closeSheets) U.closeSheets(); U.open('photos'); } });
+
+  /* ---------------------------------------------------------------- ready-made posts (src/posts.js, src/ui/posts.js) */
+  // A picture to share, made on the phone: the composer, and its quiet button on the workout's
+  // finish ('workout', for one just saved with sets in it) and in Progress's bar ('progress').
+  stand(U, 'postCompose', 'shareCard');
+  U.act.postOpen = (el) => U.postCompose({ from: el.dataset.arg });
+  U.postBtn = (from) => {
+    if (from !== 'workout') return U.glassBtn('share', 'Share your progress', 'postOpen', `data-arg="${from}"`);
+    const l = U.S && U.S.log[U.S.log.length - 1];
+    return l && l.type === 'workout' && l.doneSets > 0 && Date.now() - l.endedAt < 3600000 ? `<button type="button" class="rf-btn" data-variant="plain" data-act="postOpen" data-arg="workout">${U.icon('share')}Share</button>` : '';
+  };
 
   /* ---------------------------------------------------------------- warming */
   // A couple of seconds after launch, the parts a tap is likely to want next load one at a time
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves
-  // is everywhere), who this is for a model (the coach, the plan features and What gets sent all
+  // is everywhere), how to do each move (src/ui/howto.js: a new move's walk-through in the workout
+  // player), who this is for a model (the coach, the plan features and What gets sent all
   // read it), the plan review (Plan and You), How it works (the Why links) and the share card
   // (badges). Set-up only loads for someone who needs it.
-  const WARM = ['moments', 'person', 'review', 'science', 'shareCard'];
+  const WARM = ['moments', 'howto', 'person', 'review', 'science', 'shareCard'];
   const idle = (fn) => (G.requestIdleCallback ? G.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
   function warm(list) {
     const next = list.find((n) => !GH[n]);

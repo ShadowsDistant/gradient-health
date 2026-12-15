@@ -1,7 +1,7 @@
 /* QR codes for sharing a plan: text in, a square of modules out, drawn as SVG. Byte mode (UTF-8),
  * any version from 1 to 40, error correction L, M, Q or H, and the mask with the lowest penalty,
- * following ISO/IEC 18004. Plain code with no dependencies, so the share page (docs/p/) can inline
- * it too. GH.qr = { encode(text, { ecl, minVersion }) → { version, size, ecl, mask, dark(x, y) },
+ * following ISO/IEC 18004. Plain code with no dependencies; it loads with the plans' screens (planUi
+ * in scripts/build.mjs), whose share sheet draws it. GH.qr = { encode(text, { ecl, minVersion }) → { version, size, ecl, mask, dark(x, y) },
  * svg(text | code, opts) → an <svg> string, capacity(version, ecl) }.
  */
 (function (G) {

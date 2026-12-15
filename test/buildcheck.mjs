@@ -43,8 +43,21 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // person, the eating answer, the facts behind a plan: about 24 KB, after Why this plan moved into the
 // setup and review parts), the plan code's styles and hooks and the motion's (about 3 KB) and the
 // AI's safety checks (about 4 KB), and moves Build me a plan out of the page (about 16 KB less); it
-// ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000.
-const BUDGET = 2136000;
+// ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000. 1.16 drops
+// the browser share page (5,003 bytes less) and adds parts of their own whose stand-ins, rows and
+// privacy lines the page carries: the voice coach and lock-screen controls (the live chunk; 3,616
+// bytes on the page), progress photos and posts (5,351), the widgets and the fixes (about 1,400);
+// the workout player saying sides, counts and one cue in words and giving every one-sided move
+// both sides (about 12,500; the how-to words load as a part of their own); and the other kinds of
+// session at launch, as the calendar plans every week with them: src/kinds.js (about 46 KB), their
+// 42 moves (about 24 KB) and their hooks in the engine, the screens and Tailor my plan (about 15 KB;
+// their words and set-up's new screen are in the setup and review parts), and 1.16.0's What's new.
+// It ships at 2,232,939. The kinds' moves posed for the 3D figure's review (a travelling backward
+// walk, via steps for the heel digs, the march and the seated jacks, a true clam) add 2,204 bytes,
+// and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
+// launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
+// bytes, and the glass speed test's wait for a fling to stop 126 more: it ships at 2,236,911.
+const BUDGET = 2237500;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
@@ -145,6 +158,20 @@ for (const c of APP_CHUNKS) {
   const bodies = text.split(/\n\/\* src\/\S+ \*\/\n/).map((s) => s.replace(/^\/\* src\/\S+ \*\/\n/, '').trim()).filter((s) => s.startsWith('(()=>{'));
   const kept = bodies.filter((b) => html.includes(b.slice(0, 2000)));
   check(`and none of its code is in the page`, bodies.length === c.scripts.length && kept.length === 0, `${kept.length} of ${bodies.length} still inline`);
+}
+// A part's own style sheet (styles on its APP_CHUNKS entry: files in src/styles/parts/, for classes
+// nothing else uses) ships at the head of its chunk, which puts it in the page as it loads; the page
+// itself doesn't carry it, so the launch never parses it.
+for (const c of APP_CHUNKS.filter((x) => x.styles)) {
+  const f = join(root, 'dist/lazy', `${c.name}.js`);
+  const text = existsSync(f) ? readFileSync(f, 'utf8') : '';
+  const sheet = (/^\(function \(d\) \{ var s = d\.createElement\('style'\); s\.setAttribute\('data-gh-part', "[\w-]+"\); s\.textContent = ("(?:[^"\\]|\\.)*"); d\.head\.appendChild\(s\); \}\)\(document\);\n/.exec(text) || [])[1];
+  const css = sheet ? JSON.parse(sheet) : '';
+  const classes = [...new Set(c.styles.flatMap((p) => [...readFileSync(join(root, p), 'utf8').matchAll(/^\.([a-z][\w-]*)/gm)].map((m) => m[1])))];
+  let parses = !!css;
+  try { if (css) parses = (await transform(css, { loader: 'css', logLevel: 'silent' })).warnings.length === 0; } catch (e) { parses = false; }
+  check(`the ${c.name} part brings its own style sheet (${c.styles.join(', ')}), which parses`, parses && classes.length > 2 && classes.every((k) => css.includes(`.${k}`)), { sheet: !!sheet, classes: classes.filter((k) => !css.includes(`.${k}`)) });
+  check('and the page doesn\'t carry it', !!css && !html.includes(css.slice(0, 300)) && c.styles.every((p) => p.startsWith('src/styles/parts/')), c.styles);
 }
 check('the stand-ins for them are in the page (src/ui/lazy.js)', scripts.some((s) => s.startsWith('/* src/ui/lazy.js */')));
 // Every action a button in the page's own code names (data-act, or a row's act) is there at launch:

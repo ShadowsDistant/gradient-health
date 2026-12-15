@@ -528,6 +528,9 @@ for (let i = 0; i < RUNS; i++) {
   await closeAll();
   await ev(() => window.GH.ui.go('today'));
   await settle(900);
+  // (A move's row is with the workout's exercises, opened on its card.)
+  await ev(() => { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; });
+  await settle(500);
   await tapDo('a move\'s how-to', '#screen .session [data-act="moveInfo"]', SHEET, `${SHEET} .sheet-fig > *`);
   await closeAll();
   await toSettings('workouts');

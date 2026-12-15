@@ -1,0 +1,272 @@
+{
+  "$about": "Rows, pulls and back work. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 15; ACE Exercise Library (acefitness.org).",
+  "row1": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: One-arm dumbbell row; ACE Exercise Library: Single-arm row",
+    "rules": [
+      {
+        "say": "The back stays flat and still, hinged well forward",
+        "m": "trunkLean",
+        "lo": 60,
+        "hi": 85
+      },
+      {
+        "say": "The trunk doesn't twist or lift to help",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The shoulders stay level: no turning open at the top",
+        "m": "twist",
+        "lo": -6,
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "The arm hangs long at the bottom",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Pulled up until the elbow is past the back and the weight is by the hip",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "hi": 20
+      },
+      {
+        "say": "The elbow stays close to the side",
+        "m": "upperArmOut.N",
+        "hi": 15
+      },
+      {
+        "say": "The wrist stays straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "Knees stay soft, heels down",
+        "m": "kneeFlex.N",
+        "lo": 15,
+        "hi": 50
+      },
+      {
+        "say": "The hips don't move",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Hinged forward with a hand on the chair, back flat, the elbow pulled past the back."
+  },
+  "doorRow": {
+    "source": "ACE Exercise Library: Inverted row (the body straight, pulled to the bar with the elbows close); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Inverted row",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to heels: the hips don't sag or bend",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "Leaning back with the arms long at the start",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": -15
+      },
+      {
+        "say": "The arms are long at the start",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Pulled in until the elbows are bent past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 85
+      },
+      {
+        "say": "The elbows stay close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 30
+      },
+      {
+        "say": "The heels stay planted where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Leans back further at the start (15.5°) so the arms are long (were bent 28°); wrists no longer past their range."
+  },
+  "birdDog": {
+    "source": "ACE Exercise Library: Bird dog (on hands and knees, the opposite arm and leg reach out long and level while the back stays flat and the hips stay square)",
+    "rules": [
+      {
+        "say": "The reaching leg straightens behind",
+        "m": "kneeFlex.F",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "and lifts to about hip height, no higher",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": -15,
+        "hi": 10
+      },
+      {
+        "say": "The opposite arm reaches long in front",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "The hips stay level: no turning open",
+        "m": "hipsLevel",
+        "hi": 3
+      },
+      {
+        "say": "The trunk doesn't twist",
+        "m": "twist",
+        "lo": -6,
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Opposite arm and leg reach long and level, hips square; no change needed after the general pass. Open: the reaching foot points a degree past the ankle's range.",
+    "open": {
+      "ankle": "the ankle goes past its range: anF -68°@3333ms (1.1 past)"
+    }
+  },
+  "superman": {
+    "source": "ACE Exercise Library: Superman (lying face down, arms reached long overhead; arms, chest and legs lift a little off the floor and are held, the neck long)",
+    "rules": [
+      {
+        "say": "Arms reach long overhead",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Arms reach long overhead",
+        "m": "upperArmLift.N",
+        "lo": 155
+      },
+      {
+        "say": "The chest lifts a little off the floor",
+        "m": "trunkRise",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "The hips stay on the floor",
+        "m": "hipHeight",
+        "hi": 12
+      },
+      {
+        "say": "The neck stays long: eyes to the floor",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "Held still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms reach overhead in line with the body, about shoulder-width apart",
+        "m": "handsApart",
+        "lo": 25,
+        "hi": 60
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.1,
+            1,
+            0.12
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Face down, arms long overhead a little wider than the shoulders, chest and legs a little off the floor, held still, eyes to the floor."
+  },
+  "proneY": {
+    "source": "ACE Exercise Library: Prone Y raise (lying face down, the arms long in a Y overhead, thumbs up; the arms lift with the shoulder blades, the neck long)",
+    "rules": [
+      {
+        "say": "Arms long in a Y",
+        "m": "elbowFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "Arms long in a Y",
+        "m": "upperArmLift.N",
+        "lo": 115,
+        "hi": 160
+      },
+      {
+        "say": "The arms lift off the floor",
+        "m": "wristHeight.N",
+        "when": "b",
+        "lo": 12
+      },
+      {
+        "say": "and come back down to rest on the floor between reps",
+        "m": "wristHeight.N",
+        "when": "a",
+        "hi": 5
+      },
+      {
+        "say": "The chest stays down: the arms do the lifting",
+        "m": "trunkRise",
+        "hi": 6
+      },
+      {
+        "say": "The neck stays long: eyes to the floor",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Face down, arms long in a Y, they lift off the floor and come back down to rest; the chest stays down."
+  }
+}

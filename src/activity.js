@@ -869,6 +869,8 @@
     if (!b || !act || !(act.movingMs >= 600000)) return false;
     try {
       const plan = b.todayPlan(S, act.day);
+      // [kinds] (1.16: a day whose session is a walk, src/kinds.js, is done by a walk tracked here.)
+      if (plan.type === 'workout' && GH.kinds && GH.kinds.owns(plan.tpl) && act.type === 'walk') return !!GH.kinds.logWalk(S, act.day, Math.round(act.movingMs / 60000), 'activity');
       if (plan.type !== 'light' || (plan.light && plan.light.walk)) return false;
       b.logLight(S, act.day, 'walk', 'activity');
       return true;

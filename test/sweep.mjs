@@ -129,7 +129,11 @@ function problems() {
     }
     const fl = document.getElementById('float');
     if (fl && !fl.hidden) for (const c of fl.children) cover = Math.min(cover, c.getBoundingClientRect().top);
-    const clipped = (e, r) => { for (let p = e.parentElement; p && p !== scr; p = p.parentElement) { const st = getComputedStyle(p); if (st.overflowY !== 'visible' && r.bottom > p.getBoundingClientRect().bottom + 1) return true; } return false; };
+    // What's in a shut dropdown (a <details> without open, but not its summary) is clipped by its
+    // ::details-content, which has no element of its own to find below: it isn't on screen. (Each
+    // page's dropdowns are opened in a screen of their own, test/sweep.d/dropdowns.mjs.)
+    const shut = (e) => { for (let d = e.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) { const s = e.closest('summary'); if (!s || s.parentElement !== d) return true; } return false; };
+    const clipped = (e, r) => { if (shut(e)) return true; for (let p = e.parentElement; p && p !== scr; p = p.parentElement) { const st = getComputedStyle(p); if (st.overflowY !== 'visible' && r.bottom > p.getBoundingClientRect().bottom + 1) return true; } return false; };
     let low = 0, who = null;
     for (const e of scr.querySelectorAll('*')) {
       if (e.closest('svg') || !visible(e)) continue;
@@ -272,7 +276,7 @@ for (const [width, theme, zoom, h] of COMBOS) {
     ['plans-share', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await page.evaluate(() => { const U = window.GH.ui, C = window.GH.customPlan; const id = C.list(U.S)[0].id; U.open('planEdit', id); U.act.cpShare({ dataset: { arg: id } }); }); await settle(1200); }],
     // Add a shared plan: the field with a whole code in it, and what it holds said under it.
     ['plans-code', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await act('cpScan'); await settle(1200); await page.evaluate(() => { const U = window.GH.ui, C = window.GH.customPlan, f = document.getElementById('cpCodeIn'); f.value = C.toCode(C.list(U.S)[0] || C.fromCoach(U.S, U.today())); f.dispatchEvent(new Event('input', { bubbles: true })); }); await settle(300); }],
-    ['plans-import', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await page.evaluate(async () => { const C = window.GH.customPlan; const p = C.normalize({ name: 'Sam\'s gym split with a long name', note: 'Heavy first, then the rest.', days: [{ title: 'Upper body and a long title', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] }, { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }] }).plan; window.__gh.onLink(C.link(await C.encode(p, { from: 'Samantha' }))); }); await settle(1500); }],
+    ['plans-import', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await page.evaluate(async () => { const C = window.GH.customPlan; const p = C.normalize({ name: 'Sam\'s gym split with a long name', note: 'Heavy first, then the rest.', days: [{ title: 'Upper body and a long title', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] }, { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }] }).plan; window.__gh.onLink(C.appLink(await C.encode(p, { from: 'Samantha' }))); }); await settle(1500); }],
     ['plans-build', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await act('cpBuild'); }],
     ['plans-build-plan', async () => { await page.evaluate(() => window.GH.lazy('planUi')); await act('cpBuild'); await settle(); await page.evaluate(() => { document.getElementById('cpAskQ').value = '3 days, 30 minutes, bigger arms, bad knees'; window.GH.ui.act.cpBuildGo(); }); await settle(2500); }],
     ['plan-custom', async () => { await page.evaluate(() => { const GH = window.GH, U = GH.ui, C = GH.customPlan, S = U.S; GH.store.save = () => true; GH.store.saveSoon = () => {}; const p = C.list(S)[0] || C.add(S, C.fromCoach(S, U.today())).plan; C.use(S, p.id, U.today()); U.go('plan'); }); }],

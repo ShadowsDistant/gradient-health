@@ -282,24 +282,25 @@
         gap = false;
         sym.push(v);
       }
-      if (sym.length > 1) { cuts.push(sym.length); out.push({ sym, cuts }); }
+      if (sym.length > 1) { cuts.push(sym.length); out.push({ sym, cuts, at: i }); }
     }
     return out;
   }
   // The whole codes in a text: the symbols of each (the prefix first) that end, at the text's own
   // end or at white space, in whole groups with the right check, the longest from each start
-  // first. like: how many symbols the longest run that starts like a code has (0: none does).
+  // first (each knows where in the text it starts, .at). like: how many symbols the longest run that
+  // starts like a code has (0: none does).
   function frames(text) {
     const list = starts(text);
     const whole = [];
-    for (const { sym, cuts } of list) {
+    for (const { sym, cuts, at: from } of list) {
       // at[k]: the check as it stands over sym[2 .. k), so every length is tried in one pass.
       const at = [0, 0, 0xfffff];
       for (let k = 2; k < sym.length; k++) at[k + 1] = crcAdd(at[k], sym[k]);
       for (let c = cuts.length - 1; c >= 0; c--) {
         const n = cuts[c];
         if (n < MIN_SYMBOLS || n % GROUP) continue;
-        if (checkOf(at[n - CHECK]).every((v, q) => v === sym[n - CHECK + q])) whole.push(sym.slice(0, n));
+        if (checkOf(at[n - CHECK]).every((v, q) => v === sym[n - CHECK + q])) whole.push(Object.assign(sym.slice(0, n), { at: from }));
       }
     }
     return { whole, like: list.reduce((a, x) => Math.max(a, x.sym.length), 0) };
@@ -338,6 +339,20 @@
     const f = frames(text).whole[0];
     return f ? pretty(f) : null;
   }
+  // Every whole code in a text (a message with two plans in it), each once, in the order they start:
+  // [{ code, at }], the code as the app writes it and where in the text it begins.
+  function findAll(text) {
+    const out = [];
+    let last = -1;
+    for (const f of frames(text).whole) {
+      // (One start can check out at more than one length, once in a million: the longest stands.)
+      if (f.at === last) continue;
+      last = f.at;
+      const code = pretty(f);
+      if (!out.some((x) => x.code === code)) out.push({ code, at: f.at });
+    }
+    return out;
+  }
   // What's typed so far the way a code is written: capitals, 0 for O, 1 for I and L, groups of four.
   // null when it isn't the start of one: it holds something a code doesn't, or doesn't begin GH
   // (plenty of words are made of a code's letters). A field then leaves it as it was typed.
@@ -356,6 +371,6 @@
     return d ? C().normalize({ name: C().titleOf(plan, di), days: [d] }).plan : null;
   }
 
-  GH.planCode = { FORMAT, ALPHABET, MAX_SYMBOLS, toCode, fromCode, find, tidy, dayPlan, seal };
+  GH.planCode = { FORMAT, ALPHABET, MAX_SYMBOLS, toCode, fromCode, find, findAll, tidy, dayPlan, seal };
   if (C()) Object.assign(C(), { toCode, fromCode, dayPlan });
 })(typeof window !== 'undefined' ? window : globalThis);

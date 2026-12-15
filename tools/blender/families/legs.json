@@ -1,0 +1,338 @@
+{
+  "$about": "Squats, lunges, hinges and calves. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 15; ACE Exercise Library (acefitness.org).",
+  "split": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Forward step lunge (the bottom position and trunk); ACE Exercise Library: Split squat",
+    "rules": [
+      {
+        "say": "The trunk stays tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 10
+      },
+      {
+        "say": "The front shin stays near upright: the knee over the ankle",
+        "m": "shinTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The front knee never passes the toes",
+        "m": "kneePastToes.N",
+        "when": "max",
+        "hi": 0
+      },
+      {
+        "say": "The front knee tracks over the foot, not inward",
+        "m": "kneeOffToes.N",
+        "hi": 3
+      },
+      {
+        "say": "Down until the front thigh is level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "Both knees near a right angle at the bottom",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The back knee comes down under the hip, close to the floor but not on it",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "lo": 6,
+        "hi": 14
+      },
+      {
+        "say": "The front heel stays down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The back foot stays on its toes, heel up",
+        "m": "heelLift.F",
+        "lo": 5
+      },
+      {
+        "say": "The back foot's toes stay on the floor",
+        "m": "footHeight.F",
+        "hi": 0.6
+      },
+      {
+        "say": "The hips stay level",
+        "m": "hipsLevel",
+        "hi": 2
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "F",
+          "deg": -8,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Rear foot on its toes with a neutral ankle, front shin near upright at the bottom."
+  },
+  "goblet": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Back squat (heels down, knees over the feet, thighs to parallel, back flat); ACE Exercise Library: Goblet squat (the weight held at the chest, elbows down)",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Knees don't cave in: at the bottom they're at least as wide as the feet",
+        "m": "kneesApart-feetApart",
+        "when": "b",
+        "lo": -2
+      },
+      {
+        "say": "Hips back and down",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 15
+      },
+      {
+        "say": "Chest up: the trunk leans no more than 45 degrees",
+        "m": "trunkLean",
+        "hi": 45
+      },
+      {
+        "say": "The weight stays held at the chest",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Weight at the chest, heels down, knees over the toes. With dumbbells the figure holds one in each hand at the chest, not one dumbbell in both hands."
+  },
+  "kbDeadlift": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Deadlift (back flat, arms straight, hips and knees bend together, the weight close to the body); ACE Exercise Library: Kettlebell deadlift",
+    "rules": [
+      {
+        "say": "Arms stay long: the legs and hips lift the weight",
+        "m": "elbowFlex.N",
+        "hi": 16
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Hips back at the bottom",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 12
+      },
+      {
+        "say": "The trunk tips forward no further than 50 degrees",
+        "m": "trunkLean",
+        "hi": 50
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 8,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms kept long (the dumbbell version bent them 20°), hips back, back flat."
+  },
+  "bridge": {
+    "source": "ACE Exercise Library: Glute bridge (lying, knees bent, feet flat; the hips lift until shoulders, hips and knees are in line; arms on the floor)",
+    "rules": [
+      {
+        "say": "Hips up until shoulders, hips and knees are in a line",
+        "m": "hipLine.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The hips come all the way down between reps",
+        "m": "hipHeight",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The shoulders stay on the floor",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms flat on the floor by the sides",
+        "m": "wristHeight.N",
+        "hi": 5
+      },
+      {
+        "say": "Knees bent with the feet near the hips",
+        "m": "kneeFlex.N",
+        "lo": 85,
+        "hi": 125
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.16,
+            -1,
+            0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "pose": "a"
+        },
+        {
+          "op": "hold",
+          "part": "arm*",
+          "from": "a",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms now flat on the floor by the sides (they were raised off it); hips lift to a line."
+  },
+  "calfBW": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Standing calf (heel) raise (up onto the balls of the feet as high as possible, the knees straight, the body upright); ACE Exercise Library: Calf raise",
+    "rules": [
+      {
+        "say": "Up onto the balls of the feet, heels high",
+        "m": "heelLift.N",
+        "when": "b",
+        "lo": 7
+      },
+      {
+        "say": "Heels all the way down between reps",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees straight: the calves do the work",
+        "m": "kneeFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The body stays upright",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "The front of the foot stays on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Knees straight, body upright, heels up high and all the way back down, the front of the foot stays planted."
+  },
+  "sitStand": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: 30-second chair stand (feet flat, standing fully and sitting back down); ACE Exercise Library: Sit to stand (arms reaching forward as a counterweight, nose over toes)",
+    "rules": [
+      {
+        "say": "Feet flat on the floor all the way",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Lean forward to bring the weight over the feet before rising",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 25
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "trunkLean",
+        "when": "c",
+        "hi": 5
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 25
+      },
+      {
+        "say": "Knees over the feet, not falling in",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Feet flat, lean forward over the feet, stand all the way up, then sit back down under control."
+  }
+}

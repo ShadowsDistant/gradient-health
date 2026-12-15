@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The streak's flame (the app's glyph, filled so it reads at this size). Tinted where it's used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,21 C15.7,21 18.25,18.4 18.25,15.25 C18.25,11.7 15.6,9.6 14.3,6.3 C14,5.5 12.9,5.4 12.5,6.15 C11.9,7.3 11.2,8.2 10.25,9 C8.25,10.7 5.75,12.2 5.75,15.25 C5.75,18.4 8.3,21 12,21 Z" />
+</vector>

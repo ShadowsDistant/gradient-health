@@ -1,0 +1,391 @@
+{
+  "$about": "Push-ups and presses. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 15; NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACE Exercise Library (acefitness.org).",
+  "inclinePush": {
+    "source": "ACE Exercise Library: Incline push-up (hands on a bench); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles: the hips don't sag or pike",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands on the edge about shoulder-width apart",
+        "m": "handsApart",
+        "lo": 34,
+        "hi": 50
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are at a right angle or deeper",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 90
+      },
+      {
+        "say": "Elbows stay in toward the ribs (within 45 degrees)",
+        "m": "upperArmOut.N",
+        "hi": 45
+      },
+      {
+        "say": "At the top the shoulders are over the hands",
+        "m": "shoulderOverWrist.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "The feet stay on their toes where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Shoulder-width hands, straight body line; no change needed after the general pass."
+  },
+  "inclinePushClose": {
+    "source": "ACE Exercise Library: Incline push-up and Close-grip push-up (hands narrower than the shoulders, elbows close to the sides); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles: the hips don't sag or pike",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands on the edge a hand's width apart",
+        "m": "handsApart",
+        "lo": 12,
+        "hi": 26
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are at a right angle or deeper",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 90
+      },
+      {
+        "say": "The elbows brush the ribs: they stay in close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 25
+      },
+      {
+        "say": "At the top the shoulders are over the hands",
+        "m": "shoulderOverWrist.N",
+        "when": "a",
+        "hi": 14
+      },
+      {
+        "say": "The feet stay on their toes where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "New family for the close-grip incline push-up (it played the shoulder-width one): hands a hand's width apart, elbows along the ribs. Open: the elbow moves fast in the last frames before lockout (general 'jumps'), as the lifted figure did.",
+    "open": {
+      "jumps": "a joint jumps between two frames: elN 3.4 cm in a frame@2967ms (1.5 past)"
+    }
+  },
+  "pushup": {
+    "source": "NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up (a straight line from head to heels, hands a little wider than the shoulders, elbows about 45 degrees from the body, chest to the floor and back to straight arms); ACE Exercise Library: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles: the hips don't sag or pike",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands a little wider than the shoulders",
+        "m": "handsApart",
+        "lo": 36,
+        "hi": 54
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "Elbows angle back, not straight out (within 45 degrees)",
+        "m": "upperArmOut.N",
+        "hi": 45
+      },
+      {
+        "say": "At the top the shoulders are over the hands",
+        "m": "shoulderOverWrist.N",
+        "when": "a",
+        "hi": 10
+      },
+      {
+        "say": "On the toes, feet where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Straight line, elbows back at about 45 degrees, chest to the floor."
+  },
+  "kneePush": {
+    "source": "NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up (a straight line from head to heels, hands a little wider than the shoulders, elbows about 45 degrees from the body, chest to the floor and back to straight arms); ACE Exercise Library: Push-up (the knee push-up: the same line from shoulders to knees)",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to knees: the hips don't pike",
+        "m": "lineHip",
+        "hi": 10
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands a little wider than the shoulders",
+        "m": "handsApart",
+        "lo": 36,
+        "hi": 54
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "Elbows angle back, not straight out (within 45 degrees)",
+        "m": "upperArmOut.N",
+        "hi": 45
+      },
+      {
+        "say": "Knees stay on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Shoulders to knees in a line, elbows back at about 45 degrees."
+  },
+  "wallPush": {
+    "source": "ACE Exercise Library: Wall push-up (hands on the wall at shoulder height, the body straight, leaning in until the elbows bend past a right angle)",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles",
+        "m": "lineBody",
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 12
+      },
+      {
+        "say": "Hands at about shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "a",
+        "lo": -12,
+        "hi": 4
+      },
+      {
+        "say": "Hands shoulder-width apart",
+        "m": "handsApart",
+        "lo": 34,
+        "hi": 50
+      },
+      {
+        "say": "In until the elbows are past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 95
+      },
+      {
+        "say": "Elbows angle back, not straight out",
+        "m": "upperArmOut.N",
+        "hi": 40
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Hands moved up to shoulder height so the wrists stay in range (they bent 97° back); body straight, elbows past a right angle."
+  },
+  "ohPress": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Shoulder press (dumbbell): from the shoulders, pressed straight up until the elbows are fully extended, the trunk upright; ACE Exercise Library: Overhead press",
+    "rules": [
+      {
+        "say": "Start with the weights at the shoulders",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "lo": 120
+      },
+      {
+        "say": "Pressed up until the arms are straight overhead",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Pressed up until the arms are straight overhead",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "The forearms stay upright under the weights",
+        "m": "wristOverElbow.N",
+        "when": "b",
+        "hi": 8
+      },
+      {
+        "say": "The trunk stays upright: no leaning back",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 4
+      },
+      {
+        "say": "The wrists stay straight",
+        "m": "wristBend.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 8,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Pressed up until the arms are straight overhead (they stopped 21° short)."
+  },
+  "latRaise": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Lateral shoulder raise (elbows slightly bent, raised out to the sides to shoulder height, the trunk still); ACE Exercise Library: Lateral raise",
+    "rules": [
+      {
+        "say": "Elbows slightly bent and kept so",
+        "m": "elbowFlex.N",
+        "lo": 5,
+        "hi": 30
+      },
+      {
+        "say": "Elbows slightly bent and kept so",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Up to shoulder height, no higher",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Out to the sides, not forward",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 65
+      },
+      {
+        "say": "The trunk stays still: no swinging",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "The shoulders don't shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Soft elbows held, out to the sides to shoulder height; no change needed."
+  },
+  "kneePushClose": {
+    "source": "ACE Exercise Library: Knee push-up and Close-grip push-up (hands narrower than the shoulders, elbows close to the sides); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to knees: the hips don't pike",
+        "m": "lineHip",
+        "hi": 10
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands a hand's width apart",
+        "m": "handsApart",
+        "lo": 12,
+        "hi": 26
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "The elbows brush the ribs: they stay in close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 25
+      },
+      {
+        "say": "Knees stay on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Knees down, hands a hand-width apart, elbows back by the sides, one line from shoulders to knees, chest toward the floor."
+  }
+}

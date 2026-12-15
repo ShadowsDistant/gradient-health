@@ -22,6 +22,11 @@
  *   click goes through, and only once; a click from a drag, a scroll or a rescued tap is swallowed.
  *   That's scoped to one gesture: the next pointerdown starts clean. Keyboard clicks (detail 0) are
  *   never stopped.
+ * - A tap on a switch row's words is clicked twice: once where the finger was, and once more on the
+ *   switch itself, which its label passes the click on to before anything else can happen. That
+ *   second click is the same tap arriving where it counts, so it goes through too. (It used to come
+ *   with detail 0, like a script's; newer Chromium gives it the tap's own detail, and counted as a
+ *   second click of the tap it was swallowed: a tap on the words did nothing.)
  */
 (function (G) {
   'use strict';
@@ -91,13 +96,19 @@
         g.end = 'none';
         return true;
       },
+      // c.control says where the click landed: true on the control itself (a switch's input), false
+      // on its label's words, which pass it on to the control as a click of its own.
       click(c) {
-        if (!c.detail) return 'allow'; // the keyboard, a script, or a label passing its click on
+        if (!c.detail) return 'allow'; // the keyboard, a script, or (older Chromium) a label passing its click on
         if (!g) return 'allow';
         if (c.t < g.t0) return 'swallow'; // a late click from an earlier gesture, which had its turn
-        if (g.end === 'tap' && !g.clicked && !g.rescued) { g.clicked = true; return 'allow'; }
+        // The tap's click, passed on by the label it landed on: it goes through once more.
+        if (g.passing && c.control) { g.passing = false; return 'allow'; }
+        if (g.end === 'tap' && !g.clicked && !g.rescued) { g.clicked = true; g.passing = c.control === false; return 'allow'; }
         return 'swallow';
       },
+      // The click that was let through has been handled, and passed on if it was going to be.
+      passed() { if (g) g.passing = false; },
       rescue() {
         if (!g || g.end !== 'tap' || g.clicked || g.rescued) return false;
         g.rescued = true;
@@ -148,9 +159,13 @@
 
   // Click arbitration, in the capture phase on the control: a click the gesture rules don't allow is
   // stopped before it can toggle or select anything.
-  function arbiter(T, onAllow) {
+  // `control(e)` says whether the click landed on the control itself (see the tracker's click): a
+  // label passes its click on while the click is still being handled, so that's over a task later.
+  function arbiter(T, onAllow, control) {
     return (e) => {
-      if (T.click({ t: e.timeStamp, detail: e.detail }) === 'swallow') { e.preventDefault(); e.stopPropagation(); return; }
+      const onControl = control ? control(e) : undefined;
+      if (T.click({ t: e.timeStamp, detail: e.detail, control: onControl }) === 'swallow') { e.preventDefault(); e.stopPropagation(); return; }
+      if (onControl === false) setTimeout(T.passed, 0);
       if (e.detail) onAllow();
     };
   }
@@ -332,7 +347,7 @@
       clearTimeout(rescueTimer); rescueTimer = 0;
       // Let go of the lift if nothing came of the click (something else stopped it).
       setTimeout(() => { if (!track.hasAttribute('data-traveling')) drop(); }, 0);
-    }), true);
+    }, (e) => e.target === input), true);
     on(input, 'change', () => { changedTo.set(input, input.checked); travel(); });
     return () => {
       offs.forEach((f) => f());
@@ -616,7 +631,9 @@
     };
     on(root, 'pointercancel', cancel);
     on(root, 'lostpointercapture', (e) => { if (e.target === root) cancel(e); });
-    on(root, 'click', arbiter(T, () => { clearTimeout(rescueTimer); rescueTimer = 0; unpress(); }), true);
+    // A segment is a label around its radio button (which covers it, so a click nearly always lands
+    // on the radio itself); a chip is a button, with no label to pass anything on.
+    on(root, 'click', arbiter(T, () => { clearTimeout(rescueTimer); rescueTimer = 0; unpress(); }, K.drag ? (e) => e.target.tagName === 'INPUT' : null), true);
     if (!K.drag) {
       // A chip choice picks on its click (a tap, the rescue, Enter or Space). One marked data-repick
       // acts on every pick, so the option already picked fires its change again.

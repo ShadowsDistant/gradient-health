@@ -48,8 +48,8 @@
     <!-- Keeps the background sync's job scheduled after the phone restarts (JobInfo.setPersisted), and
          puts notifications' alarm back (NotifyReceiver). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only for scanning food barcodes, and only when the person taps Scan. Not required, so
-         phones without a camera can still install the app. -->
+    <!-- Only for scanning food barcodes and taking progress photos, and only when the person taps
+         Scan or Take photo. Not required, so phones without a camera can still install the app. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -67,6 +67,12 @@
          installer, which asks the person first. The Play bundle goes without it, since Play updates
          the app there (scripts/build-aab.sh takes it out, and the app reads its absence as that). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- [live] While you train (LiveService): the workout's notification with the lock-screen controls is a
+         foreground service of type specialUse (its reason is on the service, below), and a wake
+         lock is held while one of its countdowns runs, so its end is said or buzzed on time with
+         the screen off. Both are normal permissions: nothing is asked for them. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.location.network" android:required="false" />
@@ -118,23 +124,23 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Shared plans: gradienthealth://plan?d=… and, unverified (the browser keeps them
-                 unless the person picks the app), https://shadowsdistant.github.io/gradient-health/p/….
-                 The page gets them through __gh.onLink and AndroidBridge.pendingLink(). -->
+            <!-- Shared plans: gradienthealth://plan?d=…, which a plan's QR code holds (a camera or
+                 scanner app that follows such links opens the app with it). The page gets it
+                 through __gh.onLink and AndroidBridge.pendingLink(). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gradienthealth" android:host="plan" />
             </intent-filter>
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
+            <!-- [share target] Text shared to the app from another one (a chat message with a
+                 plan code in it): the app is on Android's share sheet for plain text, and the
+                 page gets the text the same way, as gradienthealth://share?t=…
+                 (MainActivity.sharedFrom). Only text: no files, no pictures. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="shadowsdistant.github.io" />
-                <!-- /gradient-health/p and what's under it, not other pages starting with "p". -->
-                <data android:path="/gradient-health/p" />
-                <data android:pathPrefix="/gradient-health/p/" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 
@@ -163,6 +169,44 @@
             </intent-filter>
         </receiver>
 
+        <!-- Home-screen widgets (Widgets.java): Next workout and Week, drawn from what the page last
+             worked out, with no page running. Not exported: Android's own broadcasts reach them (a
+             widget added, resized or due an update), and nothing else needs to. -->
+        <receiver
+            android:name=".NextWidget"
+            android:label="Next workout"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_info" />
+        </receiver>
+        <receiver
+            android:name=".WeekWidget"
+            android:label="This week"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week_info" />
+        </receiver>
+        <!-- Draws the widgets again when their day can have changed with the app closed: the app's
+             alarm at the day's end, the clock or time zone set, a restart, an update. Not exported. -->
+        <receiver
+            android:name=".WidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- An update's install status from Android's installer (Updater.java). Not exported: only
              the PendingIntent the app hands the installer reaches it. -->
         <receiver
@@ -174,6 +218,22 @@
         <service
             android:name=".ActivityService"
             android:foregroundServiceType="location"
+            android:exported="false" />
+
+        <!-- [live] While you train: the workout's notification with the lock-screen controls (the move, the
+             countdown, Done and Pause), kept up while a workout is open in the app and started only
+             while the app is in front. Its buttons come back through the receiver under it. Neither
+             is exported: only the app's own PendingIntents reach them. -->
+        <service
+            android:name=".LiveService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A workout in progress: shows its move, its countdown and Done and Pause on the lock screen, and says or buzzes when a countdown ends." />
+        </service>
+        <receiver
+            android:name=".LiveService$Buttons"
             android:exported="false" />
 
         <!-- A badge's picture, shared only to the app picked on the share sheet: read-only files in

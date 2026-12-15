@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Next workout widget in the Frosted look: its panel, and the look's inks as a theme over
+     what's in it (widget_next.xml). The root is the widget's background, which Android 12 and newer
+     round off at the home screen's own corner. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_frosted"
+    android:clipToOutline="true"
+    android:theme="@style/WidgetLook.Frosted">
+
+    <include layout="@layout/widget_next" />
+</FrameLayout>

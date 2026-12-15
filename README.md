@@ -28,7 +28,7 @@ Training, food and health in one private Android app, with a coach that runs on 
 
 **It fits your body, not just your goals.** Your age, sore joints and weaker side change the plan. So do health conditions like osteoporosis, type 2 diabetes, high blood pressure, arthritis and back pain. From 60, leg days get fast reps and every muscle trains twice a week, and wheelchair users get a seated plan.
 
-**A 3D figure shows every move.** 302 exercises for home or the gym, each at the right tempo with the working muscles lit. No equipment? A chair, a wall and a towel go a long way.
+**A 3D figure shows every move.** 344 exercises for home or the gym, with motion made in Blender, at the right tempo with the working muscles lit; the moves plans use most are checked against coaching guides. The first time you meet a move it walks you through it, and one-sided moves tell you when to switch. No equipment? A chair, a wall and a towel go a long way.
 
 **A coach on your phone.** Ask about your numbers, or change your plan by saying what you want: "more legs, my knees hurt, 20 minutes". The AI runs offline, and every answer is checked against your own data. Or use Claude with your own API key and spending limits.
 
@@ -47,18 +47,20 @@ Training, food and health in one private Android app, with a coach that runs on 
 
 | | |
 |---|---|
-| **Today** | Today's workout, and what the coach changed and why |
-| **Plan** | Your week, why it's built that way, and an AI check you approve |
-| **Your plans** | Build your own from pictures of every move or a ready-made split, or ask the coach, and share it with a short code, a QR code or a link |
+| **Today** | Today's workout, how long it takes, and Start; what the coach changed is a tap away |
+| **Plan** | Your week from your answers: strength, plus walks, intervals, mobility, balance or short snacks, why it's built that way, and an AI check you approve |
+| **Your plans** | Build your own from pictures of every move or a ready-made split, or ask the coach, and share it with a short code or a QR code; a newer version of a plan updates the one you have |
+| **While you train** | A voice coach that says each move and counts it out, and lock-screen controls with the timer |
+| **Widgets** | Your next workout and your week on your home screen |
 | **Activities** | Runs, walks, hikes and rides with GPS, auto-pause and spoken splits |
 | **Food** | Calories and macros by meal, with a barcode scanner |
 | **Health** | Sleep, steps, heart rate and weight from Health Connect |
-| **Progress** | A body map of what you've trained and what's improved |
+| **Progress** | A body map of what you've trained and what's improved, private progress photos, and ready-made pictures to share a workout or your week |
 | **Badges** | 64 3D medals to earn, open and share |
 
 ## Privacy
 
-Everything stays on your phone except what you choose to send: a summary for Claude (you see it first), a food you look up online, the on-device AI's one-time download, a plan you share, map tiles around an activity, and a daily update check with GitHub if you allow it. The [privacy policy](docs/PRIVACY.md) lists every piece of data and where it goes.
+Everything stays on your phone except what you choose to send: a summary for Claude (you see it first), a food you look up online, the on-device AI's one-time download, a plan or a picture you share, map tiles around an activity, and a daily update check with GitHub if you allow it. The [privacy policy](docs/PRIVACY.md) lists every piece of data and where it goes.
 
 ## Get it
 

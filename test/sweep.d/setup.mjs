@@ -19,7 +19,7 @@ export async function screens({ page, settle, act, setup, chips }) {
       GH.store.save = () => true; GH.store.saveSoon = () => {};
       U.S.profile.onboarded = false;
       const plan = C.normalize({ name: 'Sam\'s gym split with a long name', note: 'Heavy first, then the rest.', days: [{ title: 'Upper body and a long title', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }, { move: 'curl_std', sets: 3, reps: 12 }, { move: 'press_db', sets: 3, reps: 10 }, { move: 'push_std', sets: 2, reps: 12 }] }, { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }, { title: 'Upper again', items: [{ move: 'push_std', sets: 3, reps: 10 }] }] }).plan;
-      window.__gh.onLink(C.link(await C.encode(plan, { from: 'Samantha' })));
+      window.__gh.onLink(C.appLink(await C.encode(plan, { from: 'Samantha' })));
       U.showOnboarding();
     });
     await settle(1200);
@@ -39,22 +39,23 @@ export async function screens({ page, settle, act, setup, chips }) {
     ['setup-want', async () => { await setup(1, async () => { await chips(['.ob-opt[data-arg="muscle"]', '.ob-areas [data-v="legs"]', '.ob-areas [data-v="shoulders"]', '.ob-opt[data-arg="mobility"]', '.ob-opt[data-arg="fat"]']); }); }],
     // Five days, then today (a Monday) tapped off: "Your days. First workout: Tuesday."
     ['setup-time', async () => { await setup(2, async () => { await page.click('.onboard input[name="obDaysN"][value="5"]', { force: true }); await settle(300); await page.click('.onboard .ob-wd[data-arg="0"]'); }); }],
-    ['setup-where', async () => { await setup(3, async () => { await chips(['.onboard .ob-kit [data-v="db"]', '.onboard .ob-kit [data-v="kb"]', '.onboard .ob-kit [data-v="band"]', '.onboard .ob-kit [data-v="ball"]']); await open('weights'); await open('house'); }); }],
-    ['setup-where-both', async () => { await setup(3, async () => { await page.click('.onboard .ob-tile[data-arg="both"]'); await settle(300); await chips(['.onboard .ob-kit [data-v="db"]']); await open('gym'); }); }],
-    ['setup-you', async () => { await setup(4, async () => { await fill('age', 72); await page.click('.onboard .ob-opt[data-arg="3plus"]'); await settle(200); await open('size'); }); }],
-    ['setup-you-error', async () => { await setup(4, async () => { await fill('age', 150); await page.locator('.ob-actions [data-variant="tinted"]').click(); }); }],
-    ['setup-around', async () => { await setup(4, async () => { await fill('age', 68); await around([['_pain', 'knee'], ['careful', 'shoulder'], ['conditions', 'oa'], ['conditions', 'bp'], ['conditions', 'balance']]); }); }],
+    ['setup-train', async () => { await setup(3, async () => { await chips(['.rf-chip[data-k="likes"][data-v="walks"]', '.rf-chip[data-k="likes"][data-v="flows"]', '.rf-chip[data-k="breath"][data-v="easy"]']); }); }],
+    ['setup-where', async () => { await setup(4, async () => { await chips(['.onboard .ob-kit [data-v="db"]', '.onboard .ob-kit [data-v="kb"]', '.onboard .ob-kit [data-v="band"]', '.onboard .ob-kit [data-v="ball"]']); await open('weights'); await open('house'); }); }],
+    ['setup-where-both', async () => { await setup(4, async () => { await page.click('.onboard .ob-tile[data-arg="both"]'); await settle(300); await chips(['.onboard .ob-kit [data-v="db"]']); await open('gym'); }); }],
+    ['setup-you', async () => { await setup(5, async () => { await fill('age', 72); await page.click('.onboard .ob-opt[data-arg="3plus"]'); await settle(200); await open('size'); }); }],
+    ['setup-you-error', async () => { await setup(5, async () => { await fill('age', 150); await page.locator('.ob-actions [data-variant="tinted"]').click(); }); }],
+    ['setup-around', async () => { await setup(5, async () => { await fill('age', 68); await around([['_pain', 'knee'], ['careful', 'shoulder'], ['conditions', 'oa'], ['conditions', 'bp'], ['conditions', 'balance']]); }); }],
     // 1.13: osteoporosis and type 2 diabetes, each with its question answered, scrolled to them.
     ['setup-around-follow-ups', async () => {
-      await setup(4, async () => {
+      await setup(5, async () => {
         await fill('age', 66);
         await around([['conditions', 'osteo'], ['conditions', 'diabetes']]);
         await chips(['dialog[open] .rf-segmented[data-follow="osteo"] .rf-segment[data-arg="no"]', 'dialog[open] .rf-segmented[data-follow="diabetes"] .rf-segment[data-arg="unsure"]']);
         await page.locator('dialog[open] .rf-segmented[data-follow="osteo"]').scrollIntoViewIfNeeded();
       });
     }],
-    ['setup-plan', async () => { await setup(4, async () => { await toPlan(); }); }],
-    ['setup-plan-around', async () => { await setup(4, async () => { await fill('age', 72); await around([['conditions', 'balance'], ['conditions', 'bp']]); await page.click('dialog[open] [data-act="obAroundDone"]'); await settle(600); await toPlan(); }); }],
+    ['setup-plan', async () => { await setup(5, async () => { await toPlan(); }); }],
+    ['setup-plan-around', async () => { await setup(5, async () => { await fill('age', 72); await around([['conditions', 'balance'], ['conditions', 'bp']]); await page.click('dialog[open] [data-act="obAroundDone"]'); await settle(600); await toPlan(); }); }],
     ['setup-friend', () => friend(0)],
     ['setup-friend-where', () => friend(2)],
     ['setup-friend-plan', () => friend(3)],

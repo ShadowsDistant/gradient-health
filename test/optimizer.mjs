@@ -113,6 +113,8 @@ section('Week plan: sets given out by what they are worth');
   const gwp = O.weekPlan(G10, D0 + 14, { phase: gcal.weeks[D0 + 14].phase });
   const cut = [];
   for (const x of gcal.weeks[D0 + 14].sessions) {
+    // (1.16: a six-day week for muscle holds one day of another kind, which has no sets to keep.)
+    if (GH.kinds.owns(x.tpl)) continue;
     const sx = B.buildSession(G10, x.day, x.tpl, { cal: gcal, noReadiness: true });
     const dp = gwp.days.find((d) => d.tpl === x.tpl);
     for (const [g, n] of Object.entries(dp.protect)) { const got = sx.items.filter((it) => !it.skill && it.group === g).reduce((q, it) => q + it.sets, 0); if (got < n) cut.push(`${B.dayStr(x.day)} ${g} ${got} < ${n}`); }

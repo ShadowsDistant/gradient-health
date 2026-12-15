@@ -298,7 +298,7 @@
   // [label, value, 'device' when it stays on the phone].
   function knows(S, day, o) {
     const P = GH.person;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     return P ? P.shown(S, d, Object.assign({ to: 'device' }, o)) : [];
   }
 
@@ -365,6 +365,12 @@
     if (R.goals.length) L.push(`Each week: ${R.goals.map((g) => `${groupWord(g.group)} ${g.floor} to ${g.cap} sets`).join(', ')}${R.D >= 2 ? ', each on at least 2 days' : ''}.`);
     L.push(`Every ${R.goals.length ? 'other ' : ''}muscle the draft trains: ${R.week[0]} to ${R.week[1]} sets a week (fewer only where the draft has fewer).`);
     L.push('Order each day: the muscles they want most first, big moves before small ones, abs and core last.');
+    // 1.16: a plan of their own is its strength days. The walks, intervals, flows, core, balance and
+    // snacks the app predicts from how they like to train (src/kinds.js) fill the other days by its
+    // own rules and gates: they aren't the model's to add, size or take away. (For Claude: the
+    // on-device model's grammar holds it to the draft's strength moves already, and its short memory
+    // has no room for the line.)
+    if (o && o.to === 'claude') L.push('Every day here is a strength day. Don\'t add walking, interval, stretching or balance days: the app plans those on the other days from their answers and their body\'s rules.');
     return L.concat(P ? P.advice(S, day, o) : [], P ? [P.guard(S, day, o)].filter(Boolean) : []);
   }
 
@@ -401,6 +407,8 @@
     [['up', 'stuck'], /\b(stall\w*|stuck|plateau\w*|not moving|stopped moving|moving up)\b/i],
     [['load'], /\b(too )?(light|heavy)\b/i],
     [['likes'], /\byou (hid|pinned|picked|swapped|turned down)\b/i],
+    // (1.16: how they like to train, the four answers.)
+    [['train'], /\b(walks?|walking|yoga|flows?|intervals?|hiit|circuits?|out of breath|get(ting)? bored|snacks?|not sure)\b/i],
     [['level'], /\b(beginner|new to|never trained|just start\w+|experienced|weeks? (in|with the app))\b/i],
     [[], /\b(arthritis|osteo\w+|diabet\w+|blood pressure|heart (condition|disease)|asthma|condition|doctor|medical|medic\w+|pregnan\w+|years old|your age)\b/i],
   ];
@@ -536,7 +544,7 @@
   const DEVICE_SHORT = ['body', 'goal', 'time', 'kit', 'load', 'joints', 'pain', 'health', 'floor', 'eats', 'does'];
   function planMessages(S, w, draft, ids, day, o) {
     const P = GH.person;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     const R = rules(S, d, w, draft);
     const list = ids.slice(0, DEVICE_MOVES);
     const reasons = ownWhy(S, d, w, draft, R);
@@ -641,7 +649,7 @@
   const CLAUDE_CHARS = 9000;
   function claudePrompt(S, w, draft, ids, day) {
     const A = GH.ai;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     const R = rules(S, d, w, draft);
     const facts = claudeFacts(S, d);
     const picked = pickedLine(w);

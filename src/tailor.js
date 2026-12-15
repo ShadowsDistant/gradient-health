@@ -59,7 +59,7 @@
   // What the rules make of a request. Only what's clearly asked for is filled in.
   function parse(text) {
     let t = ` ${String(text || '').toLowerCase().replace(/[’']/g, '\'').replace(/\s+/g, ' ')} `;
-    const out = { focus: [], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], avoid_moves: [], no_jumping: null, gentle: null, add_equipment: [], note: '' };
+    const out = { focus: [], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], avoid_moves: [], no_jumping: null, gentle: null, add_equipment: [], likes: [], breath: null, note: '' };
     // Joints first ("my back hurts" is about the back, not training it), then take them out.
     const hurt = new RegExp(`\\b${JOINT_RE}\\b[^.,;!?]{0,40}?\\b${HURT}|\\b${HURT}\\b[^.,;!?]{0,30}?\\b(?:my |in my |on my )?${JOINT_RE}\\b|\\b(?:easy|gentle|careful) on (?:my )?${JOINT_RE}\\b|\\b(?:bad|weak|injured|sore|dodgy) ${JOINT_RE}\\b`, 'g');
     t = t.replace(hurt, (m, a, b, c, d) => {
@@ -93,10 +93,20 @@
     // How hard.
     if (/\b(gentler|gentle|easier|go easy|too hard|too much|exhausted|burn(?:ed|t)? out|recovering|getting back|out of shape|sore all the time)\b/.test(t)) out.gentle = true;
     else if (/\b(harder|more intense|push me|too easy|challenge me|not enough)\b/.test(t)) out.gentle = false;
+    // 1.16: the other kinds of session, through set-up's "How you like to train" (src/kinds.js): a
+    // kind they'd like more of, and how they feel about getting out of breath. Only what's said.
+    const noBreath = /\b(no|less|fewer|hate|don'?t like|not into|skip|stop|without|too much)\b[^.,;!?]{0,24}\b(hiit|intervals?|circuits?|out of breath|breathless|puffed|gasping)\b|\b(keep it|something) (comfortable|easy|gentle)\b/.test(t);
+    if (noBreath) out.breath = 'easy';
+    else if (/\b(more|harder|push|love|like)\b[^.,;!?]{0,20}\b(hiit|intervals?|sprints?)\b/.test(t)) out.breath = 'hard';
+    const likeIt = (re) => re.test(t) && !new RegExp(`\\b(no|less|fewer|hate|don'?t like|skip|stop|without)\\b[^.,;!?]{0,20}${re.source}`).test(t);
+    if (likeIt(/\b(walks?|walking)\b/)) out.likes.push('walks');
+    if (likeIt(/\b(yoga|pilates|flows?)\b/)) out.likes.push('flows');
+    if (!noBreath && likeIt(/\b(hiit|circuits?|intervals?)\b/)) out.likes.push('circuits');
+    if (likeIt(/\b(snacks?|short bursts|micro-?workouts?|exercise breaks?)\b/)) out.likes.push('bursts');
     // Goals.
     if (/\b(lose|losing|burn|drop|cut)\b[^.,;!?]{0,20}\b(fat|weight|pounds|lbs|kilos|kg|belly)\b|\blean(?:er)?\b/.test(t)) out.goals.push('fat');
     if (/\b(stronger|strength|lift heavier|heavier)\b/.test(t)) out.goals.push('strength');
-    if (/\b(endurance|stamina|cardio|run(?:ning)?|fitter|out of breath)\b/.test(t)) out.goals.push('endurance');
+    if (/\b(endurance|stamina|cardio|run(?:ning)?|fitter|out of breath)\b/.test(t) && !noBreath) out.goals.push('endurance');
     if (/\b(flexib\w+|mobility|stretch\w*|stiff|tight)\b/.test(t)) out.goals.push('mobility');
     // Kit they've got now.
     if (/\b(got|have|bought|own|use|using|with)\b[^.,;!?]{0,25}\b(resistance )?bands?\b/.test(t)) out.add_equipment.push('band');
@@ -131,7 +141,7 @@
     const b = B(), p = S.profile;
     const t = raw && typeof raw === 'object' ? raw : {};
     const list = (x) => (Array.isArray(x) ? x : x == null || x === '' ? [] : [x]).map((v) => String(v).trim()).filter(Boolean);
-    const out = { focus: [], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], avoid_moves: [], no_jumping: null, gentle: null, add_equipment: [], note: '' };
+    const out = { focus: [], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], avoid_moves: [], no_jumping: null, gentle: null, add_equipment: [], likes: [], breath: null, note: '' };
     // A group name is a group; any other of the plan's 17 muscles ("calves", "upperBack"), named in
     // focus by a model or in muscles, is a muscle to lean toward.
     const MG = b.MUSCLE_GROUP || {};
@@ -164,6 +174,14 @@
     if (t.no_jumping === true && b.programFor(p).impactOk) out.no_jumping = true;
     if (typeof t.gentle === 'boolean' && t.gentle !== !!p.gentle) out.gentle = t.gentle;
     for (const k of list(t.add_equipment)) if (KIT.includes(k) && !p.equipment[k] && !out.add_equipment.includes(k)) out.add_equipment.push(k);
+    // (The kinds: what's new against the answers they have; nothing with workouts off.)
+    const q = GH.kinds && p.workouts !== false ? GH.kinds.answers(p) : null;
+    if (q) {
+      for (const k of list(t.likes)) if (GH.kinds.LIKES.includes(k) && !(q.asked && q.likes.includes(k)) && !out.likes.includes(k)) out.likes.push(k);
+      if (GH.kinds.BREATH.includes(t.breath) && t.breath !== (q.asked ? q.breath : null)) out.breath = t.breath;
+      // ("No intervals" is about the kind of session, not about leaving out each interval move.)
+      if (out.breath === 'easy') out.avoid_moves = out.avoid_moves.filter((id) => moves[id].group !== 'conditioning');
+    }
     out.note = String(t.note || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     return out;
   }
@@ -196,7 +214,7 @@
     }
     return out;
   }
-  const empty = (t) => !t || (!t.focus.length && !(t.muscles || []).length && !t.goals.length && t.minutes == null && t.days == null && !t.avoid_joints.length && !t.avoid_moves.length && t.no_jumping == null && t.gentle == null && !t.add_equipment.length);
+  const empty = (t) => !t || (!t.focus.length && !(t.muscles || []).length && !t.goals.length && t.minutes == null && t.days == null && !t.avoid_joints.length && !t.avoid_moves.length && t.no_jumping == null && t.gentle == null && !t.add_equipment.length && !(t.likes || []).length && !t.breath);
   // A model's reading adds to the rules' (the rules win where both say something).
   function merge(a, b) {
     if (!b) return a;
@@ -204,7 +222,7 @@
     return {
       focus: u(a.focus, b.focus), muscles: u(a.muscles, b.muscles), goals: u(a.goals, b.goals), minutes: a.minutes != null ? a.minutes : b.minutes, days: a.days != null ? a.days : b.days,
       avoid_joints: u(a.avoid_joints, b.avoid_joints), avoid_moves: u(a.avoid_moves, b.avoid_moves), no_jumping: a.no_jumping != null ? a.no_jumping : b.no_jumping,
-      gentle: a.gentle != null ? a.gentle : b.gentle, add_equipment: u(a.add_equipment, b.add_equipment), note: a.note || b.note || '',
+      gentle: a.gentle != null ? a.gentle : b.gentle, add_equipment: u(a.add_equipment, b.add_equipment), likes: u(a.likes, b.likes), breath: a.breath || b.breath || null, note: a.note || b.note || '',
     };
   }
 
@@ -235,6 +253,10 @@
     if (t.no_jumping) patch.impactOk = false;
     if (t.gentle != null) patch.gentle = t.gentle;
     if (t.add_equipment.length) patch.equipment = Object.assign({}, p.equipment, Object.fromEntries(t.add_equipment.map((k) => [k, true])));
+    // 1.16: the answers the week is predicted from (src/kinds.js); strength stays twice a week.
+    const q = GH.kinds ? GH.kinds.answers(p) : null;
+    if (q && (t.likes || []).length) patch.likes = [...new Set((q.asked && q.likes[0] !== 'auto' ? q.likes : []).concat(t.likes))];
+    if (q && t.breath) patch.breath = t.breath;
     // What moving a muscle up (or another down to make room) means: how often it's trained and how
     // many weekly sets it builds to. Arms (biceps and triceps) move together.
     if (patch.goals || patch.gentle != null || patch.focus) {
@@ -267,10 +289,15 @@
       lines.push({ icon: 'x-circle', tone: 'neutral', text: `Leaves out ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`, sub: 'Something similar takes its place' });
     }
     for (const k of t.add_equipment) lines.push({ icon: 'plus', tone: 'accent', text: `Uses ${KIT_NAME[k]}`, sub: 'More exercises to choose from' });
+    const LIKE_TEXT = { walks: 'Walks', flows: 'Stretching and yoga-style flows', circuits: 'Fast circuits', bursts: 'Exercise snacks', strength: 'Strength workouts' };
+    const when = S.kindsFrom == null ? 'From next Monday, where' : 'Where';
+    for (const k of t.likes || []) lines.push({ icon: 'sparkle', tone: 'accent', text: `${LIKE_TEXT[k] || k} in your week`, sub: `${when} your goal leaves room. Strength stays twice a week` });
+    if (t.breath === 'easy') lines.push({ icon: 'leaf', tone: 'positive', text: 'No hard intervals', sub: 'Walks at your own pace instead; intervals can come back later' });
+    if (t.breath === 'hard') lines.push({ icon: 'bolt', tone: 'accent', text: 'Harder intervals', sub: 'Once your body\'s rules allow them' });
     return { patch, lines };
   }
 
-  const KEEP = ['goals', 'focus', 'minutes', 'days', 'weekdays', 'careful', 'impactOk', 'gentle', 'equipment'];
+  const KEEP = ['goals', 'focus', 'minutes', 'days', 'weekdays', 'careful', 'impactOk', 'gentle', 'equipment', 'likes', 'breath'];
   const copy = (x) => JSON.parse(JSON.stringify(x));
   // Makes the changes: the plan is rebuilt around them, and the old settings are kept for Undo.
   function apply(S, day, t) {
@@ -280,6 +307,8 @@
     // (focus is kept as a list, even when it wasn't set, so Undo clears one that was added.)
     const before = { profile: copy(Object.fromEntries(KEEP.map((k) => [k, k === 'focus' ? S.profile.focus || [] : S.profile[k]]))), excluded: (S.excluded || []).slice(), vol: Object.assign({}, S.vol) };
     if (Object.keys(patch).length) b.reprogram(S, patch, day);
+    // (A kind asked for: the kinds start the Monday after for a plan from before 1.16.)
+    if ((patch.likes || patch.breath) && GH.kinds) GH.kinds.optIn(S, day, before.profile);
     if (t.avoid_moves.length) S.excluded = [...new Set((S.excluded || []).concat(t.avoid_moves))];
     // A joint that hurts gets the same two-week break as one ticked after a workout: every move
     // that loads it is swapped out (careful alone only drops the hard and jumping versions).
@@ -301,7 +330,10 @@
   function undo(S, day) {
     const e = last(S);
     if (!e) return false;
-    B().reprogram(S, copy(e.before.profile), day);
+    // (An answer there wasn't before, like 1.16's likes or breath, goes again: saved, it had no key.)
+    const prev = copy(e.before.profile);
+    for (const k of KEEP) if (!(k in prev)) prev[k] = undefined;
+    B().reprogram(S, prev, day);
     S.excluded = e.before.excluded.slice();
     S.vol = Object.assign({}, S.vol, e.before.vol);
     // The breaks it started end, unless something since (a sore joint ticked after a workout)

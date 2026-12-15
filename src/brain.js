@@ -9,9 +9,14 @@
 
   /* ================================================================== days */
   const DAY_MS = 86400000;
+  // The app's day at a time: the local date, or the one before until the day starts (4 am unless
+  // set otherwise). Read off the clock on the wall, so the day starts at 4 on the nights the clocks
+  // change too: taking four hours off the time first, as this did until 1.16, started those days at
+  // 5 am in spring and at 3 am in autumn.
   function dayOf(ts, rollHour) {
-    const d = new Date(ts - (rollHour == null ? 4 : rollHour) * 3600000);
-    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+    const d = new Date(ts);
+    const before = d.getHours() < (rollHour == null ? 4 : rollHour) ? 1 : 0;
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - before) / DAY_MS);
   }
   function dayFromStr(s) { const [y, m, d] = s.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS); }
   function dayStr(n) { return new Date(n * DAY_MS).toISOString().slice(0, 10); }
@@ -82,10 +87,11 @@
       eats: { protein: null, produce: null },
       sleepTypical: '6-7', sleepIrregular: false,
       // notify: notifications (src/notify.js), off until the person turns them on; then every kind
-      // is on, and the reminder time is worked out (time: minutes after midnight once they set one).
+      // is on but the weekly photo reminder, which is asked for by itself, and the reminder time is
+      // worked out (time: minutes after midnight once they set one).
       prefs: {
         supersets: true, rest: 'auto', sound: true, vibrate: true, haptics: true, theme: 'system', density: 0.5, rollHour: 4,
-        notify: { on: false, workout: true, move: true, badge: true, sleep: true, comeback: true, time: null },
+        notify: { on: false, workout: true, move: true, badge: true, sleep: true, comeback: true, photo: false, time: null },
       },
       startDay: null,
     };
@@ -328,6 +334,8 @@
       rulesFrom: weekStart(day),
       // And with 1.15's personal plans (see `personal`).
       personalFrom: weekStart(day),
+      // And with 1.16's other kinds of session and the week predicted from set-up (src/kinds.js).
+      kindsFrom: weekStart(day),
     };
     if (p.weightKg) S.weights.push({ day, kg: p.weightKg, src: 'profile' });
     initProgress(S, baseline, day);
@@ -748,9 +756,10 @@
   function stateStamp(S) {
     let lg = '';
     // (A workout's sets count too: the next week's plan reads what the last one trained.)
-    for (const l of S.log || []) if (l && (l.type === 'workout' || l.type === 'light')) lg += `${l.type[0]}${l.day}.${l.checkedIn ? 1 : 0}${(l.pct || 0) >= 0.5 ? 1 : 0}${l.walk ? 1 : 0}${l.mobility ? 1 : 0}${l.doneSets || 0};`;
-    const ev = (S.events || []).filter((e) => e && (e.type === 'settings' || e.type === 'move' || e.type === 'deloadNext' || e.type === 'plan'));
-    return JSON.stringify([planProfile(S.profile), S.vol, S.complexity, S.pain, S.excluded, S.catchup, S.place, S.lastPlace, S.engineFrom, S.rulesFrom, S.personalFrom, ev, S.customPlans, S.activePlan]) + progStamp(S) + lg;
+    for (const l of S.log || []) if (l && (l.type === 'workout' || l.type === 'light')) lg += `${l.type[0]}${l.day}.${l.checkedIn ? 1 : 0}${(l.pct || 0) >= 0.5 ? 1 : 0}${l.walk ? 1 : 0}${l.mobility ? 1 : 0}${l.doneSets || 0}${l.kind ? l.kind[0] : ''};`;
+    const ev = (S.events || []).filter((e) => e && (e.type === 'settings' || e.type === 'move' || e.type === 'deloadNext' || e.type === 'plan' || e.type === 'kinds'));
+    // (1.16: when the kinds start, and where their ladders stand, src/kinds.js.)
+    return JSON.stringify([planProfile(S.profile), S.vol, S.complexity, S.pain, S.excluded, S.catchup, S.place, S.lastPlace, S.engineFrom, S.rulesFrom, S.personalFrom, ev, S.customPlans, S.activePlan, S.kindsFrom, S.kindProg]) + progStamp(S) + lg;
   }
   // The workouts a week's plan reads, in short (the week's own and the week before's, what they
   // trained), and the changes to the schedule made in those weeks. A week that's over keeps its plan
@@ -760,17 +769,18 @@
     let s = '';
     const inWeeks = (d) => typeof d === 'number' && d >= ws - 7 && d <= ws + 6;
     for (const l of S.log || []) if (l && l.type === 'workout' && inWeeks(l.day)) s += `${l.day}.${l.tpl}.${l.checkedIn ? 1 : 0}${(l.pct || 0) >= 0.5 ? 1 : 0}.${l.doneSets || 0};`;
-    for (const e of S.events || []) if (e && (e.type === 'settings' || e.type === 'move' || e.type === 'deloadNext' || e.type === 'plan') && (inWeeks(e.day) || inWeeks(e.from) || inWeeks(e.to) || inWeeks(e.at))) s += JSON.stringify(e);
+    for (const e of S.events || []) if (e && (e.type === 'settings' || e.type === 'move' || e.type === 'deloadNext' || e.type === 'plan' || e.type === 'kinds') && (inWeeks(e.day) || inWeeks(e.from) || inWeeks(e.to) || inWeeks(e.at))) s += JSON.stringify(e);
     return s;
   }
   // The profile as plans read it: without the preferences only the screens read (the figure, the
-  // theme, sounds and haptics, the outdoor activity's, notifications), so changing one keeps every
-  // plan worked out (and the plans kept across launches, see src/optimizer.js). Rest, supersets and
+  // theme, sounds and haptics, the outdoor activity's, notifications, the widgets' look), so
+  // changing one keeps every plan worked out (and the plans kept across launches, see
+  // src/optimizer.js). Rest, supersets and
   // the hour a day rolls over do change plans, and so does anything new. Nor what only the screens,
   // food and the coach read: the name, height and sex, the protein and calorie settings and the
   // weight goal (src/food.js), the sleep answers. (The first sync that brought a height in had every
   // plan worked out again, a moment after launch. Body weight stays: a gym move's first load reads it.)
-  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify']);
+  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify', 'widgetLook']);
   // (1.15: sex left this list, as a weight is judged light or heavy by it too: weightFit.)
   const SCREEN_FIELDS = new Set(['name', 'heightCm', 'food', 'protein', 'weightGoal', 'sleepTypical', 'sleepIrregular']);
   function planProfile(p) {
@@ -833,13 +843,31 @@
       // lighter week is coaching practice for higher volumes, Bell et al. 2023: D7 of the 1.15
       // research. Too hard on poor sleep twice in two weeks still brings one, deloadReq.)
       else if (sinceDeload >= 4 && trainingWeeks >= 4 && !(prog.level === 0 && trainingWeeks < 12 && personal(S, ws))) deload = true;
-      const onramp = !deload && (trainingWeeks < prog.onramp.weeks || idle);
-      const mult = deload ? 0.6 : onramp ? (idle && trainingWeeks >= prog.onramp.weeks ? 0.7 : prog.onramp.mult) : 1;
+      // [kinds] 1.16, P10 of its research: "it feels too hard, or I get too sore" eases in for 4
+      // weeks at 0.7 instead of 2, in the weeks planned with the kinds (src/kinds.js).
+      const ka = kindsOn(S, ws) ? GH.kinds.answersAt(S, ws) : null;
+      const ramp = ka && ('blocker' in ka ? ka.blocker : p.blocker) === 'hard' && prog.onramp.weeks < 4 ? { weeks: 4, mult: Math.min(0.7, prog.onramp.mult) } : prog.onramp;
+      // [kinds] Z1: "not sure" starts smaller, in sets as in days and minutes, until two kept weeks
+      // (or a tap) bring back the size chosen: a week at that size eases in as the on-ramp does.
+      // (Not with sessions under 20 minutes: they hold about a set a group a week already, and fewer
+      // would leave groups out.)
+      const kw = kindsOn(S, ws) ? GH.kinds.base(S, ws, set) : null;
+      const small = !!kw && kw.shrunk && kw.M >= 20;
+      const onramp = !deload && (trainingWeeks < ramp.weeks || idle || small);
+      const mult = deload ? 0.6 : onramp ? ((idle || small) && trainingWeeks >= ramp.weeks ? 0.7 : ramp.mult) : 1;
       // Sessions for the week.
       // [custom plans] Days a custom plan runs take their sessions from it (src/customplan.js).
-      const custom = GH.customPlan ? GH.customPlan.weekSessions(S, ws, tpl) : null;
-      let sessions = (custom || tpl.map((t) => ({ tpl: t.idx, units: t.units, day: ws + t.offset, planned: ws + t.offset })))
+      // [kinds] 1.16: the week's sessions of other kinds (intervals, a walk, a flow, core, balance)
+      // beside the strength days (src/kinds.js). A plan of the person's own keeps its days as they
+      // are: only the coach's days of a week it shares hold them.
+      // (The engine plans two strength days or more: where a week has one, with its second
+      // strength exposure inside an interval session, that session's day is the kinds' alone.)
+      const ks = kindsOn(S, ws) ? GH.kinds.slotsOf(S, ws, set, { deload, onramp, mult, idle }) : null;
+      const all = ks ? tpl.filter((t) => !ks.some((k) => k.offset === t.offset)).concat(ks) : tpl;
+      const custom = GH.customPlan ? GH.customPlan.weekSessions(S, ws, all) : null;
+      let sessions = (custom || all.map((t) => (t.title ? { tpl: t.idx, units: t.units, title: t.title, day: ws + t.offset, planned: ws + t.offset } : { tpl: t.idx, units: t.units, day: ws + t.offset, planned: ws + t.offset })))
         .filter((s) => s.day >= start);
+      if (custom && all !== tpl) for (const s of sessions) if (GH.kinds.owns(s.tpl)) s.title = (all.find((t) => t.idx === s.tpl) || {}).title;
       // Moves (Plan tab, "Train today instead") replay on the day they were made, after any
       // earlier shifts; moves made before this week started apply up front.
       const applyMove = (mv) => {
@@ -1114,8 +1142,45 @@
     const A = GH.access;
     const old = A && A.oldRules ? A.oldRules(S, ws) : false;
     const mark = Object.assign(old ? { legacyRules: true } : {}, personal(S, ws) ? null : { legacyPlan: true });
-    const wk = !old && A && A.strengthDays ? A.strengthDays(p, { days: st.days, weekdays: st.weekdays, minutes: st.minutes }) : { days: st.days, weekdays: st.weekdays };
-    return { set: st, p: Object.assign({}, p, { days: wk.days, weekdays: wk.weekdays, minutes: st.minutes, complexity: S.complexity || 0 }, mark), prog: programFor(Object.assign({}, p, { days: wk.days }, mark)) };
+    let wk = !old && A && A.strengthDays ? A.strengthDays(p, { days: st.days, weekdays: st.weekdays, minutes: st.minutes }) : { days: st.days, weekdays: st.weekdays };
+    // [kinds] 1.16: in a week planned with the other kinds of session, the days that train strength
+    // are the ones its prediction gives it (src/kinds.js), with the minutes their sets have.
+    let minutes = st.minutes;
+    if (kindsOn(S, ws)) { const k = GH.kinds.strengthDays(S, ws, wk, st); wk = k; if (k.minutes) minutes = k.minutes; }
+    return { set: st, p: Object.assign({}, p, { days: wk.days, weekdays: wk.weekdays, minutes, complexity: S.complexity || 0 }, mark), prog: programFor(Object.assign({}, p, { days: wk.days }, mark)) };
+  }
+  // The state's stamp, worked out once for a piece of work (op): what's planned doesn't change
+  // during one.
+  function stampOf(S) {
+    const om = opMap(S);
+    if (!om) return stateStamp(S);
+    let v = om.get('stamp');
+    if (v == null) om.set('stamp', (v = stateStamp(S)));
+    return v;
+  }
+  // [kinds] Whether a week is planned with 1.16's other kinds of session (src/kinds.js: from
+  // S.kindsFrom, as `personal` tells 1.15's weeks).
+  const kindsOn = (S, day) => !!(GH.kinds && GH.kinds.on(S, day));
+  // The week's sessions as templates: the strength days, then the other kinds' in that week.
+  function weekTemplate(S, ws, set) {
+    const tpl = templateOf(S, ws, set);
+    if (!kindsOn(S, ws)) return tpl;
+    // (As the calendar has it: a day the kinds hold is theirs alone.)
+    const ks = GH.kinds.slotsOf(S, ws, set);
+    return tpl.filter((t) => !ks.some((k) => k.offset === t.offset)).concat(ks).sort((a, b) => a.offset - b.offset);
+  }
+  // The minutes a day's session has: the time set, or what the kinds leave a strength day's sets
+  // (a block of another kind after them, or the smaller start for someone not sure yet).
+  function budgetAt(S, day) {
+    const m = kindsOn(S, day) ? GH.kinds.budget(S, day) : null;
+    return clampInt(m || settingsAt(S, day).minutes || S.profile.minutes || 25, 10, 60);
+  }
+  // What a light day holds: the walk's minutes and what its two parts are called (1.16's weeks can
+  // name an interval walk, a walk after a meal, a balance session; src/kinds.js light).
+  function lightPlan(S, day) {
+    const L = kindsOn(S, day) ? GH.kinds.light(S, day) : null;
+    const walkMin = L ? L.walk.min : programFor(S.profile).walkMin;
+    return { walkMin, walkTitle: L ? L.walkTitle : `Walk ${walkMin}+ min`, flowTitle: L ? L.flowTitle : 'Mobility flow', title: L ? L.title : 'Walk and mobility', kinds: L };
   }
   function templateOf(S, ws, set) {
     const w = weekInputs(S, ws, set);
@@ -1179,6 +1244,7 @@
   function opStamp(S, stamp) {
     const om = opMap(S);
     if (!om) return;
+    om.set('stamp', stamp); // (stampOf: what else asks during this piece of work)
     let keep = candsMemo.get(S);
     if (!keep || keep.stamp !== stamp) candsMemo.set(S, (keep = { stamp, m: new Map() }));
     om.set('keep', { keep, gen: progGen });
@@ -1349,6 +1415,8 @@
     const o = opts || {};
     // [custom plans] A custom plan's day ('c:<plan>:<day>') is built by src/customplan.js.
     if (GH.customPlan && GH.customPlan.owns(tplIdx)) return GH.customPlan.buildSession(S, day, tplIdx, o);
+    // [kinds] A session of another kind ('k:<kind>:<n>') is built by src/kinds.js.
+    if (GH.kinds && GH.kinds.owns(tplIdx)) return kindSession(S, day, tplIdx, o);
     const O = GH.optimizer;
     const ws = weekStart(day);
     const cal = o.cal || calendar(S, day);
@@ -1373,7 +1441,8 @@
     }
     const dp = O ? O.dayPlan(S, ws, tplIdx, { phase, stamp }) : plainDayPlan(S, ws, tplIdx, phase.mult);
     const { session, ready } = realize(S, day, dp, { short: o.short, noReadiness: o.noReadiness, phase, finisher: O ? !!dp.finisher : programFor(S.profile).finisherPerWeek >= 7 });
-    const minutes = clampInt(settingsAt(S, day).minutes || S.profile.minutes || 25, 10, 60);
+    // [kinds] (A strength day's own minutes, when a block of another kind follows its sets.)
+    const minutes = budgetAt(S, day);
     const budget = o.short ? Math.min(13, minutes) : minutes;
     session.budget = budget;
     // Simpler sessions (complexity 1 or 2) have fewer exercises; the fit keeps to that too.
@@ -1385,6 +1454,8 @@
     }
     orderItems(S, session);
     if (!session.items.length && !session.flare) lightInstead(S, session, day);
+    // [kinds] The block of another kind a strength day ends with (or, for balance, starts with).
+    if (kindsOn(S, day) && !o.short && !session.flare && !session.light) GH.kinds.addOn(S, session, day);
     session.estimateMin = Math.round(estimate(S, session));
     session.groups = groupsOf(session);
     assignUids(session);
@@ -1402,6 +1473,20 @@
     return session;
   }
   const sessionMemo = new WeakMap();
+  // [kinds] A kind's session, kept like the others for the state, day and options it was built for.
+  function kindSession(S, day, tplIdx, o) {
+    const key = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stampOf(S)}`;
+    let m = sessionMemo.get(S);
+    if (m && m.has(key)) return JSON.parse(m.get(key));
+    const s = GH.kinds.buildSession(S, day, tplIdx, { short: o.short, cal: o.cal || calendar(S, day) });
+    if (!m) sessionMemo.set(S, (m = new Map()));
+    if (m.size > 24) m.delete(m.keys().next().value);
+    const json = JSON.stringify(s);
+    m.set(key, json);
+    const after = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stateStamp(S)}`;
+    if (after !== key) m.set(after, json);
+    return s;
+  }
   // A day's session from its plan, before it's fitted to the time: the exercises for each group's
   // sets, readiness, merges, the comeback, catch-up sets and tests, the warm-up (and a cool-down when
   // mobility is a goal), supersets, and the age and health rules. o: { short, noReadiness, phase,
@@ -1607,7 +1692,8 @@
   }
 
   function loadInfo(S, m, day, fam) {
-    const d = day != null ? day : S.active ? S.active.day : dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    // (A day that starts at midnight is hour 0, not no answer.)
+    const d = day != null ? day : S.active ? S.active.day : dayOf(Date.now(), S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4);
     const eq = eqFor(S, d);
     const key = M().loadFor(m, eq);
     if (!key) return null;
@@ -1854,7 +1940,7 @@
     // Upper-body moves first, then the legs (the list's order).
     moves.sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
     const pick = minutes <= 1 ? moves.slice(0, 2) : moves;
-    return pick.map((id) => { const m = M().MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: minutes <= 1 ? Math.min(m.start, 20) : m.start, load: loadInfo(S, m, day) }; });
+    return pick.map((id) => { const m = M().MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: minutes <= 1 ? Math.min(m.start, 20) : m.start, uni: !!m.uni, load: loadInfo(S, m, day) }; });
   }
   // Mobility moves this person can do on a day (the day's kit unless one is given, nothing for a
   // joint that's still sore then).
@@ -1882,6 +1968,16 @@
     const d = day != null ? day : dayOf(Date.now(), prefs.rollHour != null ? prefs.rollHour : 4);
     // Moves a health condition rules out (src/access.js) never make the list.
     const A = GH.access;
+    // [kinds] A light day that holds something else than the daily five (a balance session, a
+    // standing flow, hips and back: src/kinds.js) has that for its flow.
+    const own = kindsOn(S, d) ? GH.kinds.lightFlow(S, d) : null;
+    if (own) {
+      // (The impact block for bones still leads it, as it leads any light day's flow: src/access.js.)
+      const lead = A ? A.mobilityIds(S, own.map((x) => x.moveId), d)[0] : null;
+      const m = lead && M().MOVES[lead];
+      if (m && m.family === 'impact' && !own.some((x) => x.moveId === lead)) own.unshift({ kind: 'mobility', moveId: lead, name: m.name, timed: true, target: extra ? m.range[1] : m.start, uni: !!m.uni });
+      return own;
+    }
     const ids = mobilityIds(S, d, eqAt(S, 'home')).filter((id) => !A || A.moveOk(S.profile, id, d));
     const recent = workoutLogs(S).filter(isDone).sort((a, b) => b.day - a.day).slice(0, 3);
     const w = {};
@@ -1896,6 +1992,18 @@
     // balance problems a balance hold joins (src/access.js).
     if (A) picks = A.mobilityIds(S, picks, d);
     return picks.map((id) => { const m = M().MOVES[id]; return { kind: 'mobility', moveId: id, name: m.name, timed: true, target: extra ? m.range[1] : m.start, uni: !!m.uni }; });
+  }
+  // The flow as the player runs it: one step a stretch, and a one-sided one on each side for its
+  // whole time (a light day has the time), the weaker side first.
+  // (items: another flow played the same way, an exercise snack from src/kinds.js.)
+  function mobilitySteps(S, day, items) {
+    const out = [];
+    for (const it of items || mobilityFlow(S, day)) {
+      if (!isUni(it)) { out.push({ kind: 'cooldown', item: it, target: it.target }); continue; }
+      const lead = leadSide(S, it);
+      out.push({ kind: 'cooldown', item: it, target: it.target, side: lead, first: true }, { kind: 'cooldown', item: it, target: it.target, side: otherSide(lead), first: false });
+    }
+    return out;
   }
 
   /* ---------------- supersets */
@@ -1960,9 +2068,47 @@
     const reps = it.timed ? it.target : it.target * M().secPerRep(m) / (m.id.startsWith('ab_deadbug') || m.id === 'rot_russian' ? 2 : 1);
     return (it.uni && !it.leadOnly ? reps * 2 + 12 : reps) + 8;
   }
+  /* ---------------- one-sided moves */
+  // A one-sided move is done on both sides, wherever it comes up: a set, a test, a warm-up, a
+  // stretch, a finisher round. The move says whether it is one (its item's `uni` is the same flag).
+  const LEG_FAMS = ['squat', 'hinge', 'glute'];
+  const moveOf = (it) => (it && M().MOVES[it.moveId]) || null;
+  const isUni = (it) => { const m = moveOf(it); return m ? !!m.uni : !!(it && it.uni); };
+  // Which limb a one-sided move works, 'leg' or 'arm': the one its figure leads with, else its
+  // family's (squats, hinges and bridges are leg work).
+  function sideKind(it) {
+    const m = moveOf(it);
+    const limb = m && m.leadLimbs && m.leadLimbs[0];
+    if (limb) return limb[0] === 'l' ? 'leg' : 'arm';
+    return LEG_FAMS.includes((it && it.fam) || (m && m.family)) ? 'leg' : 'arm';
+  }
+  // The side that goes first: the weaker one, where a left vs right test or set-up said which
+  // (S.catchup), for that limb; left otherwise.
+  function leadSide(S, it) {
+    const c = (S && S.catchup) || {};
+    return (c[sideKind(it)] || {}).side || 'L';
+  }
+  const otherSide = (side) => (side === 'L' ? 'R' : 'L');
+  // A timed one-sided warm-up, stretch or finisher round keeps its length: each side gets half of
+  // it (to the next 5 s, 10 s at least), so it's no longer than it was planned.
+  const sideSecs = (total) => Math.max(10, Math.ceil((Number(total) || 0) / 10) * 5);
+  // Seconds to change sides in the player: standing or sitting 5, on the floor or kneeling 8.
+  function switchSecs(it) {
+    const m = moveOf(it);
+    return !m || !m.pos || m.pos === 'stand' || m.pos === 'seat' ? 5 : 8;
+  }
+  // A warm-up's or stretch's seconds in all, both sides of a one-sided one counted.
+  function flowSecs(it) {
+    if (!isUni(it)) return it.timed ? it.target : it.target * 3;
+    return it.timed ? 2 * sideSecs(it.target) : 2 * it.target * 3;
+  }
+
   function estimate(S, s) {
+    // [kinds] A session of another kind times its own running order (src/kinds.js).
+    if (s.kind && s.order && GH.kinds) return GH.kinds.minutes(s);
     let sec = 15; // getting started
-    for (const w of s.warmup) sec += (w.timed ? w.target : w.target * 3) + 8;
+    // (The 8 s around each warm-up cover getting into place, and changing sides on a one-sided one.)
+    for (const w of s.warmup) sec += flowSecs(w) + 8;
     for (const t of s.tests || []) sec += 150;
     const items = s.items.concat(s.extras || []);
     const done = new Set();
@@ -1982,8 +2128,9 @@
         sec += it.sets * (secsPerSet(it) + it.rest) + 15;
       }
     }
-    if (s.finisher) sec += s.finisher.rounds * (s.finisher.work + s.finisher.rest) + 15;
-    for (const mb of s.mobility || []) sec += mb.target + 5;
+    // (A one-sided finisher does both sides in every round, with a moment to change over between.)
+    if (s.finisher) sec += s.finisher.rounds * ((isUni(s.finisher) ? 2 * sideSecs(s.finisher.work) + switchSecs(s.finisher) : s.finisher.work) + s.finisher.rest) + 15;
+    for (const mb of s.mobility || []) sec += (isUni(mb) ? 2 * sideSecs(mb.target) : mb.target) + 5;
     return sec / 60;
   }
 
@@ -2106,23 +2253,34 @@
   /* ---------------- running order for the player */
   // Expands a session into steps: warm-up, tests, sets (supersets interleaved, lead side first),
   // extra lead sets, finisher intervals.
+  // A one-sided move is two steps wherever it comes up, the lead side first (leadSide), the other
+  // marked first: false: each side of a set or a test in full, each side of a timed warm-up, stretch
+  // or finisher round for half its time (sideSecs).
+  function flowSteps(S, kind, it, base) {
+    const timed = kind === 'cooldown' || !!it.timed;
+    if (!isUni(it)) return [Object.assign({ kind, item: it, target: it.target, timed }, base)];
+    const lead = leadSide(S, it);
+    const target = timed ? sideSecs(it.target) : it.target;
+    return [lead, otherSide(lead)].map((side, i) => Object.assign({ kind, item: it, target, timed, side, first: i === 0 }, base));
+  }
   function steps(S, s) {
+    // [kinds] A session of another kind lays out its own steps, of these same kinds (src/kinds.js).
+    if (s.kind && s.order && GH.kinds) return GH.kinds.steps(S, s);
     const out = [];
-    const lead = (S.catchup.arm.side || 'L');
-    for (const w of s.warmup) out.push({ kind: 'warmup', item: w, target: w.target, timed: w.timed });
+    for (const w of s.warmup) out.push(...flowSteps(S, 'warmup', w));
     for (const t of s.tests || []) {
-      const first = t.side || lead;
-      out.push({ kind: 'test', item: t, side: first });
-      out.push({ kind: 'test', item: t, side: first === 'L' ? 'R' : 'L' });
+      const first = t.side || leadSide(S, t);
+      out.push({ kind: 'test', item: t, side: first, first: true });
+      out.push({ kind: 'test', item: t, side: otherSide(first), first: false });
     }
     const items = s.items;
     const done = new Set();
     const setSteps = (it, k, restAfter) => {
-      const sideLead = it.fam && ['squat', 'hinge', 'glute'].includes(it.fam) ? (S.catchup.leg.side || 'L') : lead;
       const base = { kind: 'set', item: it, set: k, of: it.sets };
       if (it.uni) {
+        const sideLead = leadSide(S, it);
         out.push(Object.assign({}, base, { side: sideLead, first: true }));
-        out.push(Object.assign({}, base, { side: sideLead === 'L' ? 'R' : 'L', first: false, rest: restAfter }));
+        out.push(Object.assign({}, base, { side: otherSide(sideLead), first: false, rest: restAfter }));
       } else out.push(Object.assign({}, base, { rest: restAfter }));
     };
     for (const it of items) {
@@ -2147,8 +2305,19 @@
       }
     }
     for (const x of s.extras || []) if (!done.has(x)) out.push({ kind: 'set', item: x, set: 0, of: 1, side: x.leadOnly, first: true, leadOnly: true, rest: x.rest });
-    if (s.finisher) for (let r = 0; r < s.finisher.rounds; r++) out.push({ kind: 'interval', item: s.finisher, round: r, of: s.finisher.rounds, work: s.finisher.work, rest: r < s.finisher.rounds - 1 ? s.finisher.rest : 0, side: s.finisher.uni ? (r % 2 === 0 ? lead : lead === 'L' ? 'R' : 'L') : null });
-    for (const mb of s.mobility || []) out.push({ kind: 'cooldown', item: mb, target: mb.target, timed: true });
+    // A finisher round: its work, then its rest. A one-sided one does both sides in every round (the
+    // rest after the second), where it used to change sides from round to round and an odd number
+    // of rounds gave one side more.
+    const f = s.finisher;
+    for (let r = 0; f && r < f.rounds; r++) {
+      const base = { kind: 'interval', item: f, round: r, of: f.rounds }, rest = r < f.rounds - 1 ? f.rest : 0;
+      if (isUni(f)) {
+        const lead = leadSide(S, f), work = sideSecs(f.work);
+        out.push(Object.assign({}, base, { work, rest: 0, side: lead, first: true }));
+        out.push(Object.assign({}, base, { work, rest, side: otherSide(lead), first: false }));
+      } else out.push(Object.assign({}, base, { work: f.work, rest, side: null }));
+    }
+    for (const mb of s.mobility || []) out.push(...flowSteps(S, 'cooldown', mb));
     // Mark each item's last set so the player asks the reps-in-reserve question there.
     const lastIdx = new Map();
     out.forEach((st, i) => { if (st.kind === 'set' || st.kind === 'interval') lastIdx.set(st.item, i); });
@@ -2180,7 +2349,8 @@
     S.active = {
       day, tpl: tplIdx, startedAt: o.now || Date.now(), short: !!o.short, session, steps: st, idx: 0,
       logs: session.items.concat(session.extras).map((it) => ({ fam: it.fam, moveId: it.moveId, kind: it.kind, target: it.target, sets: [], rir: null, aim: it.effort ? it.effort.key : null, timed: it.timed, group: it.group, uni: it.uni })),
-      finisher: session.finisher ? { moveId: session.finisher.moveId, rounds: 0, rir: null } : null,
+      // [kinds] (A session of another kind counts its timed rounds here too.)
+      finisher: session.finisher ? { moveId: session.finisher.moveId, rounds: 0, rir: null } : session.kind && st.some((x) => x.kind === 'interval') ? { moveId: st.find((x) => x.kind === 'interval').item.moveId, rounds: 0, rir: null } : null,
       tests: {}, warmupDone: 0,
     };
     if (pulled) S.active.pulled = Object.assign({}, pulled);
@@ -2257,7 +2427,12 @@
         }
       }
     } else if (st.kind === 'interval') {
-      A.finisher.rounds++;
+      // (A one-sided round is done once its second side is.)
+      if (A.finisher && !(st.side && st.first)) A.finisher.rounds++;
+      // [kinds] In a session of another kind each timed round or hold is logged against its move,
+      // as a set is, so what's done counts the same way (both sides of a hold as one).
+      const i = A.session.kind ? itemIndex(A, st.item) : -1;
+      if (i >= 0) A.logs[i].sets.push({ set: st.set || 0, side: st.side || null, amount: st.work, target: st.work });
     } else if (st.kind === 'warmup') A.warmupDone++;
     A.idx++;
     return A.steps[A.idx] || null;
@@ -2302,6 +2477,8 @@
     if (item && item.kind === 'finisher') { A.finisher.rir = value; return; }
     const i = itemIndex(A, item);
     if (i >= 0) A.logs[i].rir = value;
+    // [kinds] (The effort tap after an interval block is for the whole block.)
+    if (item && item.kind === 'kind' && A.finisher) A.finisher.rir = value;
   }
 
   function swapItem(S, item, newMoveId) {
@@ -2323,13 +2500,15 @@
       // Re-expand the remaining steps so a unilateral swap gets its side steps.
       const doneSteps = A.steps.slice(0, A.idx);
       const fresh = steps(S, A.session);
+      // [kinds] (A session of another kind keeps its order: what's left is what follows.)
+      if (A.session.kind && A.session.order) { A.steps = doneSteps.concat(fresh.slice(A.idx)); return; }
       const remaining = [];
       const countDone = new Map();
       for (const s of doneSteps) if (s.kind === 'set') countDone.set(s.item, (countDone.get(s.item) || 0) + 1);
       for (const s of fresh) {
         if (s.kind === 'warmup' || s.kind === 'test') continue;
         if (s.kind === 'set' && countDone.get(s.item) > 0) { countDone.set(s.item, countDone.get(s.item) - 1); continue; }
-        if (s.kind === 'interval' && doneSteps.some((d) => d.kind === 'interval' && d.round === s.round)) continue;
+        if (s.kind === 'interval' && doneSteps.some((d) => d.kind === 'interval' && d.round === s.round && (d.side || null) === (s.side || null))) continue;
         remaining.push(s);
       }
       A.steps = doneSteps.concat(remaining);
@@ -2367,6 +2546,10 @@
     const c = Object.assign({}, checkin || {});
     // A flare day's gentle range of motion (src/access.js) says nothing about training volume.
     if (A.session && A.session.flare) { c.rating = null; c.complicated = null; }
+    // [kinds] Nor does a session of another kind (a walk, a flow, intervals): its rating moves its
+    // own ladder (src/kinds.js finish), not the weekly sets.
+    const kinds = A.session && A.session.kind && GH.kinds ? GH.kinds : null;
+    if (kinds) { c.kindRating = c.rating || null; c.rating = null; c.complicated = null; }
     const cal = calendar(S, A.day);
     const week = cal.weeks[weekStart(A.day)];
     const deload = !!(week && week.phase.deload);
@@ -2390,7 +2573,7 @@
       if (res.line) lines.push(res.line);
       for (const c2 of res.celebrate || []) celebrate.push(c2);
     }
-    if (A.finisher && A.finisher.rir) {
+    if (A.finisher && A.finisher.rir && !kinds) {
       const ff = (A.session.finisher && A.session.finisher.fam) || 'finisher';
       const st = S.prog[ff] || (S.prog[ff] = { rung: A.finisher.moveId, reps: 0, best: {} });
       // 3 left (or, before 1.13, 3 or more) moves the intervals on a step; 4 or more, two.
@@ -2466,15 +2649,18 @@
     const entry = {
       type: 'workout', day: A.day, tpl: A.tpl, startedAt: A.startedAt, endedAt: c.now || Date.now(), short: A.short,
       title: A.session.title, items: A.logs, finisher: A.finisher, pct, planned, doneSets, checkedIn: true,
-      checkin: { rating: c.rating || null, complicated: c.complicated == null ? null : c.complicated, pain: c.pain || [] },
+      checkin: { rating: c.rating || c.kindRating || null, complicated: c.complicated == null ? null : c.complicated, pain: c.pain || [] },
       readiness: { badSleep: !!r.badSleep, low: !!r.low, minus: r.minus || 0 }, phase: A.session.phase, lines, celebrate,
     };
+    if (kinds) kinds.finish(S, A, entry, c, lines);
     S.log = S.log.filter((l) => !(l.type === 'workout' && l.day === A.day));
     S.log.push(entry);
     S.active = null;
     // 8. Weekly volume growth (completed non-deload weeks with no "too hard").
     const vlines = weeklyVolumeUpdate(S, A.day);
     for (const l of vlines) lines.push(l);
+    // [kinds] The first weeks' re-plan (src/kinds.js review): what the week just over changes.
+    if (GH.kinds) for (const l of GH.kinds.review(S, entry.day)) lines.push(l);
     return { entry, lines, celebrate, done: pct >= 0.5 };
   }
   function readinessAtStart(A) { return A.session && A.session.readiness; }
@@ -3055,7 +3241,7 @@
       for (const s of week.sessions) {
         if (s.dropped || s.day == null) continue;
         const sess = buildSession(S, s.day, s.tpl, { cal, noReadiness: true });
-        for (const it of sess.items) if (out[it.group]) out[it.group].planned += it.sets;
+        for (const it of sess.items) if (out[it.group] && it.kind !== 'kind') out[it.group].planned += it.sets;
       }
     }
     if (K && !frozen) {
@@ -3226,6 +3412,11 @@
   };
   // For src/access.js, which builds balance and floor-practice slots like any other.
   Object.assign(GH.brain, { itemFor, famFor, restFor, tierOf, cooldownItems });
+  // One-sided moves: both sides, the weaker first (the player, src/customplan.js and the tests).
+  Object.assign(GH.brain, { isUni, sideKind, leadSide, otherSide, sideSecs, switchSecs, mobilitySteps });
+  // 1.16, for src/kinds.js and the screens: a week's sessions of every kind, a day's minutes, and
+  // what a light day holds.
+  Object.assign(GH.brain, { weekTemplate, budgetAt, lightPlan, kindsOn, stampOf });
   // For src/customplan.js: the weaker side's catch-up set in a plan of your own (1.15).
   Object.assign(GH.brain, { extraItem });
   // Reps left in the tank: each set's aim, and how an answer moves an exercise on (src/customplan.js,

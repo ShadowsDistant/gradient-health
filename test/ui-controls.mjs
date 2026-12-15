@@ -394,6 +394,11 @@ await repeat('100 ms after a drag of the sheet, a tap on its switch toggles', 19
   const hd = await page.evaluate(() => { const h = document.querySelector('dialog[open] .rf-sheet-header').getBoundingClientRect(); return { x: h.x + 60, y: h.y + h.height / 2 }; });
   await gesture(line(hd.x, hd.y, hd.x + between(r, -3, 3), hd.y + Math.round(between(r, 40, 70)), 6), { hold: 30, stepMs: 20 });
   await wait(100);
+  // 100 ms by the sheet's own clock too. On a busy machine its settle (150 to 250 ms) could start
+  // late, 30 ms in at 100: the switch was read still 40 px down, where the finger had left it, and
+  // the tap landed after the sheet had settled, on the words under the row. On a phone the settle
+  // starts with the next frame.
+  await page.waitForFunction(() => { const p = document.querySelector('dialog[open] .gh-sheet-panel'); return !p || p.getAnimations().every((a) => !a.pending && (a.playState !== 'running' || a.currentTime >= 100)); }, null, { polling: 16, timeout: 3000 }).catch(() => {});
   const b = await where(DSL);
   await clear();
   await gesture([[b.x + between(r, -8, 8), b.y + between(r, -3, 3)]], { hold: 30 });
@@ -713,6 +718,7 @@ const reach = (only) => page.evaluate((rs) => {
       const r = e.getBoundingClientRect();
       const cs = getComputedStyle(e);
       if (!r.width || !r.height || e.disabled || e.closest('[inert], [aria-hidden="true"], [hidden], .bm-sr') || cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity === 0) continue;
+      if (e.closest('details:not([open])') && !e.closest('summary')) continue; // (in a shut dropdown: not drawn, though it has a box when asked)
       if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue; // partly off screen
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const hw = Math.max(r.width, 44) / 2 - 1, hh = Math.max(r.height, 44) / 2 - 1;
@@ -740,8 +746,8 @@ const targets = async (label, prep, only) => {
 };
 const scrollTo = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'center' }); }, sel);
 await page.evaluate(() => { const U = window.GH.ui; U.closeSheets(); while (U.back()) { /* back to the tab */ } });
-await targets('Today, its top (the tip\'s Got it, "Planned around", a move\'s row)', async () => { await page.evaluate(() => { const U = window.GH.ui; delete U.S.seen.tip_today; U.go('today'); U.render(); }); await wait(400); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
-await targets('Today, a move\'s rows and the cards under them', () => scrollTo('#screen .ex-list'));
+await targets('Today, its top (the tip\'s Got it, the streak\'s chip, Short on time, See the exercises, the rows under the card)', async () => { await page.evaluate(() => { const U = window.GH.ui; delete U.S.seen.tip_today; U.go('today'); U.render(); }); await wait(400); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
+await targets('Today, the exercises opened (a move\'s rows, "Planned around") and the rows under them', async () => { await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; }); await wait(500); await scrollTo('#screen .ex-list'); });
 await targets('Plan (the sections, the phase\'s info, Next week)', async () => { await page.evaluate(() => window.GH.ui.go('plan')); await wait(500); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
 await targets('Progress (its ranges)', async () => { await page.evaluate(() => window.GH.ui.go('progress')); await wait(500); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
 await targets('Settings\' top page (its search and every part)', async () => { await settings(null); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
@@ -756,7 +762,7 @@ await targets('a sheet (Close and Save, a stepper, the day chips)', async () => 
 await page.evaluate(() => window.GH.ui.closeSheets());
 await wait(500);
 await targets('the player, a set (its weight, Did fewer\'s stepper)', async () => {
-  await page.evaluate(() => { const GH = window.GH, U = GH.ui; GH.store.saveSoon = () => {}; U.act.startWorkout(); const a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && !st.leadOnly); U.openPlayer(); });
+  await page.evaluate(() => { const GH = window.GH, U = GH.ui; GH.store.saveSoon = () => {}; U.act.startWorkout(); const a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && !st.leadOnly); U.openPlayer(); U.act.plFewer(); });
 });
 await targets('the player, resting (+15 s, Skip rest, Change, the four answers)', () => page.evaluate(() => { const U = window.GH.ui, a = U.S.active; a.idx = a.steps.findIndex((st) => st.kind === 'set' && !st.item.timed && st.askRir && st.rest); U.openPlayer(); U.act.plDone(); }));
 await targets('the check-in (its answers and chips)', () => page.evaluate(() => window.GH.ui.openCheckin()));

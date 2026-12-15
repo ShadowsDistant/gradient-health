@@ -1,0 +1,1313 @@
+{
+  "$about": "1.16's new kinds of session: interval and circuit stations, steady cardio, mobility and stretches, standing and floor flows, Pilates-style mat work, core holds and balance drills (src/data/moves-kinds.js). Sources are named per family.",
+  "skater": {
+    "source": "University of Calgary Sport Injury Prevention Research Centre, SHRed Injuries exercise library: Skate jumps, controlled (a soft bend at the knees and hips, the knee stacked over the ankle, the hips square and level, the arm opposite the standing leg in front as a counter-balance and the arms switching from the shoulder, the free leg behind without crossing behind the standing leg)",
+    "rules": [
+      {
+        "say": "The standing foot is flat on the floor",
+        "m": "footHeight.N",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing foot is flat on the floor",
+        "m": "footHeight.F",
+        "when": "r",
+        "hi": 0.5
+      },
+      {
+        "say": "A soft, bent standing knee",
+        "m": "kneeFlex.N",
+        "when": "l",
+        "lo": 45
+      },
+      {
+        "say": "A soft, bent standing knee",
+        "m": "kneeFlex.F",
+        "when": "r",
+        "lo": 45
+      },
+      {
+        "say": "The knee stacked over the foot, not caving in",
+        "m": "kneeOffToes.N",
+        "when": "l",
+        "hi": 5
+      },
+      {
+        "say": "The knee stacked over the foot, not caving in",
+        "m": "kneeOffToes.F",
+        "when": "r",
+        "hi": 5
+      },
+      {
+        "say": "Hips back, chest up: a slight forward hinge",
+        "m": "trunkLean",
+        "when": "l",
+        "lo": 12,
+        "hi": 35
+      },
+      {
+        "say": "The free leg is off the floor behind",
+        "m": "footHeight.F",
+        "when": "l",
+        "lo": 4
+      },
+      {
+        "say": "The free leg is off the floor behind",
+        "m": "footHeight.N",
+        "when": "r",
+        "lo": 4
+      },
+      {
+        "say": "The arm opposite the standing leg is in front",
+        "m": "upperArmFwd.F",
+        "when": "l",
+        "lo": 20
+      },
+      {
+        "say": "The arm opposite the standing leg is in front",
+        "m": "upperArmFwd.N",
+        "when": "r",
+        "lo": 20
+      },
+      {
+        "say": "The other arm swings back",
+        "m": "upperArmFwd.N",
+        "when": "l",
+        "hi": -5
+      },
+      {
+        "say": "A wide step: the feet land well apart",
+        "m": "feetApart",
+        "when": "m",
+        "lo": 55
+      },
+      {
+        "say": "Hips square and level",
+        "m": "hipsLevel",
+        "hi": 4
+      },
+      {
+        "say": "Hips square and level",
+        "m": "twist",
+        "when": "range",
+        "hi": 8
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "F",
+          "deg": 10,
+          "pose": "l"
+        },
+        {
+          "op": "ankle",
+          "side": "N",
+          "deg": 10,
+          "pose": "r"
+        }
+      ],
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "cam": [
+      40,
+      12
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
+    "notes": "Was: the feet stood close together in the middle pose, so the standing foot slid 19 cm out to its spot on the way to each side (and the step landed at full speed); the trunk stayed upright; the stance knee bent out to the side (17 cm off the line of its foot); the reaching arm went out to its own side instead of in front. Now the stepping foot eases down wide while the other is still on its spot, the trunk hinges forward 21 degrees, the knee bends forward over the toes, the far arm swings in front and the near arm back, and the camera stands 40 degrees round so the lean and the arms show. Skater hops play the same motion faster: there is no moment in the air."
+  },
+  "squatCalf": {
+    "source": "University of Calgary Sport Injury Prevention Research Centre, SHRed Injuries exercise library: Squat with calf raise (sit down and back, upright chest, neutral spine, feet hip-width, feet flat on the floor in the squat, knees stacked over the ankles); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Back squat (thighs to parallel, heels down)",
+    "rules": [
+      {
+        "say": "Feet flat through the squat: heels stay down",
+        "m": "heelLift.N",
+        "when": "b",
+        "hi": 0.6
+      },
+      {
+        "say": "Feet hip-width apart",
+        "m": "feetApart",
+        "lo": 24,
+        "hi": 40
+      },
+      {
+        "say": "Knees stacked over the feet",
+        "m": "kneeOffToes.N",
+        "hi": 6
+      },
+      {
+        "say": "Knees don't cave in at the bottom",
+        "m": "kneesApart-feetApart",
+        "when": "b",
+        "lo": -2
+      },
+      {
+        "say": "Sit down and back",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 20
+      },
+      {
+        "say": "Upright chest: the trunk leans no more than 45 degrees",
+        "m": "trunkLean",
+        "hi": 45
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Then rise onto the toes, heels high",
+        "m": "heelLift.N",
+        "when": "c",
+        "lo": 6
+      },
+      {
+        "say": "Tall on the toes, knees straight",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 12
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
+    "notes": "Was: on the way up from the squat the bake put the free hands on a straight line (a step under 600 ms), so the elbows folded to 59 degrees and the hands met in front before flinging 81 cm apart; the hips then wobbled 2 cm as the heels rose. Now the rise takes 600 ms and eases into standing before the calf raise, so the arms swing down straight and the rise onto the toes is solved as a calf raise is (like calfBW). Heels down and hips back in the squat, thighs level, standing tall, then up onto the toes."
+  },
+  "marchHigh": {
+    "source": "University of Calgary Sport Injury Prevention Research Centre, SHRed Injuries exercise library: High knees (trunk upright, the opposite arm and knee, arms swinging from the shoulder with the elbows at 90 degrees, knees up and toes up, the knee stacked over the ankle on landing, landing from the ball of the foot to the heel), done as a march: one foot always on the floor",
+    "rules": [
+      {
+        "say": "Knee up to hip height: the thigh about level",
+        "m": "thighDrop.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Knee up to hip height: the thigh about level",
+        "m": "thighDrop.F",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "Toes up at the top",
+        "m": "ankleBend.N",
+        "when": "a",
+        "lo": -10
+      },
+      {
+        "say": "One foot always down, flat",
+        "m": "footHeight.F",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "One foot always down, flat",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Stand tall on the standing leg",
+        "m": "kneeFlex.F",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Trunk upright: no leaning back as the knee comes up",
+        "m": "trunkLean",
+        "lo": -5,
+        "hi": 8
+      },
+      {
+        "say": "The opposite arm drives forward",
+        "m": "upperArmFwd.F",
+        "when": "a",
+        "lo": 20
+      },
+      {
+        "say": "The opposite arm drives forward",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "lo": 20
+      },
+      {
+        "say": "Elbows bent at about a right angle",
+        "m": "elbowFlex.N",
+        "lo": 75,
+        "hi": 105
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: each foot hovered 1.6 cm over the floor and dropped onto a locked knee in the last frame (the knee jumped 6.4 cm), and the foot slid back as it peeled; elbows at 70 degrees and the lifted foot pointed. Now marchHigh has its own timing and its own standing, peel and top poses (it shares only the in-between arm angles and the standing leg with marchEasy): both feet down with soft knees between steps, a small heel peel with the toes on the floor so the foot rolls off and back onto its spot, the knee to hip height with the toes up, elbows at 90 degrees, the opposite arm forward."
+  },
+  "heelDig": {
+    "source": "Patient.info, Patient physio exercise library: Front stepping heel dig (step one foot straight forward and tap the heel lightly on the floor, toes pointed up, return and alternate in a steady rhythm); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (the upper arms still at the sides while the forearms curl)",
+    "rules": [
+      {
+        "say": "The heel taps the floor in front",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "The heel taps the floor in front",
+        "m": "heelLift.F",
+        "when": "b",
+        "hi": 0.6
+      },
+      {
+        "say": "Toes pointed up",
+        "m": "ankleBend.N",
+        "when": "a",
+        "lo": 15
+      },
+      {
+        "say": "About a foot's length forward",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 20
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.F",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing knee soft, not locked",
+        "m": "kneeFlex.F",
+        "when": "a",
+        "lo": 10
+      },
+      {
+        "say": "Stand tall between digs",
+        "m": "kneeFlex.N",
+        "when": "m",
+        "hi": 12
+      },
+      {
+        "say": "Stand tall between digs",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 8
+      },
+      {
+        "say": "Both arms curl up with each dig",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "lo": 100
+      },
+      {
+        "say": "Arms down by the sides between digs",
+        "m": "elbowFlex.N",
+        "when": "m",
+        "hi": 30
+      },
+      {
+        "say": "Upper arms stay at the sides through the curl",
+        "m": "upperArmTilt.N",
+        "hi": 20
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
+    "notes": "Was: the heel never reached the floor (it stopped 6 cm up), the standing foot floated 1 cm and slid back 16 cm as its knee softened, both knees were bent 24 degrees when standing, and the heel scraped through the floor on the way out. Now the hips stand tall between digs; the standing leg softens with its foot on its spot; the foot lifts a little on the way out and the heel taps about 28 cm in front with the toes up, then returns as the toes come down; the arms curl with each dig."
+  },
+  "boxing": {
+    "source": "ACE (American Council on Exercise), Boxing-inspired workout: a ready stance with one foot forward and the feet about hip-width apart, elbows bent and the hands just below the chin; the jab punched directly out in front at about shoulder height; the cross thrown pivoting on the back foot and turning the hips, the rear arm crossing in front of the body",
+    "rules": [
+      {
+        "say": "Guard: hands up just below the chin",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "g",
+        "lo": -10,
+        "hi": 8
+      },
+      {
+        "say": "Guard: elbows bent",
+        "m": "elbowFlex.N",
+        "when": "g",
+        "lo": 110
+      },
+      {
+        "say": "Guard: elbows tucked down, not lifted",
+        "m": "upperArmFwd.N",
+        "when": "g",
+        "hi": 45
+      },
+      {
+        "say": "The jab goes straight out",
+        "m": "upperArmFwd.N",
+        "when": "j",
+        "lo": 65
+      },
+      {
+        "say": "The jab at about shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "j",
+        "lo": -15,
+        "hi": 5
+      },
+      {
+        "say": "The punching elbow straightens but doesn't lock",
+        "m": "elbowFlex.N",
+        "when": "j",
+        "lo": 8,
+        "hi": 30
+      },
+      {
+        "say": "The punching elbow straightens but doesn't lock",
+        "m": "elbowFlex.F",
+        "when": "c",
+        "lo": 8,
+        "hi": 30
+      },
+      {
+        "say": "The other hand stays in guard",
+        "m": "elbowFlex.F",
+        "when": "j",
+        "lo": 110
+      },
+      {
+        "say": "The other hand stays in guard",
+        "m": "elbowFlex.N",
+        "when": "c",
+        "lo": 110
+      },
+      {
+        "say": "The cross turns the trunk",
+        "m": "twist",
+        "when": "c",
+        "hi": -12
+      },
+      {
+        "say": "The cross pivots on the back foot: its heel lifts",
+        "m": "heelLift.F",
+        "when": "c",
+        "lo": 3
+      },
+      {
+        "say": "One foot forward, the lead foot flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "A split stance",
+        "m": "feetApart",
+        "lo": 30
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.3,
+            0.88,
+            -0.38
+          ],
+          "pose": "g,c"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.3,
+            0.88,
+            -0.38
+          ],
+          "pose": "g,j"
+        },
+        {
+          "op": "twist",
+          "deg": -6,
+          "pose": "j"
+        },
+        {
+          "op": "twist",
+          "deg": 20,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.98,
+            -0.1,
+            0.0
+          ],
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.98,
+            -0.1,
+            0.16
+          ],
+          "pose": "c"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
+    "notes": "Was: the guard held the fists out wide at forehead height with the elbows lifted forward; the cross didn't turn the trunk (the side view's lift drops the 2D twist) and the back foot stayed flat. Now the elbows tuck down with the fists in front of the chin, the jab goes straight out from the lead side and lands in front of the face, the cross turns the chest 20 degrees with the back heel lifting and lands on the midline. The hips themselves can't turn: no edit turns the pelvis against planted feet, so the chest carries the turn."
+  },
+  "thruster": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Front squat (heels down, knees over the feet, thighs to parallel, the trunk upright with the weight at the chest) and Push press (the legs drive the weight up, the arms finish the press overhead with the elbows straight, the weight over the head and the trunk upright)",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      },
+      {
+        "say": "Hips back and down",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 20
+      },
+      {
+        "say": "Chest up: the trunk leans no more than 40 degrees",
+        "m": "trunkLean",
+        "hi": 40
+      },
+      {
+        "say": "The weight stays at the chest through the squat",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "The legs drive up first: nearly standing before the press",
+        "m": "kneeFlex.N",
+        "when": "u",
+        "hi": 35
+      },
+      {
+        "say": "The legs drive up first: the weight still at the chest",
+        "m": "upperArmLift.N",
+        "when": "u",
+        "hi": 45
+      },
+      {
+        "say": "Pressed overhead, arms straight",
+        "m": "upperArmLift.N",
+        "when": "c",
+        "lo": 160
+      },
+      {
+        "say": "Pressed overhead, arms straight",
+        "m": "elbowFlex.N",
+        "when": "c",
+        "hi": 22
+      },
+      {
+        "say": "The weight over the head",
+        "m": "wristOverShoulder.N",
+        "when": "c",
+        "hi": 15
+      },
+      {
+        "say": "Standing tall at the top, no lean back",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 12
+      },
+      {
+        "say": "Standing tall at the top, no lean back",
+        "m": "trunkLean",
+        "when": "c",
+        "lo": -6,
+        "hi": 6
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between, with the kettlebell and with dumbbells",
+    "notes": "Was: the press began at the bottom of the squat (the arms were halfway up while the legs were half bent), the move's own mistake. Now the legs drive up with the weight at the chest (u: knees 28 degrees, the weight not yet moving up) and the press carries on as they finish, straight overhead with the trunk upright; the same tempo. With dumbbells the figure holds one in each hand (as goblet does), not one dumbbell: see the report."
+  },
+  "seatJack": {
+    "source": "American Lung Association, Chair Power seated workout: \"open and close\" (sitting at the front edge of a sturdy seat, feet about hip-width; the arms and legs open out together and close back in, one foot at a time if needed); ACE Exercise Library: Jumping jacks (the arms sweep out and up overhead as the feet go wide)",
+    "rules": [
+      {
+        "say": "Sit tall: no slumping",
+        "m": "trunkLean",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor, in",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor, out",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Heels down, not tucked under the seat",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "Shins about upright under the knees",
+        "m": "shinTilt.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Feet about hip-width when in",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 16,
+        "hi": 32
+      },
+      {
+        "say": "Feet out wide",
+        "m": "feetApart",
+        "when": "b",
+        "lo": 45
+      },
+      {
+        "say": "The feet step out, not slide",
+        "m": "footHeight.N",
+        "when": "l",
+        "lo": 2
+      },
+      {
+        "say": "Arms sweep up overhead as the feet go out",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 140
+      },
+      {
+        "say": "Arms halfway as the feet are halfway",
+        "m": "upperArmLift.N",
+        "when": "l",
+        "lo": 60,
+        "hi": 110
+      },
+      {
+        "say": "Arms down by the sides when in",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "hi": 30
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            -0.1,
+            0.08
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            0.05,
+            0.25
+          ],
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            -0.1,
+            0.45
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            0.08,
+            -1,
+            0
+          ],
+          "pose": "a,b"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            0.15,
+            -1,
+            0
+          ],
+          "pose": "l"
+        },
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": 0,
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the feet were tucked back under the chair on their toes (heels 5 to 9 cm up, knees at 124 degrees): the front view's lift treats a figure on a chair (hip above 30 cm) as standing, so its foreshortened shins go back. Now the thighs lie along the seat, the shins are upright and the feet flat in front of the knees, hip-width in and wide out; the feet lift 6 cm halfway (l) so they step out instead of sliding, and the arms sweep out and up with them."
+  },
+  "clam": {
+    "source": "NASM (National Academy of Sports Medicine), The banded clamshell: lying on one side with the knees bent and stacked, the head supported by the bottom arm, the feet together; the top knee lifts as high as it can without the hips rolling back, slow and controlled",
+    "rules": [
+      {
+        "say": "Feet stay together: only the knee opens",
+        "m": "feetApart",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The top knee opens",
+        "m": "kneesApart",
+        "when": "b",
+        "lo": 36
+      },
+      {
+        "say": "Knees stacked to start",
+        "m": "kneesApart",
+        "when": "a",
+        "hi": 28
+      },
+      {
+        "say": "Hips stay stacked, not rolling back",
+        "m": "hipsLevel",
+        "lo": 14
+      },
+      {
+        "say": "Hips stay stacked, not rolling back",
+        "m": "twist",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The hip opens by turning, not by swinging the leg forward",
+        "m": "hipFlex.F",
+        "when": "range",
+        "hi": 6
+      },
+      {
+        "say": "Hips and knees bent",
+        "m": "hipFlex.F",
+        "lo": 40,
+        "hi": 70
+      },
+      {
+        "say": "Hips and knees bent",
+        "m": "kneeFlex.F",
+        "lo": 80,
+        "hi": 130
+      },
+      {
+        "say": "Lying on the side",
+        "m": "trunkTilt",
+        "lo": 70,
+        "hi": 95
+      }
+    ],
+    "rig": {
+      "free": [
+        "anN"
+      ],
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": -25,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            1,
+            -0.12,
+            0
+          ],
+          "space": "world",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at both poses",
+    "notes": "Was: the whole top leg swung up so the feet came apart (19 to 41 cm): a side-lying leg lift, not a clam; the bottom foot pointed 76 degrees and the bottom elbow sat 4.7 cm in the floor (the trunk lay flat, so the wider shoulders put the bottom shoulder joint at floor level); the head hovered above the arm. Now the top foot stays on the bottom one while the top leg turns up about the line from hip to foot (the knee opens 15 cm, the hip's bend steady), the trunk tilts up 10 degrees toward the head, the bottom arm lies along the floor with the head resting toward it, and the feet relax. The top hand rests on the hip rather than on the floor in front."
+  },
+  "swim": {
+    "notes": "Not reviewed yet. General pass, with the lifts halved to \"a little\" (the foot rose 31 cm, the move's own mistake is lifting high) and the feet pointed within the ankle's range. Still open: as the lifted leg comes back down, the side view's lift bends its knee 8 degrees the wrong way while the foot passes 15 to 8.5 cm over the floor, and the knee catches up in a frame.",
+    "open": {
+      "jumps": "a joint jumps between two frames: knF 5.4 cm in a frame@2633ms (4.2 past)"
+    }
+  },
+  "walkBack": {
+    "source": "Otago Exercise Programme (University of Otago, ACC New Zealand), Backwards walking, as in the UNC Otago activity booklet: stand up tall and look ahead, walk backwards ten steps (picking the feet up between steps, the weight kept forward) and back to the start; retro walking lands each step on the toes before the heel",
+    "rules": [
+      {
+        "say": "Stand tall, weight a touch forward",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 8
+      },
+      {
+        "say": "Eyes ahead, not down at the feet",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Each step back lands toes first",
+        "m": "heelLift.N",
+        "when": "s1",
+        "lo": 3
+      },
+      {
+        "say": "Each step back lands toes first",
+        "m": "heelLift.F",
+        "when": "s2",
+        "lo": 3
+      },
+      {
+        "say": "The foot lifts as it passes the other",
+        "m": "footHeight.N",
+        "when": "v1",
+        "lo": 1.5
+      },
+      {
+        "say": "The foot lifts as it passes the other",
+        "m": "footHeight.F",
+        "when": "v2",
+        "lo": 1.5
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.F",
+        "when": "v1",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.N",
+        "when": "v2",
+        "hi": 0.5
+      },
+      {
+        "say": "Walking forward to the start, heel first",
+        "m": "toeLift.F",
+        "when": "s3",
+        "lo": 3
+      },
+      {
+        "say": "Walking forward to the start, heel first",
+        "m": "heelLift.F",
+        "when": "s3",
+        "hi": 0.6
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the forward walk played backwards on the spot, so each standing foot slid forward under the body like a treadmill (the earlier measure was 36 cm; 3.2 cm in a single frame here). Now walkBack is its own form: the body travels two steps back (each foot landing toes first, then rolling onto its heel), pauses, and walks two steps forward heel first to where it started, every standing foot staying on its spot and each swinging foot lifting as it passes; tall, eyes ahead. The hands are free (with the body travelling, a back-swinging hand stays still in space and would otherwise be read as holding something)."
+  },
+  "narrowWall": {
+    "source": "CDC STEADI, The 4-Stage Balance Test, stage 1: stand with the feet side by side, upright, without moving the feet; practised as a balance drill beside a wall or counter for support (Otago Exercise Programme: stand tall, hold the support lightly and progress to none)",
+    "rules": [
+      {
+        "say": "Feet together, side by side",
+        "m": "feetApart",
+        "hi": 12
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Stand tall",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Upright over the feet, not leaning on the hands",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 5
+      },
+      {
+        "say": "Upright over the feet, not leaning on the hands",
+        "m": "trunkSide",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Head level, eyes ahead",
+        "m": "headTilt",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "feet",
+          "width": 4.6,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side and three-quarter sheets, before and after, at both poses",
+    "notes": "Was: the feet stood hip-width apart (21.7 cm between the ankles): the narrow stance comes from tandemWall's hint in figure3d, which this new form doesn't inherit. Now the feet are together (9.5 cm, the shoes touching), the body tall over them with the small sway of the hold; the hands rest on the wall at chest height (palms flat, where the cue says fingertips)."
+  },
+  "mountain": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: Mountain pose and the sweep overhead (the feet grounded, standing tall with the spine long, the arms sweeping up overhead)",
+    "rules": [
+      {
+        "say": "Arms reach straight up overhead",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 160
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Stand tall: no leaning back to reach higher",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 3
+      },
+      {
+        "say": "Neck long, head level",
+        "m": "headTilt",
+        "hi": 8
+      },
+      {
+        "say": "Feet flat, weight even",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees soft, not bent",
+        "m": "kneeFlex.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "b,b2"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the trunk leaned back 3 to 4 degrees with the head tipped back at the top (the move's own mistake) and the reaching arms were bent 20 degrees. Now the body stays upright with the head level and the arms reach straight overhead."
+  },
+  "chairPose": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: Chair pose (feet hip-width or closer, the weight in the heels, the hips lowering with the belly braced, the arms reaching forward and up)",
+    "rules": [
+      {
+        "say": "Sit back into half a squat",
+        "m": "thighDrop.N",
+        "lo": 20,
+        "hi": 50
+      },
+      {
+        "say": "Hips back",
+        "m": "hipBehindHeels",
+        "lo": 12
+      },
+      {
+        "say": "Knees don't slide far past the toes",
+        "m": "kneePastToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Weight in the heels: heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Chest lifted",
+        "m": "trunkLean",
+        "hi": 35
+      },
+      {
+        "say": "Arms reach forward and up",
+        "m": "upperArmLift.N",
+        "lo": 130
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Half squat with the hips back, heels down, knees behind the toes, chest lifted; the arms now reach long (they were bent 20 degrees)."
+  },
+  "hingeReach": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: the hinge of the swan dive (hinge at the hips leading with the chest, the arms a long lever, the knees soft); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Romanian deadlift (the hips back, the back flat, the knees slightly bent)",
+    "rules": [
+      {
+        "say": "Hips back, chest forward",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 45,
+        "hi": 75
+      },
+      {
+        "say": "Hips back",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 4
+      },
+      {
+        "say": "Arms reach long past the ears",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Head in line with the back",
+        "m": "headTilt",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 6,
+        "hi": 30
+      },
+      {
+        "say": "Stand tall between",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 4
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Hinged to 56 degrees with the arms in line with the back and the knees soft; the arms now reach straight (were bent 20 degrees) and the head stays in line with the back (it was tipped back 16 degrees)."
+  },
+  "halfFold": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: the half lift (hands on the shins or thighs, the belly braced and the spine extended so the back is flat, the back of the neck long)",
+    "rules": [
+      {
+        "say": "Hinge until the back is about level",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 65,
+        "hi": 95
+      },
+      {
+        "say": "Hips back over the heels",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 2
+      },
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 6,
+        "hi": 30
+      },
+      {
+        "say": "Hands rest on the thighs, not the floor",
+        "m": "wristHeight.N",
+        "when": "b",
+        "lo": 50,
+        "hi": 80
+      },
+      {
+        "say": "Neck long, in line with the back",
+        "m": "headTilt",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the hinge stopped at 62 degrees (the cue says until the back is level) and the head was tipped back 16 degrees to look forward. Now the trunk hinges to 70 to 73 degrees with the hands on the thighs above the knees and the neck long; the knees stay soft."
+  },
+  "forearmPlank": {
+    "source": "ACE Exercise Library: Forearm plank (forearms on the floor with the elbows under the shoulders, on the toes, the body one straight line from head to heels, the hips neither sagging nor piked)",
+    "rules": [
+      {
+        "say": "One straight line from head to heels",
+        "m": "lineBody",
+        "hi": 6
+      },
+      {
+        "say": "Hips not sagging or piked",
+        "m": "hipSag",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Elbows under the shoulders",
+        "m": "upperArmTilt.N",
+        "hi": 25
+      },
+      {
+        "say": "Forearms on the floor, elbows bent at a right angle",
+        "m": "elbowFlex.N",
+        "lo": 75,
+        "hi": 105
+      },
+      {
+        "say": "On the toes",
+        "m": "heelLift.N",
+        "lo": 8
+      },
+      {
+        "say": "Neck long",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Straight line from head to heels on the forearms and toes, elbows under the shoulders; no change needed after the general pass."
+  },
+  "bridgeMarch": {
+    "source": "ACE Exercise Library: Glute bridge (lying, knees bent and feet flat, the hips lifted until shoulders, hips and knees are in line, arms on the floor), with the march: one knee raised over the hip while the hips stay up and level",
+    "rules": [
+      {
+        "say": "Hips up in a line from shoulders to knees",
+        "m": "lineHip",
+        "when": "a",
+        "hi": 8
+      },
+      {
+        "say": "Hips stay level as a knee lifts",
+        "m": "hipsLevel",
+        "hi": 2
+      },
+      {
+        "say": "The hips don't drop as a knee lifts",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The knee comes up over the hip: the thigh about upright",
+        "m": "thighDrop.N",
+        "when": "b",
+        "hi": -70
+      },
+      {
+        "say": "The knee comes up over the hip: the thigh about upright",
+        "m": "thighDrop.F",
+        "when": "c",
+        "hi": -70
+      },
+      {
+        "say": "The lifted knee bent about a right angle",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 110
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Arms on the floor",
+        "m": "upperArmTilt.N",
+        "lo": 80
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the lifted knee was solved toward the head and folded to 146 degrees, the heel pulled in toward the seat. Now the knee comes up over the hip with the thigh upright and the shin level (knee 94 degrees), the hips staying up and level, the other foot flat."
+  },
+  "heelSlide": {
+    "source": "Healthline, Heel slides (lying on the back, the heel slides along the floor with the foot flexed); Physitrack exercise library: Heel taps (lying, the spine kept stable while a leg moves)",
+    "rules": [
+      {
+        "say": "Knees bent, feet flat to start",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees bent, feet flat to start",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80
+      },
+      {
+        "say": "The heel slides out until the leg is long",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The heel stays on the floor",
+        "m": "footHeight.N",
+        "hi": 2
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipsLevel",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: both bent-knee feet hovered 2.7 cm over the floor, so the heel didn't slide on it. Now the bent legs' feet are held flat on the floor and the sliding heel stays on it (within 1.6 cm) out to a long leg (knee 8 degrees), toes up, the pelvis still."
+  },
+  "toeTap": {
+    "source": "Physitrack exercise library: Heel taps (lying on the back, both legs in table-top with the hips and knees at 90 degrees, one foot lowered under control to tap the floor, the spine stable)",
+    "rules": [
+      {
+        "say": "Table-top: knees over the hips",
+        "m": "hipFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Table-top: knees bent at a right angle",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The foot lowers to tap the floor",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 1
+      },
+      {
+        "say": "The foot lowers to tap the floor",
+        "m": "footHeight.F",
+        "when": "c",
+        "hi": 1
+      },
+      {
+        "say": "The knee keeps its bend",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 110
+      },
+      {
+        "say": "The other leg stays in table-top",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": 80
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the lowering foot stopped 6.6 cm above the floor. Now it comes down to touch it lightly (0.6 cm) with the knee keeping its bend (101 degrees), the other leg in table-top."
+  }
+}

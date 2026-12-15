@@ -302,24 +302,38 @@ const best = Math.min(...sets.map((t) => t.p95));
 check('frame time p95 under 20 ms, settles included', best < 20, sets.map((t) => ms(t.p95)).join(', '));
 // And that recalc touches only what the drag writes to (the panel and the scrim), never the content
 // or the page: a trace of one drag, frame by frame (the frame a move starts in also switches the
-// material and pauses animations, a few elements more).
+// material and pauses animations, a few elements more). The drag ends where its release (480 ms for
+// 300 px, a flick) sends the sheet away, and the trace runs on until it has gone, split where the
+// finger lifts: read until whenever the trace happened to stop, the release's own frame was
+// sometimes in it and sometimes not, and that frame is the one a closing dialog restyles the page in.
 s = await open(NEWS);
 await page.evaluate(() => window.GH.ui.topSheet().detent('large'));
 await wait(700);
 s = await sheet();
+const pageSize = await page.evaluate(() => document.querySelectorAll('*').length);
 await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] });
 await drag(200, s.top + 30, s.top + 330, 480);
-const traced = JSON.parse((await browser.stopTracing()).toString());
 await wait(700);
+const traced = JSON.parse((await browser.stopTracing()).toString());
+const gone = !(await sheet());
 await closeAll();
 const restyles = (() => {
   const evs = traced.traceEvents || traced, by = {};
   for (const e of evs) if (e.name === 'UpdateLayoutTree' && e.ph === 'X') (by[`${e.pid}:${e.tid}`] = by[`${e.pid}:${e.tid}`] || []).push(e);
-  const main = Object.values(by).sort((a, b) => b.length - a.length)[0] || [];
-  return main.sort((a, b) => a.ts - b.ts).map((e) => (e.args && e.args.elementCount) || 0);
+  const [thread, main] = Object.entries(by).sort((a, b) => b[1].length - a[1].length)[0] || ['', []];
+  const lift = evs.find((e) => e.name === 'EventDispatch' && `${e.pid}:${e.tid}` === thread && e.args && e.args.data && e.args.data.type === 'touchend');
+  const count = (e) => (e.args && e.args.elementCount) || 0;
+  main.sort((a, b) => a.ts - b.ts);
+  return { lifted: !!lift, drag: main.filter((e) => lift && e.ts < lift.ts).map(count), after: main.filter((e) => lift && e.ts >= lift.ts).map(count) };
 })();
-console.log(`      a traced drag: ${restyles.length} style recalcs, restyling ${Math.min(...restyles)} to ${Math.max(...restyles)} elements each`);
-check('each frame restyles only the panel and the scrim (8 elements at most, 16 as the move starts)', restyles.length > 10 && restyles.every((n) => n <= 16) && restyles.filter((n) => n > 8).length <= 2, restyles.join(' '));
+console.log(`      a traced drag: ${restyles.drag.length} style recalcs while the finger was down, restyling ${Math.min(...restyles.drag)} to ${Math.max(...restyles.drag)} elements each; ${restyles.after.length} after it lifted, ${restyles.after.join(' ')} (the page has ${pageSize})`);
+check('each frame restyles only the panel and the scrim (8 elements at most, 16 as the move starts)', restyles.lifted && restyles.drag.length > 10 && restyles.drag.every((n) => n <= 16) && restyles.drag.filter((n) => n > 8).length <= 2, restyles.drag.join(' '));
+// Let go, the sheet closes: Chrome restyles the page once as the dialog shuts (the page behind is no
+// longer inert), in the frame the slide out starts, and nothing after that restyles more than the
+// few parts that move, the page coming forward again at the end included. (Until 1.16 that last
+// frame restyled every element a second time: the root's background, src/styles/sheet.css.)
+const big = restyles.after.filter((n) => n > 16);
+check(`let go, it closes: the page is restyled once, as the dialog shuts, and never again (${big.join(', ')} elements, pseudo-elements included)`, gone && restyles.after.length > 3 && big.length === 1 && restyles.after.indexOf(big[0]) <= 1, restyles.after.join(' '));
 
 section('Quick, never sluggish');
 // Every open, settle and close the sheets played so far (drags included), by how long it ran.
@@ -388,6 +402,9 @@ check('closing it brings the page forward', await page.evaluate(() => !document.
 {
   await page.evaluate(() => { window.GH.ui.go('today'); });
   await wait(800);
+  // (A move's row, in the workout's exercises, opened on its card.)
+  await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; });
+  await wait(500);
   await page.evaluate(() => { document.getElementById('screen').scrollTop = 260; });
   await wait(400);
   const opener = '#screen .ex-name[data-act="moveInfo"]';
@@ -581,6 +598,10 @@ section('The glass holds back the page\'s words');
   const alpha = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(c); return m ? parseFloat(m[1] || m[2]) : 1; };
   await page.evaluate(() => window.GH.ui.go('today'));
   await wait(900);
+  // (Today with its exercises opened on the workout's card: long enough to scroll its words under
+  // the screen's bottom edge, as the whole page was before 1.16.)
+  await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; });
+  await wait(500);
   const detail = async (box) => {
     const png = await page.screenshot({ clip: box });
     return reader.evaluate(async (b64) => {

@@ -92,11 +92,22 @@ section('Who this is: what Claude may be told');
   const old = AI.systemBlocks(Q, D0, 'chat').map((b) => b.text).join('\n');
   const oldPlan = AI.systemBlocks(Q, D0, 'build').map((b) => b.text).join('\n') + text(P.lines(Q, D0, { to: 'claude', wide: false, have: ['person', 'days', 'training'] }));
   check('a plan request under the older OK says nothing new about food either (their protein log went with questions, not plans)', !/Protein logged|Eating/.test(oldPlan) && /Protein logged: goal \d+ g a day, hit on \d of 9 logged days/.test(text(P.lines(Q, D0, { to: 'claude', wide: true, have: ['person', 'days', 'training'] }))), oldPlan.match(/Protein logged.*/));
-  check('the list they allowed has a version: before 1.15\'s, Claude gets what it always did', AI.CONSENT === 2 && !AI.wide(Q) && /Age range: 65\+; sex: female/.test(old) && /Goals, most important first: legs and glutes, back and posture/.test(old) && /Schedule: 3 days a week, about 30 min\n/.test(old) && /Careful with: shoulder/.test(old));
+  check('the list they allowed has a version: before 1.15\'s, Claude gets what it always did', AI.CONSENT === 3 && !AI.wide(Q) && /Age range: 65\+; sex: female/.test(old) && /Goals, most important first: legs and glutes, back and posture/.test(old) && /Schedule: 3 days a week, about 30 min\n/.test(old) && /Careful with: shoulder/.test(old));
   check('and none of what 1.15 added: eating, build, what their weights mean, the days, the weeks, what they do and choose', !/Eating|Build:|Their weights|on Mon|weeks with the app|Last 4 weeks|Moving up|Not moving|Their choices/.test(old), old.match(/Eating|Build:|Their weights|on Mon|weeks with the app|Last 4 weeks|Moving up|Not moving|Their choices/));
   Q.ai.consentV = 2;
   const now = AI.systemBlocks(Q, D0, 'chat').map((b) => b.text).join('\n');
   check('once they allow the newer list, the same facts every model job gets', AI.wide(Q) && /Eating, in their own words: not much protein, some fruit and veg/.test(now) && /Build: lean/.test(now) && /Their weights: 10 lb is/.test(now) && /Schedule: 3 days a week, about 30 min; on \w+, \w+ and \w+, at home/.test(now) && /3 weeks with the app/.test(now) && /Last 4 weeks: about/.test(now));
+  // 1.16: How you like to train (set-up's four answers, src/kinds.js) goes to Claude only once the
+  // list as it is since 1.16 is allowed (consent version 3); the on-device model reads it anyway.
+  Object.assign(Q.profile, { likes: ['walks', 'flows'], breath: 'easy', blocker: 'time', sure: 'not' });
+  const v2 = AI.systemBlocks(Q, D0, 'chat').map((b) => b.text).join('\n');
+  check('1.16: with the 1.15 OK, nothing of how they like to train goes to Claude', AI.wide(Q) && !AI.train(Q) && !/How they like to train/.test(v2) && /How they like to train: looks forward to walks and stretching and flows; would rather keep it comfortable; what gets in the way: not enough time; not sure of two workouts next week/.test(text(P.lines(Q, D0, { to: 'device' }))));
+  Q.ai.consentV = 3;
+  const v3 = AI.systemBlocks(Q, D0, 'chat').map((b) => b.text).join('\n');
+  check('1.16: once they allow the list as it is since 1.16, it goes too', AI.train(Q) && /How they like to train: looks forward to walks and stretching and flows/.test(v3), v3.match(/How they like.*/));
+  check('1.16: and the plan\'s lines that read those answers follow the same rule', !P.engineFactOk(Object.assign({}, Q, { ai: Object.assign({}, Q.ai, { consentV: 2 }) }), D0, { fields: ['breath'] }, { to: 'claude', wide: true }) && P.engineFactOk(Q, D0, { fields: ['breath'] }, { to: 'claude', wide: true }));
+  for (const k of ['likes', 'breath', 'blocker', 'sure']) delete Q.profile[k];
+  Q.ai.consentV = 2;
   // (Body weight itself goes to Claude, as the 7-day average and, with the newer OK, in what their
   // weights mean at their size; what mustn't is the on-device model's body line, "160 cm; 115 lb".)
   const never = /arthritis|back pain|Planned around|Nothing on the floor|gentle|\b67\b|\b160\b|160 cm|\d+ cm; \d+ (lb|kg)/i;

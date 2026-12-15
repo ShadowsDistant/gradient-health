@@ -233,6 +233,12 @@
     const attrs = o.act ? ` type="button" data-act="${U.esc(o.act)}"${o.arg != null ? ` data-arg="${U.esc(o.arg)}"` : ''}` : '';
     return `<li${o.key ? ` data-key="${U.esc(o.key)}"` : ''}><${tag} class="rf-list-row${o.cls ? ' ' + o.cls : ''}"${attrs}>${o.lead ? `<span class="rf-list-lead">${o.lead}</span>` : o.art ? `<span class="rf-list-icon is-art">${U.art(o.art)}</span>` : o.icon ? `<span class="rf-list-icon" data-tone="${o.tone || 'sky'}">${U.icon(o.icon)}</span>` : ''}<span class="rf-list-text"><span class="rf-list-title">${o.title}</span>${o.sub ? `<span class="rf-list-sub">${o.sub}</span>` : ''}</span>${o.detail != null ? `<span class="rf-list-detail">${o.detail}</span>` : ''}${o.chevron ? `<span class="rf-list-chevron">${U.icon('chevron-right')}</span>` : ''}</${tag}></li>`;
   };
+  // What a card or a list keeps a tap away: a line that opens what's under it (a dropdown, which grows
+  // open and folds shut: src/styles/dropdown.css). It starts shut each time its page is drawn.
+  U.more = (label, body, key) => `<details class="gh-drop gh-more" data-key="${key || 'more'}"><summary><span>${label}</span>${U.icon('chevron-down', 'sm')}</summary><div class="gh-more-in">${body}</div></details>`;
+  // Escaped text with each hyphenated word kept on one line ("3-sec lowering", "7-day"), so a line
+  // never ends on "3-".
+  U.nw = (text) => U.esc(text).replace(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g, '<span class="gh-nw">$&</span>');
   // The Refract mark (the design system the app is built with, credited in Settings, About): drawn by
   // Refract's style sheet, in the ink of the text around it. `once`: its halves come apart once as it
   // shows (it holds still under reduced motion).
@@ -1900,6 +1906,26 @@
     });
   };
 
+  /* ---------------------------------------------------------------- the workout's live events */
+  // The workout player says what happens as it happens (a step, a second of a clock, a rest: the
+  // events are listed in docs/DEVELOPING.md, While you train). Nothing listens unless the voice coach
+  // or the lock-screen controls are on: then the 'live' part loads (src/live.js, src/ui/live.js) and
+  // gets every event in order, the ones sent while it loaded too. The workout and the step on screen
+  // are kept either way, for a part turned on in the middle of a workout.
+  U.live = (type, data) => {
+    const L = U.live;
+    if (type === 'start') L.last = { start: data };
+    else if (type === 'step') (L.last || (L.last = {})).step = data;
+    else if (type === 'done' || type === 'close') L.last = null;
+    const p = U.S && U.S.profile.prefs.live;
+    if (!U.liveEvent && !(p && (p.voice === true || p.lock === true))) return;
+    const q = L.q || (L.q = []);
+    q.push([type, data, Date.now()]);
+    const send = () => { for (const e of q.splice(0)) safe(() => U.liveEvent(e[0], e[1], e[2])); };
+    if (U.liveEvent) send();
+    else if (q.length === 1) GH.lazy('live').then(send, () => { q.length = 0; });
+  };
+
   /* ---------------------------------------------------------------- back button */
   function onBack() {
     // An open menu (U.menu) closes first, even over a sheet it was opened from.
@@ -2150,14 +2176,19 @@
       U.firstFrame = true;
       afterFrame(() => { U.firstFrame = false; });
       render('stagger');
-      U.syncHealth('boot');
       // What could open over the first screen (a workout to pick up, What's new, a badge, a link's
-      // page) waits until Before you start is put away.
+      // page) waits until Before you start is put away, and in any case until that screen's first
+      // frame is drawn, as does Health Connect's read (nothing in that frame waits for either; the
+      // read comes back a moment later and redraws what it changed).
       const greet = () => {
         if (U.S.active && U.resumePrompt) U.resumePrompt();
         if (U.afterBoot) safe(() => U.afterBoot());
       };
-      if (!firstRun(greet)) greet();
+      const now = !firstRun(greet);
+      afterFrame(() => {
+        U.syncHealth('boot');
+        if (now) greet();
+      });
     }
     warmFigureLater();
     afterFrame(() => settled(workAheadSoon, 6000));

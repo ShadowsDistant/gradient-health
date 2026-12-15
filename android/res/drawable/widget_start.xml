@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Next workout widget's Start: a capsule in the app's blue into mint, which answers a touch. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#4dffffff">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="@color/widget_go_b"
+                android:startColor="@color/widget_go_a" />
+            <corners android:radius="100dp" />
+        </shape>
+    </item>
+</ripple>

@@ -373,28 +373,40 @@ section('The WebView: only the app\'s own page, over https');
   check('pageTrusted is volatile, follows each page start and address change, and is true only for the app', /private volatile boolean pageTrusted;/.test(MA) && /onPageStarted\(WebView view, String url, Bitmap favicon\) \{\s*trackPage\(view, url\);/.test(MA) && /doUpdateVisitedHistory\(WebView view, String url, boolean isReload\) \{\s*trackPage\(view, url\);/.test(MA) && /isAppHost\(Uri\.parse\(url\)\)/.test(track) && /pageTrusted = trusted;/.test(track), track);
   check('the app\'s page is trusted before it loads (its first bridge call can\'t race the flag)', /pageTrusted = isAppHost\(Uri\.parse\(url\)\);\s*wv\.loadUrl\(url\);/.test(MA));
   check('the camera only for the app\'s own page', /!isAppHost\(request\.getOrigin\(\)\)/.test(MA));
-  // Pages never zoom (the route map zooms itself): the WebView and the viewport both say so. The
-  // share page a friend opens in a browser still zooms.
+  // Pages never zoom (the route map zooms itself): the WebView and the viewport both say so.
   check('the WebView never zooms the page and shows no zoom buttons', /setSupportZoom\(false\)/.test(MA) && /setBuiltInZoomControls\(false\)/.test(MA) && /setDisplayZoomControls\(false\)/.test(MA) && !/(SupportZoom|BuiltInZoomControls)\(true\)/.test(MA));
   const vp = (f) => (read(f).match(/<meta name="viewport" content="([^"]*)"/) || [])[1] || '';
-  check('the app\'s viewport doesn\'t scale; the share page\'s does', /maximum-scale=1\b/.test(vp('src/shell.html')) && /user-scalable=no/.test(vp('src/shell.html')) && /initial-scale=1/.test(vp('src/share-page.html')) && !/maximum-scale|user-scalable/.test(vp('src/share-page.html')), `${vp('src/shell.html')} / ${vp('src/share-page.html')}`);
+  check('the app\'s viewport doesn\'t scale', /maximum-scale=1\b/.test(vp('src/shell.html')) && /user-scalable=no/.test(vp('src/shell.html')), vp('src/shell.html'));
 }
 
 section('The bridge answers only the app\'s page');
 {
   const BR = read(`${JAVA}Bridge.java`);
   // Everything that reads or changes data, reaches the network or another app, or runs a model.
-  const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|pendingLink|diag\w+|trace\w+|notify\w+|update\w+)$/;
-  // The rest: the screen, haptics and harmless facts about the phone.
-  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|insets|claudeInstalled|appVersion|deviceMemory|rendererGone)$/;
+  const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|paste|pendingLink|diag\w+|trace\w+|notify\w+|update\w+|widget\w+|live\w+|photo\w+|imageSave)$/;
+  // The rest: the screen, haptics and harmless facts about the phone (imageSaveSupported: whether
+  // this Android can keep a picture in the gallery).
+  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|insets|claudeInstalled|appVersion|deviceMemory|rendererGone|imageSaveSupported)$/;
   const methods = [...BR.matchAll(/@JavascriptInterface\n(?:\s*@\w+(?:\([^)]*\))?\n)?\s*public [\w<>[\]]+ (\w+)\(([^)]*)\) \{\n([^\n]*)/g)].map((m) => ({ name: m[1], first: m[3].trim() }));
   const ungated = methods.filter((m) => GATED.test(m.name) && m.first !== 'if (!trusted()) {');
   const unknown = methods.filter((m) => !GATED.test(m.name) && !OPEN.test(m.name)).map((m) => m.name);
-  check(`all ${methods.filter((m) => GATED.test(m.name)).length} bridge methods with side effects check trusted() first (secrets, save and load, hc*, model*, share*, openUrl, act*, llm*, diag*, trace*, notify* and update*)`, methods.length > 40 && ungated.length === 0, ungated.map((m) => m.name));
+  check(`all ${methods.filter((m) => GATED.test(m.name)).length} bridge methods with side effects check trusted() first (secrets, save and load, hc*, model*, share*, openUrl, act*, llm*, diag*, trace*, notify*, update* and live*)`, methods.length > 40 && ungated.length === 0, ungated.map((m) => m.name));
   check('the notification methods are among them', ['notifySchedule', 'notifyState', 'notifyRequest', 'notifyOpenSettings', 'notifyTap'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^notify/.test(m.name)).map((m) => m.name));
+  check('and the widget methods', ['widgetSnapshot', 'widgetState', 'widgetPin', 'widgetTap'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^widget/.test(m.name)).map((m) => m.name));
+  check('and the progress photos\' and the gallery\'s', ['photoSave', 'photoRead', 'photoList', 'photoDelete', 'photoClear', 'imageSave'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^(photo|image)/.test(m.name)).map((m) => m.name));
   check('and the update methods', ['updateSupport', 'updateState', 'updateCheck', 'updateDownload', 'updateCancel', 'updateInstall'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^update/.test(m.name)).map((m) => m.name));
+  check('and the voice coach\'s and the lock-screen controls\'', ['liveState', 'liveVoice', 'liveSay', 'liveHush', 'liveCard', 'liveWake'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^live/.test(m.name)).map((m) => m.name));
   check('every other bridge method is one of the harmless kinds (a new one has to be sorted into a list here)', unknown.length === 0, unknown);
   check('trusted() asks MainActivity whether the page is the app\'s', /private boolean trusted\(\) \{\s*return activity\.pageTrusted\(\);/.test(BR));
+  // Paste (Your plans, Add a shared plan): the clipboard's text, read only when the person taps it.
+  const ps = body(BR, 'public String paste(');
+  check('paste hands over the clipboard\'s text and nothing else (no file or picture a clip points at is opened), at most 16 KB of it', /getItemAt\(0\)\.getText\(\)/.test(ps) && !/coerceToText|getUri|getIntent|openInputStream/.test(ps) && /s\.length\(\) > MAX_PASTE \? s\.substring\(0, MAX_PASTE\) : s/.test(ps) && /MAX_PASTE = 16 \* 1024;/.test(BR), ps);
+  const { readdirSync } = await import('node:fs');
+  const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${d}/${f.name}`) : [`${d}/${f.name}`]));
+  const readers = walk('src').filter((f) => /\.js$/.test(f) && /\.paste\(\)|clipboard\.readText|clip\.readText|\.readText\(/.test(read(f)));
+  const pb = read('src/ui/planbuilder.js');
+  const tap = body(pb, 'U.act.cpCodePaste = async () =>');
+  check('the page reads the clipboard in one place only: the Paste button\'s own tap', readers.join() === 'src/ui/planbuilder.js' && (pb.match(/\.paste\(\)|\.readText\(\)/g) || []).length === 2 && /bridge\.paste\(\)/.test(tap) && /clip\.readText\(\)/.test(tap), { readers, tap: tap.slice(0, 200) });
 }
 
 section('The page\'s content security policy: the app, Claude and OpenFreeMap only');
@@ -458,6 +470,18 @@ section('The manifest');
   const tags = [...M.matchAll(/<(activity|activity-alias|service|receiver|provider)\b[^>]*>/g)].map((m) => ({ kind: m[1], tag: m[0], name: (/android:name="([^"]+)"/.exec(m[0]) || [])[1] }));
   const open = tags.filter((t) => /android:exported="true"/.test(t.tag) && !/android:permission="/.test(t.tag) && t.name !== '.MainActivity');
   check('every exported component but the launcher activity needs a permission (and no provider is exported)', open.length === 0 && tags.filter((t) => t.kind === 'provider').every((t) => /android:exported="false"/.test(t.tag)), open.map((t) => t.name));
+  // What reaches the activity from outside: the app's own plan links (a QR code holds one), and plain
+  // text shared to it. No web links: the app has no web page.
+  const main = (/<activity\b[^>]*android:name="\.MainActivity"[\s\S]*?<\/activity>/.exec(M) || [''])[0];
+  const filters = [...main.matchAll(/<intent-filter[\s\S]*?<\/intent-filter>/g)].map((m) => m[0]);
+  const view = filters.filter((f) => /action\.VIEW"/.test(f)), send = filters.filter((f) => /action\.SEND(_MULTIPLE)?"/.test(f));
+  check('links: only the app\'s own scheme opens it (gradienthealth://plan), no web address', view.length === 1 && /<data android:scheme="gradienthealth" android:host="plan" \/>/.test(view[0]) && (view[0].match(/<data /g) || []).length === 1 && !/android:scheme="https?"/.test(M), view);
+  check('the share sheet: plain text only, never a file or a picture', send.length === 1 && /action\.SEND"/.test(send[0]) && /<data android:mimeType="text\/plain" \/>/.test(send[0]) && (send[0].match(/<data /g) || []).length === 1 && !/BROWSABLE/.test(send[0]), send);
+  const MA = read(`${JAVA}MainActivity.java`);
+  const sf = body(MA, 'static String sharedFrom(');
+  check('shared text goes to the page as data: a SEND intent\'s text only, 16 KB at most, encoded into a link of the app\'s own', /!Intent\.ACTION_SEND\.equals\(intent\.getAction\(\)\)\) \{\s*return null;/.test(sf) && /getCharSequenceExtra\(Intent\.EXTRA_TEXT\)/.test(sf) && /s\.length\(\) > MAX_SHARED/.test(sf) && /return "gradienthealth:\/\/share\?t=" \+ Uri\.encode\(s\);/.test(sf) && /MAX_SHARED = 16 \* 1024;/.test(MA) && !/EXTRA_STREAM|getClipData|openInputStream|getData\(\)/.test(sf), sf);
+  check('and it reaches the page the way a link does, as a string in a call (never as code)', /evalJs\("\(window\.__gh&&window\.__gh\.onLink\)\?\(window\.__gh\.onLink\(" \+ jsSafe\(jsString\(url\)\)/.test(body(MA, 'private void deliverLink(')) && /deliverLink\(shared\);/.test(body(MA, 'protected void onNewIntent(')));
+  check('the app leaves itself off the share sheet it opens (its own text isn\'t shared back to it)', /chooser\.putExtra\(Intent\.EXTRA_EXCLUDE_COMPONENTS, new android\.content\.ComponentName\[\] \{getComponentName\(\)\}\);\s*tryStartActivity\(chooser\);/.test(body(MA, 'void shareText(')));
   const updates = tags.find((t) => t.name === '.Updater$Receiver');
   check('the APK may install its own updates (REQUEST_INSTALL_PACKAGES), and their status receiver isn\'t exported', /<uses-permission android:name="android\.permission\.REQUEST_INSTALL_PACKAGES" \/>/.test(M) && !!updates && updates.kind === 'receiver' && /android:exported="false"/.test(updates.tag), updates);
 }
@@ -506,6 +530,42 @@ section('Notifications: local, checked, and inexact');
   check('a notification only ever opens one of the app\'s own screens', /^"[a-z]+"(, "[a-z]+")*$/.test(routes.trim()) && /index\(ROUTES, route\) < 0/.test(body(NT, 'static String tapFrom(')), routes);
   check('nothing about them reaches the network', !/java\.net|HttpURLConnection|URL\(|Socket/.test(NT) && !/java\.net|HttpURLConnection/.test(read(`${JAVA}NotifyReceiver.java`)));
   check('their preferences stay out of backups (they\'re for this phone)', (read('android/res/xml/data_extraction_rules.xml').match(/<exclude domain="sharedpref" path="notify\.xml" \/>/g) || []).length === 2 && /<exclude domain="sharedpref" path="notify\.xml" \/>/.test(read('android/res/xml-v28/backup_rules.xml')) && /"notify"/.test(NT));
+}
+
+section('Progress photos: on the phone, out of backups, out of any coach\'s sight');
+{
+  const PS = read(`${JAVA}PhotoStore.java`), MA = read(`${JAVA}MainActivity.java`);
+  const M = read('android/AndroidManifest.xml').replace(/<!--[\s\S]*?-->/g, '');
+  const code = PS.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  check('they\'re files in the app\'s no-backup folder: not its cache, its backed-up files or shared storage', /private static File dir\(Context context\) \{\s*return new File\(context\.getNoBackupFilesDir\(\), DIR\);/.test(PS) && !/getCacheDir|getFilesDir\(|getExternal\w*Dir|getDataDir/.test(code));
+  const rules = ['android/res/xml/backup_rules.xml', 'android/res/xml-v28/backup_rules.xml', 'android/res/xml/data_extraction_rules.xml'].map((f) => read(f).replace(/<!--[\s\S]*?-->/g, ''));
+  check('and no backup rule could reach there: none includes the app\'s whole folder', rules.every((r) => !/<include domain="root"/.test(r) && !/no_backup/.test(r)));
+  const news = [...code.matchAll(/new File\(((?:[^()]|\([^()]*\))*)\)/g)].map((m) => m[1].trim());
+  check('every path is the folder and an id with a fixed ending, built there', news.length >= 8 && news.every((a) => ['context.getNoBackupFilesDir(), DIR', 'dir, id + FULL', 'dir, id + THUMB', 'dir(context), id + (thumb ? THUMB : FULL)', 'dir, name + ".tmp"', 'dir, name'].includes(a)), news);
+  const ids = ['static boolean save(', 'static String read(', 'static boolean delete('].map((f) => body(PS, f));
+  check('ids are lowercase letters and digits, checked before anything else', /ID = Pattern\.compile\("\[0-9a-z\]\{8,32\}"\)/.test(PS) && ids.every((b) => /^[^{]*\{\s*if \(!validId\(id\)\) \{/.test(b)), ids.map((b) => b.slice(0, 80)));
+  check('only JPEGs, of a photo\'s size at most, and a cap on how many', /if \(!isJpeg\(full\) \|\| !isJpeg\(thumb\)\) \{\s*return false;/.test(PS) && /MAX_PHOTO_BYTES = 4 \* 1024 \* 1024;/.test(PS) && /decode\(fullB64, MAX_PHOTO_BYTES\)/.test(PS) && /MAX_PHOTOS = 3000;/.test(PS));
+  check('nothing about them reaches the network', !/java\.net|HttpURLConnection|URL\(|Socket/.test(PS));
+  const gal = body(PS, 'static boolean saveToGallery(');
+  check('a picture goes to the gallery only as a PNG or JPEG under a plain name, on Android 10 and newer', /!canSaveToGallery\(\) \|\| name == null \|\| !SAVE_NAME\.matcher\(name\)\.matches\(\)/.test(gal) && /if \(!png && !isJpeg\(data\)\) \{\s*return false;/.test(gal) && /GALLERY_MIN_SDK = 29;/.test(PS) && /RELATIVE_PATH, Environment\.DIRECTORY_PICTURES \+ "\/Gradient Health"/.test(PS));
+  check('with no storage or media permission asked for', !/(READ|WRITE|MANAGE)_EXTERNAL_STORAGE|READ_MEDIA_|ACCESS_MEDIA_LOCATION/.test(M));
+  const pick = body(MA, 'public boolean onShowFileChooser('), got = body(MA, 'protected void onActivityResult(');
+  check('the gallery picker: only for the app\'s own page, pictures only, one at a time', /view != webView \|\| !pageTrusted\(\)\) \{\s*callback\.onReceiveValue\(null\);/.test(pick) && /new Intent\(Intent\.ACTION_GET_CONTENT\)/.test(pick) && /setType\("image\/\*"\)/.test(pick) && !/EXTRA_ALLOW_MULTIPLE/.test(pick), pick.slice(0, 300));
+  check('and its answer always reaches the page, picked or not', /pendingPick = null;/.test(got) && /FileChooserParams\.parseResult\(resultCode, data\)/.test(got) && /callback\.onReceiveValue\(picked\);/.test(got) && /catch \(Throwable t\) \{\s*pendingPick = null;\s*callback\.onReceiveValue\(null\);/.test(pick));
+  // The page's side: the photos' store and screens, and the posts' drawing.
+  const store = read('src/photos.js'), page = read('src/ui/photos.js'), posts = read('src/ui/posts.js');
+  const mine = [store, page, read('src/posts.js'), posts].map((t) => t.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ''));
+  check('the photos\' and posts\' code never reaches the network, and keeps nothing in localStorage', mine.every((t) => !/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|localStorage|sessionStorage/.test(t)));
+  check('a photo is never put in the saved state', !/\bU\.S\b|GH\.store|\.save\(/.test(store) && !/S\.photos|GH\.store|exportJson/.test(page) && !/S\.photos|GH\.store|exportJson/.test(posts));
+  const told = ['src/ai.js', 'src/claude.js', 'src/person.js', 'src/devicecoach.js', 'src/coach.js', 'src/llm.js', 'src/planreview.js', 'src/planbuild.js', 'src/tailor.js', 'src/chats.js', 'src/insights.js', 'src/spend.js', 'src/ui/chat.js', 'src/ui/embeds.js', 'src/ui/md.js', 'src/ui/coachpage.js', 'src/ui/review.js'];
+  const names = told.filter((f) => /photo|GH\.posts|postCard/i.test(read(f)));
+  check(`none of the ${told.length} files that make what a coach is told, or show what it says, knows photos or posts exist`, names.length === 0, names);
+  // A picture leaves only from a tap: Share and Save are the only callers.
+  const share = body(posts, 'U.act.poShare = async () => {'), save = body(posts, 'U.act.poSave = async () => {');
+  check('a post is shared or saved only by its own two buttons', (posts.match(/shareImage\(/g) || []).length === 1 && /GH\.platform\.shareImage\(/.test(share) && (posts.match(/U\.imageSave\(/g) || []).length === 1 && /U\.imageSave\(/.test(save) && !/shareImage|imageSave\(/.test(page.replace(body(page, 'U.act.phSaveCopy = async (el) => {'), '')));
+  check('Reset everything says it deletes them', /progress photos/.test(read('src/ui/settings.js').match(/U\.act\.resetAll = async[\s\S]*?U\.confirm\(([^\n]*)/)[1]));
+  const policy = read('src/data/privacy.js');
+  check('the privacy policy says where they are and that they leave only when shared or saved', /Progress photos/.test(policy) && /never in a device backup/.test(policy) && /never in Copy my data/.test(policy) && /only when you tap Share or Save/i.test(policy) && !/never collects your contacts, photos/.test(policy));
 }
 
 section('CI: only main is signed with the release key and published');

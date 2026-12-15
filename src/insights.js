@@ -172,16 +172,23 @@
   /* ---------------------------------------------------------------- 3. consistency */
   function consistency(S, day, out) {
     // Sleep timing: spread of the sleep midpoint over two weeks.
-    const mids = [];
+    // Each night's middle is a place on the clock's face. Their usual one is the mean round the
+    // face, and a night's distance from it the short way round, so nights whose middles fall either
+    // side of midnight are minutes apart, and so are a day sleeper's either side of noon. (Counted
+    // as minutes after noon until 1.16, which someone who sleeps 8 am to 4 pm after night shifts
+    // read as swinging by about twelve hours.)
+    const clocks = [];
     for (let d = day - 13; d <= day; d++) {
       const r = S.health.days[d];
       if (!r || !r.bed || !r.wake) continue;
       const mid = new Date((r.bed + r.wake) / 2);
-      mids.push(((mid.getHours() * 60 + mid.getMinutes()) - 720 + 1440) % 1440); // minutes after noon: no midnight wrap
+      clocks.push(mid.getHours() * 60 + mid.getMinutes());
     }
-    if (mids.length >= 7) {
+    if (clocks.length >= 7) {
+      const turn = (2 * Math.PI) / 1440;
+      const m = ((Math.atan2(mean(clocks.map((c) => Math.sin(c * turn))), mean(clocks.map((c) => Math.cos(c * turn)))) / turn) + 1440) % 1440;
+      const mids = clocks.map((c) => ((c - m + 720 + 1440) % 1440) - 720);
       const s = sd(mids);
-      const m = mean(mids) + 720;
       if (s >= 60) out.push({ id: 'consistency:sleep-timing:loose', cat: 'consistency', metric: 'sleepTiming', icon: 'clock', tone: 'watch', n: mids.length, full: 14, effect: s / 60,
         title: `Sleep timing swings about ±${fmtMin(s)}`, body: `The middle of your night moves that much around ${fmtClock(m)}. A steadier bedtime is an easy way to sleep better.`, evidence: `${mids.length} nights` });
       else if (s <= 30) out.push({ id: 'consistency:sleep-timing:steady', cat: 'consistency', metric: 'sleepTiming', icon: 'clock', tone: 'good', n: mids.length, full: 14, effect: 0.8,

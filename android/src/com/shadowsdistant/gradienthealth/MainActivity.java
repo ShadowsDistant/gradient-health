@@ -65,6 +65,10 @@ public final class MainActivity extends Activity {
     static final int REQUEST_NOTIFY_PERMISSION = 4204;
     /** A camera request from the page, waiting on the runtime permission dialog. */
     private PermissionRequest pendingCamera;
+    // Progress photos: a picture being picked from the gallery for the page's file input
+    // (AppChromeClient.onShowFileChooser), until the picker answers.
+    static final int REQUEST_PICK_IMAGE = 4231;
+    private ValueCallback<Uri[]> pendingPick;
     static final String CLAUDE_PACKAGE = "com.anthropic.claude";
     /** The activity notification's tap: opens the app, and the page gets the route "activity". */
     static final String ACTION_OPEN_ACTIVITY = "com.shadowsdistant.gradienthealth.OPEN_ACTIVITY";
@@ -146,6 +150,7 @@ public final class MainActivity extends Activity {
 
         bridge = new Bridge(this);
         current = new WeakReference<MainActivity>(this);
+        LiveService.stop(this); // [live] a page just starting has no workout open: no notification of one is left
         diagnostics.start(getWindow());
         diagnostics.traceDone(); // a recording the last run left half read
         String url = APP_URL;
@@ -156,6 +161,14 @@ public final class MainActivity extends Activity {
         String link = linkFrom(intent);
         if (link != null) {
             pendingLink.set(link); // the page asks for it (pendingLink) or gets it once loaded (onLink)
+        }
+        // [share target] Text the app was started with from another app's Share, the same way. Not
+        // when the activity is made again or reopened from Recents (Android hands back the same
+        // intent then, and the plan would open a second time).
+        String shared = savedInstanceState == null && intent != null
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 ? sharedFrom(intent) : null;
+        if (shared != null) {
+            pendingLink.set(shared);
         }
         if (isOpenActivityIntent(intent)) {
             pendingRoute = "activity";
@@ -168,6 +181,8 @@ public final class MainActivity extends Activity {
         if (tap != null) {
             pendingTap.set(tap);
         }
+        // A home-screen widget's tap (Widgets): Today, or straight into today's workout.
+        Widgets.opened(this, intent, savedInstanceState == null && intent != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0);
         createWebView(url);
     }
 
@@ -335,6 +350,7 @@ public final class MainActivity extends Activity {
             c.release();
         }
         destroyed = true;
+        LiveService.stop(this); // [live] the workout's notification and voice go with the page
         if (current.get() == this) {
             current = new WeakReference<MainActivity>(null);
             front = false;
@@ -371,6 +387,15 @@ public final class MainActivity extends Activity {
                 pendingLink.set(link);
             }
         }
+        // [share target] Text shared to the running app.
+        String shared = sharedFrom(intent);
+        if (shared != null) {
+            if (pageLoaded && webView != null) {
+                deliverLink(shared);
+            } else {
+                pendingLink.set(shared);
+            }
+        }
         String tap = Notifier.tapFrom(intent);
         if (tap != null) {
             if (pageLoaded && webView != null) {
@@ -379,6 +404,7 @@ public final class MainActivity extends Activity {
                 pendingTap.set(tap);
             }
         }
+        Widgets.opened(this, intent, true); // a home-screen widget's tap
     }
 
     @Override
@@ -481,6 +507,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** The gallery's answer for the page's file input: the one picture picked, or nothing. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_IMAGE) {
+            return;
+        }
+        ValueCallback<Uri[]> callback = pendingPick;
+        pendingPick = null;
+        if (callback == null) {
+            return;
+        }
+        Uri[] picked = null;
+        try {
+            picked = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        } catch (Throwable ignored) {
+        }
+        callback.onReceiveValue(picked);
+    }
+
     /** The app's versionName, e.g. "1.2.0". */
     String versionName() {
         try {
@@ -492,8 +538,9 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Lets the page's own barcode scanner use the camera (and nothing else): video capture only,
-     * only for the app's own page, and only after Android's camera permission is granted.
+     * Lets the page's own barcode scanner and its progress photos use the camera (and nothing else):
+     * video capture only, only for the app's own page, and only after Android's camera permission is
+     * granted.
      */
     private final class AppChromeClient extends WebChromeClient {
         @Override
@@ -532,6 +579,38 @@ public final class MainActivity extends Activity {
             if (pendingCamera == request) {
                 pendingCamera = null;
             }
+        }
+
+        /**
+         * The page's file input (a progress photo from the gallery): Android's own picker, for one
+         * picture. The page gets only the picture picked there, through that pick's read grant: no
+         * storage permission is asked for and nothing else of the phone's files is reachable. Only
+         * for the app's own page; anything else gets nothing.
+         */
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (pendingPick != null) {
+                pendingPick.onReceiveValue(null);
+                pendingPick = null;
+            }
+            if (callback == null) {
+                return false;
+            }
+            if (view != webView || !pageTrusted()) {
+                callback.onReceiveValue(null);
+                return true;
+            }
+            try {
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("image/*");
+                pendingPick = callback;
+                startActivityForResult(pick, REQUEST_PICK_IMAGE);
+            } catch (Throwable t) {
+                pendingPick = null;
+                callback.onReceiveValue(null);
+            }
+            return true;
         }
     }
 
@@ -799,8 +878,9 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- plan links
 
     /**
-     * A shared plan's link the app was opened with, or null: gradienthealth://plan?d=… or
-     * https://shadowsdistant.github.io/gradient-health/p/… (the manifest's intent filters).
+     * A shared plan's link the app was opened with, or null: gradienthealth://plan?d=… (the
+     * manifest's intent filter), or a web link as 1.14 and 1.15 made them, which nothing sends here
+     * by itself any more and the page still reads.
      */
     static String linkFrom(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) {
@@ -816,6 +896,31 @@ public final class MainActivity extends Activity {
                     && ("/gradient-health/p".equals(path) || path.startsWith("/gradient-health/p/")));
             String url = uri.toString();
             return ok && url.length() <= MAX_LINK ? url : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // [share target] The most text taken from a share: a message with a plan code is far shorter.
+    private static final int MAX_SHARED = 16 * 1024;
+
+    /**
+     * [share target] Text shared to the app (the manifest's SEND filter, text/plain) as a link of the
+     * app's own for the page, gradienthealth://share?t=<the text>, or null when the intent isn't a
+     * share. The page looks for a plan code in it and says so when there is none; nothing is saved
+     * until the person saves the plan. It goes the way a plan link does (pendingLink, onLink).
+     */
+    static String sharedFrom(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
+            return null;
+        }
+        try {
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            String s = text == null ? "" : text.toString();
+            if (s.length() > MAX_SHARED) {
+                s = s.substring(0, MAX_SHARED);
+            }
+            return "gradienthealth://share?t=" + Uri.encode(s);
         } catch (Throwable t) {
             return null;
         }
@@ -1066,7 +1171,11 @@ public final class MainActivity extends Activity {
                 return;
             }
         }
-        tryStartActivity(Intent.createChooser(send, null));
+        Intent chooser = Intent.createChooser(send, null);
+        // [share target] The app takes shared text itself now, so it leaves itself off its own
+        // share sheet: nobody shares a plan to the app they're sharing it from.
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {getComponentName()});
+        tryStartActivity(chooser);
     }
 
     private static final Object SHARED_LOCK = new Object();
@@ -1304,6 +1413,7 @@ public final class MainActivity extends Activity {
         }
         webView = null;
         pageLoaded = false;
+        LiveService.stop(this); // [live] the page that had the workout open is gone
         if (destroyed || isFinishing()) {
             return;
         }

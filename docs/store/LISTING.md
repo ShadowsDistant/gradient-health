@@ -46,18 +46,20 @@ Needs Android 8.0 or newer. Health Connect features need Android 14 or newer.
 
 ## What's new (500 characters at most)
 
-Paste this into the What's new field with each update. This is 1.15.0's. Each GitHub release carries
+Paste this into the What's new field with each update. This is 1.16.0's. Each GitHub release carries
 its own version's text at the end of its What's new, under "Short version, for a store's What's new
 field". It comes from the `store` text of the version's entry in `src/data/changelog.js`
 (`node scripts/release-notes.mjs --store` prints it).
 
 ```text
-• Share a plan as a short code, and add one by typing or pasting it
-• Plans built around your goals and your weights, your weaker arm first
-• An optional question about how you eat, with one small step to try
-• Plans the AI builds follow rules for you and say why they're yours
-• Smoother motion in the workout player, with numbers that roll
-• A touch-up of every screen, and text that fits at large sizes
+• Both sides of one-sided moves, and a how-to the first time you meet one
+• 3D moves redone in Blender, the most used checked against coaching guides
+• New sessions: intervals, walks, mobility, balance and short snacks
+• Four quick set-up questions shape your week
+• A simpler Today, Plan, You and Settings
+• Home-screen widgets, a voice coach and lock-screen controls
+• Progress photos and ready-made posts to share
+• Share plans by code or QR code, and update a plan in place
 ```
 
 ## Images

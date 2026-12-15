@@ -626,7 +626,7 @@ await settle(900);
 check('Plan and Progress go away: Today, Health and You', (await tabs()) === 'today,health,you', await tabs());
 await home();
 await tab('today');
-check('Today leads with the day instead of a workout', await ev(() => !!document.querySelector('#screen .day-card') && !document.querySelector('#screen .session') && !document.querySelector('#screen .streak')));
+check('Today leads with the day instead of a workout', await ev(() => !!document.querySelector('#screen .day-card') && !document.querySelector('#screen .session') && !document.querySelector('#screen .td-streak') && !document.querySelector('#float [data-act]')));
 check('no Start workout button', await ev(() => document.getElementById('float').hidden));
 check('the food card is on Today', await ev(() => !!document.querySelector('#screen .fd-card')));
 await tab('health');
@@ -725,7 +725,7 @@ section('Set-up for food and health only');
     if (t === 'Your daily targets') break;
     await next();
   }
-  check('workout screens are skipped', !seen.some((t) => ['What do you want most?', 'How much time do you have?', 'Where do you train?', 'Goals', 'Experience', 'Schedule', 'Equipment'].includes(t)), seen.join(' → '));
+  check('workout screens are skipped', !seen.some((t) => ['What do you want most?', 'How much time do you have?', 'How you like to train', 'Where do you train?', 'Goals', 'Experience', 'Schedule', 'Equipment'].includes(t)), seen.join(' → '));
   check('a goal, then the daily targets', seen.includes('What\'s your goal?') && seen[seen.length - 1] === 'Your daily targets', seen.join(' → '));
   check('the targets: calories, protein and steps, and where the food is', await p2.evaluate(() => { const t = document.querySelector('.onboard').textContent; return /calories a day/.test(t) && /protein a day/.test(t) && /steps a day/.test(t) && /from Health/.test(t); }));
   // Health Connect (granted here) is the optional last screen; then the app.

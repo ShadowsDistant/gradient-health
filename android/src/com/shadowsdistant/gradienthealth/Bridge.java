@@ -174,6 +174,41 @@ public final class Bridge {
         }
     }
 
+    // [paste] The longest clipboard text handed to the page: a message with a plan code is far shorter.
+    private static final int MAX_PASTE = 16 * 1024;
+
+    /**
+     * [paste] The text on the clipboard, or "" when there's none (or it isn't text). The page calls
+     * this only when the person taps Paste (Your plans, Add a shared plan): a WebView lets no page
+     * read the clipboard itself. Android 12 and later show their own "pasted from your clipboard"
+     * note, as for any paste. Only text an app put there as text is read: a clip that points at a
+     * file or a picture is left alone.
+     */
+    @JavascriptInterface
+    public String paste() {
+        if (!trusted()) {
+            return "";
+        }
+        try {
+            Object service = activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (!(service instanceof ClipboardManager)) {
+                return "";
+            }
+            ClipData clip = ((ClipboardManager) service).getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return "";
+            }
+            CharSequence text = clip.getItemAt(0).getText();
+            if (text == null) {
+                return "";
+            }
+            String s = text.toString();
+            return s.length() > MAX_PASTE ? s.substring(0, MAX_PASTE) : s;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public boolean isDark() {
         return activity.isDarkMode();
@@ -336,6 +371,101 @@ public final class Bridge {
                 activity.openExternal(uri);
             }
         });
+    }
+
+    // ---------------------------------------------------------------- progress photos, saving a picture
+
+    /*
+     * Progress photos stay on the phone, in the app's own no-backup folder (PhotoStore): the page
+     * hands one over as two JPEGs in base64 (the photo and a small copy) and reads them back the
+     * same way. They're never part of the saved state. Only the app's own page gets them.
+     */
+
+    /** Keeps a photo under its id. True once both files are written. */
+    @JavascriptInterface
+    public boolean photoSave(String id, String fullB64, String thumbB64) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.save(activity, id, fullB64, thumbB64);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** A photo (thumb: its small copy) as base64, or "". */
+    @JavascriptInterface
+    public String photoRead(String id, boolean thumb) {
+        if (!trusted()) {
+            return "";
+        }
+        try {
+            return PhotoStore.read(activity, id, thumb);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The ids of the photos kept, as a JSON array. */
+    @JavascriptInterface
+    public String photoList() {
+        if (!trusted()) {
+            return "[]";
+        }
+        try {
+            return PhotoStore.list(activity);
+        } catch (Throwable t) {
+            return "[]";
+        }
+    }
+
+    /** Deletes one photo. */
+    @JavascriptInterface
+    public boolean photoDelete(String id) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.delete(activity, id);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Deletes every photo (Delete all photos, and Reset everything). */
+    @JavascriptInterface
+    public boolean photoClear() {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.clear(activity);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Whether imageSave can put a picture in the phone's gallery (Android 10 and newer). */
+    @JavascriptInterface
+    public boolean imageSaveSupported() {
+        return PhotoStore.canSaveToGallery();
+    }
+
+    /**
+     * Saves a picture the person tapped Save on (a post, or a copy of a photo: a PNG or JPEG in
+     * base64) to Pictures/Gradient Health. True once it's there.
+     */
+    @JavascriptInterface
+    public boolean imageSave(String b64, String name) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.saveToGallery(activity, b64, name);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     // ---------------------------------------------------------------- app state
@@ -1215,6 +1345,149 @@ public final class Bridge {
         String tap = activity.takePendingTap();
         return tap == null ? "" : tap;
     }
+
+    // ---------------------------------------------------------------- home-screen widgets (Widgets)
+
+    /**
+     * What the widgets show, as the page worked it out (src/widget.js), in place of the last one: 14
+     * days, each as the app would show it that day, the streak and the look. Checked
+     * (WidgetData.clean), kept, and the widgets drawn again; "" forgets it. False if it isn't one.
+     */
+    @JavascriptInterface
+    public boolean widgetSnapshot(String json) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return Widgets.store(activity, json);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** {"pin": the home screen can be asked to add one, "next", "week": how many are placed, "key"}. */
+    @JavascriptInterface
+    public String widgetState() {
+        if (!trusted()) {
+            return "{}";
+        }
+        try {
+            return Widgets.stateJson(activity);
+        } catch (Throwable t) {
+            return "{}";
+        }
+    }
+
+    /** Asks the home screen to add a widget ("next" or "week"); false where it can't be asked. */
+    @JavascriptInterface
+    public boolean widgetPin(String kind) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return Widgets.pin(activity, kind);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The widget tap the app was opened with ({"target": "today" | "start", "id", "at"}), once; else "". */
+    @JavascriptInterface
+    public String widgetTap() {
+        if (!trusted()) {
+            return "";
+        }
+        String tap = Widgets.takeTap();
+        return tap == null ? "" : tap;
+    }
+
+    // ---------------------------------------------------------------- [live] while you train (LiveService)
+
+    /** {"voice": ready|starting|none|off, "volume": 0 to 1 (the media volume), "notifications": granted|ask|denied}. */
+    @JavascriptInterface
+    public String liveState() {
+        if (!trusted()) {
+            return "{}";
+        }
+        try {
+            return LiveService.state(activity);
+        } catch (Throwable t) {
+            return "{}";
+        }
+    }
+
+    /** The voice coach's engine, started ahead of a workout's first line (true) or let go after its last. */
+    @JavascriptInterface
+    public void liveVoice(boolean on) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.keepVoice(activity, on);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Says one line now, turning other audio down while it does (not at all with the media volume
+     * off). hold: ms the audio stays down after it, when the next line follows. Answers with
+     * window.__gh.onLive("said", {"id", "ok", "why"?}). False if it isn't a line.
+     */
+    @JavascriptInterface
+    public boolean liveSay(String id, String text, double hold) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return LiveService.say(activity, id, text, hold > 0 && hold < 60000 ? (long) hold : 0L);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Stops what's being said. */
+    @JavascriptInterface
+    public void liveHush() {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.hush();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The workout's notification with the lock-screen controls, in place of the last one: {"on",
+     * "title", "text", "sub", "endAt", "main", "pause", "buzz", "end": {"say", "title", "text"}}
+     * ({"on": false} takes it away). Its buttons answer with window.__gh.onLive("next" | "pause" |
+     * "resume"). False if it isn't one.
+     */
+    @JavascriptInterface
+    public boolean liveCard(String json) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return LiveService.show(activity, json);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Wakes the page (window.__gh.onLive("tick")) at a time, in ms, while the notification is up; 0 for no need. */
+    @JavascriptInterface
+    public void liveWake(double at) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.wake(activity, at > 0 ? (long) at : 0L);
+        } catch (Throwable ignored) {
+        }
+    }
+    // [live] (end of while you train)
+
 
     // ---------------------------------------------------------------- on-device AI models (ModelStore)
 

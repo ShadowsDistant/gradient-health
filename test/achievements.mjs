@@ -228,7 +228,9 @@ section('Migration: the first 1.6 load');
   const snap = JSON.stringify(M);
   GH.store.migrate(m);
   check('a second load changes nothing', JSON.stringify(m.achievements) === snap);
-  const fresh2 = B.newState({ goals: ['abs'] }, null, D0);
+  // (New today by the clock the migration reads: one that started on D0 has earned A year in by
+  // October 2027, and this check started failing then.)
+  const fresh2 = B.newState({ goals: ['abs'] }, null, B.dayOf(Date.now(), 4));
   GH.store.migrate(fresh2);
   check('a new state migrates to nothing earned', fresh2.achievements.migrated.n === 0 && Object.keys(fresh2.achievements.earned).length === 0);
   const back = GH.store.importJson(GH.store.exportJson(m));

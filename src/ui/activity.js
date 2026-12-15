@@ -909,18 +909,14 @@
   };
 
   /* ---------------------------------------------------------------- ways in */
-  // Today: a card to start one (on a light day it offers to track the walk).
+  // Today: a row to start one (on a light day it offers to track the walk).
   U.actTodayCard = (S, day, plan) => {
     if (U.actIsLive && U.actIsLive()) return '';
     const last = A().list(S)[0];
     const lightWalk = plan && plan.type === 'light' && !(plan.light && plan.light.walk);
     const title = lightWalk ? 'Track today\'s walk' : 'Record a walk, run or ride';
     const sub = lightWalk ? 'With GPS, and it ticks off the walk.' : last ? `Last: ${last.distanceM > 0 ? `${fmtDist(last.distanceM)} ` : ''}${A().typeOf(last.type).noun}, ${U.ago(last.end)}` : 'Time, distance and your route, with GPS';
-    return `<button type="button" class="card act-cta tap-card" data-key="act-cta" data-act="actStart"${lightWalk ? ' data-arg="walk"' : ''}>
-      <span class="act-cta-art" aria-hidden="true"><span data-tone="green">${U.icon('act-walk')}</span><span data-tone="coral">${U.icon('act-run')}</span><span data-tone="sky">${U.icon('act-cycle')}</span></span>
-      <span class="act-cta-text"><span class="t-headline">${U.esc(title)}</span><span class="t-footnote rf-muted">${U.esc(sub)}</span></span>
-      <span class="act-cta-go" aria-hidden="true">${U.icon('play')}</span>
-    </button>`;
+    return U.row({ key: 'act-cta', cls: 'act-cta', icon: 'navigate', tone: 'green', title: U.esc(title), sub: U.esc(sub), act: 'actStart', arg: lightWalk ? 'walk' : null, chevron: true });
   };
   // Health: start one, and the activity list's rows for them.
   U.actHealthStart = (S) => `<ul class="rf-list" data-key="act-start">${U.row({ icon: 'navigate', tone: 'green', title: 'Record a walk, run or ride', sub: 'Time, distance and your route, with GPS', act: 'actStart', chevron: true })}${A().list(S).length ? U.row({ icon: 'list', tone: 'sky', title: 'All activities and records', act: 'actHistory', chevron: true }) : ''}</ul>`;

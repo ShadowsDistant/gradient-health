@@ -62,12 +62,18 @@ const BUDGET = {
 const SCREENS = ['today', 'plan', 'health', 'progress', 'you', 'badges', 'badges-next', 'coach', 'settings', 'setup']
   .filter((s) => !ONLY.length || ONLY.includes(s));
 
+// Today is one short card and a list since 1.16, with its exercises a tap away: it's scrolled here
+// with them opened, which makes it a page that scrolls (the card's list, then its rows), under the
+// same floating glass.
+const OPEN_LIST = "(() => { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; return 1; })()";
 // In the page: go to a screen from Today.
 async function show(page, id) {
   await page.evaluate(async (id) => {
     const U = window.GH.ui;
-    if (['today', 'plan', 'health', 'progress', 'you'].includes(id)) U.go(id);
-    else if (id === 'badges' || id === 'badges-next') U.open('badges');
+    if (['today', 'plan', 'health', 'progress', 'you'].includes(id)) {
+      U.go(id);
+      if (id === 'today') { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; }
+    } else if (id === 'badges' || id === 'badges-next') U.open('badges');
     else if (id === 'coach') U.open('coach');
     else if (id === 'settings') U.open('settings', 'all'); // every page of Settings on one: its switches, segments and lists
     // Set-up's Your plan screen, one of its long ones, with its cards and lists (its first, About
@@ -214,7 +220,7 @@ async function scroll(page, cdp) {
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) F.loaf.push(e.blockingDuration || 0); }).observe({ type: 'long-animation-frame' }); } catch (e) { /* not supported */ }
     // How far the scroller went: a scroll that moved nothing measures nothing.
     const sc = document.querySelector('.onboard:not([hidden]) .ob-scroll') || document.getElementById('screen');
-    F.start = sc.scrollTop; F.max = 0;
+    F.start = sc.scrollTop; F.max = 0; F.range = sc.scrollHeight - sc.clientHeight;
     sc.addEventListener('scroll', () => { F.max = Math.max(F.max, Math.abs(sc.scrollTop - F.start)); }, { passive: true });
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
@@ -246,7 +252,7 @@ async function scroll(page, cdp) {
     if (e.ph === 'b') open.set(key, e.ts);
     else if (e.ph === 'e' && open.has(key)) { draws.push((e.ts - open.get(key)) / 1000); open.delete(key); }
   }
-  const page2 = await page.evaluate(() => ({ moved: window.__scroll.max, blocking: window.__scroll.loaf.reduce((s, x) => s + x, 0) }));
+  const page2 = await page.evaluate(() => ({ moved: window.__scroll.max, range: window.__scroll.range, blocking: window.__scroll.loaf.reduce((s, x) => s + x, 0) }));
   const per = (k) => ((c1[k] || 0) - (c0[k] || 0)) / secs;
   return { presented, dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((s, x) => s + x, 0) / Math.max(1, draws.length), gpu: per('gpu-process'), renderer: per('renderer'), ...page2 };
 }
@@ -304,7 +310,9 @@ if (builds.length > 1) {
 
 if (!measureOnly) {
   for (const [id, v] of Object.entries(results[0])) {
-    check(`${id}: the scroll moved the page`, v.moved > 300, `${Math.round(v.moved)} px`);
+    // 300 px, or to the end of a page that's shorter than that (You is about one screen since 1.16),
+    // and never less than 100 px.
+    check(`${id}: the scroll moved the page`, v.moved > 300 || (v.moved > 100 && v.moved >= v.range - 2), `${Math.round(v.moved)} of ${Math.round(v.range)} px`);
     check(`${id}: ${BUDGET.droppedPct}% of frames or fewer dropped while scrolling`, v.droppedPct <= BUDGET.droppedPct, `${r1(v.droppedPct)}%`);
     const draw = BUDGET.drawP95Ms[id];
     check(`${id}: a frame draws in ${draw} ms or less (p95)`, v.drawP95 <= draw, `${r1(v.drawP95)} ms`);
@@ -350,6 +358,7 @@ async function openRaw(build, prefs) {
   await cdp.send('Page.navigate', { url: build.server.url });
   for (let i = 0; i < 120; i++) { await sleep(500); if (await ev("!!document.querySelector('#screen[data-view=\"today\"] .session')").catch(() => false)) break; }
   await sleep(1500);
+  await ev(OPEN_LIST);
   await ev('(window.GH.ui.closeSheets && window.GH.ui.closeSheets(), 1)');
   await sleep(500);
   return { ctx, page, cdp, ev };
@@ -448,6 +457,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   await cdp.send('Page.navigate', { url: builds[0].server.url });
   for (let i = 0; i < 120; i++) { await sleep(500); if (await ev("!!document.querySelector('#screen[data-view=\"today\"] .session')").catch(() => false)) break; }
   await sleep(1500);
+  await ev(OPEN_LIST);
   await ev('(window.GH.ui.closeSheets && window.GH.ui.closeSheets(), 1)');
   // The figure warms up now (it would on its own 8 s after launch).
   await ev('(window.GH.ui.warmFigure(), 1)');
@@ -702,6 +712,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('today') || ONLY.includes('se
     await ev(`(window.GH.ui.on.setGlass(null, null, ${JSON.stringify(mode)}), 1)`);
     for (const id of ['today', 'settings']) {
       await ev(`(() => { const U = window.GH.ui; if (${JSON.stringify(id)} === 'today') U.go('today'); else U.open('settings', 'all'); return 1; })()`);
+      if (id === 'today') await ev(OPEN_LIST);
       await sleep(1200);
       await fling(cdp, 650, -400);
       await sleep(250);
@@ -715,6 +726,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('today') || ONLY.includes('se
   check('in Liquid, Frosted, Flat and Auto, on Today and Settings, while and after a fling: no animation runs on a scroll\'s timeline and no page names one', bad.length === 0, bad.length ? bad : found.map((x) => `${x.mode}/${x.id}`).join(' '));
   // The glow: Liquid, back on Today at its top, then scrolled down, then back up.
   await ev(`(window.GH.ui.on.setGlass(null, null, 'liquid'), window.GH.ui.go('today'), 1)`);
+  await ev(OPEN_LIST);
   await sleep(1200);
   await ev("(document.getElementById('screen').scrollTo(0, 0), 1)");
   await sleep(900);
@@ -758,8 +770,11 @@ if (!measureOnly) {
     await sleep(2500);
     const after = await glass();
     const by = (list, w) => (list || []).filter((x) => x.where === w);
-    check('at rest, the tab bar, the floating buttons and the top bar\'s buttons bend (a lens in their glass)', ['tabbar', 'float', 'topbar'].every((w) => by(atRest, w).some((x) => x.lens)), atRest);
-    check('while the page moves, the tab bar and the floating buttons have no bend, and keep their frost', ['tabbar', 'float'].every((w) => by(moving, w).length && by(moving, w).every((x) => !x.lens && x.frost && Number(x.scale) === 0)), moving);
+    check('at rest, the tab bar and the top bar\'s buttons bend (a lens in their glass)', ['tabbar', 'topbar'].every((w) => by(atRest, w).some((x) => x.lens)), atRest);
+    // (Today's one floating button is tinted glass, which never refracts: nothing of it to bend or
+    // to filter again while the page moves under it.)
+    check('Today\'s floating button is one piece of tinted glass, with no lens', by(atRest, 'float').length === 0 && await ev("document.querySelectorAll('#float .rf-glass').length === 1 && document.querySelector('#float .rf-glass').matches('.btn-main[data-variant=\"tinted\"]:not([data-lens])')"), atRest);
+    check('while the page moves, the tab bar has no bend, and keeps its frost', ['tabbar'].every((w) => by(moving, w).length && by(moving, w).every((x) => !x.lens && x.frost && Number(x.scale) === 0)), moving);
     check('and the top bar\'s buttons keep theirs', by(moving, 'topbar').length > 0 && by(moving, 'topbar').every((x) => x.lens), moving);
     check('once it stops, the glass is as it was, bend and all', JSON.stringify(after) === JSON.stringify(atRest), { atRest, after });
     const light = await ev("(() => { const r = window.Refract; return !!(r && r.light && r.light.refresh); })()");

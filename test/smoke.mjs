@@ -110,6 +110,9 @@ check('then the time you have: three 30-minute workouts to start', (await title(
 await page.click('.onboard input[name="obDaysN"][value="4"]', { force: true }); await settle(250);
 check('four days, and today (a Monday) is the first', await page.locator('.onboard .ob-wd.is-on').count() === 4 && await page.locator('.onboard .ob-wd.is-today.is-on').count() === 1 && /first workout is today/.test(await hint()), await hint());
 await clickNext();
+// 1.16: How you like to train, its four questions at their defaults (You choose for me, and so on).
+check('then how you like to train: four questions, each with its default', (await title()) === 'How you like to train' && await page.locator('.onboard .ob-group').count() === 4 && await page.locator('.onboard .rf-chip[aria-pressed="true"]').count() === 4);
+await clickNext();
 check('then where you train: home, to start', (await title()) === 'Where do you train?' && await page.locator('.onboard .ob-tile[data-arg="home"][aria-checked="true"]').count() === 1);
 for (const k of ['db', 'kb', 'ball']) { await page.click(`.onboard .ob-kit [data-v="${k}"]`); await settle(150); }
 check('dumbbells and a kettlebell start from common weights', /Dumbbells: 10, 15, 20 lb/.test(await page.locator('.onboard details[data-more="weights"] summary').innerText()));
@@ -150,7 +153,13 @@ check('status bar icons follow the page theme', await page.evaluate((d) => windo
 
 section('Today');
 let todayText = await page.locator('#screen').innerText();
-check('a getting-started checklist for the first week, the level check on it', /Getting started/.test(todayText) && /Finish your first workout/.test(todayText) && /Do a level check/.test(todayText));
+check('a first day leads with the first workout: what it is, how long, and how to start', /Your first workout/.test(todayText) && /About \d+ min\s· \d+ exercises/.test(todayText) && /Press Start when you.re ready/.test(todayText), todayText.slice(0, 300));
+// Getting started is one line and its bar until it's opened.
+check('a getting-started checklist for the first week, one line until it\'s opened', /Getting started/.test(todayText) && await page.evaluate(() => { const c = document.querySelector('#screen .checklist'); return c.matches('details') && !c.open && c.getBoundingClientRect().height < 110; }));
+await page.click('#screen .checklist > summary');
+await page.waitForTimeout(500);
+todayText = await page.locator('#screen .checklist').innerText();
+check('opened: its steps, the level check among them', /Finish your first workout/.test(todayText) && /Do a level check/.test(todayText), todayText);
 await page.click('#screen [data-act="ckLevel"]');
 await page.waitForSelector('dialog[open] #bPush');
 await page.waitForTimeout(400);
@@ -159,33 +168,54 @@ await page.click('dialog[open] [data-act="baselineSave"]');
 await page.waitForTimeout(800);
 todayText = await page.locator('#screen').innerText();
 check('the level check ticks off', await page.evaluate(() => window.GH.ui.seen('levelCheck')) && await page.locator('#screen .checklist [data-key="ck-level"] .ck.is-done').count() === 1);
-check('Today shows the session with a time estimate', /Workout · about \d+ min/.test(todayText));
-check('the extra left curl set is on the list', /left only/.test(todayText));
+check('Today shows the session with a time estimate', /About \d+ min/.test(await page.locator('#screen .session .session-meta').innerText()));
+// The exercises are a tap away, on the card.
+await page.click('#screen .session .gh-more > summary');
+await page.waitForTimeout(500);
+check('the extra left curl set is on the list', /left only/.test(await page.locator('#screen .session .ex-list').innerText()));
+await page.click('#screen .session .gh-more > summary');
+await page.waitForTimeout(400);
 check('Start workout floats in glass', await page.locator('#float [data-act="startWorkout"]').isVisible());
 check('no profile button on Today: You is a tab', await page.locator('#topbar [data-act="openProfile"]').count() === 0 && await page.locator('.rf-tab[data-tab="you"]').count() === 1);
 await shot(page, '05-today');
 // Re-renders patch the page in place: the bar and the cards are the same nodes afterwards.
-await page.evaluate(() => { window.__nodes = [document.getElementById('topbar'), document.querySelector('#topbar .rf-scroll-edge'), document.querySelector('#screen [data-key="streak"]'), document.querySelector('#screen [data-key="main"]')]; });
+// (How you feel is one row until it's opened.)
+await page.click('#screen .td-feel [data-act="feelEdit"]');
+await page.waitForTimeout(500);
+await page.evaluate(() => { window.__nodes = [document.getElementById('topbar'), document.querySelector('#topbar .rf-scroll-edge'), document.querySelector('#screen [data-key="also"]'), document.querySelector('#screen [data-key="main"]'), document.querySelector('#screen [data-key="feel"]')]; });
 await page.click('#screen .feel input[name="feelEnergy"][value="good"]', { force: true });
 await page.waitForTimeout(400);
-check('a feel check re-renders in place (no nodes rebuilt)', await page.evaluate(() => { const n = window.__nodes; return n[0] === document.getElementById('topbar') && n[1] === document.querySelector('#topbar .rf-scroll-edge') && n[2] === document.querySelector('#screen [data-key="streak"]') && n[3] === document.querySelector('#screen [data-key="main"]'); }));
+check('a feel check re-renders in place (no nodes rebuilt)', await page.evaluate(() => { const n = window.__nodes; return n.every(Boolean) && n[0] === document.getElementById('topbar') && n[1] === document.querySelector('#topbar .rf-scroll-edge') && n[2] === document.querySelector('#screen [data-key="also"]') && n[3] === document.querySelector('#screen [data-key="main"]') && n[4] === document.querySelector('#screen [data-key="feel"]'); }));
 check('segmented controls tap back with a haptic', await page.evaluate(() => window.__haptics.includes('select')));
-await page.click('#float [data-act="toggleShort"]');
-await page.waitForTimeout(200);
+// Short on time is the card's own chip.
+check('one floating button, and Short on time on the card', await page.locator('#float [data-act]').count() === 1 && await page.locator('#screen .session [data-on="toggleShort"]').count() === 1);
+await page.click('#screen .session [data-on="toggleShort"]');
+await page.waitForTimeout(300);
 // The estimate rolls to its new value; the settled value is on data-roll.
-const shortEst = Number(await page.locator('.session .rf-card-eyebrow [data-roll]').getAttribute('data-roll'));
-check(`short on time → 12-15 min (${shortEst})`, shortEst >= 12 && shortEst <= 15);
-await page.click('#float [data-act="toggleShort"]');
-await page.waitForTimeout(200);
+const shortEst = Number(await page.locator('.session .session-meta [data-roll]').getAttribute('data-roll'));
+check(`short on time → 12-15 min (${shortEst})`, shortEst >= 12 && shortEst <= 15 && await page.evaluate(() => document.querySelector('#screen .session [data-on="toggleShort"]').getAttribute('aria-pressed') === 'true'));
+await page.click('#screen .session [data-on="toggleShort"]');
+await page.waitForTimeout(300);
 
 section('Workout');
 await page.click('#float [data-act="startWorkout"]');
 await page.waitForSelector('.player:not([hidden]) .pl-name');
 check('screen kept awake during the workout', await page.evaluate(() => window.__awake === true));
+// 1.16: a first workout opens on its first move's walk-through (where to start, the move, where it
+// ends, the common mistake), and Got it goes on to the step.
+await page.waitForSelector('.player [data-act="plGotIt"]', { timeout: 5000 }).catch(() => null);
+const walk = await page.evaluate(() => { const p = document.querySelector('.player'); return { got: !!p.querySelector('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-beat')].map((b) => b.textContent).join(), words: [...p.querySelectorAll('.how-text span')].every((x) => x.textContent.trim().length > 8), mistake: /Common mistake/.test((p.querySelector('.how-mistake') || {}).textContent || ''), name: (p.querySelector('.pl-name') || {}).textContent }; });
+check('a first workout opens on its first move\'s walk-through: start, move, finish and the common mistake', walk.got && walk.beats === 'Start,Move,Finish' && walk.words && walk.mistake, walk);
+await shot(page, '06a-walkthrough');
+await page.click('.player [data-act="plGotIt"]');
+await page.waitForSelector('.player .pl-fig-card[data-act="plHowTo"]');
 await shot(page, '06-player');
 const hadUni = await page.evaluate(() => window.GH.ui.S.active.steps.some((x) => x.kind === 'set' && x.first === false));
 let sawRest = false, sawSwitch = false, sawTimer = false, swapped = false, rirAsked = false, guard = 0;
 let lastSide = null;
+// 1.16: each new move's walk-through (once a move), and the changeover on one-sided moves.
+const walked = [walk.name];
+let changeovers = 0;
 // 1.13: the question's answers, how many times it was asked, and the lines under the sets.
 let rirOpts = null, rirN = 0;
 const hints = new Set();
@@ -203,13 +233,17 @@ const state = () => page.evaluate(() => {
     rirOpts: [...p.querySelectorAll('.pl-rir .rf-segment')].map((l) => `${l.querySelector('input').value}:${l.textContent.trim()}`).join(' '),
     hint: q('.pl-hint') ? q('.pl-hint').textContent : '',
     skipRest: !!q('[data-act="plSkipRest"]'),
+    how: q('[data-act="plGotIt"]') ? q('.pl-name').textContent : null,
+    kind: (window.GH.ui.S.active.steps[window.GH.ui.S.active.idx] || {}).kind || null,
   };
 });
 while (guard++ < 300) {
   const st = await state();
   if (st.checkin) break;
   if (st.side && lastSide && st.side !== lastSide && /Right|Left/.test(st.side)) sawSwitch = true;
+  if (st.side && st.side !== lastSide && /^Switch sides/.test(st.side)) changeovers++;
   if (st.side) lastSide = st.side;
+  if (st.how) { walked.push(st.how); await page.click('.player [data-act="plGotIt"]'); await page.waitForTimeout(100); continue; }
   if (st.hint) hints.add(st.hint);
   if (st.rir && !st.rirChosen) {
     rirAsked = true;
@@ -251,6 +285,9 @@ check('the reps-in-reserve tap was asked', rirAsked);
 check('it offers 0, 1-2, 3 and 4+', rirOpts === '0:0 12:1-2 3:3 4:4+', rirOpts);
 check('the line under a set says how many reps to leave', [...hints].some((h) => /^Stop with [1-3]-[2-4] reps left/.test(h)), [...hints]);
 check('unilateral sets switch sides (when the session has one)', sawSwitch || !hadUni);
+const sidedSteps = await page.evaluate(() => { const a = window.GH.ui.S.active; return a.steps.filter((x) => x.first === false && !x.leadOnly).length; });
+check(`every one-sided step said Switch sides before its second side (${changeovers} of ${sidedSteps})`, changeovers === sidedSteps, { changeovers, sidedSteps });
+check(`every new move got its walk-through once (${walked.length}: ${walked.slice(0, 3).join(', ')}...)`, walked.length >= 4 && new Set(walked).size === walked.length, walked);
 check('a timed set ran its countdown', sawTimer);
 check('a swap was made from the menu', swapped);
 check('reached the check-in', (await state()).checkin, await state());
@@ -258,6 +295,11 @@ await shot(page, '08-checkin');
 await page.click('.player input[name="ckRating"][value="right"]', { force: true });
 await page.click('.player [data-act="plSaveCheckin"]');
 await page.waitForSelector('.player .rf-large-title:has-text("Next time")', { timeout: 5000 }).catch(async (e) => { console.log('errors so far:', errors); await shot(page, 'fail-next'); throw e; });
+// The streak rolls up to its number a moment in (Refract.roll, from a 250 ms timer), the old number
+// fading out beside the new one: read mid-roll, the text was "Streak 1 0 day". The roll is started
+// and let finish before the text is read.
+await page.clock.runFor(300);
+await page.waitForFunction(() => { const n = document.querySelector('.player .streak-roll'); return !n || (!n.querySelector('.rf-ghost') && !n.getAnimations({ subtree: true }).length); }, null, { polling: 50, timeout: 5000 }).catch(() => {});
 const nextText = await page.locator('.player').innerText();
 check('Next time shows the streak', /Streak\s+1\s+day/.test(nextText), nextText.slice(0, 200));
 const saved = await page.evaluate(() => { const l = window.GH.ui.S.log.find((x) => x.type === 'workout'); return l ? l.items.filter((it) => it.rir).map((it) => `${it.rir}/${it.aim}`) : null; });
@@ -269,6 +311,9 @@ const connected = await page.waitForFunction(() => /Connected/.test((document.qu
 check('Connect asks Health Connect, then says it\'s connected', connected && await page.evaluate(() => window.__hcStatus === 'granted'));
 await page.waitForTimeout(300);
 await page.click('.player [data-act="plClose"]');
+// A finger lifts; a mouse stays put. Park it off the page so the toast that comes up where Done
+// was isn't held by a hover no phone has (Refract pauses a toast's countdown under the pointer).
+await page.mouse.move(1, 1);
 await page.waitForSelector('#screen .session.done');
 check('Today shows the workout as done', /Done/.test(await page.locator('#screen .session.done').innerText()));
 check('screen no longer kept awake', await page.evaluate(() => window.__awake === false));
@@ -379,7 +424,7 @@ await page.click('#topbar [data-act="openSettings"]');
 await page.waitForSelector('#screen[data-view="settings"]');
 check('the tab bar steps aside on pushed pages', await page.evaluate(() => document.getElementById('tabbar').hasAttribute('data-away')));
 await page.waitForTimeout(500);
-check('Settings opens on its parts, each with what\'s set', await page.evaluate(() => document.querySelectorAll('#screen .set-home [data-act="setPage"]').length === 10 && [...document.querySelectorAll('#screen .set-home .rf-list-sub')].every((s) => s.textContent.trim())));
+check('Settings opens on its parts, each with what\'s set', await page.evaluate(() => document.querySelectorAll('#screen .set-home [data-act="setPage"]').length === 11 && [...document.querySelectorAll('#screen .set-home .rf-list-sub')].every((s) => s.textContent.trim())));
 await shot(page, '14-settings');
 await page.click('#screen [data-act="setPage"][data-arg="data"]');
 await page.waitForSelector('#screen .set-page[data-page="data"]');
@@ -387,7 +432,7 @@ await page.waitForTimeout(400);
 await page.click('#screen [data-act="exportData"]');
 await page.waitForTimeout(200);
 const copied = await page.evaluate(() => window.__copied || '');
-check('Copy my data (Your data) copies a backup without any key', copied.includes('"app":"gradient-health"') && !/fakekey|TESTKEY/.test(copied));
+check('Copy my data (Privacy and data) copies a backup without any key', copied.includes('"app":"gradient-health"') && !/fakekey|TESTKEY/.test(copied));
 await page.click('#topbar [data-act="back"]');
 await page.waitForTimeout(500);
 check('Back returns to Settings\' parts', await page.evaluate(() => window.GH.ui.route.view === 'settings' && !window.GH.ui.route.arg && !!document.querySelector('#screen .set-home')));

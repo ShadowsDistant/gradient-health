@@ -36,6 +36,12 @@ async function open(o = {}) {
   await page.goto(server.url);
   await page.waitForSelector('.onboard:not([hidden])');
   await page.evaluate(seedState);
+  // Someone whose badges have been looked at before (every state is, from its first launch on):
+  // loading runs that first look at the history here, before Health Connect's weigh-ins are in it.
+  // Left to the launch below, the first look and the first read of Health Connect raced: on a quick
+  // machine the read won, its ten weigh-ins counted as history (earned and opened), and no badge was
+  // waiting sealed for the checks that plan around one.
+  await page.evaluate(() => { const S = window.GH.store.load(); window.GH.store.save(S); });
   await page.reload();
   await page.waitForSelector('#screen[data-view="today"] .session');
   const settle = async (ms = 700) => { await page.clock.runFor(ms); await page.waitForTimeout(Math.min(ms, 400)); };
@@ -187,9 +193,11 @@ section('Settings: Notifications');
   check('off to begin with: only the switch', (await rows()).join() === 'Notifications', await rows());
   await ev(() => document.querySelector('#screen [data-on="notifyOn"]').click());
   await settle(1500);
-  check('on (Android allowed it already, so nothing is asked): a switch per kind and the reminder time', (await rows()).join() === 'Notifications,Workout days,Walks and runs,New badges,Good nights,After a few days away,Reminder time' && (await ev(() => window.__notify.asked)) === 0, await rows());
+  check('on (Android allowed it already, so nothing is asked): a switch per kind and the reminder time', (await rows()).join() === 'Notifications,Workout days,Walks and runs,New badges,Good nights,After a few days away,Progress photos,Reminder time' && (await ev(() => window.__notify.asked)) === 0, await rows());
+  // (1.16: the weekly photo reminder is a kind too, the one that's off until it's asked for.)
+  check('every kind is on but the weekly photo, which waits to be asked for', (await ev(() => [...document.querySelectorAll('#screen [data-on="notifyKind"]')].map((i) => `${i.dataset.k}:${i.checked}`))).join() === 'workout:true,move:true,badge:true,sleep:true,comeback:true,photo:false' && (await sub('photo')) === 'Once a week, on the day and time of your last photo');
   const lists = await ev(() => [...document.querySelectorAll('#screen ul[data-group="notify"]')].map((ul) => ul.children.length));
-  check('in three lists: the switch, what they\'re for, and when', lists.join() === '1,5,1' && (await ev(() => (document.getElementById('set-notify-kinds') || {}).textContent)) === 'What they\'re for', lists);
+  check('in three lists: the switch, what they\'re for, and when', lists.join() === '1,6,1' && (await ev(() => (document.getElementById('set-notify-kinds') || {}).textContent)) === 'What they\'re for', lists);
   check('the time is worked out: 5:30 pm, 30 minutes before they usually start', /Auto: 5:30 pm, 30 minutes before you usually start/.test(await ev(() => document.querySelector('#screen [data-key="nf-time"]').textContent)));
   check('the footer says it all stays on the phone', /nothing is sent anywhere/.test(await ev(() => document.querySelector('#screen .rf-list-footer[data-group="notify"]').textContent)));
   check('Good nights says what it needs, if it does (background sync is on here)', (await sub('sleep')) === 'The morning after a good night\'s sleep', await sub('sleep'));
@@ -202,7 +210,11 @@ section('Settings: Notifications');
   check('workout reminders off: none in the schedule', !(await schedules(ev)).pop().items.some((x) => x.kind === 'workout'));
   await ev(() => document.querySelector('#screen [data-on="notifyKind"][data-k="workout"]').click());
   await settle(900);
-  // The reminder time, set by hand.
+  // The reminder time, set by hand. (Since 1.16's Progress photos row its control sits low enough
+  // for the "Notifications are on" toast to cover it, so it's scrolled into sight first, as a
+  // person would.)
+  await ev(() => document.querySelector('#screen [data-on="notifyTimeMode"]').scrollIntoView({ block: 'center' }));
+  await settle(300);
   await page.click('#screen [data-on="notifyTimeMode"] input[value="set"]', { force: true });
   await settle(900);
   const t0 = await ev(() => ({ time: window.GH.ui.S.profile.prefs.notify.time, label: (document.querySelector('#screen [data-nf-time]') || {}).textContent }));

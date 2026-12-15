@@ -615,7 +615,10 @@ section('Focus muscles, warm-ups and cool-downs');
   check('leg days warm up the legs', legDay && legDay.warmup.some((w) => ['wu_squat', 'wu_legswing'].includes(w.moveId)), legDay && legDay.warmup.map((w) => w.moveId));
   // 1.6: a session with time to spare starts its cool-down with an easy cardio block (a steady march,
   // walk or ride, src/optimizer.js fill); the stretches after it are as before.
-  const stretches = (s) => s.mobility.filter((it) => !it.cardio);
+  // 1.16: at 45 minutes the sets take about 35 and a block of another kind follows the cool-down's
+  // own stretches (src/kinds.js, Z4 of its research): for these goals, hips and back.
+  const stretches = (s) => s.mobility.filter((it) => !it.cardio && !it.addon);
+  check('at 45 minutes a hips-and-back block follows them, inside the day\'s minutes', days.every((s) => s.addon === 'M-2' && s.mobility.filter((it) => it.addon).length >= 4 && s.mobility.findIndex((it) => it.addon) > s.mobility.findIndex((it) => !it.cardio && !it.addon) && B.estimate(S, s) <= 45.5), days.map((s) => [s.addon, s.mobility.filter((it) => it.addon).length, B.estimate(S, s)]));
   check('the cool-down is 2 or 3 stretches for the day\'s muscles', days.every((s) => stretches(s).length >= 2 && stretches(s).length <= 3 && stretches(s).every((it) => M.MOBILITY.includes(it.moveId))), days.map((s) => s.mobility.map((x) => x.moveId)));
   check('an easy cardio block, when there is one, is a steady move at a talking pace and comes first', days.every((s) => s.mobility.filter((it) => it.cardio).every((it) => s.mobility[0] === it && it.timed && it.target >= 180 && M.MOVES[it.moveId].group === 'conditioning')), days.map((s) => s.mobility.map((x) => `${x.moveId}:${x.target}`)));
   // The light-day flow follows what was trained: after leg days, leg stretches.
@@ -957,12 +960,17 @@ section('Type 2 diabetes');
     && /Short strength sessions on each day you set/.test(AC.planLines(dia({ days: 6, minutes: 10 })).find((l) => l.id === 'diabetes').text) && /2 or 3 days a week/.test(AC.planLines(dia({ days: 6, minutes: 30 })).find((l) => l.id === 'diabetes').text));
   check('the doctor line: insulin or medicine that can cause low blood sugar, and fast-acting sugar nearby', AC.doctorLines(dia()).length === 1 && /insulin or a medicine that can cause low blood sugar/.test(AC.doctorLines(dia())[0]) && /fast-acting sugar/.test(AC.doctorLines(dia())[0]));
   const run = twelveWeeks({ age: 52, conditions: ['diabetes'], retinopathy: 'no', goals: ['consistency'], days: 5 });
-  const { S, sessions } = run;
+  const { S } = run;
   bodyChecks('52, type 2 diabetes, 5 days', run);
+  // 1.16: the consistency goal's 5-day week is two strength days and three of another kind
+  // (src/kinds.js ROWS); with diabetes the strength days sit apart and the others are walks (O4).
+  const sessions = run.sessions.filter((s) => !s.kind), others = run.sessions.filter((s) => s.kind);
   const wk = perWeek(sessions, () => true);
-  check('5 days set: strength on 3 of them, never two days running', Object.values(wk).every((n) => n === 3) && sessions.every((s, i) => i === 0 || s.day - sessions[i - 1].day >= 2), wk);
-  check('the other days are light days, a walk and a mobility flow', B.todayPlan(S, D0 + 78).type === 'light' && B.todayPlan(S, D0 + 80).type === 'light');
-  check('every session reminds you to breathe out on the effort', sessions.every((s) => s.notes.some((n) => n.kind === 'breathe')));
+  check('5 days set: strength on 2 or 3 of them, never two days running', Object.values(wk).every((n) => n >= 2 && n <= 3) && sessions.every((s, i) => i === 0 || s.day - sessions[i - 1].day >= 2), wk);
+  check('the other days set are walks, so no more than 2 days pass without a session', others.length >= 30 && others.every((s) => s.kind === 'walk') && run.sessions.every((s, i) => i === 0 || s.day - run.sessions[i - 1].day <= 3), perWeek(others, () => true));
+  const off = [0, 1, 2, 3, 4, 5, 6].map((d) => D0 + 77 + d).filter((d) => !run.sessions.some((s) => s.day === d));
+  check('the days not set are light days, a walk and a mobility flow', off.length === 2 && off.every((d) => B.todayPlan(S, d).type === 'light'), off);
+  check('every strength session reminds you to breathe out on the effort', sessions.every((s) => s.notes.some((n) => n.kind === 'breathe')));
   const ramp = B.programFor(S.profile).onramp.weeks;
   const mains = sessions.filter((s) => s.day >= D0 + 7 * (ramp + 1)).flatMap((s) => s.items.filter((it) => !it.skill && mainFam(it.fam) && !it.timed && B.GROUPS.includes(it.group)).map((it) => ({ it, r: AC.repRange(S, M.MOVES[it.moveId], it.fam, s.day) })));
   check(`after the on-ramp, main moves build toward heavier sets of about 8 to 10 reps (${mains.length})`, mains.length > 30 && mains.every(({ it, r }) => r && r[0] >= 8 && r[1] <= Math.max(10, M.MOVES[it.moveId].range[0] + 2) && it.target >= r[0] && it.target <= r[1]), mains.filter(({ it, r }) => !r || it.target > r[1]).slice(0, 4).map(({ it, r }) => `${it.moveId} ${it.target} ${r}`));

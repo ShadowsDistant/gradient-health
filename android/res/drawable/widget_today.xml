@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Week widget: behind today's day, in the look's shade (wToday). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/wToday" />
+    <corners android:radius="10dp" />
+</shape>

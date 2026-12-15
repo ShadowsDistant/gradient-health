@@ -1,6 +1,7 @@
-/* The You tab: who you are and what you've done (your card, your badges), your plans, your answers,
- * and the way to Settings, help, What's new and privacy. It took over from Profile, which only opened
- * from an unlabelled button on Today.
+/* The You tab: who you are and what you've done. Your card, your badges, then two rows: Your answers
+ * (what you told the app, each one a tap away in its sheet) and Help. Settings is the labelled button
+ * at the top right, and everything about the app is there (What's new and Privacy too). What changes
+ * the plan is on Plan, under Make it yours.
  */
 (function (G) {
   'use strict';
@@ -110,34 +111,17 @@
     </div>`;
   }
 
-  // Progress, from Today's streak and Plan's muscles card: its tab (with workouts on, it always is one).
+  // Progress, from Today's streak chip: its tab (with workouts on, it always is one).
   // Like a tap on the tab bar: answered in the next frame, the page drawn after it (go() in core.js).
   U.act.openProgress = () => U.go('progress', false, true);
-
-  /* ---------------------------------------------------------------- your plans */
-  function plans(S) {
-    const rows = [];
-    const cp = GH.customPlan;
-    if (cp && U.act.openPlans) {
-      const id = cp.activeId(S);
-      const mine = id ? cp.get(S, id) : null;
-      rows.push(U.row({ key: 'plans', icon: 'list', tone: 'violet', title: 'Your plans', sub: U.esc(mine ? `Using ${mine.name}` : 'Using the coach\'s plan. Build your own, or add a shared one.'), act: 'openPlans', chevron: true }));
-    }
-    if (U.act.tailorPlan) rows.push(U.row({ key: 'tailor', icon: 'sparkle', tone: 'violet', title: 'Tailor my plan', sub: 'Tell the coach what you want more or less of', act: 'tailorPlan', chevron: true }));
-    // The AI plan review, once it's in the app (src/planreview.js).
-    if (GH.planReview && U.act.reviewPlan) rows.push(U.row({ key: 'review', icon: 'check-circle', tone: 'teal', title: 'Check my plan with AI', sub: 'The coach suggests changes for you to approve', act: 'reviewPlan', chevron: true }));
-    if (!rows.length) return '';
-    return `<h2 class="sec-title t-title-3">Your plans</h2>
-      <div class="section"><ul class="rf-list" data-key="plans">${rows.join('')}</ul></div>`;
-  }
 
   /* ---------------------------------------------------------------- the screen */
   U.screens.you = {
     render(S, day) {
       const workouts = S.profile.workouts !== false;
       const ver = (GH.platform && GH.platform.appVersion()) || GH.VERSION || '';
-      const verShort = String(ver).split(' ')[0];
-      return `${U.navbar('You', U.glassBtn('sliders', 'Settings', 'openSettings'))}
+      const settings = `<button type="button" class="rf-btn rf-glass bar-pill" data-lens data-act="openSettings" aria-label="Settings">${U.icon('settings')}<span>Settings</span></button>`;
+      return `${U.navbar('You', settings)}
         <h1 class="rf-large-title">You</h1>
         <div class="section">
           ${U.tip ? U.tip('you') : ''}
@@ -145,18 +129,10 @@
         </div>
         <h2 class="sec-title t-title-3">Badges</h2>
         <div class="section you-badges">${U.badgeStrip ? U.badgeStrip(S, day) : achievementTiles(S, day)}</div>
-        ${workouts ? plans(S) : ''}
-        <h2 class="sec-title t-title-3">Your answers</h2>
-        <div class="section">
-          <ul class="rf-list" data-key="answers">${U.answerRows ? U.answerRows(S.profile) : ''}</ul>
-          <p class="rf-list-footer">Your plan updates when you save a change.</p>
-        </div>
         <div class="section you-app">
           <ul class="rf-list" data-key="app">
-            ${U.row({ key: 'settings', icon: 'sliders', tone: 'indigo', title: 'Settings', sub: `${workouts ? 'Workouts' : 'Tracking'}, notifications, the AI coach, appearance and more`, act: 'openSettings', chevron: true })}
+            ${U.row({ key: 'answers', icon: 'pencil', tone: 'indigo', title: 'Your answers', sub: workouts ? 'Goals, experience, equipment, joints and more' : 'Age, weight, height and more', act: 'editAnswers', chevron: true })}
             ${U.row({ key: 'help', icon: 'compass', tone: 'teal', title: 'Help and tour', sub: 'The tour and each tab\'s tips', act: 'openHelp', chevron: true })}
-            ${U.row({ key: 'news', icon: 'sparkle', tone: 'amber', title: 'What\'s new', sub: U.esc(verShort ? `Version ${verShort}` : ''), act: 'openWhatsNew', chevron: true })}
-            ${U.row({ key: 'privacy', icon: 'lock', tone: 'green', title: 'Privacy', sub: 'What stays on this phone and what can leave', act: 'openPrivacyView', chevron: true })}
           </ul>
           <p class="rf-list-footer">Gradient Health ${U.esc(ver || 'web')}. Not medical advice. Check with a doctor first if you have a condition or injury.</p>
         </div>`;

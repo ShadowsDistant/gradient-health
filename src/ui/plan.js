@@ -1,9 +1,10 @@
 /* Plan: the week at a glance, and every move. A glass switch under the title picks the section.
  * This week: a strip of seven days on top (tap a day; swipe or tap for next week), the picked day in
- * a card below it (its exercises, and Start, Move or Train today instead), then the week's sets by
- * muscle, next week, and the settings that shape the plan. The data comes from GH.planWeek
- * (src/planweek.js), which is cached, so picking a day re-renders cheaply. Moves: every ladder and
- * your level in it (U.movesBody, src/ui/moves.js).
+ * a card below it (its exercises, and Start, Move or Train today instead), then one list, Make it
+ * yours: every way to change the plan (days and time are Schedule, at the top right). This week's
+ * sets by muscle are on Progress, and next week is the strip's own Next week. The data comes from
+ * GH.planWeek (src/planweek.js), which is cached, so picking a day re-renders cheaply. Moves: every
+ * ladder and your level in it (U.movesBody, src/ui/moves.js).
  */
 (function (G) {
   'use strict';
@@ -19,7 +20,7 @@
   // Each muscle group's colour (the hues the moves use).
   const GROUP_HUE = { biceps: 'amber', triceps: 'rose', chest: 'indigo', legs: 'green', back: 'teal', shoulders: 'sky', abs: 'violet', conditioning: 'coral', mobility: 'teal' };
   const hue = (g) => `var(--hue-${GROUP_HUE[g] || 'sky'})`;
-  const PHASE = { full: 'Full volume', deload: 'Lighter week', onramp: 'Easing in', comeback: 'Easing back in' };
+  const PHASE = { full: 'A full week', deload: 'Lighter week', onramp: 'Easing in', comeback: 'Easing back in' };
 
   // What's picked: the section (the week or the moves), a day (this week or next) and whether its
   // "Move to" choices are open. Coming back to the tab (or a new day) starts from today again, on
@@ -40,7 +41,6 @@
   const when = (e, day) => (e.day === day ? 'Today' : e.day === day + 1 ? 'Tomorrow' : e.day === day - 1 ? 'Yesterday' : e.date);
   // "Today", "Tomorrow", else "Sat 24".
   const chipName = (d, day) => (d === day ? 'Today' : d === day + 1 ? 'Tomorrow' : `${B().fmtDay(d).split(',')[0]} ${new Date(d * B().DAY_MS).getUTCDate()}`);
-  const listWords = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
   function fmtLoad(kg) {
     if (kg == null || !isFinite(kg)) return '';
     const v = Math.round(U.kgTo(kg) * 2) / 2;
@@ -97,6 +97,7 @@
     : `<button type="button" class="rf-btn pw-wk" data-variant="plain" data-size="sm" data-act="planWeek" data-arg="1">Next week${U.icon('chevron-right')}</button>`}
       </div>
       <div class="pw-viewport" data-rf-effect="none"><div class="pw-track" style="--page:${page}">${pageHtml(w.days, 0)}${pageHtml(w.next.days, 1)}</div></div>
+      ${page && w.next.newSchedule ? '<p class="t-footnote rf-muted pw-note" data-key="new">Your new days start this week.</p>' : ''}
     </div>`;
   }
 
@@ -114,14 +115,15 @@
   }
   function exRow(o) {
     const inner = `${o.move ? thumb(o.move) : o.art ? `<span class="pw-thumb is-icon is-art" data-art="${o.art}" aria-hidden="true">${U.art(o.art)}</span>` : `<span class="pw-thumb is-icon" aria-hidden="true">${U.icon(o.icon || 'sun')}</span>`}
-      <span class="pw-ex-text"><span class="pw-ex-name">${U.esc(o.name)}${o.tag ? ` <span class="pw-ss">${U.esc(o.tag)}</span>` : ''}</span>${o.meta ? `<span class="pw-ex-meta">${o.meta}</span>` : ''}</span>
+      <span class="pw-ex-text"><span class="pw-ex-name">${U.nw(o.name)}</span>${o.meta ? `<span class="pw-ex-meta">${o.meta}${o.tag ? ` <span class="pw-ss">${U.esc(o.tag)}</span>` : ''}</span>` : ''}</span>
       ${o.badge || ''}${o.move ? `<span class="pw-ex-go">${U.icon('chevron-right')}</span>` : ''}`;
     return `<li class="pw-ex${o.cls ? ' ' + o.cls : ''}${o.art ? ' has-art' : ''}" data-key="x-${U.esc(o.key)}">${o.move
       ? `<button type="button" class="pw-ex-row" data-act="planMoveInfo" data-arg="${U.esc(o.move)}">${inner}</button>`
       : `<div class="pw-ex-row">${inner}</div>`}</li>`;
   }
-  // The session's exercises: warm-up, tests, the main moves (supersets lettered), the extra lead-side
-  // set, the finisher and the cool-down, each with a still of the move.
+  // The session's exercises: warm-up, tests, the main moves (two done back to back marked as a pair,
+  // in plain words: U.pairLabel), the extra lead-side set, the finisher and the cool-down, each with
+  // a still of the move.
   function sessionList(S, s) {
     const rows = [];
     const lead = (S.catchup && S.catchup.arm && S.catchup.arm.side) || 'L';
@@ -130,7 +132,7 @@
     const extra = (x) => exRow({ key: `x-${x.uid || x.moveId}`, move: x.moveId, name: x.name, meta: `Extra set, ${U.esc(U.side(x.leadOnly || lead).toLowerCase())} side only · ${U.esc(U.target(x))}`, cls: 'is-lead' });
     for (const it of s.items) {
       const load = it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : '';
-      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: it.superset || '', meta: `${it.sets} × ${U.esc(U.target(it))}${it.uni ? ' each side' : ''}${load}${it.swappedFrom ? ' · swapped' : ''}` }));
+      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: U.pairLabel(s, it), meta: `${it.sets} × ${U.esc(U.target(it))}${it.uni ? ' each side' : ''}${load}${it.swappedFrom ? ' · swapped' : ''}` }));
       for (const x of s.extras || []) if (x.fam === it.fam) rows.push(extra(x));
     }
     for (const x of s.extras || []) if (!s.items.some((it) => it.fam === x.fam)) rows.push(extra(x));
@@ -139,7 +141,7 @@
     // too, but it runs for minutes).
     for (const mb of s.mobility || []) rows.push(exRow({ key: `mob-${mb.moveId}`, move: mb.moveId, name: mb.name, meta: mb.cardio ? `Easy cardio · ${Math.max(1, Math.round(mb.target / 60))} min` : `Cool-down · ${mb.target} s` }));
     const ss = s.items.some((it) => it.superset);
-    return `<ul class="pw-ex-list">${rows.join('')}</ul>${ss ? '<p class="t-footnote rf-muted pw-note">Same-letter moves are a superset: do them back to back, then rest.</p>' : ''}`;
+    return `<ul class="pw-ex-list">${rows.join('')}</ul>${ss ? `<p class="t-footnote rf-muted pw-note">${U.PAIR_NOTE}</p>` : ''}`;
   }
   // A saved workout's exercises, with what was done.
   function logList(l) {
@@ -160,7 +162,7 @@
     if (e.kind === 'today') {
       out.push(e.active
         ? `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="resumeWorkout">${U.icon('play')}Resume</button>`
-        : `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="planStart">${U.icon('play')}Start today's workout</button>`);
+        : `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="planStart">${U.icon('play')}Start workout</button>`);
     }
     if (e.canMove) {
       const open = view.moving === e.day;
@@ -268,70 +270,34 @@
   // Each part stays on one line when the summary wraps.
   const keep = (t) => U.esc(t).replace(/ /g, '\u00a0');
   function summary(w) {
-    const bits = [`Week ${w.trainingWeek}`, PHASE[w.phase.key]];
+    // (A usual week says nothing more: the phase shows when it changes what the week holds.)
+    const bits = [`Week ${w.trainingWeek}`, w.phase.key === 'full' ? '' : PHASE[w.phase.key]].filter(Boolean);
     const done = w.planned ? ` · <span class="pw-nb">${U.roll(w.done)}\u00a0of\u00a0${w.planned}\u00a0done</span>` : '';
-    return `<p class="lt-sub t-callout rf-muted pw-sub">${bits.map(keep).join(' · ')}${done}<button type="button" class="pw-info" data-act="planPhase" aria-label="What ${U.esc(PHASE[w.phase.key].toLowerCase())} means, and how to read the week">${U.icon('info')}</button></p>`;
+    return `<p class="lt-sub t-callout rf-muted pw-sub">${bits.map(keep).join(' · ')}${done}<button type="button" class="pw-info" data-act="planPhase" aria-label="About this week, and how to read it">${U.icon('info')}</button></p>`;
   }
-  function muscles(w) {
-    // A week run by your own plan has its sets, not the coach's weekly targets.
-    const own = !!GH.customPlan && w.days.some((e) => GH.customPlan.owns(e.tpl));
-    const rows = own ? w.muscles.map((r) => Object.assign({}, r, { target: Math.max(r.planned, r.done) })).filter((r) => r.target > 0) : w.muscles;
-    if (!rows.length) return '';
-    const short = own ? [] : rows.filter((r) => r.planned < r.target).map((r) => r.name.toLowerCase());
-    const li = rows.map((r) => {
-      const max = Math.max(r.target, r.planned, r.done, 1);
-      const pct = (v) => `${(Math.min(v, max) / max * 100).toFixed(1)}%`;
-      return `<li class="pw-mu" data-key="mu-${r.group}" style="--c:${hue(r.group)}">
-        <span class="pw-mu-name t-subhead">${U.esc(r.name)}</span>
-        <span class="pw-bar" role="img" aria-label="${U.esc(own ? `${r.name}: ${r.done} of ${r.planned} sets done` : `${r.name}: ${r.done} of ${r.target} sets done, ${r.planned} in this week's plan`)}"><span class="pw-bar-plan" style="width:${pct(r.planned)}"></span><span class="pw-bar-done" style="width:${pct(r.done)}"></span>${own ? '' : `<span class="pw-bar-target" style="left:${pct(r.target)}"></span>`}</span>
-        <span class="pw-mu-n t-footnote rf-num"><b>${U.roll(r.done)}</b> of ${r.target}</span>
-      </li>`;
-    }).join('');
-    return `<h2 class="sec-title t-title-3">This week by muscle</h2>
-      <div class="section"><div class="card pw-mus-card" data-key="mus">
-        <ul class="pw-mus">${li}</ul>
-        <p class="pw-legend t-caption rf-muted" aria-hidden="true"><span><i class="pw-sw is-done"></i>Sets done</span><span><i class="pw-sw is-plan"></i>In the plan</span>${own ? '' : '<span><i class="pw-sw is-target"></i>Weekly target</span>'}</p>
-        ${short.length ? `<p class="t-footnote rf-muted">${short.length > 3 ? 'Your workout time fits fewer sets than your weekly targets.' : `Your workout time fits fewer sets than the target for ${U.esc(listWords(short))}.`} A few more minutes closes the gap.</p>` : ''}
-        <button type="button" class="rf-btn pw-to-progress" data-variant="plain" data-size="sm" data-act="openProgress">${U.icon('chart')}See your progress${U.icon('chevron-right')}</button>
-      </div></div>`;
-  }
-  function comingUp(w) {
-    const n = w.next;
-    const work = n.days.filter((e) => e.kind === 'workout');
-    const light = n.days.filter((e) => e.kind === 'light').map((e) => e.wdLong);
-    const rows = work.map((e) => `<li data-key="cu-${e.day}"><button type="button" class="rf-list-row pw-cu-row" data-act="planPick" data-arg="${e.day}" aria-label="${U.esc(`${e.wdLong}, ${e.short}: ${e.title}`)}">
-        <span class="pw-cu-date" aria-hidden="true"><span>${U.esc(e.wd)}</span><b class="rf-num">${e.num}</b></span>
-        <span class="rf-list-text"><span class="rf-list-title">${U.esc(e.title)}</span></span>
-        <span class="rf-list-chevron">${U.icon('chevron-right')}</span></button></li>`).join('');
-    const foot = [light.length ? `Light days on ${listWords(light)}.` : '', n.newSchedule ? 'Your new days start here.' : ''].filter(Boolean).join(' ');
-    return `<h2 class="sec-title t-title-3">Coming up</h2>
-      <div class="section">
-        <h3 class="rf-list-header">Next week · ${U.esc(range(n.ws))}</h3>
-        ${rows ? `<ul class="rf-list pw-cu" data-key="cu">${rows}</ul>` : '<p class="t-callout rf-muted">No workouts planned next week.</p>'}
-        ${foot ? `<p class="rf-list-footer">${U.esc(foot)}</p>` : ''}
-      </div>`;
-  }
+  // Every way to change the plan, in one list (and nowhere else on the tabs): say what you want, use
+  // or build another plan, the kit, then what the plan is built on. Days and time are Schedule.
   function makeItYours(S) {
     const p = S.profile;
     const rows = [];
     const cp = GH.customPlan;
+    const claude = S.ai && S.ai.mode === 'api' && S.ai.consentAt && GH.ai && GH.ai.hasKey && GH.ai.hasKey();
+    if (U.act.tailorPlan) rows.push(U.row({ icon: 'sparkle', tone: 'violet', title: 'Tailor my plan', sub: 'Tell the coach what you want more or less of', act: 'tailorPlan', chevron: true }));
     if (cp && U.act.openPlans) {
       const mine = cp.activeId(S) ? cp.get(S, cp.activeId(S)) : null;
-      rows.push(U.row({ icon: 'list', tone: 'violet', title: 'Your plans', sub: U.esc(mine ? `Using ${mine.name}` : 'Build your own, ask the coach, or add a shared one'), act: 'openPlans', chevron: true }));
+      rows.push(U.row({ icon: 'list', tone: 'violet', title: 'Your plans', sub: U.esc(mine ? `Using ${mine.name}` : 'Using the coach\'s plan. Build your own, or add a shared one.'), act: 'openPlans', chevron: true }));
     }
     // With Claude on, building a plan with it is one tap from here (it's also under Your plans).
-    const claude = S.ai && S.ai.mode === 'api' && S.ai.consentAt && GH.ai && GH.ai.hasKey && GH.ai.hasKey();
     if (claude && U.act.cpBuild) rows.push(U.row({ key: 'build', icon: 'wand', tone: 'indigo', title: 'Build me a plan with Claude', sub: 'Say what you want; Claude builds it around your data', act: 'cpBuild', chevron: true }));
-    if (U.act.tailorPlan) rows.push(U.row({ icon: 'sparkle', tone: 'violet', title: 'Tailor my plan', sub: 'Tell the coach what you want more or less of', act: 'tailorPlan', chevron: true }));
-    // The AI plan review, once it's in the app (src/planreview.js), and the planner's own account of
-    // the plan, which needs no AI (src/ui/review.js).
+    if (U.editAnswers) rows.push(U.row({ icon: 'bag', tone: 'amber', title: 'Equipment', sub: U.equipSummary ? U.esc(U.equipSummary(p)) : '', act: 'planEquipment', chevron: true }));
+    // The planner's own account of the plan, which needs no AI (src/ui/review.js), the AI plan
+    // review, once it's in the app (src/planreview.js), and what age and health change in it.
     if (GH.planReview && U.act.whyPlan) rows.push(U.row({ icon: 'layers', tone: 'sky', title: 'Why this plan', sub: 'How the planner picked this week', act: 'whyPlan', chevron: true }));
     if (GH.planReview && U.act.reviewPlan) rows.push(U.row({ icon: 'check-circle', tone: 'teal', title: claude ? 'Check my plan with Claude' : 'Check my plan with AI', sub: `${claude ? 'Claude' : 'The coach'} suggests changes for you to approve`, act: 'reviewPlan', chevron: true }));
     if (U.act.planAround) rows.push(U.row({ icon: 'heart', tone: 'rose', title: 'Built around you', sub: U.esc((GH.access && GH.access.plannedAround(p)) || 'Age, joints and health'), act: 'planAround', chevron: true }));
-    if (U.editAnswers) rows.push(U.row({ icon: 'bag', tone: 'amber', title: 'Equipment', sub: U.equipSummary ? U.esc(U.equipSummary(p)) : '', act: 'planEquipment', chevron: true }));
     return `<h2 class="sec-title t-title-3">Make it yours</h2>
       <div class="section"><ul class="rf-list" data-key="mine">${rows.join('')}</ul>
-        <p class="rf-list-footer">Days and time are under Schedule, at the top.</p></div>`;
+        <p class="rf-list-footer">Days and time are under Schedule, at the top. Your goals and the rest of your answers are on You.</p></div>`;
   }
 
   /* ---------------------------------------------------------------- the screen */
@@ -339,7 +305,7 @@
   let planSeen = false;
   U.screens.plan = {
     render(S, day) {
-      const sched = `<button type="button" class="rf-btn rf-glass pw-sched" data-lens data-act="daysSheet" aria-label="Schedule: days and time">${U.icon('calendar')}<span class="pw-sched-label">Schedule</span></button>`;
+      const sched = `<button type="button" class="rf-btn rf-glass bar-pill" data-lens data-act="daysSheet" aria-label="Schedule: days and time">${U.icon('calendar')}<span>Schedule</span></button>`;
       const head = `${U.navbar('Plan', sched)}
         <h1 class="rf-large-title">Plan</h1>
         <div class="pw-seg" data-key="pw-seg">${U.choice('planSection', SECTIONS, view.section, 'What Plan shows', ' data-on="planSection"')}</div>`;
@@ -359,8 +325,6 @@
           ${strip(w, day, page)}
           ${card}
         </div>
-        ${muscles(w)}
-        ${comingUp(w)}
         ${makeItYours(S)}`;
     },
     after(screen, S, day) {
@@ -486,13 +450,6 @@
     const el = doc.querySelector('#screen .pw-card-in');
     if (!el || !el.animate) return;
     el.animate([{ opacity: 0, transform: `translateX(${dir * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, easing: EASE });
-  }
-  function scrollToStrip() {
-    const scr = U.els().screen, st = doc.querySelector('#screen .pw-strip');
-    if (!scr || !st) return;
-    const bar = (U.els().topbar && U.els().topbar.offsetHeight) || 0;
-    const top = st.getBoundingClientRect().top - scr.getBoundingClientRect().top + scr.scrollTop - bar - 8;
-    if (top < scr.scrollTop) scr.scrollTo({ top: Math.max(0, top), behavior: U.reduced() ? 'auto' : 'smooth' });
   }
 
   /* ---------------------------------------------------------------- still figures */
@@ -782,13 +739,11 @@
     const w = week(U.S, U.today());
     if (!isFinite(d) || !findDay(w, d)) return;
     const prev = view.day;
-    const fromList = !!(el.closest && el.closest('.pw-cu'));
     view.day = d;
     view.moving = null;
     U.haptic('day');
     U.render();
     if (prev !== d) slideCard(d > prev ? 1 : -1);
-    if (fromList) scrollToStrip();
   };
   function showWeek(page) {
     const w = week(U.S, U.today());
@@ -854,8 +809,8 @@
     const ph = w.phase;
     const text = {
       full: 'You do every set your plan calls for. About one week in five is lighter, so tiredness clears and you keep getting stronger.',
-      deload: `About ${100 - ph.pct}% fewer sets, so built-up tiredness can clear. Your weights and levels stay put, and next week is back to full volume.`,
-      onramp: `Your first weeks have about ${ph.pct}% of the usual sets while your body adjusts.${ph.fullFrom ? ` Full volume starts in week ${ph.fullFrom}.` : ''}`,
+      deload: `About ${100 - ph.pct}% fewer sets, so built-up tiredness can clear. Your weights and levels stay put, and next week has every set again.`,
+      onramp: `Your first weeks have about ${ph.pct}% of the usual sets while your body adjusts.${ph.fullFrom ? ` Every set is back in week ${ph.fullFrom}.` : ''}`,
       comeback: `After over a week off, this week has about ${ph.pct}% of the sets. Strength comes back quickly.`,
     }[ph.key];
     const key = [['work', 'A workout'], ['done', 'Done'], ['light', 'Light day: a walk and a short mobility flow'], ['missed', 'Missed: the rest of the week moves a day'], ['frozen', 'Freeze used: missed, streak kept (one a week)']];

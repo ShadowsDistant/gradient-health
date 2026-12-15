@@ -264,12 +264,15 @@ button.cp-wk-row:active { background: var(--fill-selected); }
 .cp-tray-empty { margin: 0; }
 .cp-tray-go { min-width: 92px; justify-content: center; }
 
-/* Sharing: the code on white (cameras read dark on light), the plan, and how to send it. */
+/* Sharing: the plan and one Share button, then the quieter ways. The QR code is on white (cameras
+   read dark on light) and shows when it's asked for, with the code written out under it. */
 .cp-share { gap: var(--space-3); padding-bottom: var(--space-4); justify-items: center; text-align: center; }
+.cp-share > .cp-imp-head, .cp-share-main { justify-self: stretch; text-align: start; }
+.cp-share-main { justify-content: center; }
+.cp-qr-box { display: grid; gap: var(--space-2); justify-items: center; width: 100%; animation: cp-rise 380ms var(--ease-out-soft, ease-out) both; }
+.cp-qr-box > p { margin: 0; }
 .cp-qr { width: min(100%, 272px); aspect-ratio: 1; display: grid; place-items: center; padding: 10px; box-sizing: border-box; border-radius: 28px; background: #fff; color: #111; box-shadow: 0 16px 36px -18px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(0 0 0 / .06); }
 .cp-qr-svg { display: block; width: 100%; height: 100%; border-radius: 16px; }
-.cp-share-what { display: grid; gap: 2px; }
-.cp-share-what > p { margin: 0; }
 .cp-share-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; width: 100%; }
 .cp-share-btns .rf-btn { flex: 1 1 9em; justify-content: center; }
 .cp-share .rf-list { width: 100%; text-align: start; }
@@ -279,15 +282,15 @@ button.cp-wk-row:active { background: var(--fill-selected); }
 .cp-code, .cp-code-in { font: 600 1.0625rem/1.5 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .cp-code { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px .75em; max-height: 9em; overflow-y: auto; user-select: all; -webkit-user-select: all; }
 .cp-code > span { white-space: nowrap; }
-/* Adding one by its code: the field, what it holds or what's wrong under it (two lines kept for it, so
-   nothing moves as it changes), then the ways on. */
+/* Adding one: Paste and Scan first, then the field for a code typed by hand, with what it holds or
+   what's wrong under it (two lines kept for it, so nothing moves as it changes). */
 .cp-enter { gap: var(--space-3); padding-bottom: var(--space-4); }
+.cp-enter-how { margin: 0; }
 .cp-code-in { min-height: 5.6em; resize: none; overflow-wrap: anywhere; }
 .cp-code-say { display: flex; align-items: flex-start; gap: 6px; margin: 0; min-height: 2.7em; color: var(--label-secondary); --rf-icon-size: 16px; }
 .cp-code-say > .rf-icon { flex: none; margin-top: 1px; opacity: 1; }
 .cp-code-say[data-tone="positive"] { color: var(--positive); font-weight: 600; }
 .cp-code-say[data-tone="caution"] { color: color-mix(in oklab, var(--hue-amber), var(--label) 30%); }
-.cp-enter-scan { justify-self: center; }
 .cp-kit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) 8px; --rf-icon-size: 18px; }
 .cp-kit > .rf-icon { align-self: start; margin-top: 0; }
 .cp-kit > .rf-btn { grid-column: 2; justify-self: start; }
@@ -300,6 +303,14 @@ button.cp-wk-row:active { background: var(--fill-selected); }
 .cp-imp-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .cp-imp-btns .rf-btn { flex: 1 1 9em; justify-content: center; }
 .cp-saved { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--positive-fill) 9%, var(--fill-3)); animation: cp-rise 380ms var(--ease-out-soft, ease-out) both; }
+/* A newer version of a plan they have: what changed, a mark beside each line, then the two choices. */
+.cp-upd { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--hue-violet) 9%, var(--fill-3)); }
+.cp-upd > p { margin: 0; }
+.cp-upd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cp-upd-list > li { display: flex; align-items: flex-start; gap: 8px; font-size: .9375rem; line-height: 1.3; --rf-icon-size: 16px; --rf-icon-stroke: 2.2; }
+.cp-upd-list .rf-icon { flex: none; margin-top: 2px; opacity: 1; color: var(--label-secondary); }
+.cp-upd-list > li[data-kind="add"] .rf-icon { color: var(--positive); }
+.cp-upd-list > li[data-kind="remove"] .rf-icon { color: color-mix(in oklab, var(--hue-rose), var(--label) 20%); }
 .cp-imp-days { display: grid; gap: var(--space-4); margin-top: var(--space-1); }
 .cp-imp-day { display: grid; gap: var(--space-1); }
 .cp-imp-day > .cp-day-eyebrow { flex-wrap: wrap; }
@@ -349,7 +360,7 @@ button.cp-wk-row:active { background: var(--fill-selected); }
 @keyframes cp-fade-out { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .cp-press, .cp-exlist[data-dragging] .cp-ex:not([data-lifted]), .cp-row-fig, .cp-tray-item, .cp-wk-fill, .cp-day-fold > .rf-icon { transition: none; }
-  .cp-thumb > img.is-new, .cp-thumb > svg, .cp-thumb:empty, .cp-saved, .cp-hint { animation: none; }
+  .cp-thumb > img.is-new, .cp-thumb > svg, .cp-thumb:empty, .cp-saved, .cp-qr-box, .cp-hint { animation: none; }
 }
 :root[data-rf-motion="reduced"] :is(.cp-press, .cp-exlist[data-dragging] .cp-ex:not([data-lifted]), .cp-row-fig, .cp-tray-item, .cp-wk-fill, .cp-day-fold > .rf-icon) { transition: none; }
-:root[data-rf-motion="reduced"] :is(.cp-thumb > img, .cp-thumb > svg, .cp-thumb:empty, .cp-saved, .cp-hint) { animation: none; }
+:root[data-rf-motion="reduced"] :is(.cp-thumb > img, .cp-thumb > svg, .cp-thumb:empty, .cp-saved, .cp-qr-box, .cp-hint) { animation: none; }

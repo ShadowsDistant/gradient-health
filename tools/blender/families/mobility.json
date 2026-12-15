@@ -1,0 +1,107 @@
+{
+  "$about": "Cool-down and mobility. Sources: ACE Exercise Library (acefitness.org); NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 14 Warm-Up and Flexibility Training.",
+  "deepSquat": {
+    "source": "ACE Exercise Library: Deep squat hold (heels down, hips below the knees, chest up, elbows pressing the knees out over the toes)",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Hips sink below the knees",
+        "m": "thighDrop.N",
+        "hi": -3
+      },
+      {
+        "say": "Knees over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Chest up",
+        "m": "trunkLean",
+        "hi": 45
+      },
+      {
+        "say": "Hands together in front of the chest",
+        "m": "handsApart",
+        "hi": 8
+      },
+      {
+        "say": "Held still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Heels down, hips below the knees, elbows inside the knees."
+  },
+  "chestOpen": {
+    "source": "ACE Exercise Library: Chest and shoulder stretch (standing tall, hands clasped behind the back, shoulder blades squeezed, the hands lifted away)",
+    "rules": [
+      {
+        "say": "Stand tall: no leaning forward",
+        "m": "trunkLean",
+        "lo": -6,
+        "hi": 2
+      },
+      {
+        "say": "Hands clasped behind the back",
+        "m": "handsApart",
+        "hi": 9
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "hi": 30
+      },
+      {
+        "say": "The hands lift away behind",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": -35
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Standing tall, hands clasped behind, lifting away."
+  },
+  "childPose": {
+    "source": "ACE Exercise Library: Child's pose (kneeling, hips back toward the heels, arms stretched forward with the palms on the floor, forehead down)",
+    "rules": [
+      {
+        "say": "Kneeling, the knees folded",
+        "m": "kneeFlex.N",
+        "lo": 125
+      },
+      {
+        "say": "Knees on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      },
+      {
+        "say": "Arms stretched long in front",
+        "m": "elbowFlex.N",
+        "hi": 18
+      },
+      {
+        "say": "Palms on the floor",
+        "m": "wristHeight.N",
+        "hi": 4
+      },
+      {
+        "say": "The forehead rests near the floor",
+        "m": "headHeight",
+        "hi": 14
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms long with the palms on the floor (they stuck out 20 cm above it)."
+  }
+}

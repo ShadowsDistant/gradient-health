@@ -465,7 +465,7 @@ await page.evaluate(() => window.GH.ui.act.plKeep());
 await wait(900);
 // Cancelled with a set done: the question opens quietly, its Cancel workout is cancel, once, and
 // the moment after it (and its toast) add nothing.
-l = await felt(() => tap('#float [data-act="cancelWorkout"]'), 700);
+l = await felt(() => tap('#screen [data-key="main"] [data-act="cancelWorkout"]'), 700);
 check('Cancel with a set done: the question opens quietly', !l.bridge.length && (await page.evaluate(() => !!document.querySelector('dialog.rf-dialog[open]'))), l);
 l = await felt(() => page.click('dialog.rf-dialog[open] button[value="ok"]'), 1500);
 const cancelled = await page.evaluate(() => ({ active: !!window.GH.ui.S.active, toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' | ') }));
@@ -509,7 +509,7 @@ await wait(1000);
 if (await showIn('#screen [data-act="feelEdit"]')) {
   await wait(500);
   l = await felt(() => tap('#screen [data-act="feelEdit"]'));
-  check('the feel summary\'s Change on Today: tap', l.bridge.join() === 'tap', l);
+  check('the feel summary\'s row on Today: tap', l.bridge.join() === 'tap', l);
 }
 await page.evaluate(() => window.GH.ui.go('progress'));
 await wait(1000);
