@@ -90,10 +90,12 @@ section('Someone who wants to lose fat: an interval session on Today, in the wee
   await page.clock.runFor(700); await page.waitForTimeout(500);
   // Through the warm-up to the first round.
   let eyebrow = '';
-  for (let i = 0; i < 6; i++) {
+  // (A move's first walk-through, 1.16's How to do it, is seen with Got it; one-sided warm-ups are two steps.)
+  for (let i = 0; i < 14; i++) {
     eyebrow = await page.evaluate(() => (document.querySelector('.player .pl-eyebrow') || {}).textContent || '');
     if (/round/.test(eyebrow)) break;
-    await page.evaluate(() => { const S = window.GH.ui.S; window.GH.brain.completeStep(S, {}); window.GH.ui.openPlayer(); });
+    if (/how to do it/.test(eyebrow)) await page.evaluate(() => window.GH.ui.act.plGotIt());
+    else await page.evaluate(() => { const S = window.GH.ui.S; window.GH.brain.completeStep(S, {}); window.GH.ui.openPlayer(); });
     await page.clock.runFor(400); await page.waitForTimeout(300);
   }
   check('the player names its rounds ("… · round 1 of 3"), not a finisher\'s', /round 1 of \d+/.test(eyebrow) && !/Finisher/.test(eyebrow), eyebrow);
