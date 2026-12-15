@@ -15,6 +15,8 @@ export function load(...files) {
     // And the plan code (its move numbers, then its reader and writer) with the plans: in the app
     // it's in the plan builder's part, which decode() waits for.
     if (f === 'src/customplan.js') { require(join(root, 'src/data/plancode-moves.js')); require(join(root, 'src/plancode.js')); }
+    // 1.16's moves for the other kinds of session come with the library, as in the page.
+    if (f === 'src/data/moves-access.js') require(join(root, 'src/data/moves-kinds.js'));
   }
   return globalThis.GH;
 }

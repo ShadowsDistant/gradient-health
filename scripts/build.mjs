@@ -262,6 +262,7 @@ export const APP_SCRIPTS = [
   'src/data/privacy.js',
   'src/data/moves.js',
   'src/data/moves-access.js',
+  'src/data/moves-kinds.js', // 1.16's moves for the other kinds of session (src/kinds.js)
   'src/data/changelog.js',
   'src/engine/pose.js',
   'src/brain.js',
