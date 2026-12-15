@@ -1497,7 +1497,7 @@
     equipBy: { band: [{ type: 'band', hands: 'both', from: [-86, -128] }] },
     poses: {
       a: { lN: { h: 5 }, sc: { uaN: 0.85, uaF: 0.85, faN: 0.5, faF: 0.5 }, ik: { hdN: [3, -128, 17], hdF: [-3, -128, 17] }, pole: { hdN: [0.2, 1, 0.1], hdF: [0.2, 1, 0.1] } },
-      b: { lN: { h: 5 }, sc: ARMS(0.46, 0.46), ik: { hdN: [3, -129, 62], hdF: [-3, -129, 62] }, pole: { hdN: [0.2, 1, 0.1], hdF: [0.2, 1, 0.1] } },
+      b: { lN: { h: 5 }, sc: ARMS(0.46, 0.46), ik: { hdN: [3, -129, 52], hdF: [-3, -129, 52] }, pole: { hdN: [0.2, 1, 0.1], hdF: [0.2, 1, 0.1] } },
     },
     bend: { hdN: 1, hdF: 1 }, // elbows down by the ribs
     rep: ce('a', 'b', { holdB: 1500 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],

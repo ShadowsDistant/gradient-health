@@ -843,6 +843,29 @@
       }
     ],
     "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.948,
+            -0.215,
+            -0.237
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 10,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "b"
+        }
+      ],
       "smooth": [
         "ua",
         "fa"

@@ -2060,32 +2060,32 @@
   "bytes": 1234
  },
  "pallof": {
-  "hash": "18czvmxi1bg",
-  "inputs": "ceaason5nw",
+  "hash": "e5t1tlh1uq",
+  "inputs": "w2mur9xt3q",
   "form": "pallof",
   "moves": [
    "pallof"
   ],
-  "keys": "a>b:6",
+  "keys": "a>b:3",
   "off": [
    0.04,
    0.8
   ],
-  "bytes": 340
+  "bytes": 229
  },
  "pallof@band": {
-  "hash": "2arpi4jqcws",
-  "inputs": "ojemhdd9x3",
+  "hash": "1g76ldngvi6",
+  "inputs": "1h5opusc0oj",
   "form": "pallof",
   "moves": [
    "pallof@band"
   ],
-  "keys": "a>b:6",
+  "keys": "a>b:3",
   "off": [
    0.04,
    0.8
   ],
-  "bytes": 340
+  "bytes": 229
  },
  "pecFly": {
   "hash": "2s0mn1t6cy",
