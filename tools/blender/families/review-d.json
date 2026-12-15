@@ -1117,5 +1117,197 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
     "notes": "Was: the hinge stopped at 62 degrees (the cue says until the back is level) and the head was tipped back 16 degrees to look forward. Now the trunk hinges to 70 to 73 degrees with the hands on the thighs above the knees and the neck long; the knees stay soft."
+  },
+  "forearmPlank": {
+    "source": "ACE Exercise Library: Forearm plank (forearms on the floor with the elbows under the shoulders, on the toes, the body one straight line from head to heels, the hips neither sagging nor piked)",
+    "rules": [
+      {
+        "say": "One straight line from head to heels",
+        "m": "lineBody",
+        "hi": 6
+      },
+      {
+        "say": "Hips not sagging or piked",
+        "m": "hipSag",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Elbows under the shoulders",
+        "m": "upperArmTilt.N",
+        "hi": 25
+      },
+      {
+        "say": "Forearms on the floor, elbows bent at a right angle",
+        "m": "elbowFlex.N",
+        "lo": 75,
+        "hi": 105
+      },
+      {
+        "say": "On the toes",
+        "m": "heelLift.N",
+        "lo": 8
+      },
+      {
+        "say": "Neck long",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Straight line from head to heels on the forearms and toes, elbows under the shoulders; no change needed after the general pass."
+  },
+  "bridgeMarch": {
+    "source": "ACE Exercise Library: Glute bridge (lying, knees bent and feet flat, the hips lifted until shoulders, hips and knees are in line, arms on the floor), with the march: one knee raised over the hip while the hips stay up and level",
+    "rules": [
+      {
+        "say": "Hips up in a line from shoulders to knees",
+        "m": "lineHip",
+        "when": "a",
+        "hi": 8
+      },
+      {
+        "say": "Hips stay level as a knee lifts",
+        "m": "hipsLevel",
+        "hi": 2
+      },
+      {
+        "say": "The hips don't drop as a knee lifts",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The knee comes up over the hip: the thigh about upright",
+        "m": "thighDrop.N",
+        "when": "b",
+        "hi": -70
+      },
+      {
+        "say": "The knee comes up over the hip: the thigh about upright",
+        "m": "thighDrop.F",
+        "when": "c",
+        "hi": -70
+      },
+      {
+        "say": "The lifted knee bent about a right angle",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 110
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Arms on the floor",
+        "m": "upperArmTilt.N",
+        "lo": 80
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the lifted knee was solved toward the head and folded to 146 degrees, the heel pulled in toward the seat. Now the knee comes up over the hip with the thigh upright and the shin level (knee 94 degrees), the hips staying up and level, the other foot flat."
+  },
+  "heelSlide": {
+    "source": "Healthline, Heel slides (lying on the back, the heel slides along the floor with the foot flexed); Physitrack exercise library: Heel taps (lying, the spine kept stable while a leg moves)",
+    "rules": [
+      {
+        "say": "Knees bent, feet flat to start",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees bent, feet flat to start",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80
+      },
+      {
+        "say": "The heel slides out until the leg is long",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The heel stays on the floor",
+        "m": "footHeight.N",
+        "hi": 2
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipsLevel",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: both bent-knee feet hovered 2.7 cm over the floor, so the heel didn't slide on it. Now the bent legs' feet are held flat on the floor and the sliding heel stays on it (within 1.6 cm) out to a long leg (knee 8 degrees), toes up, the pelvis still."
+  },
+  "toeTap": {
+    "source": "Physitrack exercise library: Heel taps (lying on the back, both legs in table-top with the hips and knees at 90 degrees, one foot lowered under control to tap the floor, the spine stable)",
+    "rules": [
+      {
+        "say": "Table-top: knees over the hips",
+        "m": "hipFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Table-top: knees bent at a right angle",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The foot lowers to tap the floor",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 1
+      },
+      {
+        "say": "The foot lowers to tap the floor",
+        "m": "footHeight.F",
+        "when": "c",
+        "hi": 1
+      },
+      {
+        "say": "The knee keeps its bend",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 110
+      },
+      {
+        "say": "The other leg stays in table-top",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": 80
+      },
+      {
+        "say": "The back and pelvis still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the lowering foot stopped 6.6 cm above the floor. Now it comes down to touch it lightly (0.6 cm) with the knee keeping its bend (101 degrees), the other leg in table-top."
   }
 }

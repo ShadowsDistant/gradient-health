@@ -312,8 +312,8 @@
   "bytes": 232
  },
  "bridgeMarch": {
-  "hash": "2enh1sj4qln",
-  "inputs": "ynfel8mx41",
+  "hash": "22uzyjhpcb0",
+  "inputs": "2fhfechc9o5",
   "form": "bridgeMarch",
   "moves": [
    "core_bridge_march"
@@ -321,9 +321,9 @@
   "keys": "a>b:5 a>c:5",
   "off": [
    0.04,
-   0.8
+   0.7
   ],
-  "bytes": 336
+  "bytes": 335
  },
  "bulgarian": {
   "hash": "571m0yrfxl",
@@ -1319,18 +1319,18 @@
   "bytes": 308
  },
  "heelSlide": {
-  "hash": "cumnagiwd3",
-  "inputs": "lelcx00s8n",
+  "hash": "c0xg7kps67",
+  "inputs": "olvaf67mh7",
   "form": "heelSlide",
   "moves": [
    "pil_heel_slide"
   ],
-  "keys": "a>b:9 a>c:9",
+  "keys": "a>b:5 a>c:5",
   "off": [
    0.05,
-   0.6
+   0.7
   ],
-  "bytes": 448
+  "bytes": 342
  },
  "heelToe": {
   "hash": "9cyylrn0s4",
@@ -4151,18 +4151,18 @@
   "bytes": 1731
  },
  "toeTap": {
-  "hash": "1s8rl0djfaz",
-  "inputs": "1beh0rx7e3l",
+  "hash": "nr6xi3rf0i",
+  "inputs": "4le3y4zk53",
   "form": "toeTap",
   "moves": [
    "pil_toe_tap"
   ],
-  "keys": "a>b:2 a>c:2",
+  "keys": "a>b:5 a>c:5",
   "off": [
    0.04,
-   0.7
+   0.8
   ],
-  "bytes": 194
+  "bytes": 316
  },
  "toss": {
   "hash": "mrmt8rszya",

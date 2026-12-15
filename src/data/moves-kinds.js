@@ -294,19 +294,22 @@
   /* ------------------------------------------------------------------ Pilates-style mat */
   // Heel slides: on the back, knees bent; one heel slides out along the floor until the leg is long,
   // and back, the pelvis still.
+  // (A bent leg's foot is held flat on the floor; the sliding heel stays on it with the toes up.)
   const slide = (n, f) => sup({ n: 2, aN: { s: 0, e: 0 }, lN: n, lF: f });
-  const HOOKED = { h: 46, k: 94, flat: true }, LONG = { h: 4, k: 4, flat: false, a: 26 };
+  const HOOK_AT = [58, -8], LONG_AT = [84.7, -9.4], HOOKED = { h: 46, k: 94, flat: true }, LONG = { h: 4, k: 4, flat: false, a: 26 };
+  const slideFeet = (n, f) => Object.assign(slide(n ? LONG : HOOKED, f ? LONG : HOOKED), { ik: { anN: n ? LONG_AT : HOOK_AT, anF: f ? LONG_AT : HOOK_AT } });
   F.heelSlide = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
-    poses: { a: slide(HOOKED, HOOKED), b: slide(LONG, HOOKED), c: slide(HOOKED, LONG) },
+    poses: { a: slideFeet(false, false), b: slideFeet(true, false), c: slideFeet(false, true) },
     rep: [{ to: 'b', ms: 1700, hold: 250, ph: 'ecc' }, { to: 'a', ms: 1700, hold: 200, ph: 'con' }, { to: 'c', ms: 1700, hold: 250, ph: 'ecc' }, { to: 'a', ms: 1700, hold: 200, ph: 'con' }],
     muscles: ['abs', 'hipFlexors'],
   };
   // Toe taps: on the back, both knees over the hips; one foot lowers to tap the floor, and back.
-  const TAP_DOWN = { h: 52, k: 96, flat: false, a: 26 };
+  // (The lowering foot comes down to touch the floor lightly, the knee keeping its bend.)
+  const TAP_DOWN = { h: 52, k: 96, flat: true }, TAP_AT = [54, -8.6];
   F.toeTap = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
-    poses: { a: slide(TABLE_TOP, TABLE_TOP), b: slide(TAP_DOWN, TABLE_TOP), c: slide(TABLE_TOP, TAP_DOWN) },
+    poses: { a: slide(TABLE_TOP, TABLE_TOP), b: Object.assign(slide(TAP_DOWN, TABLE_TOP), { ik: { anN: TAP_AT } }), c: Object.assign(slide(TABLE_TOP, TAP_DOWN), { ik: { anF: TAP_AT } }) },
     rep: [{ to: 'b', ms: 1500, hold: 200, ph: 'ecc' }, { to: 'a', ms: 1300, hold: 200, ph: 'con' }, { to: 'c', ms: 1500, hold: 200, ph: 'ecc' }, { to: 'a', ms: 1300, hold: 200, ph: 'con' }],
     muscles: ['abs', 'hipFlexors'],
   };
@@ -341,10 +344,11 @@
   // Glute bridge march: hips lifted in a bridge; one knee lifts over the hip and sets down, then
   // the other, the hips level.
   const bridgeUp = (o) => merge(sup({ t: -114, aN: { s: -18, e: 0 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [45, -8], anF: [45, -8] } }), o || {});
-  const KNEE_OVER = [10, -52];
+  // (The lifted knee comes up over the hip, the thigh about upright and the shin level.)
+  const KNEE_OVER = [36, -73];
   F.bridgeMarch = {
     view: 'side', pin: { joint: 'neck', at: [-50, -11] }, key: 'b',
-    poses: { a: bridgeUp(), b: bridgeUp({ lN: { flat: false, a: 10 }, ik: { anN: KNEE_OVER } }), c: bridgeUp({ lF: { flat: false, a: 10 }, ik: { anF: KNEE_OVER } }) },
+    poses: { a: bridgeUp(), b: bridgeUp({ lN: { flat: false, a: 10 }, ik: { anN: KNEE_OVER }, pole: { anN: [-0.3, -1] } }), c: bridgeUp({ lF: { flat: false, a: 10 }, ik: { anF: KNEE_OVER }, pole: { anF: [-0.3, -1] } }) },
     rep: [{ to: 'b', ms: 900, hold: 400, ph: 'con' }, { to: 'a', ms: 900, hold: 200, ph: 'ecc' }, { to: 'c', ms: 900, hold: 400, ph: 'con' }, { to: 'a', ms: 900, hold: 200, ph: 'ecc' }],
     muscles: ['glutes', 'abs', 'hamstrings'], prime: 2,
   };
