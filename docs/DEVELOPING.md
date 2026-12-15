@@ -147,11 +147,13 @@ scripts/make-tiny-gguf.py  a tiny random-weight model for test/llm.mjs
 ```sh
 npm ci
 npm test          # simulations, insights, AI (mocked API), what a model is told about the person and the
-                  # plans it builds (person), coach, poses, persistence, food, health, gym,
+                  # plans it builds (person), coach, poses, persistence (and states from old
+                  # versions, thin ones and bent ones: states), food, health, gym,
                   # your plans, activities, release notes, the plan engine and every combination of
-                  # answers (combos; --full before a release), badges, haptics, widgets (with their
-                  # Java on this machine's JVM), notifications, the voice coach and lock-screen
-                  # controls (live), security, the build
+                  # answers (combos; --full before a release), badges, haptics, the controls' gesture
+                  # rules, the calendar (dates: clock changes, the turn of the year, time zones),
+                  # widgets (with their Java on this machine's JVM), notifications, the voice coach
+                  # and lock-screen controls (live), security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/ and docs/PRIVACY.md
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, controls
@@ -207,7 +209,13 @@ left alone. A few conventions:
   re-render of the same route patches in place and glides what moved (FLIP, 340 ms): new blocks rise
   in, and removed ones fade from where they were for 180 ms before they go, so a test that checks
   one is gone waits for `U.motion.settled()`. Animate transform and opacity only;
-  `test/ui-motion.mjs` checks for layout properties. Nothing that moves makes anyone wait: Refract's
+  `test/ui-motion.mjs` checks for layout properties. It also budgets the motion's work on the
+  page's thread: at most 10% of the frames of a push or Back may need more of it than a refresh
+  on a CPU 4x slower (16.7 / 4 ms of that thread's own CPU time at full speed, from a trace; frames
+  that came on time, and the time divided by how much slower a fixed piece of page work runs than
+  its own best in the same trace). It was the frames' times by the clock at 4x until 1.16, which
+  on a machine sharing its cores measured the machine: these frames are drawn in software, and a
+  plain slide with nothing of the app's in it missed as many. Nothing that moves makes anyone wait: Refract's
   own motion the app asks for by name (glass forming, shape-shifting) plays quicker where it would
   run long (`U.motion.within`), on the same curves.
 - Glass above the page moves as Refract's material does. The bar's buttons are keyed by what they
@@ -422,6 +430,14 @@ motion copy. So what's open over the page is kept as attributes on `#app` by a M
 `data-gh-player` and `data-gh-live`), and the page set back under a sheet is marked on the root
 (`data-set-back`, from `sheet.js`). `ui-perf` fails on such a rule.
 
+**The root's own style.** A rule on the root that changes one of its shorthands restyles the page
+too: the dark behind a page set back was `background: #08090c` in place of the root's
+`background: var(--bg)`, and each time a sheet reached large, and each time the last one had closed,
+Chrome restyled every element (430 on Today, 4 to 17 ms at full speed). As `background-color` it
+restyles the root and the body. `ui-sheet` traces a drag that closes a sheet and counts what each
+frame restyles: the panel and the scrim while the finger is down, the whole page once as the
+dialog shuts (Chrome's own: the page behind is live again), and nothing more after.
+
 **Scrolling, and work that can wait.** A fling should only move what's already drawn
 (`src/styles/perf.css`). While the page scrolls (`#app[data-scrolling]`, set in `core.js` and
 cleared 150 ms after the last scroll) the background glow holds still, and the glass at the bottom
@@ -474,7 +490,11 @@ draw (`figure3d.stillNow`), and the crop and the encoding run on the CPU in the 
 also keeps a wall's transparent material compiled (a program of its own, which a still of a wall or
 door move compiled again every time) and ends with one still the size of Plan's tiles drawn out
 through a 2D canvas, the first such copy being the dear one for a live figure (700 ms in a
-software-GL test, 130 ms after), once the page's stills are drawn; `ui-figure` checks both.
+software-GL test, 130 ms after), once the page's stills are drawn; `ui-figure` checks both. (Its
+timings that software GL decides are taken against the machine's own speed in the same run: the
+first still against the slowest of the next four, and a warm move sheet's figure within 150 ms
+plus the two frames it has drawn by then, at the slowest the machine copied a frame out right
+after.)
 `ui-scroll` taps the Plan tab with the figure warm and flings 400 ms on, then checks that from the
 flick until 1.1 s after the page stops no task holds the thread for 120 ms (at 4× CPU), and that the
 tiles' stills still come afterwards (on 1.8.2 the first still, let loose at calm 400 ms after the
@@ -493,6 +513,21 @@ hidden or goes away. Each save also fires `gh-change` on `document` (badges list
 `GH.migrations` holds the upgrades `store.migrate` runs on a loaded state. A restored backup goes
 through `store.sanitize` first: a size cap, no `__proto__` keys, and every field's type and range
 checked, so a crafted file can't break the app.
+
+**Days.** A day is a whole number (days since 1970, `GH.brain.dayOf(ts, rollHour)`): the local date
+at that moment, or the one before until the day starts (4 am unless Settings, General says
+otherwise; hour 0 is midnight, so never `rollHour || 4`). It's read off the wall clock, so the day
+starts at its hour on the nights the clocks change too. Weeks start on Monday (`weekStart`, plain
+arithmetic on the number, so a week runs across the turn of a year like any other), and day numbers
+are turned into words with UTC accessors only (`dayStr`, `fmtDay`). Nothing in `src/brain.js` reads
+the clock: screens pass `U.today()`. A workout belongs to the day it started on, whenever it ends; a
+log dated after today (a phone that crossed time zones going west) is left alone and counts when its
+day comes. Health Connect's records go to the app's day their time falls in, except a night's
+sleep, which counts toward the calendar morning it ended on (a night that ends at 3:30 isn't
+yesterday's, nor is the first part of a broken one). `test/dates.mjs` walks all of this through the
+clock changes of eight time zones, the turn of the year (midnight striking mid-workout on New
+Year's Eve among it) and a leap day; write tests that depend on the date against a day of their own
+(`B.dayFromStr`) or the test's clock, never today's.
 
 **Settings** (`src/ui/settings.js`) is a short top page and a page for each part (`PAGES`: Workouts,
 While you train, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance,
@@ -565,7 +600,12 @@ pushed a plan's Name and the equipment's weights past the edge.
 The controls (`src/ui/controls.js`): Refract 1.4's own switch and segmented control take any
 movement past 3 px as a drag, so a tap that wobbles would be lost. The app replaces those two
 behaviours (and adds the chip choice) with its own gesture rules (`U.switchGesture`: 12 px to drag,
-10 px up or down to scroll, the tap rescue), but draws them with Refract's liquid engine
+10 px up or down to scroll, the tap rescue, and one click a tap: a tap on a switch row's words is
+clicked where the finger was and then once more on the switch, which its label passes the click on
+to, and that second click goes through as the same tap. It came with `detail` 0 in older Chromium
+and comes with the tap's own in newer ones, where it was taken for a second click and swallowed, so
+a tap on the words did nothing; `test/controls.mjs` holds the rules in node), but draws them with
+Refract's liquid engine
 (`Refract.Liquid`): a frosted bead that rises into a lens under the finger, follows it on springs
 that keep their speed, and lands with a squash, exactly as Refract's own. A switch's knob and a
 segmented control's bead are the engine's only while they're held (lifted, after 80 ms of a finger

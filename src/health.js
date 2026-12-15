@@ -240,11 +240,15 @@
       day(b.dayFromStr(x.date)).steps = Math.round(x.count);
     }
     // Sleep counts toward the morning you woke up; the longest session gives bed and wake times.
+    // That morning is the calendar's, whenever the app's day starts: by the app's day (4 am), a
+    // night that ended at 3:30 went to the day before, and so did the first part of a broken night
+    // (asleep at 11, up from 2 to 2:40, then asleep until 7, which a watch records as two), which
+    // made yesterday's night hours longer and last night's short.
     const sleepBy = {};
     for (const x of p.sleep || []) {
       const s = ms(x.start), e = ms(x.end);
       if (s == null || e == null || e <= s) continue;
-      const d = b.dayOf(e, rh);
+      const d = b.dayOf(e, 0);
       (sleepBy[d] = sleepBy[d] || []).push({ s, e, min: Math.max(0, Math.round(x.asleepMin != null ? x.asleepMin : (e - s) / 60000)), stages: x.stages || null });
     }
     for (const [d, list] of Object.entries(sleepBy)) {
