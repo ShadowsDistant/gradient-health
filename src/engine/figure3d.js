@@ -844,7 +844,7 @@ const HINTS = {
   // Reaching back for the seat: the hand turns from hanging at the side to flat on the seat, so it
   // turns over the last half second of the reach, not in a blink as it lands.
   sitStandHands: { palmIn: 450 },
-  concCurl: { stance: 24, kneeOut: 0.3, handZ: { N: 2.5 }, flare: { N: -6 } },
+  concCurl: { stance: 24, kneeOut: 0.3, handZ: { N: 13 }, flare: { N: 0 } },
   deepSquat: { handZ: { N: 2.5, F: 2.5 }, flare: { N: -5, F: -5 } },
   goblet: { handZ: { N: 6, F: 6 } },
   floorFly: { dbAxis: 'long' },

@@ -47,6 +47,62 @@
         "m": "footHeight.N",
         "hi": 0.5
       }
-    ]
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Shoulder-width hands, straight body line; no change needed after the general pass."
+  },
+  "inclinePushClose": {
+    "source": "ACE Exercise Library: Incline push-up and Close-grip push-up (hands narrower than the shoulders, elbows close to the sides); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles: the hips don't sag or pike",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands on the edge a hand's width apart",
+        "m": "handsApart",
+        "lo": 12,
+        "hi": 26
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are at a right angle or deeper",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 90
+      },
+      {
+        "say": "The elbows brush the ribs: they stay in close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 25
+      },
+      {
+        "say": "At the top the shoulders are over the hands",
+        "m": "shoulderOverWrist.N",
+        "when": "a",
+        "hi": 14
+      },
+      {
+        "say": "The feet stay on their toes where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "open": {
+      "jumps": "a joint jumps between two frames: elN 3.5 cm in a frame@2967ms (1.6 past)"
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "New family for the close-grip incline push-up (it played the shoulder-width one): hands a hand's width apart, elbows along the ribs. Open: the elbow moves fast in the last frames before lockout (general 'jumps'), as the lifted figure did."
   }
 }

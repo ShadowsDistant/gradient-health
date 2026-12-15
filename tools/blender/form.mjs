@@ -128,7 +128,7 @@ export const MEASURES = {
   handsApart: (B) => dist(B.j.wrN, B.j.wrF),
   // Legs.
   kneeFlex: (B, s) => ang(B['th' + s], B['sn' + s]),
-  hipFlex: (B, s) => { const d = B['th' + s]; const a = ang(d, [-B.up[0], -B.up[1], -B.up[2]]); return dot(d, B.fwd) >= 0 ? a : -a; }, // + thigh in front of the trunk's line
+  hipFlex: (B, s) => { const d = B['th' + s]; const a = ang(d, [-B.up[0], -B.up[1], -B.up[2]]); return dot(d, rot(B.j.q.pelvis, [0, 0, 1])) >= 0 ? a : -a; }, // + thigh in front of the trunk's line (the pelvis's front, whatever the chest's twist)
   thighDrop: (B, s) => Math.asin(Math.max(-1, Math.min(1, -B['th' + s][1]))) * D, // 90: hanging straight down, 0: level, below 0: knee above hip
   shinTilt: (B, s) => ang(B['sn' + s], [0, -1, 0]),
   ankleBend: (B, s) => 90 - ang(B['foot' + s], [-B['sn' + s][0], -B['sn' + s][1], -B['sn' + s][2]]), // + toes toward the shin

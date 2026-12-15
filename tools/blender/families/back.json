@@ -61,5 +61,50 @@
         "hi": 1
       }
     ]
+  },
+  "doorRow": {
+    "source": "ACE Exercise Library: Inverted row (the body straight, pulled to the bar with the elbows close); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Inverted row",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to heels: the hips don't sag or bend",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "Leaning back with the arms long at the start",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": -15
+      },
+      {
+        "say": "The arms are long at the start",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Pulled in until the elbows are bent past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 85
+      },
+      {
+        "say": "The elbows stay close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 30
+      },
+      {
+        "say": "The heels stay planted where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Leans back further at the start (15.5\u00b0) so the arms are long (were bent 28\u00b0); wrists no longer past their range."
   }
 }

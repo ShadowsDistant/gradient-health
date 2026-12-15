@@ -44,7 +44,9 @@
         "when": "range",
         "hi": 4
       }
-    ]
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The weight held on the chest (arms bent 115\u00b0) instead of 15 cm above the belly; with dumbbells, one at each shoulder on the chest."
   },
   "revCrunch": {
     "source": "ACE Exercise Library: Supine reverse crunches",
@@ -120,6 +122,8 @@
           "pose": "b"
         }
       ]
-    }
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms lie flat on the floor by the sides (they floated 11 cm up)."
   }
 }

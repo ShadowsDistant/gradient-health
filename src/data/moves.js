@@ -108,8 +108,8 @@
     view: 'side', pin: { joint: 'hip', at: [0, -54] }, key: 'b',
     props: [{ type: 'chair', x: -30, w: 42, h: 45, back: -1 }], equip: DBN,
     poses: {
-      a: { t: 42, aN: { s: 42, e: 8 }, lN: { h: 127, k: 90 }, ik: { hdF: [38, -58] } },
-      b: { t: 42, aN: { s: 44, e: 132 }, lN: { h: 127, k: 90 }, ik: { hdF: [38, -58] } },
+      a: { t: 50, aN: { s: 50, e: 8 }, lN: { h: 135, k: 90 }, ik: { hdF: [38, -58] } },
+      b: { t: 50, aN: { s: 52, e: 132 }, lN: { h: 135, k: 90 }, ik: { hdF: [38, -58] } },
     },
     rep: ce('a', 'b'), muscles: ['biceps', 'forearms'], uni: true, leadLimbs: ['aN'],
   };
@@ -721,7 +721,7 @@
   };
   F.kbCrunch = merge(F.crunch, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
-    poses: { a: { aN: { s: 10, e: 82 } }, b: { aN: { s: 10, e: 82 } } },
+    poses: { a: { aN: { s: 25, e: 115 } }, b: { aN: { s: 25, e: 115 } } },
   });
   F.kbCrunchArms = merge(F.crunch, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
@@ -965,10 +965,13 @@
     poses: { f: halo(0), fl: halo(45), l: halo(90), bl: halo(135), b: halo(180), br: halo(225), r: halo(270), fr: halo(315) },
     rep: cyc(['bl', 'b', 'br', 'r', 'fr', 'f', 'fl', 'l'], 320, 0), muscles: ['sideDelts', 'upperBack'],
   };
+  // Arm circles: arms straight out at shoulder height, the hands drawing small circles (forward, up,
+  // back, down; depth + toward the viewer).
+  const circ = (s, z) => ({ aN: { s, e: 0 }, aF: { s, e: 0 }, depth: { elN: r1(z * 0.5), wrN: z, elF: r1(z * 0.5), wrF: z } });
   F.armCircles = {
-    view: 'front', pin: FRONT_STAND, key: 'a', armLayer: 'front',
-    poses: { a: { aN: { s: 84, e: 0 } }, b: { aN: { s: 94, e: 0 } } },
-    rep: cyc(['b', 'a'], 350, 0), muscles: ['sideDelts'],
+    view: 'front', pin: FRONT_STAND, key: 'a', armLayer: 'front', flow: true,
+    poses: { a: circ(84, 0), f: circ(89, 10), b: circ(94, 0), k: circ(89, -10) },
+    rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   F.wallAngel = {
     view: 'front', pin: FRONT_STAND, key: 'b', armLayer: 'front',
@@ -983,8 +986,8 @@
   F.wgs = {
     view: 'side', pin: { joint: 'anN', at: [40, -8] }, key: 'b',
     poses: {
-      a: { t: 84, n: -14, lN: { h: 161, k: 118 }, lF: { flat: false, a: 70 }, aN: { s: 56, e: 70 }, ik: { anF: [-46, -8], hdF: [68, -3] } },
-      b: { t: 82, n: 30, lN: { h: 162, k: 115 }, lF: { flat: false, a: 70 }, aN: { s: 250, e: 0 }, ik: { anF: [-46, -8], hdF: [68, -3] } },
+      a: { t: 84, n: -14, lN: { h: 161, k: 105 }, lF: { flat: false, a: 70 }, aN: { s: 56, e: 70 }, ik: { anF: [-48, -8], hdF: [68, -3] } },
+      b: { t: 82, n: 30, lN: { h: 162, k: 104 }, lF: { flat: false, a: 70 }, aN: { s: 250, e: 0 }, ik: { anF: [-48, -8], hdF: [68, -3] } },
     },
     rep: cyc(['b', 'a'], 1600, 900, 'iso'), muscles: ['hipFlexors', 'hamstrings', 'upperBack'], uni: true, leadLimbs: ['lN', 'aN'],
   };
@@ -1004,8 +1007,8 @@
   F.childPose = {
     view: 'side', pin: QUAD, key: 'a',
     poses: {
-      a: { t: 105, n: 22, lN: { h: 156, k: 141, flat: false, a: 90 }, aN: { s: 196, e: 0 } },
-      a2: { t: 108, n: 22, lN: { h: 158, k: 141, flat: false, a: 90 }, aN: { s: 198, e: 0 } },
+      a: { t: 105, n: 22, lN: { h: 156, k: 141, flat: false, a: 90 }, aN: { s: 180, e: 0 } },
+      a2: { t: 108, n: 22, lN: { h: 158, k: 141, flat: false, a: 90 }, aN: { s: 182, e: 0 } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['lowerBack', 'lats'],
   };

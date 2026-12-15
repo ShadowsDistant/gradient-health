@@ -175,11 +175,6 @@
       "ankle": "the ankle goes past its range: anF 41°@0ms (3.6 past)"
     }
   },
-  "inclinePushClose": {
-    "open": {
-      "jumps": "a joint jumps between two frames: elN 3.5 cm in a frame@2967ms (1.6 past)"
-    }
-  },
   "marchEasy": {
     "open": {
       "jumps": "a joint jumps between two frames: knN 2.4 cm in a frame@650ms (1.9 past)"
@@ -306,12 +301,6 @@
   "wallPush": {
     "open": {
       "wrist": "the wrist bends past 95°: wrF@0ms (96.9 past)"
-    }
-  },
-  "wgs": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 41°@0ms (3.7 past)",
-      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 67° behind@1600ms (5.2 past)"
     }
   }
 }

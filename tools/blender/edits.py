@@ -13,7 +13,10 @@ and out to that limb's own side (so one edit serves both sides of a symmetric mo
                                  hangs from it carried along): {"op":"copy","part":"uaN","from":"a","pose":"b"}
                                  keeps a curl's upper arm where it was at the bottom
   hold    part, from             the part turned in space as in pose `from`, whatever the trunk does
-  aim     part, dir              point the part along [fwd, up, out]; what hangs from it comes along
+  aim     part, dir, [space]     point the part along [fwd, up, out]; what hangs from it comes along
+                                 (space "world": dir is [x, y, z] in the figure's space, +Y up)
+  twist   deg                    turn the chest about the trunk against the pelvis (+ toward the N
+                                 side: the chest opens toward the near arm); the arms come along
   turn    part, about, deg       turn the part (and what hangs from it) about "fwd", "up", "out" or
                                  its own "x", "y", "z"
   bend    joint (el/kn + side), deg    set an elbow's or knee's bend
@@ -103,7 +106,7 @@ def aim(E, st, o, orig):
     base, sides = sides_of(o['part'])
     first = CHAIN[base][0]
     for s in sides:
-        d = trunk_dir(st, s, o['dir'], E.n_right, first in ('ua', 'fa', 'hd'))
+        d = Vector(o['dir']) if o.get('space') == 'world' else trunk_dir(st, s, o['dir'], E.n_right, first in ('ua', 'fa', 'hd'))
         if d.length < 1e-6:
             continue
         carry(st, base, s, arc(st.q[first + s] @ Y, d))
@@ -161,6 +164,17 @@ def ankle(E, st, o, orig):
         if axis.length < 1e-6:
             axis = st.q['ft' + s] @ X
         st.q['ft' + s] = Quaternion(axis.normalized(), math.radians(o['deg'] - now)) @ st.q['ft' + s]
+
+
+@op
+def twist(E, st, o, orig):
+    qc0 = st.qc
+    st.tw -= math.radians(o['deg']) * (1.0 if E.n_right else -1.0) * (-1.0 if E.view == 'front' else 1.0)
+    t = st.qc @ qc0.inverted()
+    # The head and shoulders keep their place on the chest; the arms turn with it.
+    st.qh = t @ st.qh
+    for s in SIDES:
+        carry(st, 'ua', s, t)
 
 
 @op
