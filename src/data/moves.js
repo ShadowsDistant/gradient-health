@@ -810,7 +810,7 @@
     rep: iso('a', 'a2'), muscles: ['obliques', 'abs'], uni: true, leadLimbs: ['aN'],
   };
   F.sidePlank = merge(F.sidePlankKnee, {
-    poses: { a: { t: 76, aN: { s: 76 }, lN: { h: 0, k: 0 }, sc: { shN: 1, shF: 1 } }, a2: { t: 74, aN: { s: 74 }, lN: { h: 0, k: 0 }, sc: { shN: 1, shF: 1 } } },
+    poses: { a: { t: 76, aN: { s: 76 }, lN: { h: 0, k: 0 }, sc: { shN: 1, shF: 1 } }, a2: { t: 75.5, aN: { s: 75.5 }, lN: { h: 0, k: 0 }, sc: { shN: 1, shF: 1 } } },
   });
   F.starPlank = merge(F.sidePlank, {
     poses: { a: { aF: { s: 120, e: 0 }, lF: { h: 36, k: 0 } }, a2: { aF: { s: 118, e: 0 }, lF: { h: 38, k: 0 } } },

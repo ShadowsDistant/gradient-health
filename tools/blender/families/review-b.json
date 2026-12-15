@@ -1672,5 +1672,135 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and larger front and three-quarter frames",
     "notes": "The elbows stayed bent 20°, the start had the hands 72 cm apart and angled out instead of shoulder-width in front, and at the end the arms went 5° behind the body so the band ran through the chest instead of across it. Now the straight arms start in front at shoulder width and sweep out at shoulder height until the band lies across the front of the chest (the arms 14° in front of the shoulders' line). The shoulder blades' squeeze can't show: the figure's shoulders don't slide back."
+  },
+  "sidePlank": {
+    "source": "ACE Exercise Library: Side plank (lying on the side, the forearm on the floor with the elbow under the shoulder, the feet stacked; the hips lifted until the body is a straight line from head to feet, then held); McGill, Low Back Disorders 3rd ed.: the side bridge (the hips kept high and in line, the weight on the forearm and the outer edge of the bottom foot)",
+    "rules": [
+      {
+        "say": "Elbow under your shoulder",
+        "m": "upperArmTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "The forearm on the floor",
+        "m": "wristHeight.N",
+        "hi": 4
+      },
+      {
+        "say": "Straight line from feet to head",
+        "m": "lineBody",
+        "hi": 7
+      },
+      {
+        "say": "Hips high: they don't sag",
+        "m": "hipSag",
+        "lo": -4,
+        "hi": 2
+      },
+      {
+        "say": "Feet stacked",
+        "m": "feetApart",
+        "lo": 8,
+        "hi": 13
+      },
+      {
+        "say": "The bottom foot's edge on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Legs straight",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "The head in line with the body",
+        "m": "headTilt",
+        "hi": 10
+      },
+      {
+        "say": "A hold: only a small sway",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "legN",
+          "dir": [
+            0,
+            -1,
+            0.055
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "legN",
+          "dir": [
+            0,
+            -1,
+            0.04
+          ],
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": -90,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "legF",
+          "dir": [
+            0,
+            -1,
+            -0.145
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "legF",
+          "dir": [
+            0,
+            -1,
+            -0.13
+          ],
+          "pose": "a2"
+        },
+        {
+          "op": "bend",
+          "joint": "elF",
+          "deg": 5,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "F",
+          "pose": "*"
+        }
+      ],
+      "free": [
+        "anN"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, a larger front frame and the feet close up",
+    "notes": "The elbow was under the shoulder and the body in line, but the bottom shoe stood flat on its sole while the leg lay on its side (the foot twisted 90° at the ankle), the top foot hung 8 cm above it instead of resting on it, the bottom knee bent 12° on each sway and the top arm was crooked 60° halfway up. Now the bottom foot lies on its outer edge with both soles facing away from the head, the feet stacked, the legs straight and still through the hold (the sway is 0.5°, so the free bottom foot stays put), and the top arm reaches straight up. The bottom foot is not held by a plant (none fits a foot on its edge), so it keeps its place by the pose alone."
   }
 }
