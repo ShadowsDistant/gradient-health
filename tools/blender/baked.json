@@ -184,7 +184,7 @@
  },
  "benchDB": {
   "hash": "cww5uraiqg",
-  "inputs": "63d3czhmco",
+  "inputs": "8mezpxmie9",
   "form": "benchDB",
   "moves": [
    "bench_db"
@@ -192,9 +192,9 @@
   "keys": "a>b:3",
   "off": [
    0.03,
-   0.8
+   0.7
   ],
-  "bytes": 231
+  "bytes": 239
  },
  "benchFly": {
   "hash": "2d2arijktj3",
