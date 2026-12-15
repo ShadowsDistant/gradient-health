@@ -33,6 +33,7 @@ const rot = (q, v) => {
   return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
 };
 const qang = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * D;
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 const UP = [0, 1, 0];
 const SIDES = ['N', 'F'];
 // The sole's probes (figure3d FOOT_PROBES, in order): toe tip, toe, ball, heel, back of the heel,
@@ -104,6 +105,7 @@ export const MEASURES = {
   // Trunk and head.
   trunkLean: (B) => { const f = facing(B); return Math.atan2(dot(B.up, f), B.up[1]) * D; }, // + forward, - back
   trunkTilt: (B) => ang(B.up, UP), // from upright, any way
+  trunkRise: (B) => Math.asin(Math.max(-1, Math.min(1, B.up[1]))) * D, // the trunk above level: 0 lying flat, 90 upright
   trunkSide: (B) => { const f = facing(B); const side = cross(UP, f); return Math.asin(Math.max(-1, Math.min(1, dot(B.up, side)))) * D; },
   twist: (B) => { const a = rot(B.j.q.pelvis, [0, 0, 1]), b = B.fwd; return Math.atan2(dot(cross(a, b), B.up), dot(a, b)) * D; },
   headTilt: (B) => ang(unit(sub(B.j.head, B.j.neck)), B.up), // the head against the trunk's line
@@ -136,12 +138,20 @@ export const MEASURES = {
   kneeOffToes: (B, s) => { const a = level(B['foot' + s]); if (len(a) < 0.3) return 0; const u = unit(a); const d = level(sub(B.j['kn' + s], B.j['an' + s])); return Math.abs(d[0] * u[2] - d[2] * u[0]); },
   // How far the knee is in front of the toes along the foot.
   kneePastToes: (B, s) => { const a = level(B['foot' + s]); if (len(a) < 0.3) return 0; return dot(level(sub(B.j['kn' + s], B.j['an' + s])), unit(a)) - 17; },
+  kneeHeight: (B, s) => B.j['kn' + s][1],
   kneeOverAnkle: (B, s) => len(level(sub(B.j['kn' + s], B.j['an' + s]))),
   feetApart: (B) => dist(B.j.anN, B.j.anF),
   kneesApart: (B) => dist(B.j.knN, B.j.knF),
   // Lines through the body: how far from straight the hip (or knee, or shoulder) is.
   hipLine: (B, s) => 180 - ang(sub(B.j['sh' + s], B.j['hp' + s]), sub(B.j['kn' + s], B.j['hp' + s])),
   bodyLine: (B, s) => 180 - ang(sub(B.j['sh' + s], B.j['hp' + s]), sub(B.j['an' + s], B.j['hp' + s])),
+  // The same lines through the middle of the body (between the two shoulders, hips, knees, ankles):
+  // what a coach sees from the side, whatever the stance's width.
+  lineHip: (B) => 180 - ang(sub(mid(B.j.shN, B.j.shF), B.j.hip), sub(mid(B.j.knN, B.j.knF), B.j.hip)),
+  lineBody: (B) => 180 - ang(sub(mid(B.j.shN, B.j.shF), B.j.hip), sub(mid(B.j.anN, B.j.anF), B.j.hip)),
+  lineKnee: (B) => 180 - ang(sub(B.j.hip, mid(B.j.knN, B.j.knF)), sub(mid(B.j.anN, B.j.anF), mid(B.j.knN, B.j.knF))),
+  // How far the hips sag below (+) or pike above (-) the line from shoulders to ankles, in cm.
+  hipSag: (B) => { const a = mid(B.j.shN, B.j.shF), b = mid(B.j.anN, B.j.anF); const t = dot(sub(B.j.hip, a), sub(b, a)) / (dot(sub(b, a), sub(b, a)) || 1); return add(a, sub(b, a), t)[1] - B.j.hip[1]; },
   shoulderOverWrist: (B, s) => len(level(sub(B.j['sh' + s], B.j['wr' + s]))),
   hipOverKnee: (B, s) => len(level(sub(B.j['hp' + s], B.j['kn' + s]))),
   shoulderHeight: (B, s) => B.j['sh' + s][1],
@@ -279,7 +289,9 @@ export function general(GH, entry, played) {
   const mirror = (p, axis) => p.map((v, i) => (i === axis ? -v : v));
   // Which way is across the body in the figure's space: z in side and top views, x in front views.
   const across = (move.view || 'side') === 'front' ? 0 : 2;
-  const run = { N: null, F: null };
+  // A foot that isn't planted but is down on the floor at some pose of the rep is stepping: the
+  // figure's balance is then in its momentum, not over its feet.
+  const stepping = !!bake && F.some((f) => f.pose && SIDES.some((s) => !(GH.motion.locate(bake, f.t).step.path.plant || {})['an' + s] && Math.min(...f.j.sole[s].map((p) => p[1])) < 3));
   for (let i = 0; i < F.length; i++) {
     const f = F[i], j = f.j, B = body(j);
     // 1. Nothing through the floor.
@@ -294,16 +306,6 @@ export function general(GH, entry, played) {
         note('slide', dist(add(end, rot(q, pl.local)), pl.at), at(f, limb), LIMITS.slide);
       }
     }
-    // A sole flat on the floor stays where it is while it's flat (unless the move slides it).
-    for (const s of SIDES) {
-      const flat = BALL.some((k) => j.sole[s][k][1] < 1) && HEEL.some((k) => j.sole[s][k][1] < 1);
-      if (flat && !SLIDES.test(entry.form)) {
-        const mid = (ks) => ks.reduce((m, k) => [m[0] + j.sole[s][k][0] / ks.length, m[1] + j.sole[s][k][2] / ks.length], [0, 0]);
-        const h = mid(HEEL), b = mid(BALL);
-        if (!run[s]) run[s] = { h, b };
-        note('flatSlide', Math.min(Math.hypot(h[0] - run[s].h[0], h[1] - run[s].h[1]), Math.hypot(b[0] - run[s].b[0], b[1] - run[s].b[1])), at(f, 'ft' + s), LIMITS.flatSlide);
-      } else run[s] = null;
-    }
     // 3. Joints inside their ranges.
     for (const s of SIDES) {
       const e = hinge(j.q['ua' + s], B['fa' + s], 1);
@@ -315,8 +317,11 @@ export function general(GH, entry, played) {
       note('hip', Math.max(hf - LIMITS.hipFlex, -hf - LIMITS.hipExt), at(f, 'hp' + s + ' ' + hf.toFixed(0) + '°'), 0);
       const ab = MEASURES.ankleBend(B, s);
       note('ankle', Math.max(ab - LIMITS.ankleUp, -ab - LIMITS.ankleDown), at(f, 'an' + s + ' ' + ab.toFixed(0) + '°'), 0);
-      const lift = MEASURES.upperArmLift(B, s);
-      if (dot(B['ua' + s], B.fwd) < -0.2 && dot(B['ua' + s], B.up) < 0.3) note('shoulder', lift - LIMITS.shoulderBack, at(f, 'sh' + s + ' ' + lift.toFixed(0) + '° behind'), 0);
+      // How far the upper arm is behind the body's front plane: straight back up to the shoulder's
+      // extension, out to the side less (it's the chest that stops it there).
+      const back = Math.asin(Math.max(-1, Math.min(1, -dot(B['ua' + s], B.fwd)))) * D;
+      const wide = Math.abs(dot(B['ua' + s], B['out' + s])) > 0.6;
+      note('shoulder', back - (wide ? LIMITS.shoulderBack - 15 : LIMITS.shoulderBack), at(f, 'sh' + s + ' ' + back.toFixed(0) + '° behind' + (wide ? ', out wide' : '')), 0);
     }
     note('neck', qang(j.q.head, j.q.chest), at(f, 'neck'), LIMITS.neck);
     note('twist', Math.abs(MEASURES.twist(B)), at(f, 'trunk'), LIMITS.twist);
@@ -338,8 +343,26 @@ export function general(GH, entry, played) {
     for (const s of SIDES) pts.push(['kn' + s, 5], ['an' + s, 3], ['el' + s, 4], ['wr' + s, 3]);
     for (const box of solids) for (const [k, r] of pts) note('solid', inside(box, j[k], r), at(f, k), LIMITS.solid);
     // 7. Standing on its feet alone, its weight is over them.
-    const st = standing(j, bake, f.t, GH, solids, move);
+    const st = standing(j, bake, f.t, GH, solids, move, stepping);
     if (st) note('balance', outsideHull(centreOfMass(j), st), at(f, 'centre of mass'), LIMITS.balance);
+  }
+  // A foot that nothing plants, flat on the floor through a whole step of the rep and never lifting,
+  // doesn't travel along it (a foot that takes off is stepping; this one would be sliding).
+  if (!SLIDES.test(entry.form)) {
+    for (let si = 0; si < P.tl.steps.length; si++) {
+      const fr = F.filter((f) => { const st = stepAt(P.tl, f.t); return st.i === si && !st.hold; });
+      if (fr.length < 3) continue;
+      for (const s of SIDES) {
+        if (bake && (GH.motion.locate(bake, fr[1].t).step.path.plant || {})['an' + s]) continue;
+        const flat = fr.every((f) => BALL.some((k) => f.j.sole[s][k][1] < 1) && HEEL.some((k) => f.j.sole[s][k][1] < 1));
+        if (!flat) continue;
+        const mid = (f) => f.j.sole[s].reduce((m, p) => [m[0] + p[0] / 9, m[1] + p[2] / 9], [0, 0]);
+        const a = mid(fr[0]);
+        let far = 0;
+        for (const f of fr) { const b = mid(f); far = Math.max(far, Math.hypot(b[0] - a[0], b[1] - a[1])); }
+        note('flatSlide', far, at(fr[0], 'ft' + s + ' in step ' + si), LIMITS.flatSlide);
+      }
+    }
   }
   // 8. Tempo: the rep takes what its steps say, holds are still, and nothing jumps: no joint
   //    travels in one frame more than a few times its average over that step.
@@ -385,9 +408,13 @@ function inside(b, p, r) {
 // The soles' points on the floor when the figure stands on its feet alone at this moment (nothing
 // else holds it: no planted hand, no seat or wall or kit to lean on, not in the air, not a move
 // that throws its weight about), or null.
-function standing(j, bake, t, GH, solids, move) {
+function standing(j, bake, t, GH, solids, move, stepping) {
   if (move.ballistic || move.impact || (move.props || []).length) return null;
   if (!bake) return null;
+  // (Not a rep that steps: the same feet are planted through all of it. A walk's balance is in its momentum.)
+  const feet = (st) => ['anN', 'anF'].filter((l) => (st.path.plant || {})[l]).join();
+  if (bake.steps.some((st) => feet(st) !== feet(bake.steps[0]))) return null;
+  if (stepping) return null;
   const plant = GH.motion.locate(bake, t).step.path.plant || {};
   if (plant.hdN || plant.hdF) return null;
   const pts = [];

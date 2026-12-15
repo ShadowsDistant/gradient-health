@@ -5,7 +5,7 @@
 // Written to build/fig3d/compare/ as PNG sheets of a few entries each, with index.json saying which
 // entry is on which sheet.
 //
-// Usage: npm run build && node tools/blender/sheets.mjs [name,name…] [--per=4] [--size=150x150] [--dark]
+// Usage: npm run build && node tools/blender/sheets.mjs [name,name…] [--per=4] [--size=150x150] [--dark] [--out=build/fig3d/compare]
 //        [--after] (the bake only, one row)   [--views=side,front,three-quarter]
 import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -26,7 +26,7 @@ const VIEWS = opt('views', 'side,front').split(',');
 const AFTER_ONLY = args.includes('--after');
 const dark = args.includes('--dark');
 const dist = join(root, 'dist');
-const out = join(root, 'build/fig3d/compare');
+const out = join(root, opt('out', 'build/fig3d/compare'));
 if (!existsSync(join(dist, 'lazy/figure3d.js'))) { console.error('dist/lazy/figure3d.js is missing: run `npm run build` first.'); process.exit(1); }
 
 const baked = JSON.parse(readFileSync(join(root, 'tools/blender/baked.json'), 'utf8'));
@@ -68,17 +68,24 @@ page.on('pageerror', (e) => console.error('pageerror:', e.message));
 await page.goto(`${base}/__sheets.html`);
 await page.evaluate(() => window.GH.lazy('figure3d'));
 
-rmSync(out, { recursive: true, force: true });
+if (!filter.length) rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const index = {};
+// The "before" pictures never change (they're the lift): kept from one run to the next.
+const cacheDir = join(root, 'build/fig3d/before');
+mkdirSync(cacheDir, { recursive: true });
+const cacheFile = (n) => join(cacheDir, `${n.replace(/[^\w@.-]/g, '_')}-${CW}x${CH}-${VIEWS.join('+')}${dark ? '-dark' : ''}.json`);
+const index = existsSync(join(out, 'index.json')) ? JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')) : {};
+let sheetNo = Object.values(index).reduce((m, f) => Math.max(m, Number((/sheet-(\d+)/.exec(f) || [0, -1])[1]) + 1), 0);
 let sheet = 0;
 for (let i = 0; i < names.length; i += PER) {
   const group = names.slice(i, i + PER);
-  const info = await page.evaluate(async ({ group, baked, views, afterOnly, dark }) => {
+  const before = {};
+  if (!AFTER_ONLY && !args.includes('--fresh')) for (const n of group) if (existsSync(cacheFile(n))) before[n] = JSON.parse(readFileSync(cacheFile(n), 'utf8'));
+  const info = await page.evaluate(async ({ group, baked, views, afterOnly, dark, before }) => {
     const GH = window.GH;
     const grid = document.getElementById('grid'), stage = document.getElementById('stage');
     grid.innerHTML = '';
-    const notes = [];
+    const notes = [], made = {};
     for (const name of group) {
       const b = baked[name];
       // The move the entry was baked from: its first move, with the kit swap its name carries.
@@ -99,6 +106,8 @@ for (let i = 0; i < names.length; i += PER) {
         GH.figure3d._bakes(mode === 'after');
         const row = document.createElement('div'); row.className = 'row';
         const lab = document.createElement('i'); lab.textContent = mode === 'after' && !GH.figure3d._baked(m) ? 'no bake' : mode; row.appendChild(lab);
+        if (mode === 'before' && before[name]) { for (const src of before[name]) { const img = new Image(); img.src = src; row.appendChild(img); } blk.appendChild(row); continue; }
+        const srcs = [];
         let ctl = null;
         try {
           ctl = GH.figure3d.mount(stage, m, { dark, mirrored: false, lead: !!m.uni });
@@ -107,20 +116,22 @@ for (let i = 0; i < names.length; i += PER) {
             ctl.setView(v, true);
             for (const t of ts) {
               ctl.seek(t);
-              const img = new Image(); img.src = canvas.toDataURL('image/png'); row.appendChild(img);
+              const img = new Image(); img.src = canvas.toDataURL('image/png'); row.appendChild(img); srcs.push(img.src);
             }
           }
         } catch (e) { notes.push(name + ': ' + String(e && e.message || e)); } finally { if (ctl) ctl.destroy(); }
+        if (mode === 'before') made[name] = srcs;
         blk.appendChild(row);
       }
       grid.appendChild(blk);
     }
     GH.figure3d._bakes(true);
     await Promise.all([...document.images].map((im) => (im.complete ? null : new Promise((res) => { im.onload = im.onerror = res; }))));
-    return notes;
-  }, { group, baked, views: VIEWS, afterOnly: AFTER_ONLY, dark });
-  for (const n of info) console.error('  ' + n);
-  const file = `sheet-${String(sheet).padStart(3, '0')}.png`;
+    return { notes, made };
+  }, { group, baked, views: VIEWS, afterOnly: AFTER_ONLY, dark, before });
+  for (const n of info.notes) console.error('  ' + n);
+  for (const [n, srcs] of Object.entries(info.made)) writeFileSync(cacheFile(n), JSON.stringify(srcs));
+  const file = `sheet-${String(sheetNo + sheet).padStart(3, '0')}.png`;
   await page.locator('#grid').screenshot({ path: join(out, file) });
   for (const n of group) index[n] = file;
   sheet++;
@@ -128,4 +139,4 @@ for (let i = 0; i < names.length; i += PER) {
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1));
 await browser.close();
 server.close();
-console.log(`sheets: ${names.length} entries on ${sheet} sheets → build/fig3d/compare/`);
+console.log(`sheets: ${names.length} entries on ${sheet} sheets → ${out}`);

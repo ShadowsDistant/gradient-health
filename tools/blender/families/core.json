@@ -1,0 +1,125 @@
+{
+  "$about": "Abdominal and trunk work. Sources: ACE Exercise Library (acefitness.org); NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACSM's Resources for the Personal Trainer (5th ed.).",
+  "kbCrunch": {
+    "source": "ACE Exercise Library: Crunch (the weight held on the chest); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Abdominal crunch",
+    "rules": [
+      {
+        "say": "Knees bent, feet flat on the floor all the way",
+        "m": "kneeFlex.N",
+        "lo": 80,
+        "hi": 125
+      },
+      {
+        "say": "The feet stay down",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The shoulders curl up off the floor, no further than a crunch",
+        "m": "trunkRise",
+        "when": "b",
+        "lo": 15,
+        "hi": 35
+      },
+      {
+        "say": "Back down flat between reps",
+        "m": "trunkRise",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "The hips and low back stay on the floor",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The chin stays off the chest",
+        "m": "headTilt",
+        "hi": 25
+      },
+      {
+        "say": "The weight stays where it is on the chest: the arms don't move it",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      }
+    ]
+  },
+  "revCrunch": {
+    "source": "ACE Exercise Library: Supine reverse crunches",
+    "rules": [
+      {
+        "say": "Starts with hips and knees at right angles",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The knees stay bent as they come in",
+        "m": "kneeFlex.N",
+        "lo": 80,
+        "hi": 120
+      },
+      {
+        "say": "The hips curl up off the floor",
+        "m": "hipHeight",
+        "when": "range",
+        "lo": 6
+      },
+      {
+        "say": "No swinging: the hips come up only a little",
+        "m": "hipHeight",
+        "when": "max",
+        "hi": 28
+      },
+      {
+        "say": "The head and shoulders stay down",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1.5
+      },
+      {
+        "say": "The arms stay on the floor by the sides",
+        "m": "wristHeight.N",
+        "hi": 5
+      },
+      {
+        "say": "The feet stay off the floor",
+        "m": "footHeight.N",
+        "lo": 25
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.16,
+            -1,
+            0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "pose": "a"
+        },
+        {
+          "op": "hold",
+          "part": "arm*",
+          "from": "a",
+          "pose": "b"
+        }
+      ]
+    }
+  }
+}

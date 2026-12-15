@@ -1,0 +1,65 @@
+{
+  "$about": "Rows, pulls and back work. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 15; ACE Exercise Library (acefitness.org).",
+  "row1": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: One-arm dumbbell row; ACE Exercise Library: Single-arm row",
+    "rules": [
+      {
+        "say": "The back stays flat and still, hinged well forward",
+        "m": "trunkLean",
+        "lo": 60,
+        "hi": 85
+      },
+      {
+        "say": "The trunk doesn't twist or lift to help",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The shoulders stay level: no turning open at the top",
+        "m": "twist",
+        "lo": -6,
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "The arm hangs long at the bottom",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Pulled up until the elbow is past the back and the weight is by the hip",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "hi": 20
+      },
+      {
+        "say": "The elbow stays close to the side",
+        "m": "upperArmOut.N",
+        "hi": 15
+      },
+      {
+        "say": "The wrist stays straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "Knees stay soft, heels down",
+        "m": "kneeFlex.N",
+        "lo": 15,
+        "hi": 50
+      },
+      {
+        "say": "The hips don't move",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ]
+  }
+}

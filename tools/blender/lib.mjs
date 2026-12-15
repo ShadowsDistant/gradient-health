@@ -86,11 +86,12 @@ export function families() {
   return out;
 }
 
-// What a bake was made from, hashed: the move's motion source (the hash it's found by), its family's
-// source, and the tools' version. test/form.mjs fails when any of these changed since the bake.
+// What a bake was made from, hashed: the move's motion source (the hash it's found by), what its
+// family's source asks of the bake (its "rig" edits and its camera; not its words, rules or notes),
+// the joint ranges, and the tools' version (bump TOOLS when the bake's own logic changes what it
+// produces). test/form.mjs fails when any of these changed since the bake.
 export const TOOLS = 1;
 export function inputsHash(GH, entry, fam) {
-  const { $file, ...rest } = fam || {};
-  void $file;
-  return GH.motion.hash([entry.hash, rest, TOOLS]);
+  const limits = readFileSync(join(root, 'tools/blender/limits.json'), 'utf8');
+  return GH.motion.hash([entry.hash, (fam && fam.rig) || null, (fam && fam.cam) || null, JSON.parse(limits), TOOLS]);
 }

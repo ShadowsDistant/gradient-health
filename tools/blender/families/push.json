@@ -1,0 +1,52 @@
+{
+  "$about": "Push-ups and presses. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 15; NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACE Exercise Library (acefitness.org).",
+  "inclinePush": {
+    "source": "ACE Exercise Library: Incline push-up (hands on a bench); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to ankles: the hips don't sag or pike",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands on the edge about shoulder-width apart",
+        "m": "handsApart",
+        "lo": 34,
+        "hi": 50
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are at a right angle or deeper",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 90
+      },
+      {
+        "say": "Elbows stay in toward the ribs (within 45 degrees)",
+        "m": "upperArmOut.N",
+        "hi": 45
+      },
+      {
+        "say": "At the top the shoulders are over the hands",
+        "m": "shoulderOverWrist.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "The feet stay on their toes where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ]
+  }
+}

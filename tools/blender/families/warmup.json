@@ -1,0 +1,48 @@
+{
+  "$about": "Warm-ups. Sources: ACE Exercise Library (acefitness.org); NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 14 Warm-Up and Flexibility Training (dynamic stretches); ACSM's Guidelines for Exercise Testing and Prescription (11th ed.).",
+  "legSwing": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic stretches (forward leg swing); ACE Exercise Library: Standing leg swings",
+    "rules": [
+      {
+        "say": "The trunk stays tall while the leg swings",
+        "m": "trunkLean",
+        "lo": -12,
+        "hi": 14
+      },
+      {
+        "say": "The standing foot stays flat where it is",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing knee stays soft, not locked or bent deep",
+        "m": "kneeFlex.F",
+        "hi": 25
+      },
+      {
+        "say": "The leg swings forward to about hip height at most",
+        "m": "hipFlex.N",
+        "when": "max",
+        "lo": 40,
+        "hi": 75
+      },
+      {
+        "say": "And back behind the body without arching",
+        "m": "hipFlex.N",
+        "when": "min",
+        "lo": -40,
+        "hi": -15
+      },
+      {
+        "say": "The hips stay level",
+        "m": "hipsLevel",
+        "hi": 3
+      },
+      {
+        "say": "The swinging foot clears the floor",
+        "m": "footHeight.N",
+        "lo": 0.5
+      }
+    ]
+  }
+}

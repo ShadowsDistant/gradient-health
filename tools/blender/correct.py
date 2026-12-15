@@ -72,9 +72,10 @@ def fold(E, keys, result):
 
 
 # ---------------------------------------------------------------------- two-bone solve on a State
-def solve_limb(st, limb, target, n_right):
+def solve_limb(st, limb, target, n_right, pole=None):
     """Re-pose one limb of a State so its wrist or ankle is at `target`, its elbow or knee staying
-    on the side it was. The segments are turned by the least that takes them there."""
+    on the side it was (or pointing at `pole`). The segments are turned by the least that takes
+    them there."""
     s = limb[-1]
     arm = limb[0] == 'h'
     J = st.joints(n_right)
@@ -95,6 +96,8 @@ def solve_limb(st, limb, target, n_right):
     out = out - dn * out.dot(dn)
     if pv.length < 1.0 or (out.length > 0.3 and pv.dot(out) < 0 and pv.length < 4.0):
         pv = out
+    if pole is not None:
+        pv = (pole - root) - dn * (pole - root).dot(dn)
     if pv.length < 1e-6:
         return
     mid = root + dn * x + pv.normalized() * h
@@ -110,6 +113,7 @@ def general(E, keys):
     moved = 0.0
     ctxs = named_keys(E, keys)
     plant_wrists(E, keys)
+    plant_soles(E, keys)
     for st, plants, where in ctxs:
         before = st.joints(E.n_right)
         q_before = {k: v.copy() for k, v in st.q.items()}
@@ -211,6 +215,23 @@ def bend(q_upper, lower_dir, sign):
     return math.degrees(y1.angle(lower_dir))
 
 
+def retwist(E, st, s):
+    """An elbow that looks bent the wrong way is an upper arm turned the wrong way about itself: the
+    arm's front is turned to face the way its forearm folds (the shoulder rolls, the hand doesn't
+    move), when that's within a shoulder's roll of where it naturally faces."""
+    ua_y, fa_y = st.q['ua' + s] @ Y, st.q['fa' + s] @ Y
+    fold = fa_y - ua_y * fa_y.dot(ua_y)
+    if fold.length < 0.12:
+        return False
+    fold.normalize()
+    import solve
+    nat = solve.natural_front(st, 'hd' + s)
+    if fold.dot(nat) < math.cos(math.radians(100)):
+        return False
+    st.q['ua' + s] = frame(ua_y, fold)
+    return True
+
+
 def hinges(E, st, plants):
     """Elbows and knees bend one way, between straight and 150 degrees."""
     for s in SIDES:
@@ -221,6 +242,8 @@ def hinges(E, st, plants):
             d = st.q[lo + s] @ Y
             b = bend(q_up, d, sign)
             lo_lim, hi_lim = LIMITS[key]
+            if b < 0 and up == 'ua' and retwist(E, st, s):
+                continue
             if b < 0:
                 # Past straight: the lower segment comes back into line, about the joint's hinge.
                 turn = Quaternion(q_up @ X, math.radians(sign * -b))
@@ -261,6 +284,25 @@ def plant_wrists(E, keys):
                 continue
             pl['q'] = frame(along, n)
             E.note('wrist %s: the planted hand turned to point along its forearm' % limb)
+
+
+def plant_soles(E, keys):
+    """A foot that rocks on its toes or heel keeps its whole sole on or above the floor: its pivot
+    is lifted by what its lowest point would otherwise sink at any key."""
+    for pi, p in enumerate(E.paths):
+        for limb in ('anN', 'anF'):
+            pl = p['plant'].get(limb)
+            if not pl or pl['q'] is not None or 'h' not in pl:
+                continue
+            s = limb[-1]
+            local = Vector(pl['local'])
+            low = 0.0
+            for st in keys[pi].values():
+                q = st.q['ft' + s]
+                low = min(low, min((q @ (Vector(pr) - local)).y for pr in FOOT_PROBES))
+            want = pl['h'] + max(0.0, -low - 0.15)
+            if abs(pl['at'].y - want) > 0.02:
+                pl['at'].y = want
 
 
 def wrists(E, st, plants):
@@ -486,6 +528,38 @@ def into_hull(p, h, margin):
     return x - p[0], z - p[1]
 
 
+def footprint(E, st, plants):
+    """The soles' points on the floor of a figure standing on its feet alone, as a hull; or None."""
+    if not E.balanced or 'hdN' in plants or 'hdF' in plants:
+        return None
+    J = st.joints(E.n_right)
+    if J['hip'].y < 35:
+        return None
+    pts = []
+    for s in SIDES:
+        pl = plants.get('an' + s)
+        if not pl:
+            continue
+        q = pl['q'] if pl['q'] is not None else st.q['ft' + s]
+        ankle = Vector(pl['at']) - q @ Vector(pl['local'])
+        for pr in FOOT_PROBES:
+            w = ankle + q @ Vector(pr)
+            if w.y < 1.2:
+                pts.append((w.x, w.z))
+    h = hull(pts)
+    return h if len(h) >= 3 else None
+
+
+def off_balance(E, st, plants):
+    """How far (cm) the centre of mass is outside the feet's footprint."""
+    h = footprint(E, st, plants)
+    if not h:
+        return 0.0
+    c = centre_of_mass(st, E.n_right)
+    dx, dz = into_hull((c.x, c.z), h, 0.0)
+    return math.hypot(dx, dz)
+
+
 def balance(E, st, plants):
     """Standing on its feet alone (nothing else to lean on, not thrown about), the figure's centre
     of mass is over its feet: the whole body shifts along the floor until it is."""
@@ -516,8 +590,13 @@ def balance(E, st, plants):
     d = math.hypot(dx, dz)
     if d < 0.05:
         return
-    if d > 14.0:
-        dx, dz = dx * 14.0 / d, dz * 14.0 / d
+    # (A pose that's far off its feet isn't standing on them alone: something else holds it that
+    # this doesn't know about. It's left as it is, and said.)
+    moved = getattr(st, 'balanced_by', 0.0)
+    if d + moved > 14.0:
+        E.note('balance: %.0f cm off its feet, left as it is' % (d + moved))
+        return
+    st.balanced_by = moved + d
     st.hip = st.hip + Vector((dx, 0, dz))
     if d > 1.0:
         E.note('balance: the body moved %.1f cm over its feet' % d)
@@ -525,31 +604,23 @@ def balance(E, st, plants):
 
 # ---------------------------------------------------------------------- the family's own edits
 def family(E, keys):
-    """Apply the family's edits (tools/blender/families: "rig": {"edits": [...]}) to its key poses.
-    An edit names a pose; a via key between two named poses gets both ends' edits, blended."""
-    ops = (E.fam.get('rig') or {}).get('edits') or []
-    if not ops:
+    """Apply the family's edits (tools/blender/families: "rig": {"edits": [...]}, see edits.py) to
+    its key poses. An edit names a pose; a via key between two named poses gets both ends' edits,
+    blended. Returns how far anything moved (cm; 0 when the family has no edits)."""
+    if not ((E.fam.get('rig') or {}).get('edits')):
         return 0.0
-    moved = 0.0
+    named_keys(E, keys)
     named = {}
     for pi, p in enumerate(E.paths):
-        for i, name in ((0, p['from']), (S, p['to'])):
-            st = keys[pi][i]
-            if id(st) in named:
-                continue
-            before = st.joints(E.n_right)
-            delta = edits.apply(E, st, name, ops)
-            named[id(st)] = delta
-            after = st.joints(E.n_right)
-            moved = max(moved, max((after[k] - before[k]).length for k in after if k != 'up'), 0.01 if delta else 0.0)
+        named.setdefault(p['from'], keys[pi][0])
+        named.setdefault(p['to'], keys[pi][S])
+    delta = edits.apply_all(E, named)
     for pi, p in enumerate(E.paths):
-        a, b = named.get(id(keys[pi][0])), named.get(id(keys[pi][S]))
+        a, b = delta.get(p['from']), delta.get(p['to'])
         for i, st in keys[pi].items():
-            if i in (0, S):
-                continue
-            edits.blend(E, st, a, b, i / S)
-            moved = max(moved, 0.01)
-    return moved
+            if i not in (0, S):
+                edits.blend(E, st, a, b, i / S)
+    return 1.0
 
 
 # ---------------------------------------------------------------------- keys where a rule still breaks
@@ -576,6 +647,7 @@ def more_keys(E, keys, result, tol=0.2):
                 if ('an' + s) not in p['plant']:
                     an, q = J['an' + s], st.q['ft' + s]
                     err = max(err, -min((an + q @ Vector(pr)).y - surface_under(E, an + q @ Vector(pr), 0.0) for pr in FOOT_PROBES) - 0.1)
+            err = max(err, off_balance(E, st, p['plant']) / 4.0)
             if err > worst:
                 worst, at = err, i
         if at is not None and len(keys[pi]) < 9:

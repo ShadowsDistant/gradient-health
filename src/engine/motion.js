@@ -454,6 +454,9 @@ function pin(J, s, arm, target) {
   J[(arm ? 'el' : 'kn') + s] = M;
   J[(arm ? 'wr' : 'an') + s] = E;
 }
+// The lowest points of the shoe's sole in the foot's own axes (figure3d FOOT_PROBES): toe tip, toe,
+// ball, heel, back of the heel.
+const SOLE = [[0, 18.4, -6.2], [0, 16.5, -7.6], [0, 12, -8], [0, -4.5, -8], [0, -7.2, -5]];
 // Joints with whatever is planted held on its point: { limb: { at, local, q } }. The planted point
 // is fixed in the hand's or foot's own axes, so the wrist or ankle goes where that puts it. feet:
 // where each ankle stays when the body sways. Then each forearm is turned about itself with its
@@ -469,6 +472,13 @@ export function pinned(J, plant, feet) {
       const off = qrot(J[k], pl.local);
       pin(J, s, arm, [pl.at[0] - off[0], pl.at[1] - off[1], pl.at[2] - off[2]]);
     } else if (feet && !arm) pin(J, s, false, feet[s]);
+    else if (!arm) {
+      // A free foot never sinks into the floor: its ankle is lifted by what its sole is under.
+      const q = J['qft' + s], an = J['an' + s];
+      let low = 0;
+      for (const p of SOLE) { const y = an[1] + qrot(q, p)[1]; if (y < low) low = y; }
+      if (low < -0.25) pin(J, s, false, [an[0], an[1] - low - 0.1, an[2]]);
+    }
   }
   for (const s of ['N', 'F']) {
     const faY = qrot(J['qel' + s], [0, 1, 0]), hd = J['qhd' + s];

@@ -46,7 +46,8 @@ MS_PER_FRAME = 1.0  # a flowing rep is keyed at its real times, a frame a millis
 VIA_TOL = 3.0     # cm a joint may leave the app's picture before the app's pose is keyed there
 VIA_ROT = 25.0    # degrees a hand or foot may turn away from it
 VIA_MAX = 5       # via keys per path at most
-FIX_MAX = 6       # rounds of corrections at most
+LAST = LAST_KEYS = None
+FIX_MAX = 8       # rounds of corrections at most
 
 
 # ---------------------------------------------------------------------- animation data
@@ -220,6 +221,14 @@ def bake_entry(data, fam, blend_dir=None):
     # on, nothing thrown about, and no stepping (a walk's balance is in its momentum).
     feet = [tuple(sorted(l for l in p['plant'] if l[0] == 'a')) for p in E.paths]
     E.balanced = not data.get('dynamic') and not data.get('props') and all(f == feet[0] for f in feet) and bool(feet[0])
+    # (A foot that isn't planted but comes down on the floor at some pose is stepping.)
+    for p in E.paths:
+        for s in SIDES:
+            if ('an' + s) in p['plant']:
+                continue
+            for i in (0, S):
+                if min(pt[1] for pt in p['samples'][i]['sole'][s]) < 3.0:
+                    E.balanced = False
     for it in range(FIX_MAX):
         moved = correct.fold(E, keys, result)
         if it == 0:
@@ -233,6 +242,8 @@ def bake_entry(data, fam, blend_dir=None):
         write_keys(rig, E, keys)
         result = sample_all(rig, E)
     solve.measure(E, result)
+    global LAST, LAST_KEYS
+    LAST, LAST_KEYS = E, keys     # for looking at a bake from a debugging session
     if blend_dir:
         os.makedirs(blend_dir, exist_ok=True)
         scene.frame_start = 0
@@ -306,7 +317,21 @@ def write_keys(rig, E, keys):
         fk = round(f, 4)
         if (bones or not E.timed) and fk not in seen:
             seen.add(fk)
-            basis = rig.basis(rig.world(st))
+            # A planted limb's own key is posed on its contact already (two bones, solved exactly),
+            # so the IK starts from the answer: a straight limb pointing at a nearer target would
+            # otherwise have no way to start folding.
+            posed = st
+            if p['plant']:
+                posed = st.copy()
+                for limb, pl in p['plant'].items():
+                    s = limb[-1]
+                    arm = limb[0] == 'h'
+                    Jp = posed.joints(E.n_right)
+                    q = pl['q'] if pl['q'] is not None else posed.q[('hd' if arm else 'ft') + s]
+                    target = Vector(pl['at']) - q @ Vector(pl['local'])
+                    pole = solve.pole_point(Jp[('sh' if arm else 'hp') + s], Jp[('el' if arm else 'kn') + s], Jp[('wr' if arm else 'an') + s], posed, limb, pl)
+                    correct.solve_limb(posed, limb, target, E.n_right, pole)
+            basis = rig.basis(rig.world(posed))
             for name, (loc, q) in basis.items():
                 bp = 'pose.bones["%s"]' % name
                 if name in ('pelvis', 'head') or name.startswith('clav'):
@@ -356,7 +381,8 @@ def sample_all(rig, E):
 
 
 def main():
-    args = sys.argv[1:]
+    # (Under `blender -b --python bake.py -- …` the script's own arguments come after the "--".)
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     def opt(name):
         for i, a in enumerate(args):
             if a == '--' + name and i + 1 < len(args):

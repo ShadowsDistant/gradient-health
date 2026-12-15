@@ -42,6 +42,8 @@ class State:
         o.sh = {s: v.copy() for s, v in self.sh.items()}
         o.q = {k: v.copy() for k, v in self.q.items()}
         o.curl = dict(self.curl)
+        if hasattr(self, 'balanced_by'):
+            o.balanced_by = self.balanced_by
         return o
 
     @property

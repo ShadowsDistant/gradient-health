@@ -18,6 +18,8 @@ FOOT_PROBES = [(0, 18.4, -6.2), (0, 16.5, -7.6), (0, 12, -8), (0, -4.5, -8), (0,
 BALL = Vector((0, 12, -8))
 HEEL = Vector((0, -4.5, -8))
 TOE = Vector((0, 16.5, -7.6))
+TIP = Vector((0, 18.4, -6.2))
+BACK_HEEL = Vector((0, -7.2, -5))
 ANKLE_H = 8.0
 PALM_H = 2.05      # a wrist above the surface its palm lies on
 STILL = 2.0        # cm a planted point may wander in the app's picture and still count as planted
@@ -151,13 +153,38 @@ def plant_foot(E, p, Js, s):
         return {'mode': 'flat', 'on': 'floor' if h == 0 else 'top', 'at': Vector((an_c.x, h + ANKLE_H, an_c.z)), 'local': Vector((0, 0, 0)), 'q': frame(fwd, UP)}
     # A whole leg that doesn't move needs no contact to hold it.
     moving = spread(hp)[0] > 0.5 or an_still > 0.5 or turned(qs) > 2
-    if ball_on and ball_still < STILL and moving:
-        h = surface_under(E, ball_c)
-        return {'mode': 'ball', 'on': 'floor' if h == 0 else 'top', 'at': Vector((ball_c.x, h, ball_c.z)), 'local': BALL.copy(), 'q': None}
-    if heel_on and heel_still < STILL and moving:
-        h = surface_under(E, heel_c)
-        return {'mode': 'heel', 'on': 'floor' if h == 0 else 'top', 'at': Vector((heel_c.x, h, heel_c.z)), 'local': HEEL.copy(), 'q': None}
-    return None
+    if not moving:
+        return None
+    # A foot that rocks on its front or on its heel: it turns about the point of its sole that
+    # stays put best (the ball, the toes or the toe tip; the heel or its back edge).
+    # (The point to turn about: the one that would lift the rest of the sole least off the floor to
+    # keep it all above it, as the foot tips; then the stillest.)
+    best = None
+    for mode, pts in (('ball', (BALL, TOE, TIP)), ('heel', (HEEL, BACK_HEEL))):
+        for local in pts:
+            w = probe(local)
+            still, c = spread(w)
+            if still >= STILL or low(w) >= NEAR:
+                continue
+            sink = max(0.0, -min((q @ (Vector(pr) - Vector(local))).y for q in qs for pr in FOOT_PROBES) - 0.15)
+            score = (round(sink, 1), still)
+            if best is None or score < best[0]:
+                best = (score, mode, local, c)
+    if best is None and p['holds'].get('an' + s) == 'fixed' and an_still < STILL and an_c.y < 30.0:
+        # A foot the 2D pose holds by its ankle, drawn a little off the floor with its heel up (a
+        # back foot on its toes): it stands on its toes, and turns about them instead.
+        heel_up = sum((q @ Y).y for q in qs) / len(qs) < -0.25
+        if heel_up:
+            pitch = sum(math.degrees(math.asin(max(-1.0, min(1.0, -(q @ Y).y)))) for q in qs) / len(qs)
+            local = TIP if pitch > 50 else TOE
+            w = probe(local)
+            if low(w) < 20.0:
+                best = ((0, 0), 'ball', local, spread(w)[1])
+    if best is None:
+        return None
+    _, mode, local, c = best
+    h = surface_under(E, c)
+    return {'mode': mode, 'on': 'floor' if h == 0 else 'top', 'at': Vector((c.x, h, c.z)), 'local': Vector(local), 'q': None, 'h': h}
 
 
 def plant_hand(E, p, Js, s, limb):
@@ -198,26 +225,67 @@ def pole_point(root, mid, end, st, limb, pl=None):
     over a planted foot points where the foot does: it tracks over the toes all the way down."""
     s = limb[-1]
     arm = limb[0] == 'h'
+    axis = end - root
+    n = (mid - root) - axis * ((mid - root).dot(axis) / max(axis.length_squared, 1e-9))
+    # The way the joint folds anyway: a knee points where its thigh's front does, an elbow away
+    # from its upper arm's front. A nearly straight limb says little about where its joint points
+    # (a centimetre off its line, any way round), so there that decides; and where a limb is just
+    # bent, the two are blended, so the pole never swings about as a limb straightens.
+    front = natural_front(st, limb)
+    out = -front if arm else front
     if pl is not None and not arm and pl['mode'] in ('flat', 'ball'):
+        # Over a planted foot the kneecap faces where the toes point.
+        toes = (pl['q'] if pl['q'] is not None else st.q['ft' + s]) @ Y
+        toes.y = 0
+        if toes.length > 0.5:
+            out = toes.normalized()
+    a = axis.normalized() if axis.length > 1e-6 else Vector((0, -1, 0))
+    out = out - a * out.dot(a)
+    if out.length < 1e-4:
+        out = Vector((0, 0, 1)) - a * a.z
+    out.normalize()
+    w = min(1.0, max(0.0, (n.length - 1.5) / 3.0))
+    if n.length > 1e-6 and n.normalized().dot(out) < -0.2 and n.length < 6.0:
+        w = 0.0                     # a slight bend the wrong way round is noise, not a pose
+    d = out * (1.0 - w) + (n.normalized() * w if n.length > 1e-6 else Vector((0, 0, 0)))
+    if d.length < 1e-4:
+        d = out
+    d.normalize()
+    if pl is not None and not arm and pl['mode'] in ('flat', 'ball'):
+        # A knee standing over its planted foot tracks over the toes: the more it bends, the more
+        # that decides (a straight leg's knee has nowhere to go).
         q = pl['q'] if pl['q'] is not None else st.q['ft' + s]
         ankle = Vector(pl['at']) - q @ Vector(pl['local'])
         k = knee_over_foot(root, ankle, q @ Y, mid)
-        # (Only a knee that stands over its foot already: not a kneeling leg's, nor one lying down.)
         if k is not None and (k - mid).length < 10.0 and mid.y > ankle.y + 15.0:
             c = root + (ankle - root) * ((k - root).dot(ankle - root) / max((ankle - root).length_squared, 1e-9))
-            return c + (k - c).normalized() * 90.0
-    axis = end - root
-    n = (mid - root) - axis * ((mid - root).dot(axis) / max(axis.length_squared, 1e-9))
-    if n.length < 1.0:
-        # Nearly straight: a knee points where the thigh's front does, an elbow away from the upper
-        # arm's front.
-        front = st.q[('ua' if arm else 'th') + s] @ Z
-        n = -front if arm else front
-        a = axis.normalized()
-        n = n - a * n.dot(a)
-        if n.length < 1e-4:
-            n = Vector((0, 0, 1))
-    return mid + n.normalized() * 60.0
+            h = (k - c).length
+            w2 = min(1.0, max(0.0, (h - 3.0) / 5.0))
+            d = d * (1.0 - w2) + (k - c).normalized() * w2
+            if d.length < 1e-4:
+                d = out
+            d.normalize()
+    return mid + d * 60.0
+
+
+def natural_front(st, limb):
+    """Where a limb's front faces when nothing says otherwise: the trunk's forward, swung along
+    with the limb from where it hangs (not turned about itself). It doesn't depend on how the limb
+    itself is turned, so it stays put while the IK decides that."""
+    s = limb[-1]
+    arm = limb[0] == 'h'
+    q = st.qc if arm else st.qp
+    down, fwd = -(q @ Y), q @ Z
+    u = st.q[('ua' if arm else 'th') + s] @ Y
+    c = u.dot(down)
+    if c < -0.85:
+        return fwd                      # pointing up along the trunk: the swing says nothing
+    f = down.rotation_difference(u) @ fwd
+    if c < -0.3:
+        w = (-0.3 - c) / 0.55
+        f = (f * (1 - w) + fwd * w)
+    f = f - u * f.dot(u)
+    return f.normalized() if f.length > 1e-4 else fwd
 
 
 def knee_over_foot(hip, ankle, toes, near):
@@ -248,12 +316,14 @@ def knee_over_foot(hip, ankle, toes, near):
     if r < 1e-6 or abs(Cc) > r:
         return None
     base, spread_ = math.atan2(B, A), math.acos(max(-1.0, min(1.0, Cc / r)))
+    # Of the two, the one in front of the leg's line (toward the toes); a knee never folds backward.
     best = None
     for t in (base + spread_, base - spread_):
         k = c + (u * math.cos(t) + v * math.sin(t)) * h
-        if best is None or (k - near).length < (best - near).length:
-            best = k
-    return best
+        score = (k - c).dot(ahead)
+        if best is None or score > best[0]:
+            best = (score, k)
+    return best[1] if best[0] > 0 else None
 
 
 def forearm_follows_hand(st):
