@@ -683,7 +683,7 @@
     const avoid = b.filtersFor(S, day).avoidJoints || [];
     const list = (eq.kb && eq.kb.length ? mv.WARMUP.kb : mv.WARMUP.none).filter((id) => mv.MOVES[id] && mv.allowed(mv.MOVES[id], eq) && !(mv.MOVES[id].joints || []).some((j) => avoid.includes(j)));
     const pick = short ? list.slice(0, 2) : list;
-    return pick.map((id) => { const m = mv.MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: short ? Math.min(m.start, 20) : m.start, load: b.loadInfo(S, m, day) }; });
+    return pick.map((id) => { const m = mv.MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: short ? Math.min(m.start, 20) : m.start, uni: !!m.uni, load: b.loadInfo(S, m, day) }; });
   }
   // A plan's day that can't be built (a shared code or backup that got past the checks, or a bug)
   // never takes Today or Plan down: that day runs the coach's session instead, with a note saying

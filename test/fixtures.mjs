@@ -110,7 +110,10 @@ export function seedState(o) {
       while (S.active && S.active.idx < S.active.steps.length && g++ < 400) {
         const st = S.active.steps[S.active.idx];
         B.completeStep(S, st.kind === 'test' ? { value: st.side === 'L' ? 14 : 15 } : {});
-        if (st.askRir) B.setRir(S, st.item, (d + S.active.idx) % 4 === 0 ? '3' : '12');
+        // (The answer goes by the step's place as it was before 1.16 gave a one-sided warm-up, stretch
+        // or finisher round a step for each side, so this history is the one it always was.)
+        const at = S.active.steps.slice(0, S.active.idx).filter((x) => !(x.first === false && ['warmup', 'cooldown', 'interval'].includes(x.kind))).length;
+        if (st.askRir) B.setRir(S, st.item, (d + at) % 4 === 0 ? '3' : '12');
       }
       const res = B.finishWorkout(S, { rating: 'right', now: t0 + 24 * 60000 });
       S.pendingLines = res.lines;
@@ -122,6 +125,9 @@ export function seedState(o) {
   // (notifyAsk: they've answered Today's card about notifications; test/ui-notify.mjs asks it.
   // disclaimer: they've read Before you start; test/ui-onboarding.mjs shows it.)
   S.seen = { disclaimer: 1, tour: true, checklistHidden: true, lastVersion: window.GH.VERSION, tip_plan: true, tip_health: true, tip_progress: true, tip_moves: true, playerHint: true, rirCount: 5, moveSheet: true, notifyAsk: true };
+  // Five weeks in, they've been walked through every move: a new move's walk-through in the workout
+  // player (1.16) is test/ui-player.mjs's and the smoke test's to check, on a first day.
+  S.seen.howto = Object.fromEntries(Object.keys(window.GH.moves.MOVES).map((id) => [id, 1]));
   S.measurements = [{ day: start + 1, waist: 81.5, armL: 30.4, armR: 31.6 }, { day: today - 1, waist: 80.6, armL: 31.1, armR: 31.8 }];
   window.GH.store.save(S);
 }

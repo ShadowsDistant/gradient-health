@@ -1,6 +1,12 @@
 /* The workout player: one step at a time (warm-up, tests, sets, finisher, cool-down), rest with a
  * ring, the reps-in-reserve tap, swaps, then the check-in and the "Next time" lines. Everything is
  * saved after each step, so a closed app resumes where it stopped. Also runs the mobility flow.
+ *
+ * A step's screen says what the move is, how many or how long, the one thing to do now, and has one
+ * main button. A one-sided move says which side in words and has a changeover between its sides; a
+ * move this person hasn't met gets a short walk-through first (src/ui/howto.js). What the workout is
+ * doing is also told to U.live (the voice coach and the lock-screen controls), and U.player.command
+ * takes their Next, Pause and Resume.
  */
 (function (G) {
   'use strict';
@@ -13,10 +19,14 @@
   const mo = () => U.motion || {}; // (the moments' part of it, src/ui/moments.js, comes after launch)
 
   let P = null;     // player state (not saved; the workout itself lives in S.active)
+  // Rows other parts add to the player's menu, and blocks they add to the finish screen: each a
+  // function, called as the menu or the screen is drawn. A menu row: (step) => ({ act, icon, label })
+  // or nothing. A finish block: (result, S) => markup or ''.
+  U.playerMenu = U.playerMenu || [];
+  U.finishParts = U.finishParts || [];
   let fig = null;   // { key, ctl }
   let timer = null;
   const shownCount = new WeakMap(); // a timer's count → the text it shows (a roll holds two for a moment)
-  const LEG_FAMS = ['squat', 'hinge', 'glute'];
   const JOINTS = [['knee', 'Knees'], ['shoulder', 'Shoulders'], ['back', 'Lower back'], ['wrist', 'Wrists'], ['elbow', 'Elbows'], ['hip', 'Hips'], ['ankle', 'Ankles'], ['neck', 'Neck']];
 
   const root = () => U.els().playerEl;
@@ -32,19 +42,17 @@
   }
 
   /* ---------------------------------------------------------------- open / close */
+  // (The walk-through's part is asked for as the player opens: a new move's first step waits on it.)
+  const warmHow = () => { if (GH.lazy && !GH.howto) GH.lazy('howto').catch(() => {}); };
   U.openPlayer = () => {
     if (!A()) return;
     if (!P || P.mode !== 'workout') P = { mode: 'workout', phase: 'step' };
+    warmHow();
     show();
   };
   U.openMobility = () => {
-    const flow = B().mobilityFlow(U.S);
-    const steps = [];
-    for (const it of flow) {
-      if (it.uni) { steps.push({ kind: 'cooldown', item: it, side: 'L', target: it.target }); steps.push({ kind: 'cooldown', item: it, side: 'R', target: it.target }); }
-      else steps.push({ kind: 'cooldown', item: it, target: it.target });
-    }
-    P = { mode: 'mobility', phase: 'step', mob: { steps, idx: 0 } };
+    P = { mode: 'mobility', phase: 'step', openedAt: Date.now(), mob: { steps: B().mobilitySteps(U.S), idx: 0 } };
+    warmHow();
     show();
   };
   U.act.resumeWorkout = () => { U.haptic('go'); U.openPlayer(); };
@@ -64,7 +72,8 @@
     plat().keepAwake(true);
     if (!timer) timer = setInterval(loop, 200);
     scene = null;
-    if (!was && P.mode === 'workout' && A()) live('start', { title: A().session.title, steps: A().steps.length, at: A().idx }); // [live]
+    // (Told as a start each time the player comes on screen, and when another flow takes it over.)
+    if (!was || !P.told0) { P.told0 = true; sayStart(); }
     draw();
     U.renderAccessory();
     // The backdrop turns solid fast; the content rises in a little slower, all of it in under 0.45 s.
@@ -82,9 +91,9 @@
   const EXIT = 'cubic-bezier(0.3, 0, 0.8, 0.15)', STANDARD = 'cubic-bezier(0.2, 0, 0, 1)';
   function hide(how) {
     const el = root();
-    live('close'); // [live] (nothing once the workout is done)
     if (timer) { clearInterval(timer); timer = null; }
     plat().keepAwake(false);
+    sayClose();
     const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); };
     const cancel = how === 'cancel';
     if (el.hidden || !el.animate || (U.reduced() && !cancel)) { done(); return Promise.resolve(); }
@@ -103,6 +112,7 @@
   }
   // Minimize: the workout keeps going; Today and the tab bar show a way back.
   function minimize() {
+    unpause();
     if (P && (P.phase === 'countdown' || P.phase === 'running')) { P.phase = 'step'; }
     hide();
     U.render();
@@ -590,14 +600,13 @@
   }
   let covered = false; // the how-to sheet is over the player
   function dropFig() { if (fig) { try { fig.ctl.destroy(); } catch (e) { /* ignore */ } fig = null; } }
-  function leadSideFor(fam) { const c = U.S.catchup; return (LEG_FAMS.includes(fam) ? c.leg.side : c.arm.side) || 'L'; }
   function figOpts(st, m0) {
     // The kit where this workout happens: a goblet squat shows a dumbbell at the gym.
     const S = U.S;
     const m = M().forPerson(m0, B().eqFor(S, S.active ? S.active.day : U.today()));
     const side = st.side || null;
     const o = { reducedMotion: U.reduced() };
-    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === leadSideFor(m0.family); }
+    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().leadSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
     const lk = look();
     return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
   }
@@ -630,6 +639,14 @@
     if (playing) ctl.play();
     return ctl;
   };
+  // A move's figure as this person sees it (their kit, that side, the look in Settings), for a part
+  // that draws stills of its own (the walk-through, src/ui/howto.js): { m, o }.
+  U.figLook = (moveId, side) => {
+    const m0 = M().MOVES[moveId];
+    if (!m0) return null;
+    const { m, o } = figOpts({ side, item: { moveId } }, m0);
+    return { m, o: Object.assign({}, o, look()) };
+  };
   // Whether U.figureFor would start this box with a kept 3D still (an <img>, as figure()'s first()
   // picks it): quick to put in, so a sheet puts it in with its first frame (src/ui/moves.js).
   U.figureStillFirst = (host, moveId, side) => {
@@ -639,6 +656,50 @@
     return !!stillFor(m, o, host.clientWidth, host.clientHeight);
   };
 
+  /* ---------------------------------------------------------------- live events */
+  // What the workout says as it goes, for the voice coach and the lock-screen controls (U.live does
+  // nothing until one of them is on, and isn't there at all before their part is: the player works
+  // the same with nobody listening). Each moment is said from one place, so the order is always:
+  // start, then for each step: step, count..., (switch, count...), (rest, count..., restEnd), and
+  // done or close at the end.
+  let liveOpen = false; // start said, and neither done nor close yet
+  function say(type, data) { if (U.live) { try { U.live(type, data || {}); } catch (e) { /* a listener's trouble is its own */ } } }
+  function sayStart() {
+    const mob = P.mode === 'mobility';
+    sayClose();
+    liveOpen = true;
+    P.said = null;
+    say('start', { title: mob ? 'Mobility flow' : A() ? A().session.title : '', steps: mob ? P.mob.steps.length : A() ? A().steps.length : 0, at: mob ? P.mob.idx : A() ? A().idx : 0 });
+  }
+  function sayClose() { if (liveOpen) { liveOpen = false; say('close'); } }
+  function sayDone(title, startedAt) { liveOpen = false; say('done', { title, minutes: Math.max(1, Math.round((Date.now() - (startedAt || Date.now())) / 60000)) }); }
+  // A step as it's told: the words the screen shows.
+  function stepSays(st, i) {
+    const it = st.item, timed = isTimed(st);
+    const w = st.kind === 'set' ? weightOf(it) : null;
+    const load = w ? w.label : it.load && it.load.label && st.kind !== 'test' ? it.load.label : '';
+    const nx = stepsLeft()[0];
+    const counted = st.kind === 'set' || st.kind === 'interval';
+    return {
+      i, kind: st.kind, name: it.name, side: st.side || null,
+      reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st) : Number(st.target || it.target) || null,
+      secs: timed ? durationOf(st) : null,
+      set: st.kind === 'set' ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: counted ? st.of : null,
+      load: load ? (/^[\d.]+ \S+/.exec(load) || [load])[0] : null,
+      cue: screenCue(st), first: !met(it.moveId), next: nx ? nx.item.name : null,
+    };
+  }
+  // Once a second while a clock runs (a hold, a changeover, a rest).
+  function sayCount(left, of, rest) { if (left > 0 && left !== P.told && !P.paused) { P.told = left; say('count', { left, of, rest: !!rest }); } }
+  // The changeover between a move's two sides begins: said, and felt a moment later (after the buzz
+  // of the side just done, which one played on top of it would cut short).
+  function saySwitch(next, secs) {
+    say('switch', { side: next.side, secs });
+    setTimeout(() => { if (P && !root().hidden) U.haptic('swap'); }, 450);
+  }
+  function sayRest(secs, next) { P.resting = true; P.told = null; say('rest', { secs, next: next ? next.item.name : null, nextSide: (next && next.side) || null }); }
+  function sayRestEnd(skipped) { if (P && P.resting) { P.resting = false; say('restEnd', { skipped: !!skipped }); } }
+
   /* ---------------------------------------------------------------- step facts */
   function isTimed(st) { return st.kind === 'interval' || st.kind === 'cooldown' || (!!st.item.timed && st.kind !== 'test'); }
   function durationOf(st) {
@@ -646,7 +707,20 @@
     if (st.kind === 'set') return B().currentTarget(A(), st);
     return st.target || st.item.target || 30;
   }
-  function limbOf(st) { const fam = st.item.fam || (M().MOVES[st.item.moveId] || {}).family; return LEG_FAMS.includes(fam) ? 'leg' : 'arm'; }
+  // A one-sided step's side in words: { label: "Left leg", note: "the one in front" } (src/data/moves.js).
+  const sideOf = (st) => M().sideWords(M().MOVES[st.item.moveId], st.side, B().sideKind(st.item));
+  // Whether `next` is the same move's other side, straight after `st`.
+  const otherSideNext = (st, next) => !!(st && next && st.side && next.side && st.side !== next.side && st.first === true && next.first === false
+    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round));
+  // In a superset, the step that follows this one with only a breath between: its partner's set of
+  // the same round. (Said in words: "Then straight into …". The plan's A1 and A2 stay off the screen.)
+  const pairOf = (a, b) => !!(a && b && a.kind === 'set' && b.kind === 'set' && a.item !== b.item && a.item.superset && b.item.superset && a.item.superset[0] === b.item.superset[0] && a.set === b.set);
+  function straightInto(st) {
+    const list = stepsLeft();
+    const nx = otherSideNext(st, list[0]) ? list[1] : list[0];
+    return pairOf(st, nx) ? nx : null;
+  }
+  // Where this step is in the workout.
   function eyebrow(st) {
     const it = st.item;
     if (st.kind === 'warmup') return 'Warm-up';
@@ -654,15 +728,51 @@
     if (st.kind === 'interval') return `Finisher · round ${st.round + 1} of ${st.of}`;
     if (st.kind === 'cooldown') return P.mode === 'mobility' ? `Mobility · ${P.mob.idx + 1} of ${P.mob.steps.length}` : it.cardio ? 'Easy cardio' : 'Cool-down';
     if (st.leadOnly) return `Extra ${U.side(st.side).toLowerCase()} set`;
-    return `${it.superset ? it.superset + ' · ' : ''}${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
+    return `${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
   }
+  // How much, in words nobody can misread: "12 reps", "30 seconds", "2 minutes" (from two minutes up).
+  function amountParts(n, timed) {
+    if (!timed) return [n, n === 1 ? 'rep' : 'reps'];
+    if (n < 120) return [n, n === 1 ? 'second' : 'seconds'];
+    const m = Math.floor(n / 60), sec = n % 60;
+    return [sec ? `${m}:${String(sec).padStart(2, '0')}` : m, m === 1 && !sec ? 'minute' : 'minutes'];
+  }
+  const amountHtml = (n, timed) => { const [v, unit] = amountParts(n, timed); return `<div class="pl-target">${U.roll(v, 'pl-big')}<span class="pl-unit">${unit}</span></div>`; };
+  const amountText = (n, timed) => amountParts(n, timed).join(' ');
+  // Which side, in words nobody can miss, right under the number: "Left leg first", then "Switch
+  // sides" with "Right leg" (R26). The note says which limb that is where the name alone wouldn't
+  // ("the one in front"). A move that takes turns between sides says so in the same place.
   function sideLine(st) {
-    if (!st.side) return '';
-    const lead = leadSideFor(st.item.fam || (M().MOVES[st.item.moveId] || {}).family);
-    const isLead = st.side === lead;
-    const txt = st.kind === 'test' ? `${U.side(st.side)} ${limbOf(st)}: max clean reps`
-      : `${U.side(st.side)} ${st.kind === 'interval' || st.kind === 'cooldown' ? 'side' : limbOf(st)}${st.first === true && !st.leadOnly ? ' first' : ''}`;
-    return `<p class="pl-side${isLead ? ' is-lead' : ''}">${U.esc(txt)}</p>`;
+    if (!st.side) {
+      const turns = st.kind === 'test' ? '' : M().countWords(M().MOVES[st.item.moveId]);
+      return turns ? `<p class="pl-side"><b>${U.esc(U.cap(turns))}</b></p>` : '';
+    }
+    const w = sideOf(st);
+    const isLead = st.side === B().leadSide(U.S, st.item);
+    const second = st.first === false && !st.leadOnly;
+    const txt = st.kind === 'test' ? `${w.label}: max clean reps` : `${w.label}${st.first === true && !st.leadOnly ? ' first' : ''}`;
+    return `<p class="pl-side${isLead ? ' is-lead' : ''}${second ? ' is-switch' : ''}" data-key="side-${st.side}">${second ? `${U.badge('Switch sides', 'accent')} ` : ''}<b>${U.esc(txt)}</b>${w.note ? `<span class="pl-side-note t-footnote rf-muted">${U.esc(w.note)}</span>` : ''}</p>`;
+  }
+  // The one instruction for this step (R21: one cue at a time, the next one each set, so all three
+  // are met over a workout): the first cue on set 1, the second on set 2, and so on. Someone who
+  // asked for simpler workouts keeps the first.
+  function cueOf(st) {
+    // (In the words for the kit it's done with: "a dumbbell in each hand" where the figure holds two.)
+    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key);
+    if (!cues.length || st.kind === 'test') return '';
+    const n = U.S.complexity > 0 ? 0 : st.kind === 'set' ? st.set : st.kind === 'interval' ? st.round : 0;
+    return cues[(n || 0) % cues.length];
+  }
+  // The instruction a step's screen shows, and its `step` event says (a test's is how to test).
+  const screenCue = (st) => (st.kind === 'test' ? `${st.item.load ? st.item.load.label + '. ' : ''}Same weight both sides, full range, stop when form breaks.` : cueOf(st));
+  // How hard to go, for a set (the line under the instruction, and the How to sheet's).
+  function effortLine(st) {
+    const it = st.item, A1 = GH.access;
+    if (st.kind !== 'set') return '';
+    if (isTimed(st)) return (A1 && A1.setHint(U.S.profile, it, true)) || 'Hold with good form. Stop early if it breaks.';
+    const w = weightOf(it);
+    if (w && w.first) return `New exercise: pick a weight you could lift about ${B().currentTarget(A(), st) + 2} times. It's remembered for next time.`;
+    return `${st.leadOnly ? 'One set on this side only.' : (A1 && A1.setHint(U.S.profile, it)) || 'Stop with 1-3 reps left in the tank.'}${st.first === false ? ' Match the first side, never more.' : ''}`;
   }
   function dots(st) {
     if (st.kind !== 'set' || st.leadOnly || st.of <= 1) return '';
@@ -676,13 +786,52 @@
     const m = M().MOVES[it.moveId];
     return { kg, label: B().fmtLoad(U.S, kg, it.load.key, m), first: !!it.load.guess && it.curLoad == null };
   }
-  function upNext(st) {
+  // What's next, for the rest: its name, how much and which side, where it is, and its instruction,
+  // so getting into place happens before the clock runs out (R23). into: it follows straight on.
+  function upNext(st, into) {
     if (!st) return '<p class="t-callout rf-muted">Last one.</p>';
     const it = st.item;
     const w = st.kind === 'set' ? weightOf(it) : null;
-    const what = st.kind === 'set' ? U.target(it, B().currentTarget(A(), st)) + (w ? ` at ${w.label}` : '') : st.kind === 'interval' ? `${st.work} s` : st.kind === 'test' ? 'max reps' : isTimed(st) ? (it.cardio ? `${Math.max(1, Math.round(durationOf(st) / 60))} min` : `${durationOf(st)} s`) : U.target(it);
-    return `<div class="pl-next"><span class="t-caption rf-muted">Up next</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb(`${eyebrow(st)} · ${what}${st.side ? ` · ${U.side(st.side).toLowerCase()}` : ''}`)}</span></div>`;
+    const amount = st.kind === 'test' ? 'max reps' : isTimed(st) ? amountText(durationOf(st), true) : amountText(st.kind === 'set' ? B().currentTarget(A(), st) : st.target || it.target, false);
+    const side = st.side ? sideOf(st).label.toLowerCase() : M().countWords(M().MOVES[it.moveId]);
+    const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? `round ${st.round + 1} of ${st.of}` : eyebrow(st).toLowerCase();
+    const cue = cueOf(st);
+    return `<div class="pl-next"><span class="t-caption rf-muted">${into ? 'Then straight into' : 'Up next'}</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb([amount + (w ? ` at ${w.label}` : ''), side, where].filter(Boolean).join(' · '))}</span>${cue ? `<span class="t-footnote pl-next-cue">${U.esc(cue)}</span>` : ''}</div>`;
   }
+
+  /* ---------------------------------------------------------------- a move met for the first time */
+  // Whether this person has met a move: walked through it or opened its How to (S.seen.howto), done
+  // it in a workout in the log, or, for warm-ups and stretches (which no log names), has three
+  // workouts behind them.
+  let metLog = null;
+  function met(id) {
+    const S = U.S;
+    if (!S) return true;
+    if (S.seen && S.seen.howto && S.seen.howto[id]) return true;
+    const log = S.log || [];
+    if (!metLog || metLog.S !== S || metLog.n !== log.length) {
+      const ids = new Set();
+      let workouts = 0;
+      for (const l of log) {
+        if (l.type !== 'workout') continue;
+        workouts++;
+        for (const x of l.items || []) if (x.sets && x.sets.length) ids.add(x.moveId);
+        if (l.finisher && l.finisher.rounds) ids.add(l.finisher.moveId);
+      }
+      metLog = { S, n: log.length, ids, workouts };
+    }
+    const m = M().MOVES[id];
+    return metLog.ids.has(id) || (metLog.workouts >= 3 && !!m && m.group === 'mobility');
+  }
+  U.moveMet = (id) => {
+    const S = U.S;
+    if (!S || !M().MOVES[id] || (S.seen && S.seen.howto && S.seen.howto[id])) return;
+    S.seen = S.seen || {};
+    S.seen.howto = Object.assign({}, S.seen.howto, { [id]: 1 });
+    U.save();
+  };
+  // A step whose move gets its walk-through first: never a test or a second side, and never twice.
+  const needHow = (st) => !!(st && U.howTo && st.kind !== 'test' && st.first !== false && st.item && M().MOVES[st.item.moveId] && !met(st.item.moveId));
 
   /* ---------------------------------------------------------------- drawing */
   function progressBar() {
@@ -704,15 +853,22 @@
     if (P.mode === 'workout' && !A() && !['next'].includes(P.phase)) { closeDone(); return; }
     let html = '';
     const st = cur();
+    // A move this person hasn't met gets its walk-through before its first step (once that part
+    // is in: asked for as the player opened, and the step shows meanwhile).
+    if (P.phase === 'step' && needHow(st)) P.phase = 'howto';
+    else if (P.phase === 'howto' && !(st && U.howTo)) P.phase = 'step';
+    else if (P.phase === 'step' && st && !U.howTo && GH.lazy && !P.howAsked) { P.howAsked = true; GH.lazy('howto').then(() => { if (P && P.phase === 'step' && !root().hidden) draw(); }, () => {}); }
     if (P.phase === 'checkin') html = viewCheckin();
     else if (P.phase === 'next') html = viewNext();
     else if (P.phase === 'mobdone') html = viewMobDone();
     else if (P.phase === 'rest') html = viewRest();
     else if (!st) { if (P.mode === 'mobility') { finishMobility(); return; } P.phase = 'checkin'; html = viewCheckin(); }
+    else if (P.phase === 'howto') html = viewHowTo(st);
     else html = viewStep(st);
     // Patch in place: the bar, buttons and diagram stay put while the content changes.
     const phase = P.phase === 'countdown' || P.phase === 'running' ? 'step' : P.phase;
-    const next = `${phase}:${P.mode === 'mobility' ? P.mob.idx : A() ? A().idx : ''}`;
+    const idx = P.mode === 'mobility' ? P.mob.idx : A() ? A().idx : '';
+    const next = `${phase}:${idx}`;
     const changed = scene !== next;
     // Each scene gets fresh content (so controls never carry over from the last one); within a
     // scene, updates patch in place.
@@ -723,12 +879,15 @@
     if (phase === 'rest') fitRest(el);
     if (changed && scene != null) { if (fx) fx(phase); else sceneIn(el, phase); }
     scene = next;
-    const host = el.querySelector('.pl-fig');
+    const host = el.querySelector('.pl-fig, .pl-fig-how');
     const nx = P.phase === 'rest' ? cur() : null;
-    if (host && st && (P.phase === 'step' || P.phase === 'countdown' || P.phase === 'running')) mountFig(host, st, true);
+    if (host && st && (phase === 'step' || phase === 'howto')) mountFig(host, st, true);
     else if (host && nx) mountFig(host, nx, false);
     else if (fig) fig.ctl.pause(); // no figure on this view (the check-in, say): stop drawing it
-    if (changed && phase === 'step' && st && P.mode === 'workout') liveStep(st); // [live]
+    if (phase === 'howto' && changed) U.howTo.stills(el, st.item.moveId, st.side || null);
+    // The step is told once it's on screen. (A changeover comes first: its side is told as it starts.)
+    const key = `${P.mode}:${idx}`;
+    if (st && (phase === 'step' || phase === 'howto') && !(P.phase === 'countdown' && P.switching) && P.said !== key) { P.said = key; say('step', stepSays(st, idx)); }
     loop();
   }
 
@@ -754,63 +913,102 @@
     if (acts && acts.animate) acts.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 60, easing: 'ease-out', fill: 'backwards' });
   }
 
+  // The player's main button (one a screen), and the quiet one that can sit above it.
+  const mainBtn = (act, label, icon) => `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="${act}">${icon ? U.icon(icon) : ''}${label}</button>`;
+  const quietBtn = (act, label) => `<div class="pl-adjust"><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="${act}">${label}</button></div>`;
+
+  // A step: where it is in the workout, the move's name, its figure (How to is a tap on it), how many
+  // or how long with the side as part of it, the one instruction for now, and one main button.
+  // Everything else is quieter: how hard to go, the weight, and "Did fewer?", which asks for the reps
+  // done only when tapped.
   function viewStep(st) {
     const it = st.item;
     const timed = isTimed(st);
     const m = M().MOVES[it.moveId] || {};
-    const cue = (m.cues || [])[0];
-    let target = '', actions = '', hint = '';
-    if (P.phase === 'countdown' || P.phase === 'running') {
-      const total = P.dur;
-      target = `<div class="pl-timer">${U.ring(1, 'Time left', `<span class="pl-count rf-num">${P.phase === 'countdown' ? 3 : U.fmtDur(total)}</span>`, 'lg')}</div>`;
-      actions = P.phase === 'countdown'
-        ? '<button type="button" class="rf-btn rf-glass" data-size="lg" data-act="plCancelTimer">Cancel</button>'
-        : `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plStopEarly">${st.kind === 'cooldown' || st.kind === 'interval' || st.kind === 'warmup' ? 'Skip' : 'Stop early'}</button>`;
+    const clock = P.phase === 'countdown' || P.phase === 'running';
+    const w = st.kind === 'set' ? weightOf(it) : null;
+    const into = !clock && st.kind === 'set' ? straightInto(st) : null;
+    let target = '', actions = '', quiet = '';
+    if (clock) {
+      // (What the clock reads now, so a redraw part-way through shows the time it's at.)
+      const at = P.paused || Date.now();
+      const count = P.phase === 'countdown' ? Math.max(1, Math.min(P.cd || 3, Math.ceil((P.goAt - at) / 1000))) : U.fmtDur(Math.max(0, (P.endAt - at) / 1000));
+      target = `<div class="pl-timer">${U.ring(1, 'Time left', `<span class="pl-count rf-num">${count}</span>`, 'lg')}</div>${P.paused ? '<p class="pl-paused t-headline" role="status">Paused</p>' : P.phase === 'running' && P.halfOn ? `<p class="pl-half t-headline" role="status">${U.esc(P.half)}</p>` : ''}`;
+      const stop = st.kind === 'set' ? 'Stop early' : 'Skip';
+      if (P.paused) {
+        quiet = P.phase === 'countdown' && !P.switching ? quietBtn('plCancelTimer', 'Cancel') : quietBtn('plStopEarly', stop);
+        actions = mainBtn('plResume', 'Resume', 'play');
+      } else if (P.phase === 'countdown' && P.switching) {
+        // The changeover: it starts by itself; ready sooner, or not yet, is one tap.
+        quiet = quietBtn('plPause', 'Pause');
+        actions = mainBtn('plGo', 'Start now', 'play');
+      } else if (P.phase === 'countdown') actions = '<button type="button" class="rf-btn rf-glass" data-size="lg" data-act="plCancelTimer">Cancel</button>';
+      else {
+        quiet = quietBtn('plPause', 'Pause');
+        actions = mainBtn('plStopEarly', stop);
+      }
     } else if (st.kind === 'test') {
       const prev = st.side && A().tests && A().tests[it.test] && A().tests[it.test][st.side === 'L' ? 'R' : 'L'];
       const last = (U.S.catchup[it.test].tests || []).slice(-1)[0];
       const def = prev || (last ? (st.side === 'L' ? last.left : last.right) : 10);
       target = `<div class="pl-target"><span class="pl-unit">Max reps</span></div><div class="pl-adjust">${U.stepper('plTest', def, 0, 200, 'Reps done')}</div>`;
-      hint = `<p class="pl-hint t-callout rf-muted">${U.esc(it.load ? it.load.label + '. ' : '')}Same weight both sides, full range, stop when form breaks.</p>`;
-      actions = '<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plSaveTest">Save</button>';
+      actions = mainBtn('plSaveTest', 'Save');
     } else if (timed) {
-      const d = durationOf(st);
-      target = `<div class="pl-target">${U.roll(d, 'pl-big')}<span class="pl-unit">seconds</span></div>`;
-      if (st.kind === 'set') hint = `<p class="pl-hint t-callout rf-muted">${U.esc((GH.access && GH.access.setHint(U.S.profile, it, true)) || 'Hold with good form. Stop early if it breaks.')}</p>`;
-      actions = `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plStartTimer">${U.icon('play')}Start</button>`;
+      target = amountHtml(durationOf(st), true);
+      actions = mainBtn('plStartTimer', 'Start', 'play');
     } else if (st.kind === 'set') {
       const t = B().currentTarget(A(), st);
       P.reps = t;
-      const w = weightOf(it);
-      target = `<div class="pl-target">${U.roll(t, 'pl-big')}<span class="pl-unit">${t === 1 ? 'rep' : 'reps'}</span></div>
-        ${w ? `<button type="button" class="pl-load" data-act="plLoad" aria-label="Weight: ${U.esc(w.label)}. Change">${U.icon('dumbbell', 'sm')}<span class="rf-num">${U.esc(w.label)}</span>${U.icon('pencil', 'sm')}</button>` : ''}`;
-      hint = w && w.first
-        ? `<p class="pl-hint t-callout rf-muted">New exercise: pick a weight you could lift about ${t + 2} times. It's remembered for next time.</p>`
-        : `<p class="pl-hint t-callout rf-muted">${st.leadOnly ? 'One set on this side only.' : U.esc((GH.access && GH.access.setHint(U.S.profile, it)) || 'Stop with 1-3 reps left in the tank.')}${st.first === false ? ' Match the first side, never more.' : ''}</p>`;
-      actions = `<div class="pl-adjust"><span class="t-footnote rf-muted">Did fewer?</span>${U.stepper('plReps', t, 0, t, 'Reps done', 'data-on="plReps"')}</div>
-        <button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plDone">${U.icon('check')}Done set</button>`;
+      target = amountHtml(t, false);
+      // The reps done are asked only when they say they did fewer.
+      quiet = P.fewer === A().idx ? `<div class="pl-adjust"><span class="t-footnote rf-muted">Reps you did</span>${U.stepper('plReps', t, 0, t, 'Reps done', 'data-on="plReps"')}</div>` : quietBtn('plFewer', 'Did fewer?');
+      actions = mainBtn('plDone', 'Done', 'check');
     } else {
-      target = `<div class="pl-target"><span class="pl-big rf-num">${U.esc(st.target || it.target)}</span><span class="pl-unit">reps</span></div>`;
-      actions = '<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plDone">Done</button>';
+      target = amountHtml(Number(st.target || it.target) || 0, false);
+      actions = mainBtn('plDone', 'Done', 'check');
     }
+    const weight = st.kind === 'test' ? '' : w
+      ? `<button type="button" class="pl-load" data-act="plLoad" aria-label="Weight: ${U.esc(w.label)}. Change">${U.icon('dumbbell', 'sm')}<span class="rf-num">${U.esc(w.label)}</span>${U.icon('pencil', 'sm')}</button>`
+      : it.load && it.load.label ? `<p class="pl-with t-footnote rf-muted">${U.esc(it.load.label)}</p>` : '';
+    const cue = clock ? '' : screenCue(st);
+    const effort = clock ? '' : effortLine(st);
     return `${top(P.mode === 'workout' ? U.S.active.session.title : 'Mobility flow')}
       <div class="pl-main">
         <p class="pl-eyebrow t-footnote rf-muted">${U.esc(eyebrow(st))}</p>
         <h1 class="pl-name">${U.esc(it.name)}</h1>
-        ${sideLine(st)}
-        <button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}${!U.seen('playerHint') && P.phase === 'step' ? '<span class="pl-fig-hint t-caption">Tap for how-to</span>' : ''}</button>
-        ${target}
-        ${hint}
-        ${cue && P.phase === 'step' && st.kind !== 'test' ? `<p class="pl-cue t-callout">${U.esc(cue)}</p>` : ''}
-        <div class="pl-meta">${dots(st)}${it.load && it.load.label && st.kind !== 'test' && !weightOf(it) ? `<span class="t-footnote rf-muted">${U.esc(it.load.label)}</span>` : ''}</div>
+        <button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}<span class="pl-howto t-footnote">${U.icon('info', 'sm')}How to</span></button>
+        <div class="pl-amount">${target}${sideLine(st)}${weight}</div>
+        ${cue ? `<p class="pl-cue${st.kind === 'test' ? ' is-quiet' : ''}">${U.esc(cue)}</p>` : ''}
+        ${effort ? `<p class="pl-hint t-footnote rf-muted">${U.esc(effort)}</p>` : ''}
+        ${into ? `<p class="pl-then t-footnote">Then straight into ${U.esc(into.item.name)}.</p>` : ''}
+        <div class="pl-meta">${dots(st)}</div>
       </div>
-      <div class="pl-actions">${actions}</div>`;
+      <div class="pl-actions">${quiet}${actions}</div>`;
   }
 
+  // The first time someone meets a move: where to start, the move, where it ends, each with a still
+  // of the figure at that moment, then the one common mistake (src/ui/howto.js). Got it goes on to
+  // the step. Never shown for the same move twice; How to is always a tap away afterwards.
+  function viewHowTo(st) {
+    const it = st.item;
+    return `${top(P.mode === 'workout' ? U.S.active.session.title : 'Mobility flow')}
+      <div class="pl-main pl-how">
+        <p class="pl-eyebrow t-footnote rf-muted">New move: how to do it</p>
+        <h1 class="pl-name">${U.esc(it.name)}</h1>
+        <div class="pl-fig-card pl-how-card"><div class="pl-fig-how" data-morph="keep"></div></div>
+        ${U.howTo.html(it.moveId, { side: st.side || null, load: it.load && it.load.key })}
+        <p class="pl-try t-footnote rf-muted">Try it once now. It doesn't count.</p>
+      </div>
+      <div class="pl-actions">${mainBtn('plGotIt', 'Got it', 'check')}</div>`;
+  }
+
+  // The rest: the time left, what's next with its picture, and Skip. The reps just logged can be
+  // changed here, and the last set of an exercise asks how many more there were.
   function viewRest() {
     const next = cur();
     const done = P.justDone;
-    const left = P.restEnd ? Math.max(0, (P.restEnd - Date.now()) / 1000) : 0;
+    const left = P.restEnd ? Math.max(0, (P.restEnd - (P.paused || Date.now())) / 1000) : 0;
+    const into = pairOf(done, next);
     const rirQ = P.askRir ? `<div class="pl-rir">
         <p class="t-headline">How many more could you have done?</p>
         ${U.seg('plRir', [['0', '0'], ['12', '1-2'], ['3', '3'], ['4', '4+']], P.rirAnswered || '', 'Reps left in the tank', ' data-on="plRir" data-sync')}
@@ -821,9 +1019,12 @@
     // empty, and "Rest over" takes its buttons' place in the same row, so the question and what's up
     // next stay put under a finger that may be on its way to an answer.
     const over = !P.restEnd && P.restTotal > 0;
+    const btns = over ? '<p class="t-headline pl-rest-over">Rest over</p>'
+      : P.paused ? '<p class="t-headline pl-rest-over">Paused</p><button type="button" class="rf-btn" data-act="plResume">Resume</button>'
+        : '<button type="button" class="rf-btn" data-act="plMore">+15 s</button><button type="button" class="rf-btn" data-act="plSkipRest">Skip rest</button>';
     const timerBlock = P.restEnd || over
       ? `<div class="pl-timer${over ? ' is-over' : ''}">${U.ring(over ? 0 : left / Math.max(1, P.restTotal), over ? 'Rest over' : 'Rest left', `<span class="pl-count rf-num">${U.fmtDur(left)}</span>`, 'lg', 'sky')}</div>
-         <div class="pl-rest-btns">${over ? '<p class="t-headline pl-rest-over">Rest over</p>' : '<button type="button" class="rf-btn" data-act="plMore">+15 s</button><button type="button" class="rf-btn" data-act="plSkipRest">Skip rest</button>'}</div>`
+         <div class="pl-rest-btns">${btns}</div>`
       : '';
     const needCont = !P.restEnd && (P.askRir || !P.restTotal);
     // While a rest runs with the question asked, Continue's place is held (it comes once the rest is
@@ -831,20 +1032,20 @@
     const hold = !needCont && next && P.askRir ? '<span class="pl-actions-hold" aria-hidden="true"></span>' : '';
     return `${top(P.mode === 'workout' ? U.S.active.session.title : '')}
       <div class="pl-main pl-rest">
-        <p class="pl-eyebrow t-footnote rf-muted">${P.restEnd || P.restTotal ? 'Rest' : 'Nice work'}</p>
+        <p class="pl-eyebrow t-footnote rf-muted">${into ? 'Change over' : P.restEnd || P.restTotal ? 'Rest' : 'Nice work'}</p>
         ${timerBlock}
         ${logged}
         ${rirQ}
-        ${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
+        ${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next, into)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
       </div>
-      <div class="pl-actions">${needCont || !next ? `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plContinue">${next ? 'Continue' : 'Finish'}</button>` : hold}</div>`;
+      <div class="pl-actions">${needCont || !next ? mainBtn('plContinue', next ? 'Continue' : 'Finish') : hold}</div>`;
   }
   function loggedLine(st) {
     const log = A().logs[A().session.items.concat(A().session.extras).indexOf(st.item)];
     const last = log && log.sets[log.sets.length - 1];
     if (!last) return '';
     const at = last.load != null && st.item.load ? ` at ${B().fmtLoad(U.S, last.load, st.item.load.key, M().MOVES[st.item.moveId])}` : '';
-    return `<p class="pl-logged t-callout">Logged ${U.esc(U.target(st.item, last.amount) + at)}${st.side ? ` (${U.side(st.side).toLowerCase()})` : ''} <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="plAmend">Change</button></p>`;
+    return `<p class="pl-logged t-footnote rf-muted">Logged ${U.esc(amountText(last.amount, !!st.item.timed) + at)}${st.side ? ` (${U.esc(sideOf(st).label.toLowerCase())})` : ''} <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="plAmend">Change</button></p>`;
   }
 
   /* ---------------------------------------------------------------- timing */
@@ -852,7 +1053,8 @@
   // haptics on is that moment's own haptic: countdown for each of the 3-2-1, go, and done at the end.
   function loop() {
     if (!P || root().hidden) return;
-    const now = Date.now();
+    // (A paused clock is read at the moment it was paused: nothing on it moves.)
+    const now = P.paused || Date.now();
     const el = root();
     // The count's seconds tick. A minute passing and time added roll it (mo().count), and so does
     // a tick that comes while that roll is still on its way (set as text, it would cut the roll off).
@@ -874,9 +1076,11 @@
     // Each of the 3-2-1 is a beat on the count, with its cue; a rest ending is one on the ring.
     const beat = (big) => { if (mo().beat) mo().beat(el.querySelector(big ? '.pl-timer .rf-ring' : '.pl-count'), big); };
     if (P.phase === 'countdown') {
-      const s = Math.min(3, Math.ceil((P.goAt - now) / 1000)); // 3-2-1, however late a tick runs
-      if (s > 0 && s !== P.lastCue) { plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); beat(); }
-      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now; P.endAt = now + P.dur * 1000; P.lastCue = null; draw(); return; }
+      const s = Math.min(P.cd || 3, Math.ceil((P.goAt - now) / 1000)); // 3-2-1, however late a tick runs
+      // (A changeover's first seconds are quiet: its last three are the 3-2-1.)
+      if (s > 0 && s !== P.lastCue) { if (s <= 3) plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); if (s <= 3) beat(); }
+      if (P.switching) sayCount(s, P.cd, false);
+      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now; P.endAt = now + P.dur * 1000; P.lastCue = null; P.told = null; draw(); return; }
       setCount(String(Math.max(1, s)));
       setRing(1);
     } else if (P.phase === 'running') {
@@ -884,8 +1088,10 @@
       const s = Math.ceil(left);
       const tick = left > 0 && s <= 3 && s !== P.lastCue;
       if (tick) { plat().cue('countdown'); P.lastCue = s; }
-      if (left > 0 && s !== P.liveLeft) { P.liveLeft = s; live('count', { left: s, of: P.dur, rest: false }); } // [live]
       if (left <= 0) { plat().cue('done'); finishTimed(P.dur, true); return; }
+      sayCount(s, P.dur, false);
+      // Halfway through circles and the like, the screen says to go the other way (the move's `half`).
+      if (P.half && !P.halfOn && left <= P.dur / 2) { P.halfOn = true; plat().cue('go'); draw(); return; }
       setCount(U.fmtDur(left));
       if (tick) beat();
       setRing(left / P.dur);
@@ -894,33 +1100,47 @@
       const s = Math.ceil(left);
       const tick = left > 0 && s <= 3 && s !== P.lastCue;
       if (tick) { plat().cue('countdown'); P.lastCue = s; }
-      if (left > 0 && s !== P.liveLeft) { P.liveLeft = s; live('count', { left: s, of: Math.round(P.restTotal), rest: true }); } // [live]
       if (left <= 0) {
         plat().cue('done');
         P.restEnd = null; P.lastCue = null;
-        live('restEnd', { skipped: false }); // [live]
+        sayRestEnd(false);
         if (P.askRir && P.rirAnswered == null) { draw(); beat(true); return; } // keep the question up
         endRest();
         return;
       }
+      sayCount(s, P.restTotal, true);
       setCount(U.fmtDur(left));
       if (tick) beat();
       setRing(left / Math.max(1, P.restTotal));
     }
   }
-  function startTimer() {
+  // sw: this is the other side of the move just done, so the countdown is the changeover: a few
+  // seconds more (brain.switchSecs), under "Switch sides".
+  function startTimer(sw) {
     const st = cur();
     if (!st) return;
+    unpause();
+    // A move met for the first time in a flow that starts by itself: its walk-through first.
+    if (!sw && needHow(st)) { P.phase = 'howto'; P.thenStart = true; draw(); return; }
+    const m = M().MOVES[st.item.moveId] || {};
     P.dur = durationOf(st);
     P.phase = 'countdown';
-    P.goAt = Date.now() + 3000;
+    P.switching = !!sw;
+    P.cd = sw ? B().switchSecs(st.item) : 3;
+    P.goAt = Date.now() + P.cd * 1000;
+    P.half = !st.side && m.half && P.dur >= 20 ? m.half : null;
+    P.halfOn = false;
     P.lastCue = null;
+    P.told = null;
+    if (sw) saySwitch(st, P.cd);
     const fresh = !root().querySelector('.pl-timer');
     draw();
     // The ring pops in where the seconds were (on the step's own screen; a new scene brings its own).
     if (fresh && mo().timerIn) mo().timerIn(root());
   }
   function endRest() {
+    unpause();
+    sayRestEnd(false);
     const next = cur();
     const auto = P.autoStart && next && next.kind === 'interval';
     P.phase = 'step'; P.askRir = null; P.rirAnswered = null; P.justDone = null; P.restTotal = 0; P.autoStart = false;
@@ -932,10 +1152,12 @@
   function finishTimed(secs, byTimer) {
     const st = cur();
     if (!st) return;
+    unpause();
     if (P.mode === 'mobility') {
+      const sw = otherSideNext(st, P.mob.steps[P.mob.idx + 1]);
       P.mob.idx++; P.phase = 'step';
       if (P.mob.idx >= P.mob.steps.length) finishMobility(byTimer);
-      else { if (!byTimer) U.haptic('nav'); startTimer(); }
+      else { if (!byTimer) U.haptic('nav'); startTimer(sw); }
       return;
     }
     complete(st.kind === 'set' ? { secs: Math.round(secs) } : {}, byTimer);
@@ -944,19 +1166,59 @@
   // first beat as its feel: a haptic played over it would drop it.
   const counting = () => !!P && P.phase === 'countdown';
   U.act.plStartTimer = () => { plat().unlockAudio(); startTimer(); };
-  U.act.plCancelTimer = () => { if (!P) return; U.haptic('back'); P.phase = 'step'; draw(); };
+  U.act.plCancelTimer = () => { if (!P) return; unpause(); U.haptic('back'); P.phase = 'step'; draw(); };
+  // Start now: the rest of a changeover's countdown is skipped.
+  U.act.plGo = () => { if (!P || P.phase !== 'countdown') return; unpause(); P.goAt = Date.now(); loop(); };
+  // Pause holds whatever clock is running (a 3-2-1, a hold, a changeover, a rest) where it is, and
+  // Resume carries on from there. Anything else that moves on ends the pause first (unpause).
+  const clockOn = () => !!P && (P.phase === 'countdown' || P.phase === 'running' || (P.phase === 'rest' && !!P.restEnd));
+  function pause() {
+    if (!clockOn() || P.paused || root().hidden) return false;
+    P.paused = Date.now();
+    say('pause');
+    draw();
+    return true;
+  }
+  function resume() {
+    if (!P || !P.paused) return false;
+    const held = Date.now() - P.paused;
+    P.paused = null;
+    for (const k of ['goAt', 'startAt', 'endAt', 'restEnd']) if (P[k]) P[k] += held;
+    say('resume');
+    draw();
+    return true;
+  }
+  function unpause() { if (P && P.paused) { P.paused = null; say('resume'); } }
+  U.act.plPause = () => { if (pause()) U.haptic('pause'); };
+  U.act.plResume = () => { if (resume()) U.haptic('go'); };
+  // Did fewer? shows the stepper for the reps done, in its place.
+  U.act.plFewer = () => { if (!P || !A()) return; P.fewer = A().idx; draw(); const i = root().querySelector('#plReps'); if (i) i.focus({ preventScroll: true }); };
+  // Got it: the move is met (its walk-through never comes by itself again), and its step is next.
+  U.act.plGotIt = () => {
+    const st = cur();
+    if (!P || P.phase !== 'howto' || !st) return;
+    U.moveMet(st.item.moveId);
+    U.haptic('go');
+    P.phase = 'step';
+    if (P.thenStart) { P.thenStart = false; startTimer(); } else draw();
+  };
   // Stop early logs a timed set (setDone); on a warm-up, cool-down or finisher round it's Skip.
   U.act.plStopEarly = () => {
     const st = cur();
     const elapsed = P.phase === 'running' ? (Date.now() - P.startAt) / 1000 : 0;
     if (st && st.kind === 'set') { finishTimed(Math.max(1, Math.round(elapsed))); return; }
+    // Skipping a one-sided warm-up, stretch or finisher round skips both its sides: the other side's
+    // step goes too (its rest and its question stay with this one).
+    const list = P.mode === 'mobility' ? P.mob.steps : A().steps, i = P.mode === 'mobility' ? P.mob.idx : A().idx;
+    if (otherSideNext(st, list[i + 1])) { const [other] = list.splice(i + 1, 1); st.rest = other.rest; if (other.askRir) st.askRir = true; }
     finishTimed(0, true);
     if (!counting()) U.haptic('skip');
   };
-  U.act.plMore = () => { if (P && P.restEnd) { P.restEnd += 15000; P.restTotal += 15; P.rolledAt = Date.now(); loop(); U.haptic('extend'); } };
+  U.act.plMore = () => { if (P && P.restEnd && !P.paused) { P.restEnd += 15000; P.restTotal += 15; P.rolledAt = Date.now(); loop(); U.haptic('extend'); } };
   U.act.plSkipRest = () => {
     if (!P) return;
-    if (P.restEnd) live('restEnd', { skipped: true }); // [live]
+    unpause();
+    sayRestEnd(true);
     P.restEnd = null;
     if (P.askRir && P.rirAnswered == null) draw(); else endRest();
     if (!counting()) U.haptic('skip');
@@ -973,6 +1235,7 @@
     const S = U.S;
     const a = A();
     const st = a.steps[a.idx];
+    unpause();
     // A timer that ran out has had its done cue. A tap gets setDone for a set or test it logged, and
     // nav for moving on past a warm-up, cool-down or finisher round.
     if (!byTimer) U.haptic(st.kind === 'set' || st.kind === 'test' ? 'setDone' : 'nav');
@@ -981,6 +1244,9 @@
     U.save();
     if ((a.testLines || []).length > linesBefore) U.toast(a.testLines[a.testLines.length - 1], 'neutral');
     const next = a.steps[a.idx];
+    // The other side of the same move comes next: a timed one starts by itself after the changeover.
+    const other = otherSideNext(st, next);
+    const sw = other && isTimed(next);
     const rest = (st.kind === 'set' || st.kind === 'interval') ? (st.rest || 0) : 0;
     P.justDone = st;
     P.askRir = st.askRir ? st.item : null;
@@ -988,16 +1254,18 @@
     P.autoStart = st.kind === 'interval' && next && next.kind === 'interval';
     if (rest > 0 && next) {
       P.phase = 'rest'; P.restTotal = rest; P.restEnd = Date.now() + rest * 1000; P.lastCue = null;
-      live('rest', { secs: rest, next: next.item.name, nextSide: next.side || null }); // [live]
+      sayRest(rest, next);
     } else if (P.askRir) {
+      // (No clock, only the question: a rest of no seconds, over when Continue is tapped.)
       P.phase = 'rest'; P.restTotal = 0; P.restEnd = null;
+      sayRest(0, next);
     } else if (!next) {
       P.phase = 'checkin';
     } else {
-      // Switching sides has no buzz of its own: one here landed on top of the done or success
-      // just played and cut it short. The screen says which side is next.
       P.phase = 'step';
-      if (P.autoStart) { startTimer(); return; }
+      if (sw || P.autoStart) { startTimer(sw); return; }
+      // (A counted one waits for its Done: the screen says Switch sides, and so does the event.)
+      if (other) saySwitch(next, 0);
     }
     draw();
   }
@@ -1106,7 +1374,7 @@
     if (!st) return;
     covered = true;
     if (fig) fig.ctl.pause();
-    const sh = U.moveSheet(st.item.moveId, { side: st.side, onClose: () => { covered = false; if (P && !root().hidden) draw(); } });
+    const sh = U.moveSheet(st.item.moveId, { side: st.side, effort: P.phase === 'rest' ? '' : effortLine(st), onClose: () => { covered = false; if (P && !root().hidden) draw(); } });
     if (!sh) { covered = false; if (fig) fig.ctl.play(); } // no sheet opened: keep the figure going
   };
   // The workout's options: a menu that grows out of its button (U.menu). Cancel asks first.
@@ -1117,9 +1385,10 @@
       { act: 'plHowTo', icon: 'info', label: 'How to do it' },
       canSwap ? { act: 'plSwap', icon: 'shuffle', label: 'Swap this exercise' } : false,
       st.kind === 'set' ? { act: 'plSkipItem', icon: 'skip-forward', label: 'Skip remaining sets' } : false,
-      null,
     ] : [];
-    if (U.liveMenu) items.push(...U.liveMenu(), null); // [live] the voice coach and the lock-screen controls
+    // (Rows other parts add, U.playerMenu: the voice coach's on and off, say.)
+    for (const f of U.playerMenu) { try { const x = f(st); if (x) items.push(x); } catch (e) { /* their row, their trouble */ } }
+    if (items.length) items.push(null);
     items.push({ act: 'plFinishNow', icon: 'flag', label: 'Finish now and check in' }, { act: 'plCancel', icon: 'close', label: 'Cancel workout', tone: 'critical' });
     U.menu(el && el.closest ? el : document.querySelector('.player [data-act="plMenu"]'), items, { label: 'Workout options' });
   };
@@ -1143,6 +1412,7 @@
     B().swapItem(U.S, st.item, id);
     U.save();
     const top = U.topSheet(); if (top) top.close('ok');
+    unpause();
     P.phase = 'step';
     draw();
     U.haptic('swap');
@@ -1157,11 +1427,13 @@
     a.steps = a.steps.filter((s, k) => k < a.idx || s.item !== st.item);
     U.save();
     const top = U.topSheet(); if (top) top.close('ok');
+    unpause();
     P.phase = 'step';
+    P.said = null;
     draw();
     U.haptic('skip');
   };
-  U.act.plFinishNow = () => { const top = U.topSheet(); if (top) top.close('ok'); if (!P) return; U.haptic('nav'); P.phase = 'checkin'; draw(); };
+  U.act.plFinishNow = () => { const top = U.topSheet(); if (top) top.close('ok'); if (!P) return; unpause(); sayRestEnd(true); U.haptic('nav'); P.phase = 'checkin'; draw(); };
   U.act.plDiscard = U.act.plCancel; // 1.2's name for it
 
   /* ---------------------------------------------------------------- check-in */
@@ -1201,9 +1473,10 @@
     const S = U.S;
     const ck = P.ck || {};
     const before = B().calendar(S, A().day).streak.current;
+    const title = A().session.title, startedAt = A().startedAt;
     const res = B().finishWorkout(S, { rating: ck.rating, complicated: ck.complicated, pain: ck.pain, weightKg: ck.weight ? U.toKg(ck.weight) : null, now: Date.now() });
+    sayDone(title, startedAt);
     S.pendingLines = res ? res.lines : [];
-    live('done', res && res.entry ? { title: res.entry.title, minutes: Math.round((res.entry.endedAt - res.entry.startedAt) / 60000) } : {}); // [live]
     if (U.markSeen) U.markSeen('playerHint');
     // Badges this workout earned (and any not shown yet): the Next screen shows them itself.
     const fresh = U.badgeCheck ? U.badgeCheck('workout') : [];
@@ -1246,6 +1519,7 @@
         ${U.hcInvite ? U.hcInvite(S) : ''}
         ${lines.length ? `<ul class="rf-list next-lines">${lines.map((l) => U.row({ title: U.nb(l.text), sub: l.why ? U.esc(U.cap(l.why)) : '', icon: l.buy ? 'bag' : /Deload|less/.test(l.text) ? 'moon' : 'arrow-up-right', tone: l.buy ? 'amber' : /Deload|less|Eat/.test(l.text) ? 'indigo' : 'green' })).join('')}</ul>` : '<p class="t-callout rf-muted pl-pad">Same targets next time. Keep it up.</p>'}
         ${lines.length && U.whyLink ? `<p class="pl-pad">${U.whyLink('overload', 'How the plan decides this')}</p>` : ''}
+        ${U.finishParts.map((f) => { try { return f(res, S) || ''; } catch (e) { return ''; } }).join('')}
       </div>
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button>${U.postBtn ? U.postBtn('workout') : ''}</div>`;
   }
@@ -1257,6 +1531,7 @@
     const day = U.today();
     B().logLight(S, day, 'mobility', true);
     U.save(true);
+    sayDone('Mobility flow', P.openedAt);
     P.phase = 'mobdone';
     const l = S.log.find((x) => x.type === 'light' && x.day === day);
     P.lightDone = !!(l && l.walk && l.mobility);
@@ -1275,36 +1550,22 @@
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
   }
 
-  /* ---------------------------------------------------------------- [live] the workout's events */
-  // What the voice coach and the lock-screen controls hear (U.live in core.js; the events are listed
-  // in docs/DEVELOPING.md, While you train): start, step, count, rest, restEnd, done and close, each
-  // sent from the one line marked [live] above. And U.player.command('next'), what the main button
-  // does now. (This player has no changeover between sides and no pause, so it never sends switch,
-  // pause or resume.)
-  let liveOn = false; // between start and done or close
-  function live(type, d) {
-    if (!U.live || (type === 'start' ? liveOn : !liveOn)) return;
-    liveOn = type !== 'done' && type !== 'close';
-    U.live(type, d || {});
-  }
-  function liveStep(st) {
-    const it = st.item, timed = isTimed(st), w = st.kind === 'set' ? weightOf(it) : null, nx = stepsLeft()[0];
-    // (first: a set of a move no saved workout has. Warm-ups and stretches aren't logged, so never.)
-    const before = st.kind !== 'set' || (U.S.log || []).some((l) => l.type === 'workout' && (l.items || []).some((x) => x.moveId === it.moveId));
-    live('step', {
-      i: A().idx, kind: st.kind, name: it.name, side: st.side || null,
-      reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st) : parseInt(st.target || it.target, 10) || null,
-      secs: timed ? durationOf(st) : null, set: st.kind === 'set' && !st.leadOnly ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: st.of || null,
-      load: w ? w.label : (it.load && it.load.label) || null, cue: ((M().MOVES[it.moveId] || {}).cues || [])[0] || null, first: !before, next: nx && nx.item ? nx.item.name : null,
-    });
-  }
+  // What the voice coach and the lock-screen controls can ask of the player: 'next' (what the main
+  // button does now: done with the set, start, skip the rest, got it), 'pause' and 'resume'. False
+  // when it doesn't apply (no player on screen, a check-in or the finish, nothing to pause).
   U.player = {
     command(name) {
-      if (name !== 'next' || !P || P.mode !== 'workout' || root().hidden || !['step', 'countdown', 'running', 'rest'].includes(P.phase)) return false;
-      const b = root().querySelector('.pl-actions [data-act]');
-      const act = b ? b.dataset.act : P.restEnd ? 'plSkipRest' : null;
-      if (!act || !U.act[act]) return false;
-      U.act[act](b);
+      if (!P || root().hidden || covered) return false;
+      if (name === 'pause') return pause();
+      if (name === 'resume') return resume();
+      if (name !== 'next' || P.phase === 'checkin' || P.phase === 'next' || P.phase === 'mobdone') return false;
+      if (P.paused) return resume();
+      if (P.phase === 'rest') { if (P.restEnd) U.act.plSkipRest(); else if (root().querySelector('[data-act="plContinue"]')) U.act.plContinue(); else return false; return true; }
+      if (P.phase === 'countdown') { U.act.plGo(); return true; }
+      const b = root().querySelector('.pl-actions > .rf-btn[data-variant="tinted"]');
+      const act = b && U.act[b.dataset.act];
+      if (!act) return false;
+      act(b);
       return true;
     },
   };

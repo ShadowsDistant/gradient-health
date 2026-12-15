@@ -198,10 +198,21 @@ section('Workout');
 await page.click('#float [data-act="startWorkout"]');
 await page.waitForSelector('.player:not([hidden]) .pl-name');
 check('screen kept awake during the workout', await page.evaluate(() => window.__awake === true));
+// 1.16: a first workout opens on its first move's walk-through (where to start, the move, where it
+// ends, the common mistake), and Got it goes on to the step.
+await page.waitForSelector('.player [data-act="plGotIt"]', { timeout: 5000 }).catch(() => null);
+const walk = await page.evaluate(() => { const p = document.querySelector('.player'); return { got: !!p.querySelector('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-beat')].map((b) => b.textContent).join(), words: [...p.querySelectorAll('.how-text span')].every((x) => x.textContent.trim().length > 8), mistake: /Common mistake/.test((p.querySelector('.how-mistake') || {}).textContent || ''), name: (p.querySelector('.pl-name') || {}).textContent }; });
+check('a first workout opens on its first move\'s walk-through: start, move, finish and the common mistake', walk.got && walk.beats === 'Start,Move,Finish' && walk.words && walk.mistake, walk);
+await shot(page, '06a-walkthrough');
+await page.click('.player [data-act="plGotIt"]');
+await page.waitForSelector('.player .pl-fig-card[data-act="plHowTo"]');
 await shot(page, '06-player');
 const hadUni = await page.evaluate(() => window.GH.ui.S.active.steps.some((x) => x.kind === 'set' && x.first === false));
 let sawRest = false, sawSwitch = false, sawTimer = false, swapped = false, rirAsked = false, guard = 0;
 let lastSide = null;
+// 1.16: each new move's walk-through (once a move), and the changeover on one-sided moves.
+const walked = [walk.name];
+let changeovers = 0;
 // 1.13: the question's answers, how many times it was asked, and the lines under the sets.
 let rirOpts = null, rirN = 0;
 const hints = new Set();
@@ -219,13 +230,17 @@ const state = () => page.evaluate(() => {
     rirOpts: [...p.querySelectorAll('.pl-rir .rf-segment')].map((l) => `${l.querySelector('input').value}:${l.textContent.trim()}`).join(' '),
     hint: q('.pl-hint') ? q('.pl-hint').textContent : '',
     skipRest: !!q('[data-act="plSkipRest"]'),
+    how: q('[data-act="plGotIt"]') ? q('.pl-name').textContent : null,
+    kind: (window.GH.ui.S.active.steps[window.GH.ui.S.active.idx] || {}).kind || null,
   };
 });
 while (guard++ < 300) {
   const st = await state();
   if (st.checkin) break;
   if (st.side && lastSide && st.side !== lastSide && /Right|Left/.test(st.side)) sawSwitch = true;
+  if (st.side && st.side !== lastSide && /^Switch sides/.test(st.side)) changeovers++;
   if (st.side) lastSide = st.side;
+  if (st.how) { walked.push(st.how); await page.click('.player [data-act="plGotIt"]'); await page.waitForTimeout(100); continue; }
   if (st.hint) hints.add(st.hint);
   if (st.rir && !st.rirChosen) {
     rirAsked = true;
@@ -267,6 +282,9 @@ check('the reps-in-reserve tap was asked', rirAsked);
 check('it offers 0, 1-2, 3 and 4+', rirOpts === '0:0 12:1-2 3:3 4:4+', rirOpts);
 check('the line under a set says how many reps to leave', [...hints].some((h) => /^Stop with [1-3]-[2-4] reps left/.test(h)), [...hints]);
 check('unilateral sets switch sides (when the session has one)', sawSwitch || !hadUni);
+const sidedSteps = await page.evaluate(() => { const a = window.GH.ui.S.active; return a.steps.filter((x) => x.first === false && !x.leadOnly).length; });
+check(`every one-sided step said Switch sides before its second side (${changeovers} of ${sidedSteps})`, changeovers === sidedSteps, { changeovers, sidedSteps });
+check(`every new move got its walk-through once (${walked.length}: ${walked.slice(0, 3).join(', ')}...)`, walked.length >= 4 && new Set(walked).size === walked.length, walked);
 check('a timed set ran its countdown', sawTimer);
 check('a swap was made from the menu', swapped);
 check('reached the check-in', (await state()).checkin, await state());

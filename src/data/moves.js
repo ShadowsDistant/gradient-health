@@ -1673,8 +1673,10 @@
   const SQ = { group: 'legs', joints: ['knee', 'hip'], mistake: 'Knees caving in on the way up.', breathe: 'Breathe in on the way down, out as you stand.' };
   const SQ_CUES = ['Feet shoulder-width, toes slightly out.', 'Sit back and down, chest up.', 'Push the floor away to stand.'];
   move('sq_bw', 'squatBW', { ...SQ, name: 'Bodyweight squat', req: [], load: null, range: [10, 30], start: 15, cues: SQ_CUES });
-  move('sq_goblet', 'goblet', { ...SQ, name: 'Goblet squat', req: ['kb|db'], load: 'kb|db', range: [10, 30], start: 15, cues: ['Hold the weight at your chest.', 'Sit between your heels, chest tall.', 'Push the floor away to stand.'] });
-  move('sq_goblet_pause', 'goblet', { ...SQ, name: 'Paused goblet squat', req: ['kb|db'], load: 'kb|db', range: [8, 20], start: 10, cues: ['Hold the weight at your chest.', PAUSE_BOTTOM, 'Drive up without bouncing.'] }, { pause: ['ecc', 1500] });
+  move('sq_goblet', 'goblet', { ...SQ, name: 'Goblet squat', req: ['kb|db'], load: 'kb|db', range: [10, 30], start: 15, cues: ['Hold the weight at your chest.', 'Sit between your heels, chest tall.', 'Push the floor away to stand.'],
+    cuesBy: { db: ['Hold a dumbbell in each hand at your chest.', 'Sit between your heels, chest tall.', 'Push the floor away to stand.'] } });
+  move('sq_goblet_pause', 'goblet', { ...SQ, name: 'Paused goblet squat', req: ['kb|db'], load: 'kb|db', range: [8, 20], start: 10, cues: ['Hold the weight at your chest.', PAUSE_BOTTOM, 'Drive up without bouncing.'],
+    cuesBy: { db: ['Hold a dumbbell in each hand at your chest.', PAUSE_BOTTOM, 'Drive up without bouncing.'] } }, { pause: ['ecc', 1500] });
   const UNI_LEG = { mistake: 'Front knee drifting inward.', breathe: 'Breathe in as you lower, out as you rise.' };
   move('sq_stepup', 'stepUp', { ...SQ, ...UNI_LEG, name: 'Step-up', req: ['chair'], load: null, range: [8, 20], start: 10, uni: true,
     cues: ['One foot flat on a sturdy low chair or stair.', 'Drive through that heel and stand up tall.', 'Step down slowly, the same leg leads.'], mistake: 'Pushing off the floor with your back foot.' });
@@ -1788,9 +1790,9 @@
     cues: ['Arms straight in front, towel taut.', 'Pull the ends apart as hard as you can.', 'Shoulders down, away from your ears.'], breathe: 'Steady breaths, keep pulling.' });
   move('rear_band', 'pullApart', { ...REAR, name: 'Band pull-apart', req: ['band'], load: 'band', range: [12, 30], start: 15, cues: ['Arms straight at shoulder height.', 'Pull the band to your chest.', 'Squeeze your shoulder blades.'] });
   move('rear_ytw', 'ytw', { ...REAR, name: 'Prone Y-T-W', req: [], load: null, range: [6, 15], start: 6, complex: true,
-    cues: ['Lie face down, forehead on a towel.', 'Lift your arms into a Y, then T, then W.', 'Thumbs up, shoulders down.'], mistake: 'Lifting your chest instead of your arms.' });
+    cues: ['Lie face down, forehead on a towel.', 'Lift into a Y, a T, then a W: one rep.', 'Thumbs up, shoulders down.'], mistake: 'Lifting your chest instead of your arms.' });
   move('rear_ytw_hold', 'ytw', { ...REAR, name: 'Y-T-W with 2-sec holds', req: [], load: null, range: [5, 12], start: 5, complex: true,
-    cues: ['Hold each letter for two seconds.', 'Thumbs up, shoulders down.', 'Forehead stays on the towel.'] }, { pause: ['con', 2000] });
+    cues: ['Hold each letter two seconds. Y, T, W is one rep.', 'Thumbs up, shoulders down.', 'Forehead stays on the towel.'] }, { pause: ['con', 2000] });
   move('rear_face_band', 'bandFacePull', { ...REAR, name: 'Band face pull', req: ['band', 'door'], load: 'band', range: [12, 30], start: 15,
     cues: ['Band anchored high on a closed door.', 'Pull to your forehead, hands apart, elbows high.', 'Pause, then let your arms reach forward.'] });
   move('rear_high_pull', 'kbHighPull', { ...REAR, name: 'Kettlebell high pull', req: ['kb|db'], load: 'kb|db', range: [8, 20], start: 10, complex: true, joints: ['shoulder', 'back', 'hip'],
@@ -1802,7 +1804,7 @@
   /* Back: lower back */
   const BACK = { group: 'back', joints: ['back'], load: null, req: [], mistake: 'Cranking your head up to look ahead.', breathe: 'Breathe out as you lift.' };
   move('back_birddog', 'birdDog', { ...BACK, name: 'Bird dog', range: [6, 15], start: 8, uni: true,
-    cues: ['Hands under shoulders, knees under hips.', 'Reach one arm forward and the other leg back.', 'Hips level, hold a second, then return.'], mistake: 'Twisting your hips as the leg lifts.', breathe: 'Breathe out as you reach.' });
+    cues: ['Hands under shoulders, knees under hips.', 'Reach one arm forward and the opposite leg back.', 'Hips level, hold a second, then return.'], mistake: 'Twisting your hips as the leg lifts.', breathe: 'Breathe out as you reach.' });
   move('back_superman', 'superman', { ...BACK, name: 'Superman hold', timed: true, range: [15, 40], start: 20,
     cues: ['Lie face down, arms long overhead.', 'Lift your arms, chest and legs together.', 'Eyes on the floor, neck long.'], breathe: 'Slow breaths, keep holding.' });
   move('back_ext', 'backExt', { ...BACK, name: 'Floor back extension', range: [8, 20], start: 10,
@@ -1832,7 +1834,7 @@
   const RAISE = { group: 'shoulders', joints: ['shoulder'], load: 'db', mistake: 'Shrugging the weights up.', breathe: 'Breathe out as you raise.' };
   const RAISE_CUES = ['Slight bend in the elbows.', 'Raise out to the sides to shoulder height.', 'Lower slowly.'];
   move('raise_wall_iso', 'wallRaiseIso', { ...RAISE, name: 'Wall lateral raise hold', req: ['wall'], load: null, timed: true, range: [15, 45], start: 20, uni: true,
-    cues: ['Stand side-on, a hand\'s width from the wall.', 'Press the back of your wrist out into the wall.', 'Shoulder down, don\'t lean away.'], mistake: 'Shrugging your shoulder up to your ear.', breathe: 'Slow, steady breaths. Keep pushing.' });
+    cues: ['Stand side-on, a hand\'s width from the wall.', 'Press the back of your wrist out into the wall.', 'Shoulder down, body upright.'], mistake: 'Shrugging your shoulder up to your ear.', breathe: 'Slow, steady breaths. Keep pushing.' });
   move('raise_prone_y', 'proneY', { ...RAISE, name: 'Prone Y raise', req: [], load: null, range: [8, 20], start: 10,
     cues: ['Lie face down, arms overhead in a Y.', 'Thumbs up, lift your arms off the floor.', 'Hold a second, then lower slowly.'], mistake: 'Lifting your head and chest instead of your arms.', breathe: 'Breathe out as you lift.' });
   move('raise', 'latRaise', { ...RAISE, name: 'Lateral raise', req: ['db'], range: [10, 30], start: 14, cues: RAISE_CUES });
@@ -1844,25 +1846,30 @@
 
   /* Abs */
   const AB = { group: 'abs', joints: ['back'], load: null, req: [], mistake: 'Your lower back arching off the floor.', breathe: 'Breathe out as you move, in as you return.' };
-  move('ab_deadbug', 'deadBug', { ...AB, name: 'Dead bug', range: [6, 16], start: 8, joints: [], cues: ['Lower back pressed into the floor.', 'Reach one arm and the opposite leg long.', 'Move slowly, then switch.'] });
+  move('ab_deadbug', 'deadBug', { ...AB, name: 'Dead bug', range: [6, 16], start: 8, joints: [], count: 'alt',
+    cues: ['Lower back pressed into the floor.', 'Reach one arm and the opposite leg long.', 'Each reach is one rep. Switch sides each time.'] });
   move('ab_revcrunch', 'revCrunch', { ...AB, name: 'Reverse crunch', range: [8, 20], start: 10, cues: ['Knees bent, hands by your sides.', 'Curl your hips off the floor.', 'Lower one vertebra at a time.'], mistake: 'Swinging your legs for momentum.' });
   move('ab_legraise', 'legRaise', { ...AB, name: 'Lying leg raise', range: [6, 16], start: 8, cues: ['Legs straight, lower back down.', 'Raise until your legs point up.', 'Lower slowly, stop before your back arches.'] });
   move('ab_hollow', 'hollow', { ...AB, name: 'Hollow hold', timed: true, range: [15, 45], start: 20, joints: ['back', 'neck'], cues: ['Lower back glued to the floor.', 'Shoulders and legs off the floor.', 'Reach long through your hands and toes.'], breathe: 'Short, steady breaths.' });
   move('ab_vup', 'vup', { ...AB, name: 'V-up', range: [5, 15], start: 6, complex: true, joints: ['back', 'hip'], cues: ['Start long and flat.', 'Fold up, hands reach for your toes.', 'Lower with control.'] });
   const ABL = { group: 'abs', joints: ['back', 'neck'], mistake: 'Pulling on your neck.', breathe: 'Breathe out as you crunch.' };
   move('abl_crunch', 'crunch', { ...ABL, name: 'Crunch', req: [], load: null, range: [10, 25], start: 12, cues: ['Hands by your temples, elbows wide.', 'Curl your shoulders off the floor.', 'Lower slowly.'] });
-  move('abl_kb', 'kbCrunch', { ...ABL, name: 'Weighted crunch', req: ['kb|db|ball'], load: 'kb|db|ball', range: [10, 25], start: 12, cues: ['Hold the weight on your chest.', 'Curl your shoulders off the floor.', 'Lower slowly.'] });
-  move('abl_kb_slow', 'kbCrunch', { ...ABL, name: 'Weighted crunch, 3-sec lowering', req: ['kb|db|ball'], load: 'kb|db|ball', range: [8, 20], start: 10, cues: [SLOW, 'Hold the weight on your chest.', 'Curl your shoulders off the floor.'] }, { ecc: 3000 });
+  move('abl_kb', 'kbCrunch', { ...ABL, name: 'Weighted crunch', req: ['kb|db|ball'], load: 'kb|db|ball', range: [10, 25], start: 12, cues: ['Hold the weight on your chest.', 'Curl your shoulders off the floor.', 'Lower slowly.'],
+    cuesBy: { db: ['Hold a dumbbell in each hand on your chest.', 'Curl your shoulders off the floor.', 'Lower slowly.'] } });
+  move('abl_kb_slow', 'kbCrunch', { ...ABL, name: 'Weighted crunch, 3-sec lowering', req: ['kb|db|ball'], load: 'kb|db|ball', range: [8, 20], start: 10, cues: [SLOW, 'Hold the weight on your chest.', 'Curl your shoulders off the floor.'],
+    cuesBy: { db: [SLOW, 'Hold a dumbbell in each hand on your chest.', 'Curl your shoulders off the floor.'] } }, { ecc: 3000 });
   move('abl_kb_arms', 'kbCrunchArms', { ...ABL, name: 'Weighted crunch, arms extended', req: ['kb|db|ball'], load: 'kb|db|ball', range: [8, 20], start: 10, cues: ['Hold the weight above your chest.', 'Crunch up, arms stay straight.', 'Lower slowly.'] });
   move('abl_situp', 'situp', { ...ABL, name: 'Weighted sit-up', req: ['kb|db|ball', 'chair'], load: 'kb|db|ball', range: [6, 16], start: 8, complex: true, joints: ['back', 'hip'],
     cues: ['Feet tucked under the couch.', 'Sit all the way up, weight at your chest.', 'Lower slowly.'] });
 
   /* Rotation */
   const ROT = { group: 'abs', joints: ['back'], mistake: 'Moving only your arms, not your ribs.', breathe: 'Breathe out as you turn.' };
-  move('rot_russian', 'russian', { ...ROT, name: 'Russian twist', req: [], load: 'ball', range: [10, 30], start: 16, cues: ['Lean back, chest tall, feet down.', 'Turn your ribs, not just your arms.', 'Touch the ball beside each hip.'] });
+  move('rot_russian', 'russian', { ...ROT, name: 'Russian twist', req: [], load: 'ball', range: [10, 30], start: 16, count: 'alt',
+    cues: ['Lean back, chest tall, feet down.', 'Turn your ribs, not just your arms.', 'Touch beside each hip in turn. Each touch counts.'] });
   move('rot_chop', 'chop', { ...ROT, name: 'Standing woodchop', req: ['ball|kb|db'], load: 'ball|kb|db', range: [8, 20], start: 10, uni: true, joints: ['back', 'shoulder'],
     cues: ['Start high over one shoulder.', 'Chop down across to the other hip.', 'Pivot your back foot.'] });
-  move('rot_russian_up', 'russianUp', { ...ROT, name: 'Russian twist, feet up', req: [], load: 'ball', range: [10, 30], start: 14, complex: true, cues: ['Feet off the floor, knees bent.', 'Turn your ribs side to side.', 'Keep your chest tall.'] });
+  move('rot_russian_up', 'russianUp', { ...ROT, name: 'Russian twist, feet up', req: [], load: 'ball', range: [10, 30], start: 14, complex: true, count: 'alt',
+    cues: ['Feet off the floor, knees bent.', 'Turn your ribs side to side. Each turn counts.', 'Keep your chest tall.'] });
   move('rot_kneel_chop', 'kneelChop', { ...ROT, name: 'Half-kneeling chop', req: ['ball|kb|db'], load: 'ball|kb|db', range: [8, 20], start: 10, uni: true, joints: ['back', 'shoulder', 'knee'],
     cues: ['One knee down, hips square.', 'Chop from high to low across your body.', 'Hips stay still, ribs turn.'] });
   move('rot_slam', 'slam', { ...ROT, name: 'Ball slam', req: ['ball', 'slam'], load: 'ball', range: [8, 20], start: 10, impact: true, joints: ['back', 'shoulder'],
@@ -1874,17 +1881,17 @@
   const SIDE = { group: 'abs', joints: ['shoulder'], load: null, req: [], mistake: 'Letting your hips sag.', breathe: 'Slow breaths, don\'t hold it.' };
   move('side_knee', 'sidePlankKnee', { ...SIDE, name: 'Side plank on knees', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Knees bent, hips lifted.', 'Straight line from knees to head.'] });
   move('side_carry', 'carry', { ...SIDE, name: 'Suitcase carry', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back'],
-    cues: ['Weight in one hand at your side.', 'Walk tall, don\'t lean toward it.', 'Short, steady steps.'], mistake: 'Leaning toward the weight.' });
+    cues: ['Weight in one hand at your side.', 'Walk tall, shoulders level.', 'Short, steady steps.'], mistake: 'Leaning toward the weight.' });
   move('side_plank', 'sidePlank', { ...SIDE, name: 'Side plank', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Feet stacked, hips high.', 'Straight line from feet to head.'] });
   move('side_march', 'march', { ...SIDE, name: 'Suitcase march', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back', 'hip'],
     cues: ['Weight in one hand at your side.', 'Drive each knee to hip height.', 'Stay tall, no lean.'], mistake: 'Leaning toward the weight.' });
   move('side_star', 'starPlank', { ...SIDE, name: 'Side plank, top leg raised', timed: true, range: [10, 40], start: 15, uni: true, complex: true, joints: ['shoulder', 'hip'],
-    cues: ['Side plank with hips high.', 'Lift your top leg and hold.', 'Don\'t let your hips drop.'] });
+    cues: ['Side plank with hips high.', 'Lift your top leg and hold.', 'Keep your hips high.'] });
 
   /* Conditioning */
   const COND = { group: 'conditioning', joints: [], load: null, req: [], timed: true, range: [20, 40], start: 20, mistake: 'Speeding up until your form falls apart.', breathe: 'Keep breathing, don\'t hold it.' };
   move('fin_swing', 'swing', { ...COND, name: 'Swing intervals', req: ['kb|db'], load: 'kb|db', joints: ['back', 'hip'], cues: ['Hike, snap, float.', 'Arms are ropes.', 'Rest when the timer says rest.'], complex: false });
-  move('fin_swing1', 'swing1', { ...COND, name: 'One-arm swing intervals', req: ['kb|db'], load: 'kb|db', uni: true, joints: ['back', 'hip'], cues: ['Hike, snap, float, one hand.', 'Shoulders square.', 'Switch hands each round.'], complex: true });
+  move('fin_swing1', 'swing1', { ...COND, name: 'One-arm swing intervals', req: ['kb|db'], load: 'kb|db', uni: true, joints: ['back', 'hip'], cues: ['Hike, snap, float, one hand.', 'Shoulders square.', 'Half of each round with each hand.'], complex: true });
   move('fin_slam', 'slam', { ...COND, name: 'Ball slam intervals', req: ['ball', 'slam'], load: 'ball', impact: true, joints: ['back', 'shoulder'], cues: ['Reach tall, slam hard.', 'Hinge to pick it up.', 'Steady pace.'] });
   move('fin_toss', 'toss', { ...COND, name: 'Toss and catch intervals', req: ['ball'], load: 'ball', joints: ['shoulder'], cues: ['Dip and drive.', 'Small toss, soft catch.', 'Steady pace.'] });
   move('fin_march', 'highKnees', { ...COND, name: 'High-knee march', joints: ['hip'], cues: ['Knees to hip height.', 'Pump your arms.', 'Stay tall.'] });
@@ -1897,21 +1904,23 @@
 
   /* Warm-up, mobility, walk */
   const MOB = { group: 'mobility', joints: [], load: null, req: [], timed: true, range: [30, 60], start: 45, mistake: 'Forcing the range.', breathe: 'Slow breaths through your nose.' };
-  move('wu_halo', 'halo', { ...MOB, name: 'Kettlebell halo', req: ['kb'], load: 'kb', range: [30, 40], start: 30, joints: ['shoulder'], mobFor: ['sideDelts', 'upperBack', 'frontDelts'], cues: ['Hold the bell upside down by the horns.', 'Circle it close around your head.', 'Switch direction halfway.'] });
-  move('wu_circles', 'armCircles', { ...MOB, name: 'Arm circles', range: [30, 40], start: 30, mobFor: ['sideDelts', 'frontDelts', 'chest'], cues: ['Arms out to the sides.', 'Small circles, growing bigger.', 'Switch direction halfway.'] });
+  move('wu_halo', 'halo', { ...MOB, name: 'Kettlebell halo', req: ['kb'], load: 'kb', range: [30, 40], start: 30, joints: ['shoulder'], mobFor: ['sideDelts', 'upperBack', 'frontDelts'], half: 'Now circle the other way',
+    cues: ['Hold the bell upside down by the horns.', 'Circle it close around your head.', 'Change direction when the screen says so, halfway.'] });
+  move('wu_circles', 'armCircles', { ...MOB, name: 'Arm circles', range: [30, 40], start: 30, mobFor: ['sideDelts', 'frontDelts', 'chest'],
+    cues: ['Arms straight out to the sides.', 'Small, steady circles.', 'Keep your shoulders down, away from your ears.'] });
   move('wu_squat', 'squatBW', { ...MOB, name: 'Bodyweight squats', timed: false, range: [10, 10], start: 10, mobFor: ['quads', 'glutes'], cues: SQ_CUES });
-  move('wu_angels', 'wallAngel', { ...MOB, name: 'Wall angels', req: ['wall'], range: [30, 40], start: 30, mobFor: ['upperBack', 'rearDelts', 'chest'], cues: ['Back and head against the wall.', 'Slide your arms up and down.', 'Keep your wrists touching the wall.'] });
+  move('wu_angels', 'wallAngel', { ...MOB, name: 'Wall angels', req: ['wall'], range: [30, 40], start: 30, mobFor: ['upperBack', 'rearDelts', 'chest'], cues: ['Stand with your back flat against a wall.', 'Arms like a goalpost, slide them up and down.', 'Keep your elbows and wrists back.'] });
   move('wu_legswing', 'legSwing', { ...MOB, name: 'Leg swings', range: [30, 40], start: 30, uni: true, joints: ['hip'], mobFor: ['hamstrings', 'hipFlexors', 'glutes'],
     cues: ['Hold a wall or chair for balance.', 'Swing one leg forward and back, easy.', 'Let the swings grow bigger.'], mistake: 'Leaning back to kick higher.' });
   move('wu_scap', 'scapPush', { ...MOB, name: 'Scap push-ups', timed: false, range: [10, 10], start: 10, joints: ['wrist', 'shoulder'], mobFor: ['chest', 'upperBack', 'triceps'],
     cues: ['Plank on straight arms.', 'Let your chest sink between your shoulder blades.', 'Push the floor away to round your upper back.'], mistake: 'Bending your elbows.' });
   move('wu_pullapart', 'pullApart', { ...MOB, name: 'Band pull-aparts', req: ['band'], load: 'band', range: [30, 40], start: 30, joints: ['shoulder'], mobFor: ['rearDelts', 'upperBack'],
     cues: ['Arms straight at shoulder height.', 'Pull the band to your chest.', 'Easy pace, shoulders down.'] });
-  move('mob_catcow', 'catCow', { ...MOB, name: 'Cat-cow', range: [45, 60], start: 60, joints: ['wrist'], mobFor: ['lowerBack', 'upperBack', 'abs'], cues: ['Hands under shoulders, knees under hips.', 'Round up, then let your belly drop.', 'Move with your breath.'] });
-  move('mob_wgs', 'wgs', { ...MOB, name: 'World\'s greatest stretch', range: [30, 30], start: 30, uni: true, mobFor: ['hipFlexors', 'hamstrings', 'glutes', 'upperBack'], cues: ['Lunge with your back knee down.', 'Elbow to your front instep.', 'Rotate and reach to the ceiling.'] });
+  move('mob_catcow', 'catCow', { ...MOB, name: 'Cat-cow', range: [45, 60], start: 60, joints: ['wrist'], mobFor: ['lowerBack', 'upperBack', 'abs'], cues: ['Hands under shoulders, knees under hips.', 'Tuck your chin and tail under, then lift both.', 'Move with your breath.'] });
+  move('mob_wgs', 'wgs', { ...MOB, name: 'World\'s greatest stretch', range: [30, 30], start: 30, uni: true, mobFor: ['hipFlexors', 'hamstrings', 'glutes', 'upperBack'], cues: ['Long lunge, back knee up off the floor.', 'Elbow to your front instep.', 'Rotate and reach to the ceiling.'] });
   move('mob_hipflexor', 'hipFlexor', { ...MOB, name: 'Hip flexor stretch', range: [30, 30], start: 30, uni: true, mobFor: ['hipFlexors', 'quads'], cues: ['Back knee down on a towel.', 'Tuck your hips and shift forward.', 'Reach the same-side arm up.'] });
   move('mob_squat', 'deepSquat', { ...MOB, name: 'Deep squat hold', range: [30, 45], start: 45, mobFor: ['glutes', 'quads', 'calves'], cues: ['Sit as low as you comfortably can.', 'Elbows push your knees out.', 'Heels down if you can.'] });
-  move('mob_child', 'childPose', { ...MOB, name: 'Child\'s pose', range: [30, 45], start: 45, mobFor: ['lowerBack', 'lats', 'upperBack'], cues: ['Knees wide, sit back on your heels.', 'Reach your arms long.', 'Let your forehead rest.'] });
+  move('mob_child', 'childPose', { ...MOB, name: 'Child\'s pose', range: [30, 45], start: 45, mobFor: ['lowerBack', 'lats', 'upperBack'], cues: ['Knees hip-width, hips back toward your heels.', 'Reach your arms long.', 'Let your forehead rest.'] });
   move('mob_openbook', 'openBook', { ...MOB, name: 'Open book', range: [30, 45], start: 30, uni: true, mobFor: ['upperBack', 'chest', 'obliques'],
     cues: ['Lie on your side, knees bent, arms out in front.', 'Sweep your top arm over and open your chest.', 'Follow your hand with your eyes, then come back.'] });
   move('mob_9090', 'hips9090', { ...MOB, name: '90/90 switches', range: [30, 45], start: 30, joints: ['hip'], mobFor: ['glutes', 'hipFlexors'],
@@ -1934,15 +1943,15 @@
      landings a rep of the figure]. */
   const IMPACT = { group: 'impact', load: null, req: [], pos: 'stand', timed: true, range: [150, 180], start: 150, breathe: 'Breathe steadily the whole time.', impacts: [10, 2] };
   move('imp_heel', 'calfWall', { ...IMPACT, name: 'Heel drops', req: ['wall'], support: true, joints: ['ankle', 'knee'], muscles: ['calves'], impacts: [10, 1],
-    cues: ['10 heel drops, then walk for 15 seconds. Keep going until the time is up.', 'Fingertips on the wall, rise up onto your toes.', 'Let your heels drop to the floor with a firm thud.'],
+    cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Fingertips on the wall, rise up onto your toes.', 'Let your heels drop to the floor with a firm thud.'],
     mistake: 'Landing on stiff, locked knees.',
     rep: [{ to: 'b', ms: 600, hold: 150, ph: 'con' }, { to: 'a', ms: 160, hold: 450, ph: 'ecc' }] });
   move('imp_stamp', 'march', { ...IMPACT, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
-    cues: ['10 stamps, then walk for 15 seconds. Keep going until the time is up.', 'Lift one knee, then stamp that foot down firmly.', 'Swap feet each time and stand tall.'],
+    cues: ['10 stamps, then walk 15 seconds. Repeat.', 'Lift one knee, then stamp that foot down firmly.', 'Swap feet each time and stand tall.'],
     mistake: 'Stamping so hard it jars your back.',
     rep: [{ to: 'b', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }, { to: 'c', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }] });
   move('imp_jog', 'march', { ...IMPACT, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
-    cues: ['20 jogging steps on the spot, then walk for 15 seconds. Keep going until the time is up.', 'Light, quick steps on the balls of your feet.', 'Let each heel touch down, arms relaxed.'],
+    cues: ['20 jogging steps, then walk 15 seconds. Repeat.', 'Light, quick steps on the balls of your feet.', 'Let each heel touch down, arms relaxed.'],
     mistake: 'Leaning forward as you speed up.',
     rep: cyc(['b', 'a', 'c', 'a'], 190, 30) });
 
@@ -1993,7 +2002,7 @@
     mistake: 'Arching your lower back at the top.', breathe: 'Breathe out as you lift.' });
   const G_LEG_ISO = { ...GYM, group: 'legs', joints: ['knee'], range: [10, 20], start: 12, load: 'machine' };
   move('leg_curl', 'legCurl', { ...G_LEG_ISO, name: 'Leg curl', req: ['legCurl'], ratio: 0.2,
-    cues: ['Line your knees up with the machine\'s pivot.', 'Curl your heels down and back as far as they go.', 'Straighten slowly, don\'t let the stack slam.'],
+    cues: ['Line your knees up with the machine\'s pivot.', 'Curl your heels down and back as far as they go.', 'Straighten slowly and set the stack down gently.'],
     mistake: 'Lifting your hips to finish the rep.', breathe: 'Breathe out as you curl.' });
   move('leg_ext', 'legExt', { ...G_LEG_ISO, name: 'Leg extension', req: ['legExt'], ratio: 0.25,
     cues: ['Line your knees up with the machine\'s pivot.', 'Straighten your legs and squeeze your thighs.', 'Lower slowly until your knees are bent.'],
@@ -2064,7 +2073,7 @@
   move('hang_knee', 'hangKnee', { ...G_AB, name: 'Hanging knee raise', req: ['bar'], load: null, range: [8, 15], start: 10, joints: ['shoulder', 'back'],
     cues: ['Hang with straight arms, shoulders active.', 'Bring your knees up past your hips.', 'Lower slowly without swinging.'], mistake: 'Swinging your legs for momentum.', breathe: 'Breathe out as your knees come up.' });
   move('pallof', 'pallof', { ...G_AB, name: 'Pallof press', req: ['cable|band'], load: 'cable|band', ratio: 0.1, range: [8, 15], start: 10, uni: true,
-    cues: ['Stand side-on, handle at your chest.', 'Press straight out and hold, don\'t let it turn you.', 'Bring it back to your chest with control.'],
+    cues: ['Stand side-on, handle at your chest.', 'Press straight out and hold, chest square.', 'Bring it back to your chest with control.'],
     mistake: 'Letting your hips and shoulders twist toward the cable.', breathe: 'Breathe out as you press, keep breathing in the hold.' });
 
   const G_COND = { ...GYM, group: 'conditioning', joints: [], load: null, timed: true, range: [20, 40], start: 20, mistake: 'Going so hard in the first round that you fade.', breathe: 'Keep breathing, don\'t hold it.' };
@@ -2251,5 +2260,49 @@
     return (side === 'R') === (work === 'N');
   }
 
-  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, nameOf, kit: null };
+  /* ------------------------------------------------------------------ sides and counts, in words */
+  // A one-sided move's side as the player says it: "Left leg", "Right arm". The side is the limb the
+  // figure leads with (leadLimbs[0], drawn on that side by mirrorFor). SIDE_LABEL: forms that say it
+  // their own way ({S} this side, {s} in lower case, {O} and {o} the other side). SIDE_NOTE: which
+  // limb that is, where the name alone leaves a beginner guessing ("Left leg, the one in front").
+  const SIDE_LABEL = {
+    birdDog: '{S} arm, {o} leg', sidePlank: '{S} side down', sidePlankKnee: '{S} side down', starPlank: '{S} side down', carry: '{S} hand', march: '{S} hand',
+    chop: '{S} shoulder to {o} hip', kneelChop: '{S} knee down', pallof: '{O} side to the anchor', seatPallof: '{O} side to the anchor', openBook: '{S} arm on top',
+  };
+  const SIDE_NOTE = Object.create(null);
+  for (const [note, forms] of Object.entries({
+    'the one in front': 'split splitDB bulgarian staggerRdl wgs ankleRock tandem tandemWall',
+    'it stays in front': 'lunge gobletLunge lungeDB halfKneel',
+    'the one on the step': 'stepUp',
+    'the one you stand on': 'pistol sldl calf1 oneLeg oneLegWall clockReach',
+    'the foot on the floor': 'bridge1 thrust1',
+    'the heel on the towel': 'hamSlide1',
+    'the one that swings': 'legSwing',
+    'the one that lifts': 'hipExtChair hipAbdWall hamFloss',
+    'the knee on the floor': 'hipFlexor',
+    'the one stepped back': 'wallCalf',
+    'the foot you hold': 'quadStretchWall',
+    'the top one': 'sideLyingLift',
+    'the one that steps over': 'stepOver',
+    'the one at the wall': 'wallRaiseIso',
+    'the bent one': 'seatSelfCurl seatSelfPress standSelfCurl standSelfPress',
+  })) for (const f of forms.split(' ')) SIDE_NOTE[f] = note;
+  // kind: 'leg' or 'arm' (src/brain.js sideKind). → { label, note }
+  function sideWords(m, side, kind) {
+    const S = side === 'R' ? 'Right' : 'Left', O = side === 'R' ? 'Left' : 'Right';
+    const tpl = (m && SIDE_LABEL[m.form]) || `{S} ${kind === 'leg' ? 'leg' : 'arm'}`;
+    const word = { S, O, s: S.toLowerCase(), o: O.toLowerCase() };
+    return { label: tpl.replace(/\{([SsOo])\}/g, (x, k) => word[k]), note: (m && SIDE_NOTE[m.form]) || '' };
+  }
+  // What a move's count means when it isn't simply reps: m.count 'alt' (each rep is one side, and
+  // they take turns: a dead bug's reaches) or 'each' (the count is for each side, taking turns: a
+  // standing side bend). A one-sided move (m.uni) is counted for each side, a side at a time.
+  const countWords = (m) => (!m ? '' : m.count === 'alt' ? 'alternating sides' : m.count === 'each' ? 'each side, alternating' : '');
+
+  // A move's cues for the kit it's done with (load: 'db', 'kb', ...): a move whose figure holds a
+  // dumbbell in each hand where it holds one kettlebell says so (cuesBy), so the words and the
+  // picture agree.
+  const cuesFor = (m, load) => (!m ? [] : (load && m.cuesBy && m.cuesBy[load]) || m.cues || []);
+
+  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, sideWords, countWords, cuesFor, nameOf, kit: null };
 })(typeof window !== 'undefined' ? window : globalThis);

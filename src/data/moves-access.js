@@ -868,13 +868,13 @@
   const GC = { ...SEAT, group: 'conditioning', load: null, timed: true, range: [20, 40], start: 20, joints: [], mistake: 'Holding your breath to go faster.', breathe: 'Keep breathing. You should still be able to talk.' };
   move('fin_seat_march', 'seatMarch', { ...GC, name: 'Brisk seated march', joints: ['hip'], rep: cyc(['l', 'a', 'r', 'a'], 360, 40),
     cues: ['Sit tall near the front of the chair.', 'March your knees up, arms pumping.', 'A steady pace you could keep up.'] });
-  move('fin_seat_box', 'seatBoxing', { ...GC, name: 'Seated boxing', joints: ['shoulder', 'elbow'], cues: ['Sit tall, fists up by your chin.', 'Punch forward one arm at a time.', 'Don\'t lock your elbows.'] });
+  move('fin_seat_box', 'seatBoxing', { ...GC, name: 'Seated boxing', joints: ['shoulder', 'elbow'], cues: ['Sit tall, fists up by your chin.', 'Punch forward one arm at a time.', 'Keep your elbows soft.'] });
 
   // Mobility and range of motion, seated.
   const MB = { ...SEAT, group: 'mobility', load: null, timed: true, range: [30, 60], start: 40, joints: [], mistake: 'Forcing the range.', breathe: 'Slow breaths through your nose.' };
   move('wu_seat_march', 'seatMarch', { ...MB, name: 'Seated march', range: [30, 40], start: 30, cues: ['Sit tall.', 'Lift one knee, then the other.', 'Swing your arms.'] });
   move('mob_chin', 'chinTuck', { ...MB, name: 'Chin tucks', range: [30, 45], start: 30, cues: ['Sit tall, eyes level.', 'Slide your chin straight back, making a double chin.', 'Hold, then relax.'] });
-  move('mob_wrist', 'wristCircles', { ...MB, name: 'Wrist circles', range: [30, 45], start: 30, cues: ['Forearms out in front, hands relaxed.', 'Circle your wrists slowly, both ways.', 'Stay in a range that feels easy.'] });
+  move('mob_wrist', 'wristCircles', { ...MB, name: 'Wrist circles', range: [30, 45], start: 30, cues: ['Forearms out in front, hands relaxed.', 'Circle slowly. Change direction when the screen says.', 'Stay in a range that feels easy.'], half: 'Now circle the other way' });
   move('mob_ankle_circles', 'ankleCircles', { ...MB, name: 'Ankle circles', range: [20, 40], start: 20, uni: true, cues: ['Straighten one leg out in front.', 'Circle your foot slowly, both ways.', 'Point and flex your toes too.'] });
   move('mob_seat_ham', 'seatHamStretch', { ...MB, name: 'Seated hamstring stretch', range: [30, 45], start: 30, uni: true, cues: ['One leg straight, heel on the floor.', 'Tip forward from your hips with a straight back.', 'Stop at a gentle stretch behind your knee.'] });
   move('bal_seat_reach', 'seatReach', { ...MB, group: 'balance', name: 'Seated forward reach', timed: false, range: [6, 15], start: 8, joints: ['back'], muscles: ['abs', 'lowerBack'],
@@ -917,9 +917,9 @@
 
   // Core and mobility, seated.
   move('co_seat_pallof', 'seatPallof', { ...CO, name: 'Seated Pallof press', req: ['chair', 'band', 'door'], load: 'band', grip: 'hold', range: [8, 20], start: 10, uni: true,
-    cues: ['Band anchored at your side, chest height.', 'Press your hands straight out and hold.', 'Don\'t let the band turn you.'], mistake: 'Letting the band twist you round.', breathe: 'Breathe out as you press. Never hold your breath.' });
+    cues: ['Band anchored at your side, chest height.', 'Press your hands straight out and hold.', 'Stay square against the band.'], mistake: 'Letting the band twist you round.', breathe: 'Breathe out as you press. Never hold your breath.' });
   move('wu_seat_circles', 'seatCircles', { ...MB, name: 'Seated arm circles', range: [30, 40], start: 30, joints: ['shoulder'],
-    cues: ['Sit tall, arms out to the sides.', 'Small circles, growing bigger.', 'Switch direction halfway.'] });
+    cues: ['Sit tall, arms out to the sides.', 'Small, steady circles.', 'Keep your shoulders down, away from your ears.'] });
   move('mob_seat_twist', 'seatTwist', { ...MB, name: 'Seated twist', range: [30, 45], start: 30, joints: ['back'], spine: ['twist'],
     cues: ['Sit tall, arms crossed on your chest.', 'Turn gently from your ribs to one side, then the other.', 'Hips stay facing forward.'] });
   move('mob_seat_chest', 'seatChestOpen', { ...MB, name: 'Seated chest opener', range: [30, 45], start: 30, joints: ['shoulder'],
@@ -930,14 +930,14 @@
   move('sq_sts_hands', 'sitStandHands', { ...STS, name: 'Sit to stand, hands on the seat', range: [6, 15], start: 8,
     cues: ['Sit near the front of a sturdy chair, feet under your knees.', 'Lean forward and push through your hands and feet to stand.', 'Reach back for the seat and sit down slowly.'] });
   move('sq_sts', 'sitStand', { ...STS, name: 'Sit to stand', range: [8, 20], start: 10,
-    cues: ['Sit near the front of the chair, arms reaching forward.', 'Nose over toes, then stand up tall.', 'Sit back down slowly. Don\'t drop.'] });
+    cues: ['Sit near the front of the chair, arms reaching forward.', 'Nose over toes, then stand up tall.', 'Sit back down slowly, all the way.'] });
   move('sq_sts_slow', 'sitStand', { ...STS, name: 'Sit to stand, 3-sec lowering', range: [6, 15], start: 8,
     cues: ['Arms forward, nose over toes, stand up tall.', SLOW, 'Touch the seat lightly, then stand again.'] }, { ecc: 3000 });
   move('lg_heel_wall', 'heelRaiseWall', { group: 'legs', name: 'Heel raises at a wall', req: ['wall'], load: null, pos: 'stand', support: true, range: [12, 30], start: 15, joints: ['ankle'],
     cues: ['Fingertips on the wall.', 'Rise up onto the balls of your feet.', 'Lower your heels slowly.'], mistake: 'Bouncing at the bottom.', breathe: 'Breathe out as you rise.' });
   const HP = { group: 'legs', load: null, joints: ['hip'], mistake: 'Leaning your body to lift the leg higher.', breathe: 'Breathe out as you lift.' };
   move('hp_ext_chair', 'hipExtChair', { ...HP, name: 'Standing hip extension', req: ['chair'], pos: 'stand', support: true, range: [10, 20], start: 12, uni: true,
-    cues: ['Hands on a sturdy chair back, standing tall.', 'Take one straight leg back, squeezing your seat.', 'Don\'t arch your back.'] });
+    cues: ['Hands on a sturdy chair back, standing tall.', 'Take one straight leg back, squeezing your seat.', 'Keep your back straight.'] });
   move('hp_abd_wall', 'hipAbdWall', { ...HP, name: 'Standing side leg raise', req: ['wall'], pos: 'stand', support: true, range: [10, 20], start: 12, uni: true,
     cues: ['One hand on the wall, standing tall.', 'Lift your outside leg out to the side.', 'Toes point forward. Lower slowly.'] });
   move('hp_side_lift', 'sideLyingLift', { ...HP, name: 'Side-lying leg lift', req: [], pos: 'floor', range: [10, 25], start: 12, uni: true,
@@ -948,7 +948,7 @@
 
   /* ------------------------------------------------------------------ on the floor, gentle */
   move('co_birddog', 'birdDog', { ...COF, name: 'Bird dog', pos: 'kneel', hands: true, range: [6, 15], start: 8, uni: true, joints: ['back', 'wrist'],
-    cues: ['Hands under shoulders, knees under hips.', 'Reach one arm forward and the other leg back.', 'Hold with your back still, then switch.'], mistake: 'Twisting your hips as the leg lifts.', breathe: 'Breathe out as you reach.' });
+    cues: ['Hands under shoulders, knees under hips.', 'Reach one arm forward and the opposite leg back.', 'Hold with your back still, then return.'], mistake: 'Twisting your hips as the leg lifts.', breathe: 'Breathe out as you reach.' });
   move('co_pelvic', 'pelvicTilt', { ...COF, name: 'Pelvic tilt', pos: 'floor', range: [8, 20], start: 10, joints: ['back'],
     cues: ['Lie on your back, knees bent, feet flat.', 'Tighten your belly and press your lower back to the floor.', 'Hold, then relax.'], mistake: 'Lifting your hips off the floor.', breathe: 'Breathe out as you press your back down.' });
   move('co_prone_lift', 'proneLift', { ...COF, name: 'Prone chest lift', pos: 'floor', range: [6, 15], start: 8, joints: ['back'],
@@ -959,26 +959,26 @@
   const BAL = { group: 'balance', load: null, req: [], pos: 'stand', timed: true, joints: ['ankle'], mistake: 'Locking your standing knee.', breathe: 'Breathe slowly, eyes on a fixed point ahead.' };
   const NEAR = 'Stand close to a wall or counter, just in case.';
   move('bal_tandem_wall', 'tandemWall', { ...BAL, name: 'Heel-to-toe stand at a wall', req: ['wall'], support: true, range: [10, 45], start: 15, uni: true,
-    cues: ['Fingertips on the wall.', 'One foot right in front of the other, heel to toe.', 'Stand tall and hold, then switch feet.'] });
+    cues: ['Fingertips on the wall.', 'One foot right in front of the other, heel to toe.', 'Stand tall and hold still.'] });
   move('bal_tandem', 'tandem', { ...BAL, name: 'Heel-to-toe stand', oneLeg: true, range: [10, 45], start: 15, uni: true,
     cues: [NEAR, 'One foot right in front of the other, heel to toe.', 'Arms relaxed, hold still.'] });
   move('bal_one_wall', 'oneLegWall', { ...BAL, name: 'One-leg stand at a wall', req: ['wall'], support: true, range: [10, 45], start: 10, uni: true,
-    cues: ['Fingertips on the wall.', 'Lift one foot just off the floor.', 'Stand tall and hold, then switch legs.'] });
+    cues: ['Fingertips on the wall.', 'Lift one foot just off the floor.', 'Stand tall and hold still.'] });
   move('bal_walk', 'heelToe', { ...BAL, name: 'Heel-to-toe walk', oneLeg: true, range: [20, 60], start: 20,
     cues: ['Walk beside a wall or counter.', 'Put each heel right in front of the other toes.', 'Look ahead, not at your feet.'] });
   move('bal_step', 'stepOver', { ...BAL, name: 'Step-over', oneLeg: true, timed: false, range: [6, 15], start: 8, uni: true, joints: ['hip', 'ankle'],
     cues: [NEAR, 'Lift one knee high and step forward over a line.', 'Step back the same way.'] });
   move('bal_one', 'oneLeg', { ...BAL, name: 'One-leg stand', oneLeg: true, range: [10, 45], start: 10, uni: true,
-    cues: [NEAR, 'Lift one foot off the floor.', 'Hold still, then switch legs.'] });
+    cues: [NEAR, 'Lift one foot off the floor.', 'Hold still, eyes ahead.'] });
   move('bal_clock', 'clockReach', { ...BAL, name: 'Clock reach', oneLeg: true, timed: false, range: [4, 10], start: 5, uni: true, joints: ['ankle', 'hip'],
     cues: ['Stand on one leg, close to a wall or counter.', 'Reach forward, then up, then back behind you.', 'Keep your hips facing forward.'] });
 
   /* ------------------------------------------------------------------ getting down and up */
   const GET = { group: 'balance', load: null, req: ['chair'], pos: 'kneel', support: true, joints: ['knee', 'hip'], mistake: 'Rushing the way down.', breathe: 'Breathe out as you rise.' };
   move('get_halfkneel', 'halfKneel', { ...GET, name: 'Half-kneel with a chair', range: [3, 8], start: 3, uni: true,
-    cues: ['A sturdy chair in front of you, one hand on top of its backrest.', 'Step back and lower one knee to a cushion.', 'Push through your front foot to stand.'] });
+    cues: ['One hand on a sturdy chair\'s backrest in front of you.', 'Step back and lower one knee to a cushion.', 'Push through your front foot to stand.'] });
   move('get_kneel', 'tallKneel', { ...GET, name: 'Down to both knees and up', range: [2, 6], start: 2,
-    cues: ['A hand on top of a sturdy chair\'s backrest, a cushion under your knees.', 'Lower one knee, then the other.', 'Come back up one leg at a time.'] });
+    cues: ['One hand on a sturdy chair, a cushion by your knees.', 'Lower one knee, then the other.', 'Come back up one leg at a time.'] });
 
   /* ------------------------------------------------------------------ gentle cardio and warm-ups, standing */
   const GCS = { ...GC, pos: 'stand', req: [] };
@@ -992,7 +992,7 @@
   move('wu_heel', 'heelRaiseWall', { ...MBS, name: 'Heel raises at a wall', req: ['wall'], support: true, timed: false, range: [10, 10], start: 10, joints: ['ankle'],
     cues: ['Fingertips on the wall.', 'Rise onto the balls of your feet.', 'Lower slowly.'] });
   move('mob_quad', 'quadStretchWall', { ...MBS, name: 'Standing thigh stretch', req: ['wall'], support: true, range: [30, 45], start: 30, uni: true, joints: ['knee'],
-    cues: ['One hand on the wall.', 'Hold your other foot behind you, knees together.', 'Stand tall. Use a towel round the foot if it\'s hard to reach.'] });
+    cues: ['One hand on the wall.', 'Hold your other foot behind you, knees together.', 'Stand tall. A towel round the foot helps you reach.'] });
 
   /* ------------------------------------------------------------------ standing, nothing needed */
   // Every muscle group has something with no kit at all and no getting down to the floor: these
@@ -1011,10 +1011,10 @@
     cues: ['Fists at your shoulders, elbows under them.', 'Press straight up as if pushing the ceiling away.', 'Lower for a slow 3 count, squeezing.'], mistake: 'Arching your back as your arms go up.', breathe: 'Breathe out as you press.' }, { ecc: 3000 });
   move('bk_stand_squeeze', 'standBladeSqueeze', { ...BK, ...NOKIT, name: 'Standing shoulder blade squeeze', range: [8, 20], start: 10, joints: [],
     cues: ['Stand tall, elbows bent at your sides.', 'Draw your elbows back and squeeze your shoulder blades together.', 'Hold two seconds, then relax.'] });
-  move('ab_stand_crunch', 'standKneeCrunch', { ...CO, ...NOKIT, name: 'Standing knee crunch', range: [8, 20], start: 10, joints: ['hip'], spine: ['flex'], oneLeg: true,
-    cues: ['Stand tall, arms crossed on your chest.', 'Drive one knee up as your ribs curl down to it.', 'Stand tall again, then the other knee.'], mistake: 'Leaning back to lift the knee higher.', breathe: 'Breathe out as the knee comes up.' });
-  move('side_stand', 'standSideBend', { ...CO, ...NOKIT, name: 'Standing side bend', range: [8, 20], start: 10, joints: ['back'],
-    cues: ['Stand tall, feet hip-width, arms by your sides.', 'Bend sideways, one hand sliding down your thigh.', 'Pull back up with your side, then the other way.'], mistake: 'Leaning forward instead of to the side.', breathe: 'Breathe out as you bend.' });
+  move('ab_stand_crunch', 'standKneeCrunch', { ...CO, ...NOKIT, name: 'Standing knee crunch', range: [8, 20], start: 10, joints: ['hip'], spine: ['flex'], oneLeg: true, count: 'each',
+    cues: ['Stand tall, arms crossed on your chest.', 'Drive one knee up as your ribs curl down to it.', 'Stand tall, then the other knee. Both make one rep.'], mistake: 'Leaning back to lift the knee higher.', breathe: 'Breathe out as the knee comes up.' });
+  move('side_stand', 'standSideBend', { ...CO, ...NOKIT, name: 'Standing side bend', range: [8, 20], start: 10, joints: ['back'], count: 'each',
+    cues: ['Stand tall, feet hip-width, arms by your sides.', 'Bend sideways, one hand sliding down your thigh.', 'Then the other way. Both sides make one rep.'], mistake: 'Leaning forward instead of to the side.', breathe: 'Breathe out as you bend.' });
 
   /* ------------------------------------------------------------------ fast on the way up (power) */
   // From about 50, power (how quickly you can push) fades faster than strength, and it matters
@@ -1032,11 +1032,13 @@
   power('sq_sts_power', 'sq_sts', 'Fast sit to stand', [`Stand up as fast as you can, then sit down slowly. ${QUICK}`, 'Arms forward, nose over toes.', 'Sit back down in control, no dropping.']);
   power('sq_bw_power', 'sq_bw', 'Fast-up squat', [`Lower slowly, then drive up as fast as you can. ${QUICK}`, 'Chest up, knees over your toes.', 'Stay on your feet, no jumping.']);
   power('sq_goblet_power', 'sq_goblet', 'Fast-up goblet squat', [`Lower slowly, then drive up as fast as you can. ${QUICK}`, 'Hold the weight at your chest.', 'Stay on your feet, no jumping.']);
+  // (With dumbbells the figure holds one in each hand: the words say so, as the goblet squat's do.)
+  if (MOVES.sq_goblet_power) MOVES.sq_goblet_power.cuesBy = { db: [MOVES.sq_goblet_power.cues[0], 'Hold a dumbbell in each hand at your chest.', MOVES.sq_goblet_power.cues[2]] };
   // 1.13: from 60, every leg day (the safest, from 75, pushes up with the hands), step-ups and the
   // leg press at the gym. A machine's fast version starts at a lighter weight of its own.
   power('sq_sts_hands_power', 'sq_sts_hands', 'Fast sit to stand, hands on the seat', [`Push up through your hands and feet as fast as you can, then sit down slowly. ${QUICK}`, 'Sit near the front of a sturdy chair, feet under your knees.', 'Reach back for the seat and lower yourself gently.']);
   power('sq_stepup_power', 'sq_stepup', 'Fast step-up', [`Step up as fast as you can, then step down slowly. ${QUICK}`, 'One foot flat on a sturdy low chair or stair.', 'Drive through that heel, not your back foot.']);
-  power('leg_press_power', 'leg_press', 'Fast leg press', [`Press out as fast as you can, then let it come back slowly. ${QUICK}`, 'A lighter weight than usual, feet flat on the plate.', 'Never lock your knees at the top.']);
+  power('leg_press_power', 'leg_press', 'Fast leg press', [`Press out as fast as you can, then let it come back slowly. ${QUICK}`, 'A lighter weight than usual, feet flat on the plate.', 'Keep your knees soft at the top.']);
   if (MOVES.leg_press_power) MOVES.leg_press_power.ratio = 0.5;
 
   /* ------------------------------------------------------------------ ladders */

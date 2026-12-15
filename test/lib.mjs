@@ -40,7 +40,8 @@ export async function serveDist(extra = {}) {
   const { statSync, createReadStream, existsSync } = await import('node:fs');
   const { extname, normalize, sep } = await import('node:path');
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
-  const base = join(root, 'dist');
+  // (GH_DIST: another copy of the build to serve, so a suite can run on while the build is made again.)
+  const base = process.env.GH_DIST || join(root, 'dist');
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = extra[path] || join(base, normalize(path === '/' ? 'gradient-health.html' : path).replace(/^[/\\]+/, ''));

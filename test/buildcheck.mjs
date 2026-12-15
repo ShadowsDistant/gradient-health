@@ -46,10 +46,10 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000. 1.16 drops
 // the browser share page (5,003 bytes less) and adds parts of their own whose stand-ins, rows and
 // privacy lines the page carries: the voice coach and lock-screen controls (the live chunk; 3,616
-// bytes on the page), progress photos and posts (5,351: the privacy policy's words, the photo
-// reminder's switch, the parts' stand-ins, Progress's row and Reset's clean-up), the widgets and
-// the fixes (about 1,400). The budget moves up by what those add (5,400 then 3,700).
-const BUDGET = 2145100;
+// bytes on the page), progress photos and posts (5,351), the widgets and the fixes (about 1,400);
+// and the workout player saying sides, counts and one cue in words and giving every one-sided move
+// both sides (about 12,500 on the page; the how-to words load as a part of their own).
+const BUDGET = 2148000;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
