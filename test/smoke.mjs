@@ -110,6 +110,9 @@ check('then the time you have: three 30-minute workouts to start', (await title(
 await page.click('.onboard input[name="obDaysN"][value="4"]', { force: true }); await settle(250);
 check('four days, and today (a Monday) is the first', await page.locator('.onboard .ob-wd.is-on').count() === 4 && await page.locator('.onboard .ob-wd.is-today.is-on').count() === 1 && /first workout is today/.test(await hint()), await hint());
 await clickNext();
+// 1.16: How you like to train, its four questions at their defaults (You choose for me, and so on).
+check('then how you like to train: four questions, each with its default', (await title()) === 'How you like to train' && await page.locator('.onboard .ob-group').count() === 4 && await page.locator('.onboard .rf-chip[aria-pressed="true"]').count() === 4);
+await clickNext();
 check('then where you train: home, to start', (await title()) === 'Where do you train?' && await page.locator('.onboard .ob-tile[data-arg="home"][aria-checked="true"]').count() === 1);
 for (const k of ['db', 'kb', 'ball']) { await page.click(`.onboard .ob-kit [data-v="${k}"]`); await settle(150); }
 check('dumbbells and a kettlebell start from common weights', /Dumbbells: 10, 15, 20 lb/.test(await page.locator('.onboard details[data-more="weights"] summary').innerText()));

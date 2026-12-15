@@ -45,9 +45,10 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // AI's safety checks (about 4 KB), and moves Build me a plan out of the page (about 16 KB less); it
 // ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000.
 // 1.16 adds the other kinds of session at launch, as the calendar plans every week with them:
-// src/kinds.js (about 46 KB) and their 42 moves (about 24 KB), and their hooks in the engine and the
-// screens (about 12 KB); their words and set-up's new screen are in the setup and review parts.
-const BUDGET = 2216000;
+// src/kinds.js (about 46 KB) and their 42 moves (about 24 KB), and their hooks in the engine, the
+// screens and Tailor my plan (about 15 KB); their words and set-up's new screen are in the setup and
+// review parts. It ships at about 2,218,200 bytes, and the budget is 2,219,000.
+const BUDGET = 2219000;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
