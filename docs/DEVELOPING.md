@@ -669,9 +669,22 @@ minified, with the badges' 3D medals: its entry is `src/engine/chunk3d.js`), whi
   an idle one). `stillsReady()` turns true, and `opts.ready()` is called, once stills can be drawn,
   a step before `warm()`.
 
-The chunk authors no poses. Every frame it lifts the 2D joints from `GH.pose` into 3D. Side, front
-and top views each have their own rules, and segment lengths stay constant. A fix to a move's 2D
-data therefore fixes both figures. Everything is procedural: no textures, fonts or models.
+**Baked motion.** The 2D poses say what a move is; its 3D motion is authored in Blender
+(`tools/blender/`, see its README): a rig with the app figure's own joints and segment lengths
+solves every move's paths in real 3D (planted hands and feet that never slide, joint ranges,
+symmetry, balance, smooth turns, each family's own corrections) and the result is committed as
+compact keyframes in `src/engine/motion-data.js` (about 210 KB, inside the lazy 3D chunk, never
+the main page). `src/engine/motion.js` finds a move's bake by a hash of what its motion is drawn
+from (`sourceOf`: its view, pin, poses, kit, props and, for a flowing rep, its timing), blends its
+keys as Blender does, holds what's planted on its point and hands figure3d the joints and each
+segment's turn (`liftBaked`); everything drawn from them (meshes, kit, props, the camera's fit) is
+unchanged. A move without a bake (a kit swap no bake knows, a move added later) is lifted from the
+2D joints of `GH.pose` as before: side, front and top views each have their own rules, and segment
+lengths stay constant. A family's source can set its default camera (`cam`). Rebake with
+`npm run bake` after changing a move's poses, rep timing of a flowing rep, kit or props, a family's
+source or the bake's code: `test/form.mjs` (in `npm test`) fails until you do, and holds every bake
+to the general rules and every family to its form rules (from the coaching source named beside
+them). Everything is procedural: no textures, fonts or models.
 
 All figures share one WebGL renderer. It draws at most 30 frames a second (60 while you drag) and
 stops while a figure is off screen, covered by the how-to sheet or the page is hidden. With no figure
@@ -748,7 +761,16 @@ node test/ui-stills.mjs [--measure] [--runs=3] [--vs=<dir>] [--still-glow] [--fl
 The test renders every move in Chromium (SwiftShader), plus gym fixtures for barbells, cables,
 benches, machines and cardio kit. It checks the frames, the API and the fallback, and writes
 contact sheets to `build/fig3d/`. For looking at details, use `--size=WxH`, `--cols=N`,
-`--view=side|front|three-quarter` and `--focus=head|hand|foot|trunk`.
+`--view=side|front|three-quarter` and `--focus=head|hand|foot|trunk`. Its motion checks (no joint
+jumping, no limb spinning about itself, hands turning with the forearm, kit in the hands, no shoe
+in the floor or sliding on it, limbs out of the body and the props) run on the baked motion as the
+app plays it.
+
+```sh
+node test/form.mjs [family,…] [--all]          # bakes current, the general rules, each family's form
+node tools/blender/measure.mjs <family> [--lift] # its measures at each pose, for writing its rules
+node tools/blender/sheets.mjs <family,…> --views=default,side,front,three-quarter   # before and after
+```
 
 ## Android build
 

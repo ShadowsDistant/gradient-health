@@ -32,6 +32,7 @@ const rot = (q, v) => {
   const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
   return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
 };
+const segDist = (p, a, b) => { const ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / (dot(ab, ab) || 1))); return dist(p, add(a, ab, t)); };
 const qang = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * D;
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 const UP = [0, 1, 0];
@@ -156,6 +157,13 @@ export const MEASURES = {
   hipOverKnee: (B, s) => len(level(sub(B.j['hp' + s], B.j['kn' + s]))),
   shoulderHeight: (B, s) => B.j['sh' + s][1],
   hipsLevel: (B) => Math.abs(B.j.hpN[1] - B.j.hpF[1]),
+  // The elbow against the thigh (a concentration curl's brace): from the elbow to the line of that
+  // side's thigh, in cm (the two touch at about 10: the thigh's and the arm's half-thickness).
+  elbowToThigh: (B, s) => segDist(B.j['el' + s], B.j['hp' + s], B.j['kn' + s]),
+  headHeight: (B) => B.j.head[1],
+  // The upper arm's turn about the shoulder seen from above against the trunk: + forward of the
+  // shoulder's line, - behind it (for arms out to the side: circles, angels).
+  shouldersBack: (B) => { const f = facing(B); const mid = [(B.j.shN[0] + B.j.shF[0]) / 2, (B.j.shN[2] + B.j.shF[2]) / 2]; return -((mid[0] - B.j.hip[0]) * f[0] + (mid[1] - B.j.hip[2]) * f[2]); },
   shouldersLevel: (B) => Math.abs(B.j.shN[1] - B.j.shF[1]),
 };
 // One measure of a frame: "elbowFlex.N", "trunkLean", "wristHeight.N-shoulderHeight.N" (a difference).

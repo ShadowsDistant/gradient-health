@@ -111,14 +111,20 @@ def find_plants(E):
             s = limb[-1]
             pl = plant_foot(E, p, Js, s) if limb[0] == 'a' else plant_hand(E, p, Js, s, limb)
             if pl:
+                pl['tgt'] = p['holds'].get(limb + '@')
                 p['plant'][limb] = pl
-    # The same contact in several paths is one point: a foot doesn't shuffle between two steps.
+    # The same contact in several paths is one point: a foot doesn't shuffle between two steps. (A
+    # hand or foot the 2D pose holds on the same target in both is on the same point, even where the
+    # lift drew it a few centimetres apart.)
+    def same(a, b):
+        d = (Vector(a['at']) - Vector(b['at'])).length
+        return a['mode'] == b['mode'] and (d < 2.5 or (d < 6.0 and a.get('tgt') is not None and a.get('tgt') == b.get('tgt')))
     for limb in LIMBS:
         found = [p['plant'][limb] for p in E.paths if limb in p['plant']]
         groups = []
         for pl in found:
             for g in groups:
-                if g[0]['mode'] == pl['mode'] and (Vector(g[0]['at']) - Vector(pl['at'])).length < 2.5:
+                if same(g[0], pl):
                     g.append(pl)
                     break
             else:
@@ -129,6 +135,22 @@ def find_plants(E):
             for pl in g:
                 pl['at'] = at.copy()
                 pl['q'] = q.copy() if q is not None else None
+    # A foot that rolls onto its ball or heel in one path and stands flat in the next (sharing a
+    # pose) turns about the point of the flat sole that's on the floor: the two contacts agree, so
+    # the foot doesn't shift where one path hands over to the other.
+    for limb in ('anN', 'anF'):
+        for p in E.paths:
+            pl = p['plant'].get(limb)
+            if not pl or pl['mode'] not in ('ball', 'heel'):
+                continue
+            for p2 in E.paths:
+                fl = p2['plant'].get(limb)
+                if fl is None or fl['mode'] != 'flat' or not ({p['from'], p['to']} & {p2['from'], p2['to']}):
+                    continue
+                at = Vector(fl['at']) + fl['q'] @ Vector(pl['local'])
+                if (at - Vector(pl['at'])).length < 6.0:
+                    pl['at'] = Vector((at.x, pl['at'][1], at.z))
+                break
 
 
 def plant_foot(E, p, Js, s):
@@ -220,9 +242,44 @@ def plant_hand(E, p, Js, s, limb):
     return None
 
 
-def pole_point(root, mid, end, st, limb, pl=None):
+def hinge_refs(E, keys):
+    """For each planted hand or foot, the way its elbow or knee points (against the chest or the
+    pelvis) at the key where that limb is bent most, if it's clearly bent anywhere."""
+    out = {}
+    for limb in LIMBS:
+        s = limb[-1]
+        arm = limb[0] == 'h'
+        best = 6.0
+        for pi, p in enumerate(E.paths):
+            if limb not in p['plant']:
+                continue
+            for st in keys[pi].values():
+                J = st.joints(E.n_right)
+                root, mid, end = J[('sh' if arm else 'hp') + s], J[('el' if arm else 'kn') + s], J[('wr' if arm else 'an') + s]
+                ax = end - root
+                if ax.length < 1e-3:
+                    continue
+                ax.normalize()
+                n = (mid - root) - ax * (mid - root).dot(ax)
+                if n.length > best:
+                    best = n.length
+                    out[limb] = (st.qc if arm else st.qp).inverted() @ n.normalized()
+    return out
+
+
+def hinge_ref(E, st, limb):
+    """hinge_refs' direction for a limb, in the figure's space for this pose (or None)."""
+    d = getattr(E, 'hinge', {}).get(limb)
+    if d is None:
+        return None
+    return (st.qc if limb[0] == 'h' else st.qp) @ d
+
+
+def pole_point(root, mid, end, st, limb, pl=None, ref=None):
     """Where a limb's pole target goes: out from the limb, the way its elbow or knee points. A knee
-    over a planted foot points where the foot does: it tracks over the toes all the way down."""
+    over a planted foot points where the foot does: it tracks over the toes all the way down. ref: the
+    way this planted limb bends where it's clearly bent (hinge_refs), which a nearly straight one
+    takes."""
     s = limb[-1]
     arm = limb[0] == 'h'
     axis = end - root
@@ -247,6 +304,12 @@ def pole_point(root, mid, end, st, limb, pl=None):
     w = min(1.0, max(0.0, (n.length - 1.5) / 3.0))
     if n.length > 1e-6 and n.normalized().dot(out) < -0.2 and n.length < 6.0:
         w = 0.0                     # a slight bend the wrong way round is noise, not a pose
+    if ref is not None:
+        # (A planted limb bends the same way against the trunk all through the move.)
+        r = ref - a * ref.dot(a)
+        if r.length > 1e-3:
+            out = r.normalized()
+            w = 0.0
     d = out * (1.0 - w) + (n.normalized() * w if n.length > 1e-6 else Vector((0, 0, 0)))
     if d.length < 1e-4:
         d = out

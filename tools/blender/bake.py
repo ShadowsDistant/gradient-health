@@ -46,6 +46,7 @@ MS_PER_FRAME = 1.0  # a flowing rep is keyed at its real times, a frame a millis
 VIA_TOL = 3.0     # cm a joint may leave the app's picture before the app's pose is keyed there
 VIA_ROT = 25.0    # degrees a hand or foot may turn away from it
 VIA_MAX = 5       # via keys per path at most
+VIA_MIN_MS = 240  # no via keys in a flowing step quicker than this
 LAST = LAST_KEYS = None
 FIX_MAX = 8       # rounds of corrections at most
 
@@ -206,6 +207,10 @@ def bake_entry(data, fam, blend_dir=None):
         added = 0
         if it < VIA_MAX:
             for pi, p in enumerate(E.paths):
+                # (A step over in a few frames shows no detail between its ends: keys there would
+                # only make its hands and feet flick.)
+                if E.timed and p['ms'] < VIA_MIN_MS:
+                    continue
                 worst = solve.worst_stray(E, pi, result[pi], VIA_TOL, VIA_ROT, keys[pi])
                 if worst is not None:
                     keys[pi][worst] = p['app'][worst].copy()
@@ -217,6 +222,9 @@ def bake_entry(data, fam, blend_dir=None):
     # general corrections are applied to them, and the rig is solved again, until nothing moves.
     if E.sym:
         correct.symmetric_plants(E)
+    # Which way each planted elbow and knee bends where it's clearly bent: where it's nearly straight
+    # it bends that way too, so it never swings round as the limb straightens.
+    E.hinge = solve.hinge_refs(E, keys)
     # Balance is for a figure that stands on its feet alone through the whole rep: nothing to lean
     # on, nothing thrown about, and no stepping (a walk's balance is in its momentum).
     feet = [tuple(sorted(l for l in p['plant'] if l[0] == 'a')) for p in E.paths]
@@ -234,6 +242,8 @@ def bake_entry(data, fam, blend_dir=None):
         if it == 0:
             moved = max(moved, correct.family(E, keys))
         moved = max(moved, correct.general(E, keys))
+        # Feet that step come straight down and lift straight off.
+        moved = max(moved, correct.touchdown(E, keys, result))
         added = correct.more_keys(E, keys, result) if it else 0
         E.report['fix'] = it + 1
         if moved < 0.02 and not added:
@@ -299,6 +309,9 @@ def write_keys(rig, E, keys):
         A.vec(owner, path, f, (q.w, q.x, q.y, q.z), kind)
 
     seen = set()
+    # What's planted at each key in any path it's in: a limb planted on one side of a key and free
+    # on the other is posed on its contact in both, so the two paths meet in one pose.
+    at_key = {id(st): pls for st, pls, _ in correct.named_keys(E, keys)}
     for f, pi, i, bones in recs:
         p = E.paths[pi]
         st = keys[pi][i]
@@ -321,15 +334,18 @@ def write_keys(rig, E, keys):
             # so the IK starts from the answer: a straight limb pointing at a nearer target would
             # otherwise have no way to start folding.
             posed = st
-            if p['plant']:
+            plants = dict(at_key.get(id(st), {}))
+            plants.update(p['plant'])
+            if plants:
                 posed = st.copy()
-                for limb, pl in p['plant'].items():
+                for limb, pl in plants.items():
                     s = limb[-1]
                     arm = limb[0] == 'h'
                     Jp = posed.joints(E.n_right)
                     q = pl['q'] if pl['q'] is not None else posed.q[('hd' if arm else 'ft') + s]
+                    posed.q[('hd' if arm else 'ft') + s] = q.copy()
                     target = Vector(pl['at']) - q @ Vector(pl['local'])
-                    pole = solve.pole_point(Jp[('sh' if arm else 'hp') + s], Jp[('el' if arm else 'kn') + s], Jp[('wr' if arm else 'an') + s], posed, limb, pl)
+                    pole = solve.pole_point(Jp[('sh' if arm else 'hp') + s], Jp[('el' if arm else 'kn') + s], Jp[('wr' if arm else 'an') + s], posed, limb, pl, solve.hinge_ref(E, posed, limb))
                     correct.solve_limb(posed, limb, target, E.n_right, pole)
             basis = rig.basis(rig.world(posed))
             for name, (loc, q) in basis.items():
@@ -355,7 +371,7 @@ def write_keys(rig, E, keys):
             qkey(c['piv'], 'rotation_quaternion', f, (C3 @ q.to_matrix()).to_quaternion(), 'lin', 'piv' + limb)
             # The wrist or ankle sits where the planted point puts it, in the pivot's axes.
             A.vec(c['ik'], 'location', f, -local, 'step')
-            A.vec(c['pole'], 'location', f, to_b(solve.pole_point(root, mid, end, st, limb, pl)), 'lin')
+            A.vec(c['pole'], 'location', f, to_b(solve.pole_point(root, mid, end, st, limb, pl, solve.hinge_ref(E, st, limb) if pl else None)), 'lin')
             on = 1.0 if pl else 0.0
             A.key(ob, 'pose.bones["%s"].constraints["IK"].influence' % c['mid'].name, 0, f, on, 'step')
             A.key(ob, 'pose.bones["%s"].constraints["Planted"].influence' % c['end'].name, 0, f, on, 'step')
@@ -374,6 +390,8 @@ def sample_all(rig, E):
                 f -= EPS
             set_frame(f)
             st = read_state(rig, p['app'][i])
+            # (A planted limb as the IK left it wears the turn about itself its keys would give it.)
+            correct.face_bends(st, E.n_right, tuple(p['plant']))
             solve.forearm_follows_hand(st)
             row.append(st)
         out.append(row)

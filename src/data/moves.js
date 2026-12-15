@@ -108,8 +108,8 @@
     view: 'side', pin: { joint: 'hip', at: [0, -54] }, key: 'b',
     props: [{ type: 'chair', x: -30, w: 42, h: 45, back: -1 }], equip: DBN,
     poses: {
-      a: { t: 32, aN: { s: 33, e: 8 }, lN: { h: 122, k: 90 }, ik: { hdF: [38, -58] } },
-      b: { t: 32, aN: { s: 37, e: 132 }, lN: { h: 122, k: 90 }, ik: { hdF: [38, -58] } },
+      a: { t: 42, aN: { s: 42, e: 8 }, lN: { h: 127, k: 90 }, ik: { hdF: [38, -58] } },
+      b: { t: 42, aN: { s: 44, e: 132 }, lN: { h: 127, k: 90 }, ik: { hdF: [38, -58] } },
     },
     rep: ce('a', 'b'), muscles: ['biceps', 'forearms'], uni: true, leadLimbs: ['aN'],
   };
@@ -182,6 +182,8 @@
     poses: { a: plank(47, [101, -48]), b: plank(63, [101, -48]) },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
+  F.inclinePushClose = merge(F.inclinePush, {});
+  F.kneePushClose = merge(F.kneePush, {});
   F.declinePush = {
     view: 'side', pin: { joint: 'toN', at: [0, -46] }, key: 'b', props: [{ type: 'box', x: -48, w: 52, h: 45 }],
     poses: { a: plank(91, [128, -3], { n: -14 }), b: plank(106, [128, -3], { n: -14 }) },
@@ -496,11 +498,12 @@
     },
     rep: ce('a', 'b', { con: 1100, ecc: 1300, holdB: 500 }), muscles: ['lats', 'upperBack', 'lowerBack'], prime: 2,
   };
-  // Doorframe row: hands on the frame's edge, feet close to it, lean back and pull the chest in.
+  // Doorframe row: hands on the frame's edge, feet close to it, lean back until the arms are long
+  // and pull the chest in.
   F.doorRow = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', props: [{ type: 'door', x: 18 }],
     poses: {
-      a: { t: -14, n: 8, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
+      a: { t: -15.5, n: 8, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
       b: { t: -3, n: 2, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['lats', 'upperBack', 'biceps', 'rearDelts'], prime: 2,
@@ -1639,9 +1642,9 @@
     cues: ['Elbow points straight up, close to your head.', 'Lower the weight behind your head until you feel a stretch.', 'Other hand steadies the working elbow.'] });
   // Close-grip push-ups: the triceps' other heads, with your body weight (Kikuchi & Nakazato 2017).
   const CLOSE = { ...TRI, req: [], load: null, since: 15, hands: true, muscles: ['triceps', 'chest'], joints: ['wrist', 'elbow', 'shoulder'], mistake: 'Hips sagging toward the floor.', breathe: 'Breathe in on the way down, out as you push.' };
-  move('tri_close_incline', 'inclinePush', { ...CLOSE, name: 'Close-grip incline push-up', req: ['chair'], range: [8, 20], start: 10, pos: 'stand',
+  move('tri_close_incline', 'inclinePushClose', { ...CLOSE, name: 'Close-grip incline push-up', req: ['chair'], range: [8, 20], start: 10, pos: 'stand',
     cues: ['Hands on the couch edge, a hand\'s width apart.', 'Elbows brush your ribs on the way down.', 'Body in one straight line.'] });
-  move('tri_close_knee', 'kneePush', { ...CLOSE, name: 'Close-grip knee push-up', range: [6, 20], start: 8, pos: 'kneel',
+  move('tri_close_knee', 'kneePushClose', { ...CLOSE, name: 'Close-grip knee push-up', range: [6, 20], start: 8, pos: 'kneel',
     cues: ['Knees down, hands a hand\'s width apart.', 'Elbows brush your ribs on the way down.', 'Hips in line with your back.'] });
 
   /* Chest */

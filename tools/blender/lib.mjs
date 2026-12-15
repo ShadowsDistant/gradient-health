@@ -88,10 +88,16 @@ export function families() {
 
 // What a bake was made from, hashed: the move's motion source (the hash it's found by), what its
 // family's source asks of the bake (its "rig" edits and its camera; not its words, rules or notes),
-// the joint ranges, and the tools' version (bump TOOLS when the bake's own logic changes what it
-// produces). test/form.mjs fails when any of these changed since the bake.
-export const TOOLS = 1;
+// the joint ranges, and the bake's own code (TOOL_FILES, every character of them: a change to how
+// the bake solves is a change to what it produces until it's baked again). test/form.mjs fails when
+// any of these changed since the bake.
+export const TOOL_FILES = ['bake.py', 'correct.py', 'edits.py', 'rig.py', 'solve.py', 'state.py', 'export.mjs', 'pack.mjs'];
+let toolsHash = null;
+export function toolsVersion(GH) {
+  if (!toolsHash) toolsHash = GH.motion.hash(TOOL_FILES.map((f) => readFileSync(join(root, 'tools/blender', f), 'utf8').replace(/\r\n/g, '\n')).join('\0'));
+  return toolsHash;
+}
 export function inputsHash(GH, entry, fam) {
   const limits = readFileSync(join(root, 'tools/blender/limits.json'), 'utf8');
-  return GH.motion.hash([entry.hash, (fam && fam.rig) || null, (fam && fam.cam) || null, JSON.parse(limits), TOOLS]);
+  return GH.motion.hash([entry.hash, (fam && fam.rig) || null, (fam && fam.cam) || null, JSON.parse(limits), toolsVersion(GH)]);
 }

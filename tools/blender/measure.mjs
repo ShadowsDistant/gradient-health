@@ -18,7 +18,7 @@ const GH = await engine();
 if (args.includes('--lift')) GH.figure3d._bakes(false);
 const baked = JSON.parse(readFileSync(join(root, 'tools/blender/baked.json'), 'utf8'));
 const fams = families();
-const sided = new Set(['elbowFlex', 'upperArmTilt', 'upperArmLift', 'upperArmFwd', 'upperArmOut', 'elbowOff', 'elbowFlare', 'forearmTilt', 'wristBend', 'wristHeight', 'wristOverElbow', 'wristOverShoulder', 'kneeFlex', 'hipFlex', 'thighDrop', 'shinTilt', 'ankleBend', 'heelLift', 'toeLift', 'footHeight', 'kneeOffToes', 'kneePastToes', 'kneeOverAnkle', 'kneeHeight', 'hipLine', 'bodyLine', 'shoulderOverWrist', 'hipOverKnee', 'shoulderHeight']);
+const sided = new Set(['elbowFlex', 'upperArmTilt', 'upperArmLift', 'upperArmFwd', 'upperArmOut', 'elbowOff', 'elbowFlare', 'forearmTilt', 'wristBend', 'wristHeight', 'wristOverElbow', 'wristOverShoulder', 'kneeFlex', 'hipFlex', 'thighDrop', 'shinTilt', 'ankleBend', 'heelLift', 'toeLift', 'footHeight', 'kneeOffToes', 'kneePastToes', 'kneeOverAnkle', 'kneeHeight', 'hipLine', 'bodyLine', 'shoulderOverWrist', 'hipOverKnee', 'shoulderHeight', 'elbowToThigh']);
 for (const [name, e] of Object.entries(baked)) {
   if (name !== names[0] && e.form !== names[0]) continue;
   const move = moveOf(GH, e);

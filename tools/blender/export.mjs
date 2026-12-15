@@ -100,6 +100,7 @@ function liftAlong(e, p, s) {
 
 // Which hands and feet the 2D pose holds on a target at both ends of a path, and whether it's the
 // same one ('fixed'), another ('moving') or a point of the body ('body').
+// With 'fixed', the target too (key + '@'): two paths holding the same target hold one point.
 function holds2d(move, from, to) {
   const a = P.poseByName(move, from), b = P.poseByName(move, to);
   const out = {};
@@ -107,7 +108,10 @@ function holds2d(move, from, to) {
     const named = (f) => f.$ && f.$.ikTo && f.$.ikTo[k];
     const has = (f) => (`ik.${k}.x`) in f;
     if (named(a) && named(b)) out[k] = 'body';
-    else if (has(a) && has(b)) out[k] = Math.hypot(a[`ik.${k}.x`] - b[`ik.${k}.x`], a[`ik.${k}.y`] - b[`ik.${k}.y`], (a[`ik.${k}.z`] || 0) - (b[`ik.${k}.z`] || 0)) < 0.01 ? 'fixed' : 'moving';
+    else if (has(a) && has(b)) {
+      out[k] = Math.hypot(a[`ik.${k}.x`] - b[`ik.${k}.x`], a[`ik.${k}.y`] - b[`ik.${k}.y`], (a[`ik.${k}.z`] || 0) - (b[`ik.${k}.z`] || 0)) < 0.01 ? 'fixed' : 'moving';
+      if (out[k] === 'fixed') out[k + '@'] = [a[`ik.${k}.x`], a[`ik.${k}.y`], a[`ik.${k}.z`] || 0].map((v) => Math.round(v * 100) / 100);
+    }
   }
   return out;
 }

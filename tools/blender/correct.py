@@ -72,6 +72,45 @@ def fold(E, keys, result):
 
 
 # ---------------------------------------------------------------------- two-bone solve on a State
+def face_bends(st, n_right, limbs=LIMBS):
+    """Every bent arm and leg of a solved pose faces the way it bends, as solve_limb leaves them: a
+    thigh's front (its kneecap) toward where the knee sticks out, the shin hinged on it; an upper
+    arm's back toward its elbow. Eased in with the bend. So a limb wears the same turn about itself
+    whether the IK solved it (planted) or its keys did (free), and nothing twists where one hands
+    over to the other."""
+    J = st.joints(n_right)
+    for s in SIDES:
+        for arm in (True, False):
+            if (('hd' if arm else 'an') + s) not in limbs:
+                continue
+            root, mid, end = J[('sh' if arm else 'hp') + s], J[('el' if arm else 'kn') + s], J[('wr' if arm else 'an') + s]
+            ax = end - root
+            if ax.length < 1e-3:
+                continue
+            dn = ax.normalized()
+            pv = (mid - root) - dn * (mid - root).dot(dn)
+            h = pv.length
+            wb = min(1.0, max(0.0, (h - 3.0) / 9.0))
+            if wb <= 0:
+                continue
+            up, lo = ('ua', 'fa') if arm else ('th', 'sn')
+            y = (mid - root).normalized()
+            z = pv.normalized() * (-1.0 if arm else 1.0)
+            z = z - y * z.dot(y)
+            if z.length < 1e-3:
+                continue
+            qu = frame(y, z)
+            if qu.dot(st.q[up + s]) < 0:
+                qu = -qu
+            st.q[up + s] = st.q[up + s].slerp(qu, wb)
+            if not arm:
+                # (The shin hinged on the thigh: the thigh's turn swung down along the shin.)
+                ql = arc(st.q[up + s] @ Y, end - mid) @ st.q[up + s]
+                if ql.dot(st.q[lo + s]) < 0:
+                    ql = -ql
+                st.q[lo + s] = st.q[lo + s].slerp(ql, wb)
+
+
 def solve_limb(st, limb, target, n_right, pole=None):
     """Re-pose one limb of a State so its wrist or ankle is at `target`, its elbow or knee staying
     on the side it was (or pointing at `pole`). The segments are turned by the least that takes
@@ -105,6 +144,23 @@ def solve_limb(st, limb, target, n_right, pole=None):
     up, lo = (('ua', 'fa') if arm else ('th', 'sn'))
     st.q[up + s] = arc(mid0 - root, mid - root) @ st.q[up + s]
     st.q[lo + s] = arc(end0 - mid0, end - mid) @ st.q[lo + s]
+    wb = min(1.0, max(0.0, (h - 3.0) / 9.0))
+    if wb > 0:
+        # A limb that's clearly bent faces the way it bends: a thigh's front (its kneecap) and an
+        # upper arm's back toward where the knee or elbow sticks out, the shin or forearm hinged on
+        # it. (Eased in with the bend: a slight bend says little about which way it is.)
+        y = (mid - root).normalized()
+        z = pv.normalized() * (-1.0 if arm else 1.0)
+        z = z - y * z.dot(y)
+        if z.length > 1e-3:
+            qu = frame(y, z)
+            if qu.dot(st.q[up + s]) < 0:
+                qu = -qu
+            st.q[up + s] = st.q[up + s].slerp(qu, wb)
+            ql = arc(st.q[up + s] @ Y, end - mid) @ st.q[up + s]
+            if ql.dot(st.q[lo + s]) < 0:
+                ql = -ql
+            st.q[lo + s] = st.q[lo + s].slerp(ql, wb)
 
 
 # ---------------------------------------------------------------------- the general corrections
@@ -129,7 +185,326 @@ def general(E, keys):
         after = st.joints(E.n_right)
         moved = max(moved, max((after[k] - before[k]).length for k in after if k != 'up'))
         moved = max(moved, max(angle_between(st.q[k], q_before[k]) for k in st.q) * 0.2)
+    moved = max(moved, follow_ends(E, keys))
+    moved = max(moved, quick_paths(E, keys))
+    moved = max(moved, smooth_twists(E, keys))
+    moved = max(moved, smooth_ends(E, keys))
     return moved
+
+
+QUICK_MS = 600   # a flowing step this quick has its free hands and feet on a smooth line
+
+
+def quick_paths(E, keys):
+    """In a quick flowing step (a burpee's drop to the floor) a free hand or foot travels on a
+    smooth line between the step's ends: its keys between are eased toward their neighbours (a few
+    rounds), so a hand never darts round a knee in a frame or two. Returns how far it moved any
+    wrist or ankle (cm)."""
+    moved = 0.0
+    for pi, p in enumerate(E.paths):
+        if not p.get('timed') or (p.get('ms') or 0) >= QUICK_MS:
+            continue
+        k = keys[pi]
+        ats = sorted(k)
+        if len(ats) < 3 or ats[0] != 0 or ats[-1] != S:
+            continue
+        for limb in LIMBS:
+            if limb in p['plant']:
+                continue
+            s = limb[-1]
+            end = ('wr' if limb[0] == 'h' else 'an') + s
+            root = ('hp' if limb[0] == 'a' else 'sh') + s
+            use = [i for i in ats if not (limb[0] == 'h' and getattr(k[i], 'touch', False))]
+            if len(use) < 3:
+                continue
+            rel = {}
+            for i in use:
+                J = k[i].joints(E.n_right)
+                rel[i] = J[end] - J[root]
+            start = {i: v.copy() for i, v in rel.items()}
+            for _ in range(4):
+                for j in range(1, len(use) - 1):
+                    i0, i, i1 = use[j - 1], use[j], use[j + 1]
+                    m = rel[i0].lerp(rel[i1], (i - i0) / (i1 - i0))
+                    rel[i] = rel[i].lerp(m, 0.5)
+            for i in use[1:-1]:
+                st = k[i]
+                if st is k[0] or st is k[S]:
+                    continue
+                d = rel[i] - start[i]
+                if d.length < 0.2:
+                    continue
+                J = st.joints(E.n_right)
+                solve_limb(st, limb, J[end] + d, E.n_right)
+                moved = max(moved, d.length)
+    return moved
+
+
+def follow_ends(E, keys):
+    """Where a path's ends were corrected (a hand planted wider, a foot set flat, the body moved
+    over its feet), its free hands and feet at the keys between follow: each wrist and ankle is as
+    far off the 2D picture's as the two ends' are, blended by how far along it is. (A key between
+    them comes from the picture; without this a hand would land where the picture puts it and then
+    slide to where the corrected end has it.) Returns how far it moved any wrist or ankle (cm)."""
+    moved = 0.0
+    for pi, p in enumerate(E.paths):
+        k = keys[pi]
+        if 0 not in k or S not in k:
+            continue
+        app = p['app']
+        J0, JS = k[0].joints(E.n_right), k[S].joints(E.n_right)
+        A0, AS = app[0].joints(E.n_right), app[S].joints(E.n_right)
+        for i, st in k.items():
+            if i in (0, S) or st is k[0] or st is k[S]:
+                continue
+            w = i / S
+            J, A = st.joints(E.n_right), app[i].joints(E.n_right)
+            for limb in LIMBS:
+                if limb in p['plant'] or (limb[0] == 'h' and getattr(st, 'touch', False)):
+                    continue
+                s = limb[-1]
+                end = ('wr' if limb[0] == 'h' else 'an') + s
+                root = ('hp' if limb[0] == 'a' else 'sh') + s
+                # (Each against its own shoulder or hip: the body's own corrections move it already.)
+                d0 = (J0[end] - J0[root]) - (A0[end] - A0[root])
+                d1 = (JS[end] - JS[root]) - (AS[end] - AS[root])
+                want = (d0 * (1.0 - w) + d1 * w) - ((J[end] - J[root]) - (A[end] - A[root]))
+                if want.length < 0.3:
+                    continue
+                solve_limb(st, limb, J[end] + want, E.n_right)
+                moved = max(moved, want.length)
+    return moved
+
+
+def smooth_ends(E, keys):
+    """A free hand or foot turns at an even pace against its forearm or shin: the keys between a
+    path's ends are eased toward the turn their neighbours make between them (a few rounds of
+    smoothing), so a wrist that the 2D picture straightens within a few frames, a hand coming off
+    a thigh, turns over the stretch around it. (The app's lifted figure smooths its hands over time
+    in the same way.) Returns the most any part turned, in degrees times 0.2."""
+    moved = 0.0
+    for pi, p in enumerate(E.paths):
+        k = keys[pi]
+        ats = sorted(k)
+        if len(ats) < 3 or ats[0] != 0 or ats[-1] != S:
+            continue
+        # (A family can ask for its arms' or legs' own turns to be eased the same way: "rig":
+        # {"smooth": ["ua", "fa"]}, for a picture whose limbs jerk between two of its samples.)
+        extra = tuple((E.fam.get('rig') or {}).get('smooth') or ())
+        for s in SIDES:
+            for part in ('hd', 'ft') + extra:
+                if (('hd' if part in ('ua', 'fa', 'hd') else 'an') + s) in p['plant']:
+                    continue
+                arm = part in ('ua', 'fa', 'hd')
+                ats_p = [i for i in ats if not (arm and getattr(k[i], 'touch', False))]
+                if len(ats_p) < 3:
+                    continue
+                L = {i: local_q(k[i], part, s)[1] for i in ats_p}
+                start = {i: L[i].copy() for i in ats_p}
+                for _ in range(6):
+                    for j in range(1, len(ats_p) - 1):
+                        i0, i, i1 = ats_p[j - 1], ats_p[j], ats_p[j + 1]
+                        a, b = L[i0], L[i1].copy()
+                        if a.dot(b) < 0:
+                            b = -b
+                        m = a.slerp(b, (i - i0) / (i1 - i0))
+                        if L[i].dot(m) < 0:
+                            m = -m
+                        L[i] = L[i].slerp(m, 0.5)
+                for i in ats_p[1:-1]:
+                    st = k[i]
+                    if st is k[0] or st is k[S]:
+                        continue
+                    P, _ = local_q(st, part, s)
+                    delta = (P @ L[i]) @ st.q[part + s].inverted()
+                    for c in CHAIN_OF[part]:
+                        st.q[c + s] = delta @ st.q[c + s]
+                    moved = max(moved, angle_between(L[i], start[i]) * 0.2)
+    return moved
+
+
+CHAIN_OF = {'ua': ('ua', 'fa', 'hd'), 'fa': ('fa', 'hd'), 'hd': ('hd',), 'th': ('th', 'sn', 'ft'), 'sn': ('sn', 'ft'), 'ft': ('ft',)}
+
+
+def local_q(st, part, s):
+    """A part's parent frame and its turn in it: an upper arm in the chest's, a thigh in the
+    pelvis's, a forearm in its upper arm's, a shin in its thigh's, a hand in its forearm's hinge
+    (the elbow's bend alone), a foot in its shin's."""
+    if part == 'fa':
+        P = st.q['ua' + s]
+    elif part == 'sn':
+        P = st.q['th' + s]
+    elif part == 'ua':
+        P = st.qc
+    elif part == 'th':
+        P = st.qp
+    elif part == 'hd':
+        P = arc(st.q['ua' + s] @ Y, st.q['fa' + s] @ Y) @ st.q['ua' + s]
+    else:
+        P = arc(st.q['th' + s] @ Y, st.q['sn' + s] @ Y) @ st.q['th' + s]
+    return P, P.inverted() @ st.q[part + s]
+
+
+def smooth_twists(E, keys):
+    """A limb turns about itself evenly along a path: at a key between its two ends, each free hand
+    and foot (and an arm or leg that's nearly straight, whose turn doesn't place its elbow or knee)
+    keeps the direction it points but takes the turn about itself that the path's two ends have,
+    blended by how far along it is. (The ends are corrected poses, a planted foot's knee over its
+    toes, a hand flat on the floor; a key between them comes from the 2D picture, which knows
+    nothing of that: without this the limb would spin round in the last few frames.) Returns the
+    most any part turned, in degrees times 0.2."""
+    moved = 0.0
+    CH = {'ua': ('ua', 'fa', 'hd'), 'th': ('th', 'sn', 'ft'), 'hd': ('hd',), 'ft': ('ft',)}
+    for pi, p in enumerate(E.paths):
+        k = keys[pi]
+        if 0 not in k or S not in k:
+            continue
+        a, b = k[0], k[S]
+        for i, st in k.items():
+            if i in (0, S) or st is a or st is b:
+                continue
+            w = i / S
+            for s in SIDES:
+                for part in ('ua', 'th', 'hd', 'ft'):
+                    if (('hd' if part in ('ua', 'hd') else 'an') + s) in p['plant']:
+                        continue
+                    if part in ('ua', 'hd') and getattr(st, 'touch', False):
+                        continue
+                    f = 1.0
+                    if part == 'th':
+                        kd = knee_dir(E, st, s, a, b, w)
+                        if kd is not None:
+                            moved = max(moved, kd * 0.2)
+                            continue
+                    if part == 'ft':
+                        moved = max(moved, toes_dir(st, s, a, b, w) * 0.2)
+                        moved = max(moved, near_end(st, part, s, a, b, i) * 0.2)
+                        continue
+                    if part in ('ua', 'th'):
+                        lo = 'fa' if part == 'ua' else 'sn'
+                        bent = math.degrees((st.q[part + s] @ Y).angle(st.q[lo + s] @ Y))
+                        f = min(1.0, max(0.0, (35.0 - bent) / 20.0))
+                        if f <= 0:
+                            continue
+                    P, L = local_q(st, part, s)
+                    _, L0 = local_q(a, part, s)
+                    _, L1 = local_q(b, part, s)
+                    d = L @ Y
+                    A = arc(L0 @ Y, d) @ L0
+                    B = arc(L1 @ Y, d) @ L1
+                    if A.dot(B) < 0:
+                        B = -B
+                    T = A.slerp(B, w)
+                    if L.dot(T) < 0:
+                        T = -T
+                    T = L.slerp(T, f)
+                    delta = (P @ T) @ st.q[part + s].inverted()
+                    if abs(delta.angle) < 1e-5:
+                        continue
+                    moved = max(moved, math.degrees(min(delta.angle, 2 * math.pi - delta.angle)) * 0.2)
+                    for c in CH[part]:
+                        st.q[c + s] = delta @ st.q[c + s]
+                    if part == 'hd':
+                        moved = max(moved, near_end(st, part, s, a, b, i) * 0.2)
+    return moved
+
+
+def near_end(st, part, s, a, b, i):
+    """A free hand or foot at a key near one end of its path turns most of the way to how it's held
+    at that end (against its forearm or shin): a hand that lands flat on the floor, or leaves it,
+    turns over the last or first quarter of the way, not in the last frame. Returns the degrees."""
+    d = min(i, S - i) / S
+    u = 1.0 - d / 0.25
+    if u <= 0:
+        return 0.0
+    u = u * u * (3 - 2 * u)
+    P, L = local_q(st, part, s)
+    _, Le = local_q(a if i <= S - i else b, part, s)
+    if L.dot(Le) < 0:
+        Le = -Le
+    T = L.slerp(Le, u)
+    delta = (P @ T) @ st.q[part + s].inverted()
+    st.q[part + s] = delta @ st.q[part + s]
+    return math.degrees(min(delta.angle, 2 * math.pi - delta.angle))
+
+
+def toes_dir(st, s, a, b, w):
+    """A free foot at a key between a path's ends: its toes turn about the shin (the ankle's bend
+    stays) to point, against the knee, the way the two ends' toes do, blended by how far along it
+    is. Returns the degrees it turned."""
+    def heading(x):
+        P, _ = local_q(x, 'ft', s)
+        sn = P @ Y
+        f = x.q['ft' + s] @ Y
+        f = f - sn * f.dot(sn)
+        if f.length < 0.2:
+            return None
+        return math.atan2(f.dot(P @ Vector((1, 0, 0))), f.dot(P @ Z))
+    h, h0, h1 = heading(st), heading(a), heading(b)
+    if h is None or h0 is None or h1 is None:
+        return 0.0
+    d = math.atan2(math.sin(h1 - h0), math.cos(h1 - h0))
+    want = h0 + d * w
+    turn = math.atan2(math.sin(want - h), math.cos(want - h))
+    if abs(turn) < 1e-4:
+        return 0.0
+    P, _ = local_q(st, 'ft', s)
+    # (+X is a part's left: a turn about +Y from +Z toward +X is positive.)
+    st.q['ft' + s] = Quaternion(P @ Y, turn) @ st.q['ft' + s]
+    return abs(math.degrees(turn))
+
+
+def knee_dir(E, st, s, a, b, w, arm=False):
+    """A free leg bent at a key between a path's two ends: the whole leg turns about the line from
+    its hip to its ankle (both stay where they are) until its knee points the way the two ends' knees
+    point, blended by how far along it is (against the pelvis). Returns the degrees it turned, or None
+    for a leg too straight for its knee to point anywhere (its turn about itself is blended instead).
+    arm: the same for a nearly straight free arm's elbow (against the chest), whose slight bend the
+    2D picture can't place and could flip from one key to the next."""
+    R, M, T = ('sh', 'el', 'wr') if arm else ('hp', 'kn', 'an')
+    up = 'ua' if arm else 'th'
+    def frame_of(x):
+        return x.qc if arm else x.qp
+    def bend_dir(x):
+        J = x.joints(E.n_right)
+        ax = J[T + s] - J[R + s]
+        if ax.length < 1.0:
+            return None
+        ax = ax.normalized()
+        n = (J[M + s] - J[R + s])
+        n = n - ax * n.dot(ax)
+        if n.length < 2.0:
+            # A straight limb's joint points where it folds: a knee its thigh's front, an elbow
+            # behind its upper arm's front.
+            n = x.q[up + s] @ Z * (-1.0 if arm else 1.0)
+            n = n - ax * n.dot(ax)
+            if n.length < 1e-3:
+                return None
+        return n.normalized()
+    J = st.joints(E.n_right)
+    ax = J[T + s] - J[R + s]
+    if ax.length < 1.0:
+        return None
+    ax = ax.normalized()
+    n = (J[M + s] - J[R + s])
+    n = n - ax * n.dot(ax)
+    if (n.length < 4.0) if not arm else (n.length < 1.0 or n.length > 7.0):
+        return None
+    n0, n1 = bend_dir(a), bend_dir(b)
+    if n0 is None or n1 is None:
+        return None
+    want = (frame_of(a).inverted() @ n0) * (1.0 - w) + (frame_of(b).inverted() @ n1) * w
+    want = frame_of(st) @ want
+    want = want - ax * want.dot(ax)
+    if want.length < 1e-3:
+        return None
+    turn = arc(n.normalized(), want.normalized())
+    deg = math.degrees(min(turn.angle, 2 * math.pi - turn.angle))
+    if deg < 0.01:
+        return 0.0
+    for c in (('ua', 'fa', 'hd') if arm else ('th', 'sn', 'ft')):
+        st.q[c + s] = turn @ st.q[c + s]
+    return deg
 
 
 def mirror_q(q, a):
@@ -621,6 +996,66 @@ def family(E, keys):
             if i not in (0, S):
                 edits.blend(E, st, a, b, i / S)
     return 1.0
+
+
+# ---------------------------------------------------------------------- feet that step
+LIFT = 1.6     # cm a stepping foot is off the floor before it travels, and after
+def touchdown(E, keys, result):
+    """A free foot that leaves the floor, or comes down on it, does so straight up or down: two
+    sixteenths of the way from that end it's right over its spot on the floor, a little above it,
+    and turned as it is there; the keys between are on that line. (Between two keys the rig's foot
+    swings in an arc, which would drag it along the floor: a scuff the eye catches at once.)
+    Returns how far it moved any ankle (cm)."""
+    n = 0.0
+    at_key = {id(st): pls for st, pls, _ in named_keys(E, keys)}
+    for pi, p in enumerate(E.paths):
+        k = keys[pi]
+        for s in SIDES:
+            limb = 'an' + s
+            if limb in p['plant']:
+                continue
+            def low(st):
+                J = st.joints(E.n_right)
+                an, q = J['an' + s], st.q['ft' + s]
+                return min((an + q @ Vector(pr)).y - surface_under(E, an + q @ Vector(pr), 0.0) for pr in FOOT_PROBES), J['an' + s]
+            l0, a0 = low(k[0])
+            l1, a1 = low(k[S])
+            for end, other, le, ae, lo, ao, sgn in ((0, S, l0, a0, l1, a1, 1), (S, 0, l1, a1, l0, a0, -1)):
+                if le > 0.6 or (ao - ae).length < 3.0 or lo < 0.6 and abs(ao.y - ae.y) < 1.0:
+                    continue
+                at = end + 2 * sgn
+                ref = k[end]
+                for i in range(end + sgn, at + sgn, sgn):
+                    st = k[i] if i in k else result[pi][i].copy()
+                    frac = abs(i - end) / 2.0
+                    target = ae + UP * (LIFT * frac)
+                    # Turned as at the end, the foot's lowest point then LIFT above the floor.
+                    before = st.joints(E.n_right)['an' + s]
+                    st.q['ft' + s] = ref.q['ft' + s].copy()
+                    # (Its knee pointing as at that end, against the pelvis: as that end is played,
+                    # posed on its contact where it's planted.)
+                    pl = at_key.get(id(ref), {}).get(limb)
+                    if pl is not None:
+                        import solve
+                        ref = ref.copy()
+                        Jp = ref.joints(E.n_right)
+                        qf = pl['q'] if pl['q'] is not None else ref.q['ft' + s]
+                        ref.q['ft' + s] = qf.copy()
+                        tgt = Vector(pl['at']) - qf @ Vector(pl['local'])
+                        solve_limb(ref, limb, tgt, E.n_right, solve.pole_point(Jp['hp' + s], Jp['kn' + s], Jp['an' + s], ref, limb, pl, solve.hinge_ref(E, ref, limb)))
+                    Jr = ref.joints(E.n_right)
+                    ax = Jr['an' + s] - Jr['hp' + s]
+                    kn = Jr['kn' + s] - Jr['hp' + s]
+                    kn = kn - ax.normalized() * kn.dot(ax.normalized()) if ax.length > 1e-3 else kn
+                    if kn.length < 2.0:
+                        kn = ref.q['th' + s] @ Z
+                    pole = st.joints(E.n_right)['hp' + s] + st.qp @ (ref.qp.inverted() @ kn.normalized()) * 50.0
+                    solve_limb(st, limb, target, E.n_right, pole)
+                    if i not in k:
+                        st.touch = True     # a key for the foot only: the rest of it is the blend there
+                    k[i] = st
+                    n = max(n, (st.joints(E.n_right)['an' + s] - before).length)
+    return n
 
 
 # ---------------------------------------------------------------------- keys where a rule still breaks

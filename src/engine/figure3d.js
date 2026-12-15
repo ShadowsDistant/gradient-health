@@ -863,6 +863,8 @@ const HINTS = {
   kbHighPull: { flare: { N: 30, F: 30 } },
   // Diamond push-up: hands together under the chest, elbows back along the ribs.
   diamond: { handZ: { N: 4.5, F: 4.5 }, flare: { N: 5, F: 5 } },
+  // Close-grip push-ups: the hands a hand's width apart, the elbows brushing the ribs.
+  inclinePushClose: { handZ: { N: 9, F: 9 }, flare: { N: 4, F: 4 } }, kneePushClose: { handZ: { N: 9, F: 9 }, flare: { N: 4, F: 4 } },
   // Bench presses: a grip a little wider than the shoulders; the close grip at shoulder width.
   benchBB: { handZ: { N: 28, F: 28 } }, benchSmith: { handZ: { N: 28, F: 28 } },
   inclineBB: { handZ: { N: 28, F: 28 } }, inclineSmith: { handZ: { N: 28, F: 28 } },

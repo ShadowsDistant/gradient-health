@@ -6,7 +6,8 @@
 // entry is on which sheet.
 //
 // Usage: npm run build && node tools/blender/sheets.mjs [name,name…] [--per=4] [--size=150x150] [--dark] [--out=build/fig3d/compare]
-//        [--after] (the bake only, one row)   [--views=side,front,three-quarter]
+//        [--after] (the bake only, one row)   [--views=default,side,front,three-quarter] (default: the
+//        camera the app opens the figure with; put it first)
 import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, extname, normalize } from 'node:path';
@@ -113,7 +114,8 @@ for (let i = 0; i < names.length; i += PER) {
           ctl = GH.figure3d.mount(stage, m, { dark, mirrored: false, lead: !!m.uni });
           const canvas = ctl.el.querySelector('canvas');
           for (const v of views) {
-            ctl.setView(v, true);
+            // 'default': the camera the app opens the figure with (the family's own, if it has one).
+            if (v !== 'default') ctl.setView(v, true);
             for (const t of ts) {
               ctl.seek(t);
               const img = new Image(); img.src = canvas.toDataURL('image/png'); row.appendChild(img); srcs.push(img.src);
