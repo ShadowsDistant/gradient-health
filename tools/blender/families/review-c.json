@@ -1536,5 +1536,71 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Hips stay high and piked, the head lowers 28 cm toward the couch edge with the elbows back about 35 degrees, and the arms straighten fully at the top: no change needed after the general pass. Open: at full lockout the palms sit 0.7 cm short of their spot on the couch; bringing them into reach (a reach or move edit of under a centimetre) makes the bake keep the elbows bent 21 to 30 degrees at the top instead, which is the worse fault, so the straight arms stay."
+  },
+  "standSelfCurl": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: isometric resistance exercise; manual-resistance isometric elbow flexion as taught in physiotherapy (standing tall, the elbow bent to a right angle at the side, the palm up, the other hand on the wrist pressing down while the forearm pushes up, held steady); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (the upper arm at the side, the wrist straight)",
+    "rules": [
+      {
+        "say": "The elbow bent to a right angle",
+        "m": "elbowFlex.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "at the side",
+        "m": "upperArmTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "close to the ribs",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "The forearm points forward, level",
+        "m": "forearmTilt.N",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "Wrist straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "The other hand rests on that wrist",
+        "m": "handsApart",
+        "hi": 16
+      },
+      {
+        "say": "Held steady: the arm barely moves",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Stand tall",
+        "m": "trunkTilt",
+        "hi": 2
+      },
+      {
+        "say": "Knees straight, not bent",
+        "m": "kneeFlex.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -90,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
+    "notes": "The working palm now faces up (it faced in, thumb up), as the cue says, with the other hand lying across that wrist; standing tall with the knees straight (they were bent 16 degrees: the hips are 0.8 cm higher). The elbow stays at a right angle at the side through the hold."
   }
 }

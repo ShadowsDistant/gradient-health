@@ -708,7 +708,8 @@
   const UP = -38;
   const standF = (o) => merge({ aN: { s: 10, e: 10 }, lN: { h: 3, k: 0 } }, o || {});
   const standUp = (form, poses) => { const f = merge(form, {}); delete f.legLayer; return Object.assign(f, { pin: STAND_HIP, props: [], poses }); };
-  F.standSelfCurl = standUp(F.seatSelfCurl, { a: standF(selfPose(UP, [17.5, -80.5, 25])), a2: standF(selfPose(UP - 1.5, [17.5, -80.5, 25])) });
+  // (Standing tall: the hips 0.8 higher than STAND_HIP, so the knees are straight over the feet.)
+  F.standSelfCurl = standUp(F.seatSelfCurl, { a: standF(merge(selfPose(UP, [17.5, -80.5, 25]), { at: [0, -92.8] })), a2: standF(merge(selfPose(UP - 1.5, [17.5, -80.5, 25]), { at: [0, -92.8] })) });
   F.standSelfPress = standUp(F.seatSelfPress, { a: standF(selfPose(UP, [17.5, -71, 24.5])), a2: standF(selfPose(UP + 1.5, [17.5, -71, 24.5])) });
   // Palms pressed together in front of the chest, elbows out to the sides: each hand pushes into
   // the other. The hands reach targets in depth (21 in front of the chest), like the squeeze.
