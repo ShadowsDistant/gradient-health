@@ -150,7 +150,13 @@ check('status bar icons follow the page theme', await page.evaluate((d) => windo
 
 section('Today');
 let todayText = await page.locator('#screen').innerText();
-check('a getting-started checklist for the first week, the level check on it', /Getting started/.test(todayText) && /Finish your first workout/.test(todayText) && /Do a level check/.test(todayText));
+check('a first day leads with the first workout: what it is, how long, and how to start', /Your first workout/.test(todayText) && /About \d+ min · \d+ exercises/.test(todayText) && /Press Start when you.re ready/.test(todayText), todayText.slice(0, 300));
+// Getting started is one line and its bar until it's opened.
+check('a getting-started checklist for the first week, one line until it\'s opened', /Getting started/.test(todayText) && await page.evaluate(() => { const c = document.querySelector('#screen .checklist'); return c.matches('details') && !c.open && c.getBoundingClientRect().height < 110; }));
+await page.click('#screen .checklist > summary');
+await page.waitForTimeout(500);
+todayText = await page.locator('#screen .checklist').innerText();
+check('opened: its steps, the level check among them', /Finish your first workout/.test(todayText) && /Do a level check/.test(todayText), todayText);
 await page.click('#screen [data-act="ckLevel"]');
 await page.waitForSelector('dialog[open] #bPush');
 await page.waitForTimeout(400);
@@ -159,24 +165,34 @@ await page.click('dialog[open] [data-act="baselineSave"]');
 await page.waitForTimeout(800);
 todayText = await page.locator('#screen').innerText();
 check('the level check ticks off', await page.evaluate(() => window.GH.ui.seen('levelCheck')) && await page.locator('#screen .checklist [data-key="ck-level"] .ck.is-done').count() === 1);
-check('Today shows the session with a time estimate', /Workout · about \d+ min/.test(todayText));
-check('the extra left curl set is on the list', /left only/.test(todayText));
+check('Today shows the session with a time estimate', /About \d+ min/.test(await page.locator('#screen .session .session-meta').innerText()));
+// The exercises are a tap away, on the card.
+await page.click('#screen .session .gh-more > summary');
+await page.waitForTimeout(500);
+check('the extra left curl set is on the list', /left only/.test(await page.locator('#screen .session .ex-list').innerText()));
+await page.click('#screen .session .gh-more > summary');
+await page.waitForTimeout(400);
 check('Start workout floats in glass', await page.locator('#float [data-act="startWorkout"]').isVisible());
 check('no profile button on Today: You is a tab', await page.locator('#topbar [data-act="openProfile"]').count() === 0 && await page.locator('.rf-tab[data-tab="you"]').count() === 1);
 await shot(page, '05-today');
 // Re-renders patch the page in place: the bar and the cards are the same nodes afterwards.
-await page.evaluate(() => { window.__nodes = [document.getElementById('topbar'), document.querySelector('#topbar .rf-scroll-edge'), document.querySelector('#screen [data-key="streak"]'), document.querySelector('#screen [data-key="main"]')]; });
+// (How you feel is one row until it's opened.)
+await page.click('#screen .td-feel [data-act="feelEdit"]');
+await page.waitForTimeout(500);
+await page.evaluate(() => { window.__nodes = [document.getElementById('topbar'), document.querySelector('#topbar .rf-scroll-edge'), document.querySelector('#screen [data-key="also"]'), document.querySelector('#screen [data-key="main"]'), document.querySelector('#screen [data-key="feel"]')]; });
 await page.click('#screen .feel input[name="feelEnergy"][value="good"]', { force: true });
 await page.waitForTimeout(400);
-check('a feel check re-renders in place (no nodes rebuilt)', await page.evaluate(() => { const n = window.__nodes; return n[0] === document.getElementById('topbar') && n[1] === document.querySelector('#topbar .rf-scroll-edge') && n[2] === document.querySelector('#screen [data-key="streak"]') && n[3] === document.querySelector('#screen [data-key="main"]'); }));
+check('a feel check re-renders in place (no nodes rebuilt)', await page.evaluate(() => { const n = window.__nodes; return n.every(Boolean) && n[0] === document.getElementById('topbar') && n[1] === document.querySelector('#topbar .rf-scroll-edge') && n[2] === document.querySelector('#screen [data-key="also"]') && n[3] === document.querySelector('#screen [data-key="main"]') && n[4] === document.querySelector('#screen [data-key="feel"]'); }));
 check('segmented controls tap back with a haptic', await page.evaluate(() => window.__haptics.includes('select')));
-await page.click('#float [data-act="toggleShort"]');
-await page.waitForTimeout(200);
+// Short on time is the card's own chip.
+check('one floating button, and Short on time on the card', await page.locator('#float [data-act]').count() === 1 && await page.locator('#screen .session [data-on="toggleShort"]').count() === 1);
+await page.click('#screen .session [data-on="toggleShort"]');
+await page.waitForTimeout(300);
 // The estimate rolls to its new value; the settled value is on data-roll.
-const shortEst = Number(await page.locator('.session .rf-card-eyebrow [data-roll]').getAttribute('data-roll'));
-check(`short on time → 12-15 min (${shortEst})`, shortEst >= 12 && shortEst <= 15);
-await page.click('#float [data-act="toggleShort"]');
-await page.waitForTimeout(200);
+const shortEst = Number(await page.locator('.session .session-meta [data-roll]').getAttribute('data-roll'));
+check(`short on time → 12-15 min (${shortEst})`, shortEst >= 12 && shortEst <= 15 && await page.evaluate(() => document.querySelector('#screen .session [data-on="toggleShort"]').getAttribute('aria-pressed') === 'true'));
+await page.click('#screen .session [data-on="toggleShort"]');
+await page.waitForTimeout(300);
 
 section('Workout');
 await page.click('#float [data-act="startWorkout"]');
@@ -387,7 +403,7 @@ await page.waitForTimeout(400);
 await page.click('#screen [data-act="exportData"]');
 await page.waitForTimeout(200);
 const copied = await page.evaluate(() => window.__copied || '');
-check('Copy my data (Your data) copies a backup without any key', copied.includes('"app":"gradient-health"') && !/fakekey|TESTKEY/.test(copied));
+check('Copy my data (Privacy and data) copies a backup without any key', copied.includes('"app":"gradient-health"') && !/fakekey|TESTKEY/.test(copied));
 await page.click('#topbar [data-act="back"]');
 await page.waitForTimeout(500);
 check('Back returns to Settings\' parts', await page.evaluate(() => window.GH.ui.route.view === 'settings' && !window.GH.ui.route.arg && !!document.querySelector('#screen .set-home')));

@@ -74,21 +74,24 @@ await settle();
 section('Today');
 await go('today');
 check('no unlabelled profile button at the top', await ev(() => !document.querySelector('#topbar [data-act="openProfile"]') && !document.querySelector('#screen [data-act="openProfile"]')));
-check('the streak card says it opens Progress', await ev(() => { const s = document.querySelector('#screen [data-key="streak"]'); return !!s && s.matches('button[data-act="openProgress"]') && /Progress/.test(s.textContent); }));
+check('the streak is a chip by the date that opens Progress', await ev(() => { const s = document.querySelector('#screen [data-key="streak"]'); return !!s && s.matches('.td-sub > button[data-act="openProgress"]') && /\d+\s+day streak/.test(s.textContent) && /Open Progress/.test(s.getAttribute('aria-label')) && !document.querySelector('#screen .card.streak'); }));
 
 section('You, in order');
 await go('you');
 const order = () => ev(() => {
   const scr = document.getElementById('screen');
-  const marks = [['card', '.you-card'], ['progress', '.you-link[data-act="openProgress"]'], ['badges', '.you-badges'], ['plans', 'ul[data-key="plans"]'], ['answers', 'ul[data-key="answers"]'], ['app', 'ul[data-key="app"]']];
+  const marks = [['card', '.you-card'], ['progress', '.you-link[data-act="openProgress"]'], ['badges', '.you-badges'], ['plans', 'ul[data-key="plans"]'], ['app', 'ul[data-key="app"]']];
   return marks.map(([k, sel]) => { const el = scr.querySelector(sel); return el ? [k, el.getBoundingClientRect().top] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]).map((x) => x[0]).join();
 });
-check('with calories on: your card, badges, your plans, your answers, then the app (Progress is a tab)', (await order()) === 'card,badges,plans,answers,app', await order());
+check('with calories on: your card, badges, then Your answers and Help (plans are on Plan, Progress is a tab)', (await order()) === 'card,badges,app', await order());
+check('the page fits in a screen and a half', await ev(() => { const s = document.getElementById('screen'); return s.scrollHeight <= s.clientHeight * 1.5; }), await ev(() => [document.getElementById('screen').scrollHeight, document.getElementById('screen').clientHeight]));
+const pill = await ev(() => { const b = document.querySelectorAll('#topbar [data-act="openSettings"]'); return { n: b.length, text: b[0] && b[0].textContent.trim(), glass: !!b[0] && b[0].matches('.rf-glass') }; });
+check('Settings is the one button at the top right, with its name', pill.n === 1 && pill.text === 'Settings' && pill.glass, JSON.stringify(pill));
 const card = await ev(() => { const c = document.querySelector('#screen .you-card'); return { name: c.querySelector('.you-name').textContent, since: c.querySelector('.you-since').textContent, stats: [...c.querySelectorAll('.you-stat')].map((s) => s.textContent.replace(/\s+/g, ' ').trim()) }; });
 check('your card: initials, name, since when and the week', card.name === 'Alex' && /^Training since .+ · week \d+$/.test(card.since), JSON.stringify(card));
 check('and workouts, streak and badges in a row', card.stats.length === 3 && /Workouts$/.test(card.stats[0]) && /Day streak$/.test(card.stats[1]) && /Badges?$/.test(card.stats[2]), JSON.stringify(card.stats));
 const app = await ev(() => [...document.querySelectorAll('#screen ul[data-key="app"] > li')].map((li) => li.dataset.key).join());
-check('last: Settings, Help and tour, What\'s new, Privacy', app === 'settings,help,news,privacy', app);
+check('last: Your answers, then Help and tour', app === 'answers,help', app);
 // The strip shows the latest badges earned (the first workout's may be older than those), and the
 // gallery behind it shows them all.
 check('a badge earned shows as earned', await ev(() => !!document.querySelector('#screen .you-badges [data-badge].is-earned')));
@@ -97,31 +100,37 @@ await settle();
 check('and the first workout\'s badge is earned in the gallery', await ev(() => !!document.querySelector('#screen [data-badge="first"].is-earned')));
 await ev(() => window.GH.ui.back());
 await settle();
-check('your answers are each set-up screen, with its answer', await ev(() => { const rows = [...document.querySelectorAll('#screen ul[data-key="answers"] [data-act="editStep"]')]; return rows.length >= 6 && rows.some((r) => r.dataset.arg === 'schedule') && rows.some((r) => r.dataset.arg === 'equipment') && rows.every((r) => r.querySelector('.rf-list-sub').textContent.trim()); }));
+// Your answers: one row here, each set-up screen a row in its sheet.
+const answersSheet = async () => { await page.click('#screen ul[data-key="app"] [data-act="editAnswers"]'); await page.waitForSelector('dialog.rf-sheet[open] [data-act="editStep"]'); await settle(700); };
+await answersSheet();
+check('your answers are each set-up screen, with its answer, a tap away', await ev(() => { const rows = [...document.querySelectorAll('dialog.rf-sheet[open] [data-act="editStep"]')]; return rows.length >= 6 && rows.some((r) => r.dataset.arg === 'schedule') && rows.some((r) => r.dataset.arg === 'equipment') && rows.every((r) => r.querySelector('.rf-list-sub').textContent.trim()) && !document.querySelector('#screen [data-act="editStep"]'); }));
+await ev(() => window.GH.ui.closeSheets());
+await settle(700);
 // 1.15: About you also says how you eat, once answered.
 await ev(() => { const U = window.GH.ui; U.S.profile.eats = { protein: 'low', produce: 'some' }; U.save(); U.render(); });
 await settle();
-const aboutSub = await ev(() => (document.querySelector('#screen ul[data-key="answers"] [data-act="editStep"][data-arg="about"] .rf-list-sub') || {}).textContent || '');
+await answersSheet();
+const aboutSub = await ev(() => (document.querySelector('dialog.rf-sheet[open] [data-act="editStep"][data-arg="about"] .rf-list-sub') || {}).textContent || '');
 check('About you says how you eat, once answered', /Protein rarely · fruit and vegetables some meals/.test(aboutSub), aboutSub);
-await ev(() => { const U = window.GH.ui; U.S.profile.eats = { protein: null, produce: null }; U.save(); U.render(); });
-await settle();
-const review = async () => ev(() => ({ you: !!document.querySelector('#screen [data-act="reviewPlan"]'), real: !!(window.GH.planReview && window.GH.ui.act.reviewPlan) }));
+await ev(() => { const U = window.GH.ui; U.closeSheets(); U.S.profile.eats = { protein: null, produce: null }; U.save(); U.render(); });
+await settle(700);
+check('You has no plan rows of its own: Your plans, Tailor my plan and the AI check are on Plan', await ev(() => !['openPlans', 'tailorPlan', 'reviewPlan', 'whyPlan'].some((x) => document.querySelector(`#screen [data-act="${x}"]`))));
+const review = async () => ev(() => ({ plan: !!document.querySelector('#screen ul[data-key="mine"] [data-act="reviewPlan"]'), real: !!(window.GH.planReview && window.GH.ui.act.reviewPlan) }));
+await go('plan');
 let rv = await review();
-check('Check my plan with AI only when the AI review is in the app', rv.you === rv.real, JSON.stringify(rv));
+check('Check my plan with AI (Plan\'s Make it yours) only when the AI review is in the app', rv.plan === rv.real, JSON.stringify(rv));
 const stubbed = await ev(() => { const GH = window.GH, U = GH.ui; if (GH.planReview) return false; GH.planReview = { available: () => false, open: () => {} }; U.act.reviewPlan = () => {}; U.render(); return true; });
 if (stubbed) {
   await settle();
-  check('with it: Check my plan with AI under Your plans', await ev(() => !!document.querySelector('#screen ul[data-key="plans"] [data-act="reviewPlan"]')));
-  await go('plan');
-  check('and in Plan\'s Make it yours', await ev(() => !!document.querySelector('#screen ul[data-key="mine"] [data-act="reviewPlan"]')));
+  check('with it: in Plan\'s Make it yours', await ev(() => !!document.querySelector('#screen ul[data-key="mine"] [data-act="reviewPlan"]')));
   await ev(() => { delete window.GH.planReview; delete window.GH.ui.act.reviewPlan; window.GH.ui.render(); });
-  await go('you');
 }
+await go('you');
 await mode(true, false);
-check('workouts without calories: no Progress card (Progress is a tab)', (await order()) === 'card,badges,plans,answers,app', await order());
+check('workouts without calories: the same', (await order()) === 'card,badges,app', await order());
 await mode(false, false);
-const off = await ev(() => ({ plans: !!document.querySelector('#screen ul[data-key="plans"]'), stats: [...document.querySelectorAll('#screen .you-stat .you-l')].map((s) => s.textContent).join(), since: document.querySelector('#screen .you-since').textContent }));
-check('workouts off: no plans, and what\'s tracked instead', !off.plans && /^Using Gradient Health since/.test(off.since) && /Weigh-in/.test(off.stats) && /Badge/.test(off.stats), JSON.stringify(off));
+const off = await ev(() => ({ stats: [...document.querySelectorAll('#screen .you-stat .you-l')].map((s) => s.textContent).join(), since: document.querySelector('#screen .you-since').textContent, answers: (document.querySelector('#screen [data-act="editAnswers"] .rf-list-sub') || {}).textContent }));
+check('workouts off: what\'s tracked instead, and Your answers for the body\'s numbers', /^Using Gradient Health since/.test(off.since) && /Weigh-in/.test(off.stats) && /Badge/.test(off.stats) && off.answers === 'Age, weight, height and more', JSON.stringify(off));
 await mode(true, true);
 await page.click('#screen .you-me');
 await page.waitForSelector('dialog.rf-sheet[open] #nameIn');
@@ -159,7 +168,7 @@ await settle(900);
 await page.click('#screen [data-on="planSection"] input[value="week"]', { force: true });
 await settle(900);
 check('and the switch goes both ways', (await seg()).strip);
-check('Start today\'s workout on today\'s card', await ev(() => /Start today's workout/.test((document.querySelector('#screen [data-act="planStart"]') || {}).textContent || '')));
+check('Start workout on today\'s card', await ev(() => /Start workout/.test((document.querySelector('#screen [data-act="planStart"]') || {}).textContent || '')));
 
 section('Links to places that moved');
 await go('today');
@@ -286,7 +295,7 @@ const viaProgress = async (label, run) => {
 await go('today');
 await viaProgress('with calories on, Today\'s streak goes to the Progress tab', () => page.click('#screen [data-key="streak"]'));
 await go('plan');
-await viaProgress('so does Plan\'s muscles card', async () => { await ev(() => document.querySelector('#screen .pw-mus-card [data-act="openProgress"]').scrollIntoView({ block: 'center' })); await settle(300); await page.click('#screen .pw-mus-card [data-act="openProgress"]'); });
+check('Plan has no card of this week\'s sets by muscle (Progress has it) and no way of its own into Progress', await ev(() => !document.querySelector('#screen .pw-mus-card') && !document.querySelector('#screen [data-act="openProgress"]')));
 await go('today');
 await viaProgress('and a #progress link', () => ev(() => { location.hash = '#progress'; }));
 await ev(() => { history.replaceState(null, '', location.pathname); });
@@ -298,12 +307,14 @@ await mode(true, false);
 await page.click('#screen [data-key="streak"]');
 await settle(900);
 check('without calories, the streak goes to the Progress tab', (await where()).tab === 'progress' && !(await where()).view, JSON.stringify(await where()));
-check('with Totals: workouts, streak, sets, time, level-ups and personal bests', await ev(() => { const t = document.querySelector('#screen [data-key="totals"]'); return !!t && ['Workouts', 'Streak', 'Sets done', 'Time trained', 'Level-ups', 'Personal bests'].every((x) => t.textContent.includes(x)); }));
+check('the streak\'s card is there: the count, its tally marks, and the freeze', await ev(() => { const c = document.querySelector('#screen .card.streak[data-key="streak"]'); return !!c && !c.matches('button') && /\d+\s*day streak/.test(c.textContent) && !!c.querySelector('svg.tally path') && /freeze/.test(c.textContent); }));
+check('with Totals: workouts, full weeks, sets, time, level-ups and personal bests', await ev(() => { const t = document.querySelector('#screen [data-key="totals"]'); return !!t && ['Workouts', 'Full weeks', 'Sets done', 'Time trained', 'Level-ups', 'Personal bests'].every((x) => t.textContent.includes(x)); }));
+check('and this week\'s sets by muscle, once, here', await ev(() => { const c = document.querySelector('#screen [data-key="sets"]'); return !!c && /Sets this week/.test(c.textContent) && c.querySelectorAll('.meter').length >= 5; }));
 await mode(true, true);
 
 section('Settings: a short top page');
 await go('you');
-await page.click('#screen [data-act="openSettings"]');
+await page.click('#topbar [data-act="openSettings"]');
 await settle(900);
 // Each part's row on the top page: the page it opens, its name, its line, its icon and chevron.
 const parts = () => ev(() => [...document.querySelectorAll('#screen .set-home > ul.rf-list')].map((ul) => [...ul.children].map((li) => {
@@ -313,11 +324,11 @@ const parts = () => ev(() => [...document.querySelectorAll('#screen .set-home > 
 const lines = async () => Object.fromEntries((await parts()).flat().map((x) => [x.id, x.line]));
 let tops = await parts();
 check('three groups: what you train and track, how the app behaves, and the app itself', JSON.stringify(tops.map((g) => g.map((x) => x.id))) === JSON.stringify([['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']]), tops.map((g) => g.map((x) => x.id).join()).join(' | '));
-check('named Workouts, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data, About', tops.flat().map((x) => x.title).join() === 'Workouts,Tracking,Health Connect,Notifications,AI coach,Sound and haptics,Appearance,General,Your data,About', tops.flat().map((x) => x.title).join());
+check('named Workouts, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Privacy and data, About', tops.flat().map((x) => x.title).join() === 'Workouts,Tracking,Health Connect,Notifications,AI coach,Sound and haptics,Appearance,General,Privacy and data,About', tops.flat().map((x) => x.title).join());
 check('each a row with its icon, its name, a line on what\'s set and a chevron, that opens its page', tops.flat().every((x) => x.act === 'setPage' && x.icon && x.chevron && x.title && x.line), JSON.stringify(tops.flat().filter((x) => !(x.act === 'setPage' && x.icon && x.chevron && x.title && x.line))));
 let line = await lines();
 check('the lines: days and time, what\'s tracked, Health Connect syncing, notifications off', line.workouts === '4 days a week · 25 min' && line.track === 'Workouts and calories' && line.hc === 'On · syncs every 15 minutes' && line.notify === 'Off', line);
-check('and the coach, sound and haptics, the look, units and the day, your data and the version', line.coach === 'On-device' && line.feel === 'Sound on · Haptics medium' && line.look === 'System theme · Auto glass' && line.general === 'lb, ft, in · Day starts at 4 am' && line.data === 'Copy, restore or reset' && line.about === `Version ${await ev(() => window.GH.VERSION)}`, line);
+check('and the coach, sound and haptics, the look, units and the day, your data and the version', line.coach === 'On-device' && line.feel === 'Sound on · Haptics medium' && line.look === 'System theme · Auto glass' && line.general === 'lb, ft, in · Day starts at 4 am' && line.data === 'What stays on this phone · copy, restore or reset' && line.about === `Version ${await ev(() => window.GH.VERSION)}`, line);
 check('the top page is short: every part on one screen with the search', await ev(() => { const s = document.getElementById('screen'); return s.scrollHeight <= s.clientHeight + 120; }), await ev(() => [document.getElementById('screen').scrollHeight, document.getElementById('screen').clientHeight]));
 // What's set changes the lines: a new look picked on its page, and settings changed elsewhere.
 await page.click('#screen [data-act="setPage"][data-arg="look"]');
@@ -333,7 +344,7 @@ check('a look picked on its page shows on the top page: "Dark theme · Liquid gl
 await ev(() => { const U = window.GH.ui, S = U.S, n = S.profile.prefs.notify; U.on.setTheme(null, null, 'system'); U.on.setGlass(null, null, 'auto'); n.on = true; n.time = 18 * 60; S.profile.prefs.rest = 90; S.profile.prefs.supersets = false; S.profile.prefs.sound = false; S.profile.prefs.hapticStrength = 'strong'; S.profile.units = 'kg'; S.profile.prefs.rollHour = 0; S.ai.mode = 'api'; U.render(); });
 await settle(900);
 line = await lines();
-check('rest and supersets, the reminder time, sound and haptics, units and the day, Claude without a key', line.workouts === '4 days a week · 25 min · 90 s rest · no supersets' && line.notify === 'Workout reminders at 6:00 pm' && line.feel === 'Sound off · Haptics strong' && line.general === 'kg, cm · Day starts at midnight' && line.coach === 'Claude · add your API key', line);
+check('rest and pairs, the reminder time, sound and haptics, units and the day, Claude without a key', line.workouts === '4 days a week · 25 min · 90 s rest · no pairs' && line.notify === 'Workout reminders at 6:00 pm' && line.feel === 'Sound off · Haptics strong' && line.general === 'kg, cm · Day starts at midnight' && line.coach === 'Claude · add your API key', line);
 await ev(() => { const U = window.GH.ui, S = U.S, n = S.profile.prefs.notify; n.on = false; n.time = null; S.profile.prefs.rest = 'auto'; S.profile.prefs.supersets = true; S.profile.prefs.sound = true; S.profile.prefs.hapticStrength = 'medium'; S.profile.units = 'lb'; S.profile.prefs.rollHour = 4; S.ai.mode = 'device'; U.render(); });
 await settle(900);
 // With workouts off, Your answers (age, weight and height) takes Workouts' place.
@@ -347,7 +358,7 @@ await ev(() => window.GH.ui.render());
 await settle(600);
 
 section('Settings: a page for each part');
-const NAMES = { workouts: 'Workouts', track: 'Tracking', hc: 'Health Connect', notify: 'Notifications', coach: 'AI coach', feel: 'Sound and haptics', look: 'Appearance', general: 'General', data: 'Your data', about: 'About' };
+const NAMES = { workouts: 'Workouts', track: 'Tracking', hc: 'Health Connect', notify: 'Notifications', coach: 'AI coach', feel: 'Sound and haptics', look: 'Appearance', general: 'General', data: 'Privacy and data', about: 'About' };
 const pageNow = () => ev(() => {
   const s = document.getElementById('screen'), p = s.querySelector('.set-page');
   return { view: window.GH.ui.route.view, arg: window.GH.ui.route.arg, page: p ? p.dataset.page : null, title: (s.querySelector('.rf-large-title') || {}).textContent, bar: (document.querySelector('#topbar .rf-navbar-title') || {}).textContent, rows: p ? p.querySelectorAll('.rf-list > *').length : 0, back: !!document.querySelector('#topbar [data-act="back"]'), search: !!s.querySelector('#setQ') };
@@ -405,11 +416,11 @@ const kinds = await ev(() => {
 check(`rows of a kind look the same on every page (${kinds.lists} lists): controls on one inset with no icons, an icon on each place to go, a hairline under each row`, kinds.pages === 10 && !kinds.bad.length, kinds.bad);
 await home();
 await go('you');
-await page.click('#screen [data-act="openSettings"]');
+await page.click('#topbar [data-act="openSettings"]');
 await settle(900);
 // The rows that were there, where they went.
 const onPage = async (id, fn) => { await ev((x) => window.GH.ui.open('settings', x), id); await settle(900); return ev(fn); };
-check('Workouts: Your answers and the level check first, then supersets and rest', (await onPage('workouts', () => [...document.querySelectorAll('#screen .set-page .rf-list-title')].map((t) => t.textContent).join())) === 'Your answers,Retake the level check,Supersets,Rest between sets');
+check('Workouts: Your answers and the level check first, then pairs (in plain words) and rest', (await onPage('workouts', () => [...document.querySelectorAll('#screen .set-page .rf-list-title')].map((t) => t.textContent).join())) === 'Your answers,Retake the level check,Pair up exercises,Rest between sets');
 check('the rest\'s line is short, and its footer says what Auto does, 2.5 min on a strength plan', await ev(() => { const li = document.querySelector('#screen [data-key="rest"]'); const f = document.querySelector('#screen .rf-list-footer[data-group="workouts"]'); return li.querySelector('.rf-list-sub').textContent === 'Auto picks it for each exercise' && /2\.5 min after the main lifts/.test(f.textContent); }));
 check('Sound and Vibration lead Sound and haptics', (await onPage('feel', () => [...document.querySelectorAll('#screen ul[data-group="feel"] .rf-list-title')].slice(0, 2).map((t) => t.textContent).join())) === 'Sound,Vibration');
 check('General holds units and the start of the day', (await onPage('general', () => [...document.querySelectorAll('#screen ul[data-group="general"] .rf-list-title')].map((t) => t.textContent).join())) === 'Units,Start of the day');
@@ -443,7 +454,7 @@ await home();
 
 section('Settings: search across every page');
 await go('you');
-await page.click('#screen [data-act="openSettings"]');
+await page.click('#topbar [data-act="openSettings"]');
 await settle(900);
 await ev(() => { window.__home = document.querySelector('#screen .set-home'); window.__field = document.getElementById('setQ'); });
 const found = () => ev(() => ({
@@ -467,9 +478,15 @@ check('"dark mode": Appearance and its Theme', r.rows[0].title === 'Appearance' 
 r = await search('kg');
 check('"kg": Units, in General, and nothing else', titles(r) === 'Units' && r.rows[0].path === 'General', JSON.stringify(r));
 r = await search('API key');
-check('"API key": the AI coach\'s Who answers your questions first, then Copy my data', r.rows[0].title === 'Who answers your questions' && r.rows[0].path === 'AI coach' && row(r, 'Copy my data').path === 'Your data', JSON.stringify(r));
+check('"API key": the AI coach\'s Who answers your questions first, then Copy my data', r.rows[0].title === 'Who answers your questions' && r.rows[0].path === 'AI coach' && row(r, 'Copy my data').path === 'Privacy and data', JSON.stringify(r));
 r = await search('backup');
-check('"backup": Your data, Copy my data and Restore from a copy', titles(r) === 'Your data,Copy my data,Restore from a copy', JSON.stringify(r));
+check('"backup": Privacy and data, Copy my data and Restore from a copy', titles(r) === 'Privacy and data,Copy my data,Restore from a copy', JSON.stringify(r));
+r = await search('privacy');
+check('"privacy": Privacy and data, and its Privacy row', titles(r).includes('Privacy and data,Privacy') && row(r, 'Privacy').path === 'Privacy and data', JSON.stringify(r));
+r = await search('whats new');
+check('"whats new": What\'s new, in About', row(r, 'What\'s new').path === 'About', JSON.stringify(r));
+r = await search('supersets');
+check('"supersets" still finds Pair up exercises, in Workouts', row(r, 'Pair up exercises').path === 'Workouts', JSON.stringify(r));
 r = await search('rest');
 check('"rest": Rest between sets, in Workouts', row(r, 'Rest between sets').path === 'Workouts', JSON.stringify(r));
 r = await search('diabetes');
@@ -515,7 +532,7 @@ check('Back: the top page with the search as it was, to try the next result', (a
 await page.click('#topbar [data-act="back"]');
 await settle(900);
 check('Back again leaves Settings', (await where()).tab === 'you' && !(await where()).view);
-await page.click('#screen [data-act="openSettings"]');
+await page.click('#topbar [data-act="openSettings"]');
 await settle(900);
 check('a new visit starts with an empty search and every part', await ev(() => document.getElementById('setQ').value === '' && !!document.querySelector('#screen .set-home').offsetParent && document.querySelectorAll('#screen .set-home li').length === 10));
 await home();
@@ -552,7 +569,7 @@ await home();
 
 section('The Refract credit');
 await go('you');
-await page.click('#screen [data-act="openSettings"]');
+await page.click('#topbar [data-act="openSettings"]');
 await settle(900);
 await page.click('#screen [data-act="setPage"][data-arg="about"]');
 await settle(900);
@@ -603,7 +620,8 @@ await go('you');
 await ev(() => window.GH.ui.open('settings', 'all'));
 await settle(900);
 let a = await acts('#screen [data-act]');
-check('Settings has no Days and time, Equipment, Your plans, What\'s new or Privacy, on any page', a.length > 20 && !['daysSheet', 'editEquipment', 'planEquipment', 'openPlans', 'openWhatsNew', 'openPrivacyView', 'openMoves'].some((x) => a.includes(x)), a.join());
+check('Settings has no Days and time, Equipment or Your plans, on any page', a.length > 20 && !['daysSheet', 'editEquipment', 'planEquipment', 'openPlans', 'openMoves'].some((x) => a.includes(x)), a.join());
+check('What\'s new and Privacy once each, in Settings (About, and Privacy and data)', a.filter((x) => x === 'openWhatsNew').length === 1 && a.filter((x) => x === 'openPrivacyView').length === 1 && await ev(() => !!document.querySelector('#screen [data-page="about"] [data-act="openWhatsNew"]') && !!document.querySelector('#screen [data-page="data"] [data-act="openPrivacyView"]')), a.join());
 await ev(() => window.GH.ui.back());
 await settle(900);
 await ev(() => window.GH.ui.open('settings', 'about'));
@@ -612,11 +630,12 @@ check('How it works lives in Settings, under About', await ev(() => !!document.q
 await home();
 a = await acts('#screen [data-act]');
 check('You: no Days and time, Equipment or How it works of its own (they\'re in Your answers and Settings)', !['daysSheet', 'editEquipment', 'planEquipment', 'openScience', 'openMoves'].some((x) => a.includes(x)), a.join());
-check('What\'s new and Privacy once each, on You', a.filter((x) => x === 'openWhatsNew').length === 1 && a.filter((x) => x === 'openPrivacyView').length === 1);
+check('You: no Settings row, What\'s new or Privacy of its own (Settings has them, behind its button at the top)', !['openSettings', 'openWhatsNew', 'openPrivacyView'].some((x) => a.includes(x)) && await ev(() => document.querySelectorAll('#topbar [data-act="openSettings"]').length === 1), a.join());
 await go('plan');
 a = await acts('#screen [data-act]');
 check('Plan: Days and time only behind Schedule, at the top', !a.includes('daysSheet') && await ev(() => document.querySelectorAll('#topbar [data-act="daysSheet"]').length === 1), a.join());
 check('Plan: Equipment in Make it yours, and no separate All moves', a.includes('planEquipment') && !a.includes('openMoves'), a.join());
+check('Plan: Tailor my plan and Your plans once each, there', a.filter((x) => x === 'tailorPlan').length === 1 && a.filter((x) => x === 'openPlans').length === 1 && await ev(() => !!document.querySelector('#screen ul[data-key="mine"] [data-act="tailorPlan"]') && !!document.querySelector('#screen ul[data-key="mine"] [data-act="openPlans"]')), a.join());
 await go('today');
 check('Today: no way to Profile but the tab', !(await acts('#screen [data-act], #topbar [data-act]')).includes('openProfile'));
 
