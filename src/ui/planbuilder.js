@@ -2,9 +2,9 @@
  * first time one is wanted; src/ui/customplan.js has the rest, and stands in until this is in): the
  * Plans page, a plan's page where it's built like a playlist (add exercises, set sets and reps, drag
  * to reorder, this week by muscle), the exercise picker, one exercise, New plan with ready-made
- * plans, sharing as a plan code, a QR code or a link, adding a shared plan by its code, a shared
- * plan's preview, Build me a plan with the coach,
- * and Improve.
+ * plans, sharing as a plan code or a QR code, adding a shared plan (Paste, a scan, a typed code), a
+ * shared plan's preview and bringing a plan up to a newer version of it, Build me a plan with the
+ * coach, and Improve.
  */
 (function (G) {
   'use strict';
@@ -66,7 +66,7 @@
           <div class="cp-make" data-key="make">
             ${makeTile('cpNew', 'plus', 'indigo', 'Build your own', 'Pick exercises like songs for a playlist')}
             ${makeTile('cpBuild', 'sparkle', 'violet', 'Ask the coach', 'Say what you want, get a plan')}
-            ${makeTile('cpScan', 'scan', 'teal', 'Add a shared plan', 'Enter a code or scan one')}
+            ${makeTile('cpScan', 'scan', 'teal', 'Add a shared plan', 'Paste a code or scan one')}
           </div>
         </div>
         <h2 class="sec-title t-title-3">Saved plans</h2>
@@ -1052,7 +1052,7 @@
     const ctl = U.sheet({
       title: plan.name, size: 'fit',
       body: `<ul class="rf-list">
-        ${U.row({ icon: 'share', tone: 'violet', title: 'Share', sub: 'A code, a QR code or a link', act: 'cpShare', arg: id, chevron: true })}
+        ${U.row({ icon: 'share', tone: 'violet', title: 'Share', sub: 'A code or a QR code', act: 'cpShare', arg: id, chevron: true })}
         ${C().countItems(plan) ? U.row({ icon: 'sparkle', tone: 'violet', title: 'Improve it', sub: 'Claude or the on-device AI reworks it from your data', act: 'cpImproveFromMenu', arg: id, chevron: true }) : ''}
         ${U.row({ icon: 'copy', tone: 'indigo', title: 'Duplicate', sub: 'A copy to change', act: 'cpDup', arg: id })}
         ${U.row({ icon: 'trash', tone: 'rose', title: 'Delete plan', act: 'cpDelete', arg: id })}
@@ -1081,63 +1081,81 @@
   };
 
   /* ================================================================== sharing */
+  // Two glyphs of this part's own, drawn like Refract's (it has no clipboard and no QR code).
+  if (G.Refract && G.Refract.icons) {
+    const I = G.Refract.icons;
+    if (!I.paste) I.paste = '<path d="M9 5.25H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-11a2 2 0 0 0-2-2H15"/><rect x="9" y="3.5" width="6" height="3.5" rx="1.25"/><path d="M9 12h6M9 15.75h3.5"/>';
+    if (!I.qr) I.qr = '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M13.75 13.75h2.5v2.5M19.75 13.75v2M13.75 19.75h2M19.75 19.5v.25"/>';
+  }
   U.act.cpShare = (el) => {
     const plan = C().get(U.S, el.dataset.arg || U.route.arg);
     if (!plan) return;
     if (C().problems(plan).length) { U.haptic('deny'); U.toast('Finish the plan first', 'caution', C().problems(plan)[0]); return; }
     shareSheet(plan, 'plan');
   };
-  // A plan (or one workout of one, as a plan of a single day) to share three ways: a QR code and a
-  // link, both as 1.14 made them so an older app still reads one, and a plan code to copy into a
-  // message, read out or type (src/plancode.js).
+  // A plan (or one workout of one, as a plan of a single day) to share. One main button: Share, the
+  // plan's code in a short message for any app (src/planshare.js message()). The quieter two: Show QR
+  // code, for someone next to you (it holds the app's own link, so nothing depends on a web page and
+  // 1.14 and 1.15 read it too), with the code written out under it to read aloud or type, and Copy
+  // code. So the sheet opens on the plan and one button, not on a wall of code.
   function shareSheet(plan, what) {
     const top = U.topSheet();
     if (top && !top.el.classList.contains('cp-share-sheet')) top.close('ok');
     const name = firstName();
-    const st = { withName: !!name, data: null, error: null };
-    const link = () => (st.data ? C().link(st.data) : '');
+    const st = { withName: !!name, data: null, error: null, qr: false };
     let code = '';
     try { code = C().toCode(plan); } catch (e) { if (G.console) G.console.error(e); }
-    // What the QR code and the link carry that the plan code doesn't.
+    // A plan of theirs gets its share id the first time it's shared: a newer version of it, sent
+    // later, finds the copy to update by it (a QR code carries it; a plan code can't).
+    if (what === 'plan' && !plan.sid && C().get(U.S, plan.id) === plan) { C().shareId(plan); U.save(); }
+    // What the QR code carries that the plan code doesn't.
     const more = () => listWords([plan.note ? 'the note' : '', st.withName ? 'your first name' : ''].filter(Boolean));
+    const qrBox = () => `<div class="cp-qr-box" data-key="qrbox">
+          <div class="cp-qr" data-key="qr">${st.data ? GH.qr.svg(C().appLink(st.data), { label: `A QR code for ${plan.name}`, cls: 'cp-qr-svg' }) : st.error ? `<p class="t-callout">${U.esc(st.error)}</p>` : '<span class="rf-spinner" data-size="sm"><i></i></span>'}</div>
+          <p class="t-footnote rf-muted">They scan it in Gradient Health, under Your plans.</p>
+          ${code ? `<div class="cp-code-box" data-key="code">
+            <p class="cp-eyebrow" id="cpCodeLabel">Or they type this code</p>
+            <p class="cp-code" role="group" aria-labelledby="cpCodeLabel">${code.split('-').map((g) => `<span>${g}</span>`).join('')}</p>
+          </div>` : ''}
+        </div>`;
     const body = () => `<div class="sheet-pad cp-share">
-        <div class="cp-qr" data-key="qr">${st.data ? GH.qr.svg(link(), { label: `A QR code for ${plan.name}`, cls: 'cp-qr-svg' }) : st.error ? `<p class="t-callout">${U.esc(st.error)}</p>` : '<span class="rf-spinner" data-size="sm"><i></i></span>'}</div>
-        <div class="cp-share-what"><p class="t-headline">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)}${st.withName ? ` · from ${name}` : ''}`)}</p></div>
+        <div class="cp-imp-head">${art(plan, 'is-lg')}<div class="cp-imp-head-text cp-share-what"><p class="t-title-3 cp-name">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)}${st.withName ? ` · from ${name}` : ''}`)}</p></div></div>
+        <button type="button" class="rf-btn cp-share-main" data-variant="filled" data-size="lg" data-act="cpSend"${code ? '' : ' disabled'}>${U.icon('share')}Share</button>
+        <p class="t-footnote rf-muted">It sends a short message with the plan's code. They copy it, then tap Paste under Your plans.</p>
         <div class="cp-share-btns">
-          <button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpSendLink"${st.data ? '' : ' disabled'}>${U.icon('share')}Send a link</button>
-          <button type="button" class="rf-btn" data-size="lg" data-act="cpCopyLink"${st.data ? '' : ' disabled'}>${U.icon('copy')}Copy link</button>
+          <button type="button" class="rf-btn" data-size="lg" data-act="cpShowQr" aria-expanded="${st.qr}">${U.icon('qr')}${st.qr ? 'Hide QR code' : 'Show QR code'}</button>
+          <button type="button" class="rf-btn" data-size="lg" data-act="cpCopyCode"${code ? '' : ' disabled'}>${U.icon('copy')}Copy code</button>
         </div>
-        ${code ? `<div class="cp-code-box" data-key="code">
-          <p class="cp-eyebrow" id="cpCodeLabel">Plan code</p>
-          <p class="cp-code" role="group" aria-labelledby="cpCodeLabel">${code.split('-').map((g) => `<span>${g}</span>`).join('')}</p>
-          <button type="button" class="rf-btn" data-variant="soft" data-act="cpCopyCode">${U.icon('copy')}Copy code</button>
-          <p class="t-footnote rf-muted">They enter it in Gradient Health, under Your plans.</p>
-        </div>` : ''}
+        ${st.qr ? qrBox() : ''}
         ${name ? `<ul class="rf-list">${U.sw(`Show my name (${name})`, st.withName, 'data-on="cpShareName"')}</ul>` : ''}
-        <p class="t-footnote rf-muted">Or they scan the QR code there, or tap the link. The plan code holds the days, the exercises and the names you gave them.${more() ? ` The QR code and the link hold ${more()} too.` : ''} Nothing goes through a server.</p>
+        <p class="t-footnote rf-muted">The code holds the days, the exercises and the names you gave them.${more() ? ` The QR code holds ${more()} too.` : ''} Nothing goes through a server.</p>
       </div>`;
-    const ctl = U.sheet({ title: what === 'day' ? 'Share this workout' : 'Share this plan', size: 'fit', cls: 'cp-sheet cp-share-sheet', body: body() });
+    const ctl = U.sheet({ title: what === 'day' ? 'Share this workout' : 'Share this plan', size: 'fit', cls: 'cp-sheet cp-share-sheet', body: body(), after: (c) => drawThumbs(c.el) });
+    const draw = () => { if (ctl.closed) return; ctl.update(body()); drawThumbs(ctl.el); };
     const make = async () => {
-      try { st.data = await C().encode(plan, { from: st.withName ? name : '' }); st.error = null; } catch (e) { st.error = 'Couldn\'t make the code. Try again.'; }
-      if (!ctl.closed) ctl.update(body());
-      const svg = ctl.el.querySelector('.cp-qr-svg');
-      if (svg && !U.reduced() && svg.animate) svg.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
+      try { st.data = await C().encode(plan, { from: st.withName ? name : '' }); st.error = null; } catch (e) { st.error = 'Couldn\'t make the QR code. Try again.'; }
+      draw();
     };
     U.on.cpShareName = (e2, ev, v) => { st.withName = !!v; make(); };
-    U.act.cpSendLink = () => {
-      if (!st.data) return;
-      const who = st.withName && name ? `${name} shared a ${what === 'day' ? 'workout' : 'workout plan'} with you` : `Here's a ${what === 'day' ? 'workout' : 'workout plan'} for you`;
-      const text = `${who}: ${plan.name} (${C().summary(plan)}). Open it in Gradient Health: ${link()}${code ? `\nOr enter this code there, under Your plans: ${code}` : ''}`;
+    U.act.cpSend = async () => {
+      if (!code) return;
+      const text = C().message(plan, { code, from: st.withName ? name : '', day: what === 'day' });
       const ok = GH.platform && GH.platform.share(text);
-      if (ok) U.haptic('send'); // (else the link is copied, with copy's)
       if (U.badgeEvent) U.badgeEvent('sharedPlan');
-      if (!ok) U.act.cpCopyLink();
+      if (ok) { U.haptic('send'); return; }
+      // Nowhere to share from here: the message is copied instead, to paste into one.
+      const copied = GH.platform && await GH.platform.copy(text);
+      if (copied) U.haptic('copy');
+      U.toast(copied ? 'Message copied' : 'Couldn\'t share the plan', copied ? 'positive' : 'caution', copied ? 'Paste it into a chat.' : undefined);
     };
-    U.act.cpCopyLink = async () => {
-      if (!st.data) return;
-      const ok = GH.platform && await GH.platform.copy(link());
-      if (ok) U.haptic('copy');
-      U.toast(ok ? 'Link copied' : 'Couldn\'t copy the link', ok ? 'positive' : 'caution');
+    U.act.cpShowQr = () => {
+      st.qr = !st.qr;
+      U.haptic(st.qr ? 'toggleOn' : 'toggleOff');
+      draw();
+      if (!st.qr) return;
+      grow(ctl);
+      const svg = ctl.el.querySelector('.cp-qr-svg');
+      if (svg && !U.reduced() && svg.animate) svg.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
     };
     U.act.cpCopyCode = async () => {
       const ok = GH.platform && await GH.platform.copy(code);
@@ -1148,52 +1166,53 @@
   }
 
   /* ================================================================== getting a shared plan */
-  // Add a shared plan: a field for a plan code, read as it's typed or pasted (a link works in it
-  // too), with what it holds or what's wrong said under it, and the QR scanner as the other way in.
-  // Set-up's welcome opens it too ("Have a plan code?"): there the plan goes to its welcome, as a
-  // link's does (U.openSharedPlan).
-  const CODE_HINT = 'It starts with GH. Capitals, spaces and hyphens don\'t matter. A link works here too.';
+  // Add a shared plan. Paste first: one tap reads the clipboard (only then, and through the app's
+  // shell, since its WebView lets no page read it) and takes a code, or a whole message with a plan
+  // in it (C().readShared), straight to the plan's preview. Scan a QR code is the other quick way in,
+  // and under them a field for a code typed by hand, read as it's typed, with what it holds or what's
+  // wrong said under it. Set-up's welcome opens it too ("Have a plan code?"): there the plan goes to
+  // its welcome, as one the app was opened with does (U.openSharedPlan).
+  const CODE_HINT = 'It starts with GH. Capitals, spaces and hyphens don\'t matter.';
   U.act.cpScan = () => {
     const st = { got: null, src: '', seq: 0 };
+    const bridge = G.AndroidBridge && typeof G.AndroidBridge.paste === 'function' ? G.AndroidBridge : null;
+    const clip = G.navigator && G.navigator.clipboard;
     const ctl = U.sheet({
       title: 'Add a shared plan', size: 'fit', cls: 'cp-sheet cp-enter-sheet',
       body: `<div class="sheet-pad cp-enter">
-        <div class="rf-field"><label class="rf-field-label" for="cpCodeIn">Plan code</label>
+        <div class="cp-imp-btns">
+          <button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpCodePaste"${bridge ? '' : ' hidden'}>${U.icon('paste')}Paste</button>
+          <button type="button" class="rf-btn" data-size="lg" data-act="cpScanQr">${U.icon('scan')}Scan a QR code</button>
+        </div>
+        <p class="t-footnote rf-muted cp-enter-how">Copy the message the plan came in, then tap Paste.</p>
+        <div class="rf-field"><label class="rf-field-label" for="cpCodeIn">Or type the code</label>
           <div class="rf-field-control"><textarea class="rf-input cp-code-in" id="cpCodeIn" rows="3" maxlength="6000" placeholder="GH12-AB34-…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="cpCodeSay"></textarea></div></div>
         <p class="cp-code-say t-footnote" id="cpCodeSay" role="status">${U.esc(CODE_HINT)}</p>
-        <div class="cp-imp-btns">
-          <button type="button" class="rf-btn" data-size="lg" data-act="cpCodePaste" hidden>Paste</button>
-          <button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpCodeSee" disabled>See the plan</button>
-        </div>
-        <button type="button" class="rf-btn cp-enter-scan" data-variant="plain" data-act="cpScanQr">${U.icon('scan')}Scan a QR code instead</button>
+        <button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpCodeSee" disabled>See the plan</button>
       </div>`,
     });
-    const field = ctl.el.querySelector('#cpCodeIn'), say = ctl.el.querySelector('#cpCodeSay'), see = ctl.el.querySelector('[data-act="cpCodeSee"]'), paste = ctl.el.querySelector('[data-act="cpCodePaste"]');
+    const field = ctl.el.querySelector('#cpCodeIn'), say = ctl.el.querySelector('#cpCodeSay'), see = ctl.el.querySelector('[data-act="cpCodeSee"]'), paste = ctl.el.querySelector('[data-act="cpCodePaste"]'), how = ctl.el.querySelector('.cp-enter-how');
     // (Said again only when it changes: the line is a live region, and every key would repeat it.)
     const tell = (tone, icon, text) => {
       if (say.textContent === text && (say.getAttribute('data-tone') || '') === tone) return;
       if (tone) say.setAttribute('data-tone', tone); else say.removeAttribute('data-tone');
       say.innerHTML = `${icon ? U.icon(icon) : ''}<span>${U.esc(text)}</span>`;
     };
+    const holds = (got) => `${got.plan.name} · ${C().summary(got.plan)}${got.report.unknown.length ? `, and ${got.report.unknown.length} more from a newer version of the app` : ''}`;
     // What's in the field, read: the plan it holds, or what's wrong with it. sure: it's all there (it
     // was pasted, or they've left the field), so a code that doesn't check out has a typo; while it's
     // still being typed, it's only not whole yet.
     const read = async (sure) => {
       const text = field.value.trim();
       const mine = ++st.seq;
-      // A link among other words (a message someone sent) is read as the link.
-      const m = /(?:https?:\/\/\S*\/p\/?(?:index\.html)?#|gradienthealth:\/\/plan\/?\?)[\w=&-]+/i.exec(text);
-      st.src = m ? m[0] : text;
       let got = null, err = null;
-      if (text) { try { got = await C().decode(st.src); } catch (e) { err = e; } }
+      if (text) { try { got = await C().readShared(text); } catch (e) { err = e; } }
       if (mine !== st.seq || ctl.closed) return;
       st.got = got;
+      st.src = got ? got.src : text;
       see.disabled = !got;
-      if (got) {
-        if (got.code) st.src = got.code;
-        const left = got.report.unknown.length;
-        tell('positive', 'check-circle', `${got.plan.name} · ${C().summary(got.plan)}${left ? `, and ${left} more from a newer version of the app` : ''}`);
-      } else if (!text || (!sure && text.length < 3)) tell('', '', CODE_HINT);
+      if (got) tell('positive', 'check-circle', holds(got));
+      else if (!text || (!sure && text.length < 3)) tell('', '', CODE_HINT);
       else if (err.code === 'typo' && !sure && GH.planCode.tidy(text) != null) tell('', '', err.symbols < 16 || err.symbols % 4 ? 'Keep going to the end of the code.' : 'Not a whole code yet. If that\'s all of it, check it for a typo.');
       else tell('caution', 'alert', err.code === 'newer' ? `${err.message} Update Gradient Health to open it.` : err.code ? err.message : 'That code couldn\'t be read.');
       return !!got || !text;
@@ -1208,44 +1227,69 @@
     });
     field.addEventListener('change', () => read(true));
     field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); field.blur(); ask(); } });
-    // Paste, where the clipboard may be read (a browser asks first; the app's WebView doesn't let a
-    // page read it, and there the field's own Paste does it).
-    const clip = G.navigator && G.navigator.clipboard;
-    if (clip && clip.readText && G.navigator.permissions) {
-      G.navigator.permissions.query({ name: 'clipboard-read' }).then((p) => { if (p.state !== 'denied' && !ctl.closed) paste.hidden = false; }, () => {});
-    }
-    U.act.cpCodePaste = async () => {
-      let text = '';
-      try { text = await clip.readText(); } catch (e) { text = ''; }
-      if (ctl.closed) return;
-      if (!text) { paste.hidden = true; tell('', '', 'Press and hold the field, then tap Paste.'); field.focus(); return; }
-      const tidy = GH.planCode.tidy(text);
-      field.value = tidy != null ? tidy : text.trim().slice(0, 6000);
-      ask();
-    };
-    U.act.cpCodeSee = () => {
+    // Someone set up sees the plan now; during set-up it goes to the welcome.
+    const open = () => {
       const got = st.got;
       if (!got) return;
       ctl.close('ok');
-      // Someone set up sees the plan now; during set-up it goes to the welcome, as a link's does.
       if (U.S && U.S.profile.onboarded) importSheet(got); else U.openSharedPlan(st.src);
     };
+    // Paste, in a browser: only where the clipboard may be read (it asks first).
+    if (!bridge && clip && clip.readText && G.navigator.permissions) {
+      G.navigator.permissions.query({ name: 'clipboard-read' }).then((p) => { if (p.state !== 'denied' && !ctl.closed) paste.hidden = false; }, () => {});
+    }
+    if (paste.hidden) how.hidden = true;
+    new G.MutationObserver(() => { how.hidden = paste.hidden; }).observe(paste, { attributes: true, attributeFilter: ['hidden'] });
+    // The clipboard is read here, on the tap, and nowhere else.
+    U.act.cpCodePaste = async () => {
+      let text = '';
+      try { text = bridge ? bridge.paste() : await clip.readText(); } catch (e) { text = ''; }
+      if (ctl.closed) return;
+      text = String(text || '').trim();
+      if (!text) {
+        U.haptic('deny');
+        if (bridge) tell('caution', 'alert', 'Nothing to paste yet. Copy the message the plan came in, then tap Paste.');
+        else { paste.hidden = true; tell('', '', 'Press and hold the field, then tap Paste.'); field.focus(); }
+        return;
+      }
+      const mine = ++st.seq;
+      let got = null, err = null;
+      try { got = await C().readShared(text); } catch (e) { err = e; }
+      if (mine !== st.seq || ctl.closed) return;
+      // A plan: straight to its preview.
+      if (got) { st.got = got; st.src = got.src; U.haptic('success'); open(); return; }
+      if (err && err.none) { U.haptic('deny'); tell('caution', 'alert', 'There\'s no plan in what you copied. Copy the whole message the plan came in, then tap Paste.'); return; }
+      // Nearly one (a typo, a newer version's): into the field, to see and put right.
+      const tidy = GH.planCode.tidy(text);
+      field.value = tidy != null ? tidy : text.slice(0, 6000);
+      ask();
+    };
+    U.act.cpCodeSee = open;
     U.act.cpScanQr = async () => {
       ctl.close('ok');
       if (!GH.scanner) { U.toast('Scanning isn\'t available here', 'caution'); return; }
-      const text = await GH.scanner.scan({ qr: true, title: 'Scan a plan code', accept: (t) => !!C().dataFrom(t), notThis: 'That code isn\'t a Gradient Health plan', badLink: 'That link doesn\'t hold a plan' });
+      const text = await GH.scanner.scan({ qr: true, title: 'Scan a plan code', accept: (t) => !!C().dataFrom(t), notThis: 'That code isn\'t a Gradient Health plan', badLink: 'That code doesn\'t hold a plan' });
       if (text) U.openSharedPlan(text);
     };
   };
   // A shared plan before it's saved: its days and exercises as this person would do them (what's
   // swapped, and why), the equipment it uses that they haven't listed, with a way to say they have
-  // it, and Save. One workout can go into a plan of theirs instead.
+  // it, and Save. One workout can go into a plan of theirs instead. When it's a newer version of a
+  // plan they have (C().match), it says what changed in plain words (C().whatChanged) and offers Update
+  // first, which brings their plan up to it in place (C().applyUpdate, with Undo), and Keep both
+  // second, which saves it beside the one they have.
+  const MARK = { add: 'plus', remove: 'minus', change: 'refresh' };
   function importSheet(got) {
     const S = U.S, day = U.today();
     const plan = got.plan;
     const fp = C().fingerprint(plan);
-    const have = C().list(S).find((p) => C().fingerprint(p) === fp) || null;
-    const st = { saved: have, existed: !!have };
+    let have = C().list(S).find((p) => C().fingerprint(p) === fp) || null;
+    const hit = have ? null : C().match(S, plan);
+    const changes = hit ? C().whatChanged(hit.plan, plan) : null;
+    // (Nothing an update would change: it's the plan they have.)
+    if (hit && changes.same) have = hit.plan;
+    const older = hit && !changes.same ? hit.plan : null;
+    const st = { saved: have, existed: !!have, updated: false };
     const swaps = C().swapsFor(S, plan, day);
     // The equipment it calls for that isn't in theirs, each kind once, in words ("a barbell").
     const ctx = C().context(S, day);
@@ -1270,31 +1314,64 @@
           return `<li class="cp-imp-ex">${thumb(it.move)}<span class="cp-ex-text"><span class="cp-ex-name">${U.esc(m.name)}</span><span class="cp-ex-meta rf-num">${U.esc(itemMeta(it))}</span>${sw ? `<span class="cp-swap">${U.icon(sw.to ? 'shuffle' : 'alert')}<span>${U.esc(sw.to ? `${M().MOVES[sw.to].name} for you: ${sw.why}` : `Left out for you: ${sw.why}`)}</span></span>` : ''}</span></li>`;
         }).join('')}</ul></div>`;
     }).join('');
+    // A newer version of a plan of theirs: what it changes, what stays, and the two choices.
+    const updateBox = () => {
+      const shown = changes.lines.slice(0, 6), rest = changes.lines.length - shown.length;
+      // Where the week picks up, when the plan is in use and some of this week is done.
+      const at = C().activeId(S) === older.id && (plan.days.length === older.days.length || !plan.weekdays) ? C().weekPlace(S, older.id, day).behind : 0;
+      return `<div class="cp-upd" data-key="upd">
+          <p class="cp-eyebrow" data-tone="violet">${U.icon('refresh')}<span>A newer version of a plan you have</span></p>
+          <ul class="cp-upd-list">${shown.map((l) => `<li data-kind="${l.kind}">${U.icon(MARK[l.kind] || 'refresh')}<span>${U.esc(l.text)}</span></li>`).join('')}</ul>
+          ${rest > 0 ? `<p class="t-footnote rf-muted">${U.esc(`And ${rest} more ${rest === 1 ? 'change' : 'changes'}. The days below show it all.`)}</p>` : ''}
+          <p class="t-footnote rf-muted">${U.esc(`Updating keeps your progress and every workout you've logged.${at > 0 && at < plan.days.length ? ` This week carries on with day ${at + 1}.` : ''}`)}</p>
+          <div class="cp-imp-btns"><button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpImpUpdate">${U.icon('refresh')}${U.esc(`Update ${older.name}`)}</button><button type="button" class="rf-btn" data-size="lg" data-act="cpImpSave">Keep both</button>${hosts.length ? `<button type="button" class="rf-btn" data-size="lg" data-act="cpImpAdd">${U.icon('plus')}Add it to a plan</button>` : ''}</div>
+        </div>`;
+    };
     const body = () => {
       const done = st.saved;
       const unknown = got.report.unknown.length;
       return `<div class="sheet-pad cp-import">
         <div class="cp-imp-head">${art(plan, 'is-lg')}<div class="cp-imp-head-text"><span class="cp-src" data-src="shared">${U.esc(plan.from ? `From ${plan.from}` : 'Shared with you')}</span><p class="t-title-3 cp-name">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)} · ${daysLine(plan)}`)}</p></div></div>
         ${plan.note ? `<p class="t-callout cp-note is-box">${U.esc(plan.note)}</p>` : ''}
+        ${got.more ? `<p class="cp-swap is-box">${U.icon('info')}<span>${U.esc(`That message has ${got.more + 1} plans in it. This is the first one.`)}</span></p>` : ''}
         ${kit.length ? `<div class="cp-swap is-box cp-kit" data-key="kit">${U.icon('dumbbell')}<span><b>${U.esc(`Uses ${listWords(kit.length > 4 ? kit.slice(0, 3).concat(`${kit.length - 3} more things`) : kit)}, which ${several ? 'aren\'t' : 'isn\'t'} in your equipment.`)}</b> ${U.esc(`${forKit === 1 ? 'That exercise is' : 'Those exercises are'} swapped for the closest you can do, shown below.`)}</span>
             <button type="button" class="rf-btn" data-variant="soft" data-size="sm" data-act="cpImpKit">${several ? 'I have these' : 'I have this'}</button></div>` : ''}
         ${others > 0 ? `<p class="cp-swap is-box">${U.icon('shuffle')}<span>${U.esc(`${others === 1 ? `${kit.length ? 'One more' : 'One'} exercise is swapped for the closest one` : `${others}${kit.length ? ' more' : ''} exercises are swapped for the closest ones`} that suit you, shown below.`)}</span></p>` : ''}
         ${unknown ? `<p class="cp-swap is-box">${U.icon('alert')}<span>${U.esc(`${unknown === 1 ? 'One exercise needs' : `${unknown} exercises need`} a newer Gradient Health, so ${unknown === 1 ? 'it was' : 'they were'} left out.`)}</span></p>` : ''}
-        ${done ? `<div class="cp-saved" data-key="saved"><p class="cp-eyebrow" data-tone="positive">${U.icon('check-circle')}<span>${st.existed ? 'Already in your plans' : 'Saved to your plans'}</span></p>
+        ${done ? `<div class="cp-saved" data-key="saved"><p class="cp-eyebrow" data-tone="positive">${U.icon('check-circle')}<span>${st.updated ? 'Updated' : st.existed ? 'Already in your plans' : 'Saved to your plans'}</span></p>
             <div class="cp-imp-btns">${C().activeId(S) === done.id ? '' : `<button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpImpUse">${U.icon('play')}${S.profile.workouts === false ? 'Turn on workouts and use it' : 'Use it now'}</button>`}<button type="button" class="rf-btn" data-size="lg" data-act="cpImpOpen">Open it</button></div></div>`
+    : older ? updateBox()
     : `<div class="cp-imp-btns"><button type="button" class="rf-btn" data-variant="filled" data-size="lg" data-act="cpImpSave">${U.icon('download')}Save to my plans</button>${hosts.length ? `<button type="button" class="rf-btn" data-size="lg" data-act="cpImpAdd">${U.icon('plus')}Add it to a plan</button>` : ''}</div>`}
         <div class="cp-imp-days">${dayRows}</div>
       </div>`;
     };
     const ctl = U.sheet({ title: C().sharedTitle(plan), size: 'auto', detent: 'large', cls: 'cp-sheet cp-import-sheet', body: body(), after: (c) => drawThumbs(c.el) });
+    const redraw = () => { if (ctl.closed) return; ctl.update(body()); drawThumbs(ctl.el); };
     U.act.cpImpSave = () => {
       const r = C().save(U.S, plan);
-      st.saved = r.plan; st.existed = r.existed;
+      st.saved = r.plan; st.existed = r.existed; st.updated = false;
       U.save(true);
       U.haptic('save');
-      ctl.update(body());
-      drawThumbs(ctl.el);
+      redraw();
       if (U.route.view === 'plans') U.render();
+    };
+    // Their plan brought up to this version, in place, with Undo.
+    U.act.cpImpUpdate = () => {
+      const r = older && C().applyUpdate(U.S, older.id, plan, U.today());
+      if (!r) return;
+      st.saved = r.plan; st.existed = false; st.updated = true;
+      delete ui.wd[older.id];
+      U.save(true);
+      U.haptic('save');
+      redraw();
+      U.render();
+      U.toast(`Updated ${r.plan.name}`, 'positive', 'Your progress and logged workouts are as they were.', { label: 'Undo', onClick: () => {
+        if (!C().undoUpdate(U.S, r.token)) return;
+        st.saved = null; st.updated = false;
+        delete ui.wd[older.id];
+        U.save(true); U.render(); U.haptic('undo');
+        redraw();
+      } });
     };
     U.act.cpImpUse = () => {
       const id = st.saved && st.saved.id;

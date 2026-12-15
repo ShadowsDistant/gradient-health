@@ -405,7 +405,7 @@ section('A plan code on the welcome');
 section('A friend\'s plan: three screens into it');
 {
   const { ctx, page } = await fresh('app');
-  const link = await page.evaluate(async () => { const C = window.GH.customPlan; const plan = C.normalize({ name: 'Upper and lower', days: [{ title: 'Upper', items: [{ move: 'push_std', sets: 3, reps: 10 }, { move: 'row_db', sets: 3, reps: 12 }, { move: 'curl_std', sets: 2, reps: 12 }] }, { title: 'Lower', items: [{ move: 'sq_goblet', sets: 3, reps: 12 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }] }).plan; return C.link(await C.encode(plan, { from: 'Alex' })); });
+  const link = await page.evaluate(async () => { const C = window.GH.customPlan; const plan = C.normalize({ name: 'Upper and lower', days: [{ title: 'Upper', items: [{ move: 'push_std', sets: 3, reps: 10 }, { move: 'row_db', sets: 3, reps: 12 }, { move: 'curl_std', sets: 2, reps: 12 }] }, { title: 'Lower', items: [{ move: 'sq_goblet', sets: 3, reps: 12 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }] }).plan; return C.appLink(await C.encode(plan, { from: 'Alex' })); });
   await page.evaluate((l) => window.__gh.onLink(l), link);
   await page.waitForSelector('.onboard .ob-shared', { timeout: 4000 });
   await page.waitForTimeout(500);

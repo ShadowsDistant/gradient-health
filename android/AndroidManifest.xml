@@ -118,23 +118,23 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Shared plans: gradienthealth://plan?d=… and, unverified (the browser keeps them
-                 unless the person picks the app), https://shadowsdistant.github.io/gradient-health/p/….
-                 The page gets them through __gh.onLink and AndroidBridge.pendingLink(). -->
+            <!-- Shared plans: gradienthealth://plan?d=…, which a plan's QR code holds (a camera or
+                 scanner app that follows such links opens the app with it). The page gets it
+                 through __gh.onLink and AndroidBridge.pendingLink(). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gradienthealth" android:host="plan" />
             </intent-filter>
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
+            <!-- [share target] Text shared to the app from another one (a chat message with a
+                 plan code in it): the app is on Android's share sheet for plain text, and the
+                 page gets the text the same way, as gradienthealth://share?t=…
+                 (MainActivity.sharedFrom). Only text: no files, no pictures. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="shadowsdistant.github.io" />
-                <!-- /gradient-health/p and what's under it, not other pages starting with "p". -->
-                <data android:path="/gradient-health/p" />
-                <data android:pathPrefix="/gradient-health/p/" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

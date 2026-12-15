@@ -280,7 +280,6 @@ export const APP_SCRIPTS = [
   'src/coach.js',
   'src/chats.js', // the coach's conversations, kept on the phone (chat history)
   'src/tailor.js',
-  'src/qr.js',
   'src/customplan.js',
   'src/devicecoach.js',
   'src/spend.js', // Claude's model, thinking level and spending limits (the chunk asks it before each request)
@@ -357,8 +356,11 @@ export const APP_CHUNKS = [
   // sharing and Build me a plan. The Plan tab's banner, the move pictures and links to a shared plan
   // are in the page (src/ui/customplan.js), with the stand-ins that load this, or warm it after launch.
   // The plan code comes with it (its move numbers, then its reader and writer): GH.customPlan.decode()
-  // loads this part before it reads one. Build me a plan's logic (src/planbuild.js) too.
-  { name: 'planUi', scripts: ['src/data/plancode-moves.js', 'src/plancode.js', 'src/planbuild.js', 'src/ui/planbuilder.js'] },
+  // loads this part before it reads one. Build me a plan's logic (src/planbuild.js) too, and what
+  // sharing needs beyond the link itself (src/planshare.js: a plan out of a pasted or shared
+  // message, and a newer version of a plan someone has), with the QR encoder the share sheet draws
+  // a plan's code with (src/qr.js).
+  { name: 'planUi', scripts: ['src/data/plancode-moves.js', 'src/plancode.js', 'src/planshare.js', 'src/planbuild.js', 'src/qr.js', 'src/ui/planbuilder.js'] },
   // Who this is, for a model (GH.person): what the app knows about the person and what they do, in
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
@@ -455,28 +457,6 @@ export async function figureId(src = read) {
   return createHash('sha256').update(fig.outputFiles[0].text).update('\n').update(pose.code).digest('hex').slice(0, 8);
 }
 
-// The page a shared plan's link opens in a browser (docs/p/index.html, served by GitHub Pages from
-// /docs): the plan from the link's #fragment, the move names and the QR encoder inline, and a
-// content security policy that allows exactly its one script. No other requests, no trackers. Each
-// move also carries its plan code number (src/data/plancode-moves.js), for the page's own writer of
-// the plan's code.
-export function sharePage() {
-  globalThis.GH = globalThis.GH || {};
-  for (const p of APP_SCRIPTS.filter((x) => /^src\/data\/moves/.test(x)).concat('src/data/plancode-moves.js')) new Function(read(p))();
-  const numbers = globalThis.GH.PLAN_CODE_MOVES;
-  const moves = {};
-  for (const [id, m] of Object.entries(globalThis.GH.moves.MOVES)) if (m && m.name) moves[id] = [m.name, m.group || '', m.timed ? 1 : 0, numbers.indexOf(id)];
-  let html = read('src/share-page.html')
-    .replace('/*@QR*/', () => safeJs(read('src/qr.js')))
-    .replace('/*@MOVES*/{}', () => safeJs(JSON.stringify(moves)));
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  if (scripts.length !== 1 || !html.includes('@SCRIPT_HASH')) throw new Error('build: src/share-page.html needs exactly one inline script and the @SCRIPT_HASH marker');
-  html = html.replace('@SCRIPT_HASH', `'sha256-${createHash('sha256').update(scripts[0][1], 'utf8').digest('base64')}'`);
-  mkdirSync(join(root, 'docs/p'), { recursive: true });
-  writeFileSync(join(root, 'docs/p/index.html'), html);
-  return html.length;
-}
-
 async function main() {
   const tokens = JSON.parse(read('vendor/refract/tokens.json'));
   const shell = read('src/shell.html');
@@ -515,7 +495,6 @@ async function main() {
   globalThis.GH = globalThis.GH || {};
   new Function(read('src/data/privacy.js'))();
   writeFileSync(join(root, 'docs/PRIVACY.md'), globalThis.GH.PRIVACY.markdown());
-  console.log(`docs/p/index.html  ${(sharePage() / 1024).toFixed(0)} KB  (the share page)`);
   const lazy = await buildLazy(chunks);
   if (lazy.length) console.log(`dist/lazy/  ${lazy.join(', ')}`);
 }

@@ -53,8 +53,11 @@ src/plancode.js          the plan code (GH.planCode): a plan as a short text cod
 src/planbuild.js         Build me a plan, the ready-made plans and Improve, in the planUi part: the
                          request, the engine's draft, the rules for this person, a model's take and
                          its checks, and why a built plan is theirs (adds itself to GH.customPlan)
-src/qr.js                a QR code encoder that draws SVG (GH.qr), for sharing plans
-src/share-page.html      the page a shared plan's link opens in a browser (built to docs/p/index.html)
+src/planshare.js         sharing a plan, beyond its code (adds itself to GH.customPlan, in the planUi
+                         part): a plan out of a pasted or shared message, the message Share sends, a
+                         plan's share id, and a newer version of a plan someone has (which plan it
+                         updates, what changed in words, the update itself)
+src/qr.js                a QR code encoder that draws SVG (GH.qr), for sharing plans (in the planUi part)
 src/devicecoach.js       the on-device model's prompt: rules, a compact data brief, safety routing
 src/spend.js             Claude's model, thinking level and spending limits, and what each request cost
                          (GH.spend)
@@ -90,8 +93,9 @@ src/ui/customplan.js     Your plans: the list of plans, the plan builder's stand
                          and what both share (the tiles' pictures, U.cpKit)
 src/ui/planbuilder.js    the plan builder, a part of its own (planUi, loaded on a finger-down on a way in
                          or in a calm moment): a plan's page, the exercise picker, an exercise's sheet,
-                         New plan, sharing (a plan code, a QR code, a link), adding a shared plan by
-                         its code, a shared plan's preview, Build me a plan and Improve
+                         New plan, sharing (a plan code, a QR code), adding a shared plan (Paste, a
+                         scan, a typed code), a shared plan's preview and bringing a plan up to a
+                         newer version of it, Build me a plan and Improve
 src/ui/metric.js         a health number's sheet: its history, chart, and adding or changing it
 src/ui/bodymap.js        Progress's body map (front and back, 17 muscles) and the muscle sheet
 src/ui/guide.js          tour (cards over Today after the first workout), first-week checklist, tab
@@ -136,7 +140,7 @@ npm test          # simulations, insights, AI (mocked API), what a model is told
                   # plans it builds (person), coach, poses, persistence, food, health, gym,
                   # your plans, activities, release notes, the plan engine and every combination of
                   # answers (combos; --full before a release), badges, haptics, security, the build
-npm run build     # dist/gradient-health.html, dist/lazy/, docs/PRIVACY.md and docs/p/index.html
+npm run build     # dist/gradient-health.html, dist/lazy/ and docs/PRIVACY.md
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, controls
                   # (real touches), haptics, motion, the You tab, badges, the plan review, icons, toasts,
@@ -929,10 +933,20 @@ count itself), plus which apps wrote them. `hcWriteActivity(...)` saves it as an
 with its route (when routes are allowed), and distance and active calories only when the page
 passes them, with client record ids from the activity's id so saving again updates it.
 
-**Plan links.** `gradienthealth://plan?d=…` and `https://shadowsdistant.github.io/gradient-health/p/…`
-(not verified, so Android opens the browser unless the person picks the app) open the app, which
-hands the URL to `__gh.onLink(url)`. The link a cold start came with also waits for
-`AndroidBridge.pendingLink()`, which returns it once.
+**Plan links, shared text and Paste.** `gradienthealth://plan?d=…`, which a plan's QR code holds,
+opens the app (from a camera or scanner app that follows such links), and the app hands the URL to
+`__gh.onLink(url)`. The link a cold start came with also waits for `AndroidBridge.pendingLink()`,
+which returns it once. There is no web address for plans any more (1.14 and 1.15 had one, on a page
+that was never hosted): the manifest takes no https link, and the page still reads an old one that's
+pasted, shared or scanned. The app is on Android's share sheet for plain text (`ACTION_SEND`,
+`text/plain`, nothing else): `MainActivity.sharedFrom()` takes the intent's `EXTRA_TEXT`, 16 KB at
+most, and hands it on the same way as `gradienthealth://share?t=<the text, encoded>`; the page looks
+for a plan code in it and says so when there's none (not again when the activity is made anew or
+comes back from Recents). The share sheet the app opens itself leaves the app off
+(`EXTRA_EXCLUDE_COMPONENTS`). `AndroidBridge.paste()` returns the clipboard's text (only text an app put
+there as text, 16 KB at most), for the Paste button in Add a shared plan: the page calls it on that
+tap and nowhere else, since a WebView lets no page read the clipboard. Android 12 and later show
+their own "pasted from your clipboard" note. `test/security.mjs` holds each of these to that.
 
 **Claude app hand-off.** "Ask in the Claude app" sends an `ACTION_SEND` text intent to the Claude app
 (`com.anthropic.claude`) when it's installed, and the share sheet otherwise. The text is the
@@ -1358,11 +1372,12 @@ People can build their own plans, ask the coach to build one, or add one someone
 with the app's own player, progression and readiness. `src/customplan.js` is pure logic on the saved
 state (`test/customplan.mjs`), with Build me a plan, the ready-made plans and Improve in
 `src/planbuild.js` (the planUi part, since only the plans' screens ask for them; a Node script or
-test loads it after `src/customplan.js`, and `test/person.mjs` covers it); `src/ui/customplan.js` is
-the screens (`test/ui-customplan.mjs`).
+test loads it after `src/customplan.js`, and `test/person.mjs` covers it) and what sharing needs
+beyond the code itself in `src/planshare.js` (the planUi part too; `test/customplan.mjs`);
+`src/ui/customplan.js` is the screens (`test/ui-customplan.mjs`).
 
 - **A plan** is `{ v, id, name, note, days: [{ title, items: [{ move, sets, reps | secs, rest? }] }],
-  weekdays, source: 'you' | 'coach' | 'shared', from?, createdAt, updatedAt }`, kept in `S.customPlans`;
+  weekdays, source: 'you' | 'coach' | 'shared', from?, sid?, createdAt, updatedAt }`, kept in `S.customPlans`;
   `S.activePlan` is the one in use (null: the coach's plan). `normalize()` brings anything plan-like (an
   older save, a shared code, a model's answer) to what this version runs: known move ids, 1 to 6 days,
   1 to 12 exercises a day, 1 to 10 sets, 1 to 100 reps or 5 to 600 seconds. A plan the coach built
@@ -1379,21 +1394,41 @@ the screens (`test/ui-customplan.mjs`).
   `S.planProg` (more reps or seconds, then more weight, back down when well short twice). A move someone
   can't do (equipment, a joint in `profile.careful` or `S.pain`, no jumping, a hidden move, anything the
   brain's rules leave out) is swapped for the most similar one they can do, and the plan says why.
-- **The share code.** `encode()` packs a plan as compact JSON (`[name, note, from, weekdays | 0,
-  [[title, [move, sets, amount, rest?], …], …]]`), compresses it with `deflate-raw` when that's smaller,
-  and writes a version byte (top bit: compressed) and the body in base64url. The link is
-  `https://shadowsdistant.github.io/gradient-health/p/#<data>`; `decode()` also takes
-  `gradienthealth://plan?d=<data>`, `intent://plan?d=<data>#Intent;…` and the bare data. A typical
-  3-day plan's link is about 350 characters, a version 12 QR code. `src/qr.js` draws the code as SVG;
+- **Sharing is a plan code and a QR code, and nothing else.** There is no web link and no hosted
+  page (the owner's decision for 1.16: 1.14 and 1.15 made `https://shadowsdistant.github.io/gradient-health/p/#<data>`
+  links for a page that was never switched on, so every one of them opened on a 404). Nothing goes
+  through a server: the code, or the QR code, is the plan.
+- **What a QR code holds.** `encode()` packs a plan as compact JSON (`[name, note, from, weekdays | 0,
+  [[title, [move, sets, amount, rest?], …], …], sid?]`), compresses it with `deflate-raw` when that's
+  smaller, and writes a version byte (top bit: compressed) and the body in base64url. The QR code's
+  text is the app's own link, `appLink()`: `gradienthealth://plan?d=<data>`. It needs no web page,
+  and 1.14 and 1.15 read it when they scan it in the app, since their `decode()` took that link too
+  (checked against both versions' own code; a plan code in the QR code would be shorter, and 1.14
+  couldn't read it). Scanning in the app is the way that always works, and the sheet says so. A
+  phone's own camera opens the app with it only when its scanner follows links that aren't web
+  addresses (the manifest's `gradienthealth://plan` filter takes it); many show such a link as text
+  instead, and that text, copied, pastes like any plan. Not checked on a phone yet. A typical 3-day plan's is
+  about 330 characters (340 with a share id), a version 12 QR code. `src/qr.js` draws it as SVG (it
+  loads with the plans' screens now, not at launch, which took about 5 KB off the page);
   `test/customplan.mjs` reads it back with ZXing. Scanning is the barcode sheet with `{ qr: true }`.
-  The QR code and the link stay in this format, so an older app still reads them, and links made
-  by 1.14 open for good (`test/customplan.mjs` keeps two as they were written).
+- **Old links are read for good.** `decode()` and `dataFrom()` still take the web link, the
+  `intent://plan?d=<data>#Intent;…` link the old page made, and the bare data, wherever one turns
+  up: pasted, shared to the app, typed into the scanner's field, or scanned from a QR code an older
+  version drew. `test/customplan.mjs` keeps two links as 1.14 wrote them and, as 1.15 wrote them, a
+  compressed link, a plain one, a plan code and the message its Send a link sent. The app has no
+  function that makes a web link (`C.link` and `SHARE_URL` are gone, and a test says so).
+- **The share id.** `shareId()` gives a plan eight random characters (`plan.sid`) the first time it's
+  shared, and every copy keeps them (`normalize()` keeps a well-formed one; Duplicate starts a plan
+  of its own without it). A QR code carries it after the days, where 1.14 and 1.15 read past it (they
+  read the first five fields, and the version byte is still 1). A plan code can't carry it: format 1
+  is fixed for good, and a format 2 would read as "from a newer version" in 1.15. It's only there
+  so a newer version of a plan finds the copy to update (below); it says nothing about anyone.
 - **The plan code.** `src/plancode.js` (`GH.planCode`, and `toCode`, `fromCode` and `dayPlan` on
   `GH.customPlan`) writes a plan as a short text code to copy into a message, read out or type:
   `GH19-3KX4-HZBX-…`, "GH" and then Crockford base32 (no I, L, O or U) in groups of four. It's a
-  format of its own, bit-packed, and much shorter than a link: 60 characters for a 3-day plan of 15
+  format of its own, bit-packed, and much shorter than what a QR code holds: 60 characters for a 3-day plan of 15
   exercises under the app's own names, 28 for one workout of six, and 104 for the typical 18-exercise
-  plan with its names, where its link has 351. There is no server: the code is the plan.
+  plan with its names, where its QR code holds 323. There is no server: the code is the plan.
   - *The frame* is the same for every format to come: `GH`, one symbol for the format (1), the plan's
     bits, zero bits up to a whole group, then a 20-bit CRC over all of that (x^20 + x^19 + x^6 + x^5 +
     x^3 + 1, started from all ones and flipped at the end). So an older app can tell a newer format
@@ -1424,31 +1459,75 @@ the screens (`test/ui-customplan.mjs`).
     `--decode "<code>"` prints the plan a code holds, `--moves [words]` the ids a plan can name, and
     `--json` the plan as a plan file. The file is `{ "name", "weekdays"?, "days": [{ "title", "items":
     [{ "move", "sets", "reps" | "secs", "rest"? }] }] }`.
-- **Sharing one, and adding one.** The share sheet (`shareSheet` in `planbuilder.js`) has the QR code,
-  the link and the plan code with Copy code; a day's menu has Share this workout, the same sheet for a
-  plan of just that day (`dayPlan`, not saved). Add a shared plan opens a sheet with a field for the
-  code: it groups itself as it's typed, says what the code holds the moment it's whole, and says
-  what's wrong under the field, not in a toast (a code still being typed isn't called a typo until
-  it's pasted, Done is pressed or the field is left). A link works in it too, Paste shows where the
-  clipboard may be read, and Scan a QR code is the other way in. The preview names the equipment a
-  plan uses that isn't in the person's, with "I have this": the equipment editor
-  (`U.editAnswers('equipment')`), then the preview again, checked against what they have now. A
-  one-day plan can be saved, or go into one of their plans with room as its last day (Add it to a
-  plan).
-- **Links into the app.** The shell calls `window.__gh.onLink(url)` when a link opens the running app
-  (it returns true when it took the link; other handlers stay chained), and `AndroidBridge.pendingLink()`
-  returns the link the app was started with. A link that arrives during set-up is offered on its
-  welcome (`U.peekSharedPlan`): three screens into that plan instead of six. The welcome's "Have a
-  plan code?" opens Add a shared plan's sheet, and the plan it reads goes the same way.
-- **The share page.** `src/share-page.html` is built to `docs/p/index.html` with the QR encoder and the
-  move names inlined, so it makes no requests (its CSP allows only its own script, by hash). It reads the
-  plan from the part after `#`, which browsers never send, and shows it. On Android it offers "Open in
-  Gradient Health" (an `intent://plan?d=…` link with the releases page as the fallback); elsewhere it
-  shows the code to scan. Either way it shows the plan's code to type into the app: the page has a
-  small writer of format 1 of its own (`planCode`, between the `CODE` marks, with each move's number
-  from the build), which `test/customplan.mjs` runs against the app's for a few hundred plans. **GitHub Pages must be on** for links to open in a browser (the repository's
-  Settings, Pages, Deploy from a branch, `main`, `/docs`). QR codes, and links opened straight in the
-  app, work without it.
+- **Sharing one.** The share sheet (`shareSheet` in `planbuilder.js`) opens on the plan and one main
+  button, Share: Android's share sheet with a short message (`message()` in `planshare.js`: who and
+  what, "Copy this message, then tap Paste in Gradient Health, under Your plans.", and the code on a
+  line of its own). The quieter two are Show QR code, for someone next to you (the QR code, with the
+  code written out under it to read aloud or type), and Copy code. Show my name sets the message's
+  first words and whether the QR code holds the first name. A day's menu has Share this workout, the
+  same sheet for a plan of just that day (`dayPlan`, not saved, no share id).
+- **Adding one.** Add a shared plan opens a sheet with Paste and Scan a QR code first, then a field
+  for a code typed by hand. *Paste* reads the clipboard on its tap and at no other time
+  (`AndroidBridge.paste()` in the app; `navigator.clipboard.readText()` in a browser that allows it,
+  where the button otherwise stays hidden) and goes straight to the plan's preview; nothing copied,
+  or a message with no plan in it, is said under the field, and a code that's off by a character
+  goes into the field to put right. *The field* groups a code as it's typed, says what it holds the
+  moment it's whole, and says what's wrong under it, not in a toast (a code still being typed isn't
+  called a typo until it's pasted, Done is pressed or the field is left).
+- **A plan out of any text** (`readShared()`). Paste, the field, and text shared to the app all read
+  the same way: every whole code in the text (`GH.planCode.findAll()`: quotes, line breaks, full
+  stops and names around it don't matter) and every link with a plan's data (an old web link cut in
+  two by a chat is put back together, piece by piece, until it unpacks). The first plan in the text
+  comes back with `more`, how many other plans it holds (the preview says "That message has 2 plans
+  in it. This is the first one."); the same plan as a link and as a code counts once and reads from
+  the link, which also says who sent it. An error's `.none` means the text holds nothing like a
+  plan, which Paste and the share target say kindly; a typo, a newer version's code and a broken
+  link stay what they are. No more than 16,000 characters and a few plans are looked at.
+- **The preview.** The equipment a plan uses that isn't in the person's is named, with "I have this":
+  the equipment editor (`U.editAnswers('equipment')`), then the preview again, checked against what
+  they have now. A one-day plan can be saved, or go into one of their plans with room as its last day
+  (Add it to a plan).
+- **A newer version of a plan they have.** When the plan in the preview is one of theirs sent again
+  (`match()`), the preview says what changed in plain words (`whatChanged()`: "Face pull added to
+  day 2.", "Lateral raise removed from day 1.", "Push-up on day 1: 4 sets of 12 reps, was 3 sets of
+  10 reps.", a new or dropped day, a new order) and offers **Update <name>** first and **Keep both**
+  second. The rule for which plan it is: the same share id is the same plan, whatever it's called
+  now; without a share id on both sides, it's a plan someone shared with them (`source: 'shared'`,
+  never one they built) under the same name, from the same sender when both say who (a code never
+  does), and for a plan nobody named ("My plan") with at least half its exercises in common. Two
+  share ids that differ are two plans. A newer version that changes nothing an update would touch
+  is "Already in your plans".
+  `applyUpdate()` replaces the days and exercises through `update()`, so the plan keeps its id and
+  with it every logged workout and every past week's meaning. It keeps the plan's name, their own
+  weekdays while the plan has as many days (otherwise the newer version's), and takes the newer
+  version's note, sender and share id when it has them. Progress (`S.planProg`) is never thrown
+  away: an exercise that stays as it was keeps its entry, and one whose reps or seconds changed
+  starts from the new number with the weight it had reached and its history (`carry()`, for the
+  move itself and for one that stood in for it). **Its place in the week:** when the number of days
+  is the same, the calendar goes on as it was, with the newer days. When it changes, the new shape
+  starts today (tomorrow, once today's workout is done or under way) and the switch event says where
+  to pick up: `{ type: 'plan', …, i }`, the number of the plan's workouts already behind this week
+  (`weekPlace()`), which `planWeek()` in `customplan.js` adds to a plan started part-way through a
+  week. So after day 1 on Monday, a four-day version on Tuesday asks for day 2, not day 1 again;
+  the week after is the whole plan from day 1. (Editing a plan in use in the builder still starts
+  its new shape from day 1, as before.) `undoUpdate()` puts the plan, its progress and the switches
+  back; the toast's Undo calls it. `test/customplan.mjs` covers a plan mid-week with a day done:
+  same number of days, more days, fewer days, a missed day, a plan not in use, a stand-in.
+- **Ways in from outside.** The shell calls `window.__gh.onLink(url)` when a plan's link opens the
+  running app or text is shared to it (it returns true when it took it; other handlers stay
+  chained), and `AndroidBridge.pendingLink()` returns the one the app was started with. Shared text
+  arrives as `gradienthealth://share?t=<text>` and goes through `readShared()`; a plan in it opens
+  its preview, and none gets a toast ("No plan in that message"). One that arrives during set-up is
+  offered on its welcome (`U.peekSharedPlan`): three screens into that plan instead of six. The
+  welcome's "Have a plan code?" opens Add a shared plan's sheet, and the plan it reads goes the same
+  way.
+- **What sharing doesn't have, and why.** *No file* (`.ghplan`): a chat hands a file to Android as a
+  `content://` address with no file name in it and a generic type, so the only way to be offered
+  for it is to claim every unknown file, on the share sheet and in "Open with" alike, on Android 8
+  to 16. The code already survives what a file was for: it's short, it checks itself, and it's
+  found in a message however a chat wraps or quotes it. *No picture to post*: a QR code in a
+  picture can only be scanned off another screen, and the picture's words can't be pasted; the
+  message does both jobs. *No web page*: see above.
 - **The builder** (`src/ui/planbuilder.js`, its logic in `src/customplan.js`). The picker is a windowed
   list (only the rows near the screen are drawn) with Suggested at the top (`suggest()`: moves for the
   day's muscles and for the week's gaps, at the person's level, never one the day holds under another
