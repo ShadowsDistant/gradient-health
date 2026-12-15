@@ -36,6 +36,12 @@ async function open(o = {}) {
   await page.goto(server.url);
   await page.waitForSelector('.onboard:not([hidden])');
   await page.evaluate(seedState);
+  // Someone whose badges have been looked at before (every state is, from its first launch on):
+  // loading runs that first look at the history here, before Health Connect's weigh-ins are in it.
+  // Left to the launch below, the first look and the first read of Health Connect raced: on a quick
+  // machine the read won, its ten weigh-ins counted as history (earned and opened), and no badge was
+  // waiting sealed for the checks that plan around one.
+  await page.evaluate(() => { const S = window.GH.store.load(); window.GH.store.save(S); });
   await page.reload();
   await page.waitForSelector('#screen[data-view="today"] .session');
   const settle = async (ms = 700) => { await page.clock.runFor(ms); await page.waitForTimeout(Math.min(ms, 400)); };
