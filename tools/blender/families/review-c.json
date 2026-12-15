@@ -710,5 +710,129 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
     "notes": "Real circles: four poses on a flowing path, down, in, up and out (it only bent up and down), with the palms turned down (they faced each other, so the up-and-down was a 37 degree side bend of the wrist, past its 20 to 30 degree range); the side bends now stay at 15 and 20 degrees. One circle every 2 seconds."
+  },
+  "seatedPressDB": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Seated shoulder press (dumbbell): back against an upright bench, feet flat; the dumbbells at about ear level with the palms forward and the forearms vertical, pressed straight up until the elbows are fully extended over the shoulders, then lowered the same way; ACE Exercise Library: Seated dumbbell shoulder press",
+    "rules": [
+      {
+        "say": "At the bottom the weights are at ear height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "a",
+        "lo": 8,
+        "hi": 22
+      },
+      {
+        "say": "with the elbows under the wrists",
+        "m": "wristOverElbow.N",
+        "when": "a",
+        "hi": 5
+      },
+      {
+        "say": "The forearms stay upright all the way: the weights go straight up",
+        "m": "forearmTilt.N",
+        "hi": 15
+      },
+      {
+        "say": "The elbows stay out to the sides, not swinging forward",
+        "m": "upperArmFwd.N",
+        "hi": 30
+      },
+      {
+        "say": "Press until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 8
+      },
+      {
+        "say": "overhead, over the shoulders",
+        "m": "wristOverShoulder.N",
+        "when": "b",
+        "hi": 8
+      },
+      {
+        "say": "The back stays flat against the bench",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "No arching away from it",
+        "m": "trunkLean",
+        "lo": -8,
+        "hi": 0
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.3,
+            -0.35,
+            0.88
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.05,
+            1,
+            0
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.28,
+            0.17,
+            0.94
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.05,
+            1,
+            0
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.05,
+            1,
+            0.12
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
+    "notes": "The bottom is at ear height with the forearms upright and the elbows out under the wrists (the arm was folded 150 degrees, the elbows low and wide of the hands, the forearms tilted 23); the press goes straight up through a halfway pose (the elbows swung 58 degrees forward on the way) to straight arms over the shoulders (they stopped 20 degrees short, 12 cm wide). The rep's timing is kept: up 1 s, down 2 s."
   }
 }

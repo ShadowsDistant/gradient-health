@@ -1387,11 +1387,15 @@
   const UPRIGHT = { type: 'bench', x: -90.75, w: 116, h: BENCH_H, incline: 85, back: -1, seat: 36 };
   F.seatedPressDB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: DB2, props: [UPRIGHT],
+    // Halfway (m), the elbows are out to the sides under the wrists: the weights go straight up.
     poses: {
-      a: { t: -5, lN: { flat: true }, sc: { uaN: 0.69, uaF: 0.69 }, ik: { anN: [46, -8], hdN: [0, -113] } },
+      a: { t: -5, lN: { flat: true }, sc: { uaN: 0.5, uaF: 0.5 }, ik: { anN: [46, -8], hdN: [0, -118] } },
+      m: { t: -5, lN: { flat: true }, sc: { uaN: 0.35, uaF: 0.35 }, ik: { anN: [46, -8], hdN: [-1, -137] } },
       b: { t: -5, lN: { flat: true }, sc: { uaN: 1, uaF: 1 }, ik: { anN: [46, -8], hdN: [-2, -160] } },
     },
-    rep: ce('a', 'b'), muscles: ['frontDelts', 'sideDelts', 'triceps'],
+    rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 500, hold: 250, ph: 'con' },
+      { to: 'm', ms: 1000, hold: 0, ph: 'ecc', through: true }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
+    muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
   F.ohpBB = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: BB(17), props: [{ type: 'rack', x: 42, h: 133 }],

@@ -3016,18 +3016,18 @@
   "bytes": 696
  },
  "seatedPressDB": {
-  "hash": "2c52gctwq6t",
-  "inputs": "1lo9e83000f",
+  "hash": "21kzhuohnao",
+  "inputs": "f077dd0ijz",
   "form": "seatedPressDB",
   "moves": [
    "ohp_db"
   ],
-  "keys": "a>b:5",
+  "keys": "#0:3 #1:2 #2:2 #3:3",
   "off": [
-   0.01,
-   0.9
+   0.03,
+   1
   ],
-  "bytes": 309
+  "bytes": 542
  },
  "sideLyingLift": {
   "hash": "1x3jdpa5bdb",
