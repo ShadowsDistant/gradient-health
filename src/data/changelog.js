@@ -6,6 +6,29 @@
   const GH = G.GH || (G.GH = {});
   GH.CHANGELOG = [
     {
+      version: '1.16.0', date: '2026-12-15', title: 'Clearer workouts, new kinds of session, and widgets',
+      store: [
+        '• Both sides of one-sided moves, and a how-to the first time you meet one',
+        '• 3D moves redone in Blender, the most used checked against coaching guides',
+        '• New sessions: intervals, walks, mobility, balance and short snacks',
+        '• Four quick set-up questions shape your week',
+        '• A simpler Today, Plan, You and Settings',
+        '• Home-screen widgets, a voice coach and lock-screen controls',
+        '• Progress photos and ready-made posts to share',
+        '• Share plans by code or QR code, and update a plan in place',
+      ].join('\n'),
+      items: [
+        ['shuffle', 'Both sides of one-sided moves, and a walk-through the first time'],
+        ['person', '3D moves redone in Blender, the ones plans use most checked by hand'],
+        ['layers', 'New sessions: intervals, walks, mobility, balance and short snacks'],
+        ['sparkle', 'Four quick questions at set-up shape your week'],
+        ['check-circle', 'A simpler Today, Plan, You and Settings'],
+        ['lock', 'Home-screen widgets, a voice coach and lock-screen controls'],
+        ['camera', 'Private progress photos, and ready-made pictures to share'],
+        ['qr', 'Share plans by code or QR code, and update one someone has'],
+      ],
+    },
+    {
       version: '1.15.0', date: '2026-11-26', title: 'Plan codes, plans made for you, and a smoother app',
       store: [
         '• Share a plan as a short code, and add one by typing or pasting it',
