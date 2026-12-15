@@ -231,12 +231,13 @@
       const improved = Y().improved(S, day, view().weeks);
       // A page (with Back) when it's opened on top of another tab.
       const asPage = U.route && U.route.view === 'progress';
-      return `${U.navbar('Progress', '', asPage ? U.glassBtn('chevron-left', 'Back', 'back') : '')}
+      return `${U.navbar('Progress', U.postBtn ? U.postBtn('progress') : '', asPage ? U.glassBtn('chevron-left', 'Back', 'back') : '')}
         <h1 class="rf-large-title">Progress</h1>
         <div class="section">
           ${U.tip ? U.tip('progress') : ''}
           ${bodyCard(S, day, trained, improved)}
         </div>
+        ${U.photosRow ? U.photosRow(S, day) : ''}
         <h2 class="sec-title t-title-3">Totals</h2>
         <div class="section">${totals(S, day)}</div>
         <h2 class="sec-title t-title-3">Most improved</h2>

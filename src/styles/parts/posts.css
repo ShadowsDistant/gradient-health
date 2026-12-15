@@ -1,0 +1,17 @@
+/* Ready-made posts (src/ui/posts.js): the composer's preview and buttons, and the badge share
+   sheet's other shapes. This sheet comes with the share card's part (scripts/build.mjs APP_CHUNKS,
+   styles), not with the page. */
+.po-compose { display: grid; gap: var(--space-3); }
+.po-preview { display: grid; place-items: center; padding: var(--space-1) 0 var(--space-2); }
+.po-canvas { display: block; width: min(100%, 300px); height: auto; border-radius: 20px; box-shadow: 0 18px 40px rgb(20 22 40 / .22), 0 0 0 1px rgb(12 13 18 / .06); }
+:root[data-theme^="dark"] .po-canvas { box-shadow: 0 18px 44px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .08); }
+/* A story is tall: narrower, so the switches under it stay in reach. */
+.po-preview[data-shape="story"] > .po-canvas { width: min(62%, 210px); }
+.po-opts { margin: 0; }
+.po-note { margin: 0; }
+.po-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); padding-top: var(--space-1); }
+.po-actions > .rf-btn { width: 100%; }
+.po-actions > .rf-btn[data-variant="tinted"]:not(:only-child) { grid-column: span 2; }
+/* The badge card's square and story (the sheet's own rules, in the page, are for its 4:5). */
+.sc-preview[data-shape="square"] > .sc-canvas { aspect-ratio: 1; }
+.sc-preview[data-shape="story"] > .sc-canvas { aspect-ratio: 9 / 16; width: min(62%, 210px); }

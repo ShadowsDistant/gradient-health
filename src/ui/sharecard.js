@@ -3,9 +3,13 @@
  * The card is 1080×1350 (4:5, what chats and stories show whole) in the app's look: the four-colour
  * glow, a glass card, the medal in 3D (drawn at the card's own size, so it's sharp; the SVG medal
  * where WebGL can't draw) with rays of its tier's colour behind it, its tier and name, how it was
- * earned, and the app's name at the foot. The preview sheet draws it into the very canvas it shows,
- * and Share sends that canvas: only what the preview shows leaves the phone, and only when Share is
- * tapped. The name is off until the person turns it on; the date is on.
+ * earned, and the app's name at the foot. It also comes square (1080×1080, the same card a little
+ * smaller) and as a story (1080×1920, the card in the middle of a taller glow). The preview sheet
+ * draws it into the very canvas it shows, and Share and Save send that canvas: only what the preview
+ * shows leaves the phone, and only when one of them is tapped. The name is off until the person
+ * turns it on; the date is on.
+ * The other ready-made posts (src/ui/posts.js, in this part too) are drawn with the same pieces
+ * (GH.shareCard.kit).
  */
 (function (G) {
   'use strict';
@@ -16,6 +20,8 @@
   const B = () => GH.brain;
   const doc = G.document;
   const W = 1080, H = 1350;
+  // The card's shapes: its own 4:5, a square and a story.
+  const SHAPES = { portrait: [W, H], square: [1080, 1080], story: [1080, 1920] };
 
   // Both looks, for a card in the other theme than the app's (the app's own is read from its CSS).
   const LOOK = {
@@ -43,6 +49,23 @@
       }
     } catch (e) { /* the defaults */ }
     return L;
+  }
+  // The page's colour and its glow, over a whole canvas w by h: the icon's blue and green, mint and
+  // amber, as behind the top of every page in the app (placed as on the 4:5 card, stretched to fit).
+  function backdrop(ctx, L, w, h) {
+    ctx.save();
+    ctx.fillStyle = L.bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = L.glow;
+    const ky = h / H, kr = Math.max(1, Math.sqrt(ky));
+    for (const [c, x, y, r] of [[L.glows[0], 230, 300, 560], [L.glows[1], 700, 640, 600], [L.glows[2], 880, 220, 520], [L.glows[3], 360, 860, 520]]) {
+      const g = ctx.createRadialGradient(x, y * ky, 0, x, y * ky, r * kr);
+      g.addColorStop(0, c);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
   }
   const FONT = '"Host Grotesk", ui-sans-serif, system-ui, sans-serif';
   // The card waits for the app's font, so the name never draws in a fallback.
@@ -96,8 +119,8 @@
   }
 
   /* Draws the card for a badge into `canvas` (a new one if none). o: { theme: 'light' | 'dark',
-   * date: text or '' (none), name: text or '' (none) }. Resolves with the canvas, its data-medal '3d'
-   * or 'svg' for which medal it has. */
+   * date: text or '' (none), name: text or '' (none), shape: 'portrait' (4:5, the default), 'square'
+   * or 'story' }. Resolves with the canvas, its data-medal '3d' or 'svg' for which medal it has. */
   async function draw(def, o, canvas) {
     const cv = canvas || doc.createElement('canvas');
     const pic = await medal3d(def, o.theme);
@@ -106,23 +129,18 @@
       GH.LOGO ? image(GH.LOGO).catch(() => null) : Promise.resolve(null),
       fontsReady(),
     ]);
-    cv.width = W; cv.height = H;
+    const [CW, CH] = SHAPES[o.shape] || SHAPES.portrait;
+    cv.width = CW; cv.height = CH;
     cv.dataset.medal = pic ? '3d' : 'svg';
     const L = look(o.theme);
     const ctx = cv.getContext('2d');
     ctx.save();
-    ctx.fillStyle = L.bg;
-    ctx.fillRect(0, 0, W, H);
-    // The glow: the icon's blue and green, mint and amber, as behind the top of every page in the app.
-    ctx.globalAlpha = L.glow;
-    for (const [c, x, y, r] of [[L.glows[0], 230, 300, 560], [L.glows[1], 700, 640, 600], [L.glows[2], 880, 220, 520], [L.glows[3], 360, 860, 520]]) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, c);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    }
-    ctx.globalAlpha = 1;
+    backdrop(ctx, L, CW, CH);
+    // The card and its words are drawn as on the 4:5 card: in the middle of a story's taller glow,
+    // and four fifths the size on a square.
+    const k = Math.min(1, CH / H);
+    ctx.translate((CW - W * k) / 2, (CH - H * k) / 2);
+    ctx.scale(k, k);
     // The glass card, with its shadow, a fine rim and a lit top edge.
     ctx.save();
     ctx.shadowColor = L.shadow;
@@ -237,8 +255,8 @@
   const shareText = (def) => `I earned the ${def.title} badge in Gradient Health.`;
   const firstName = () => (((U.S && U.S.profile && U.S.profile.name) || '').trim().split(/\s+/)[0] || '').slice(0, 30);
 
-  /* The preview sheet: the card as it will look, with Show my name (off), Show the date (on) and
-   * light or dark, then Share. */
+  /* The preview sheet: the card as it will look, with its shape, Show my name (off), Show the date
+   * (on) and light or dark, then Share, or Save where the phone can keep a picture. */
   U.shareBadge = (id) => {
     const S = U.S;
     const A0 = A();
@@ -248,18 +266,20 @@
     if (!rec) return null;
     const name = firstName();
     const cur = String(GH.platform && GH.platform.currentTheme ? GH.platform.currentTheme() : '').startsWith('dark') ? 'dark' : 'light';
-    const st = { name: false, date: true, theme: cur, busy: false };
+    const st = { name: false, date: true, theme: cur, shape: 'portrait', busy: false };
     const dateText = () => { const d = rec.day; const year = B().dayStr(d).slice(0, 4); return `${rec.approx ? 'Earned by' : 'Earned'} ${B().fmtDay(d, false)}, ${year}`; };
-    const opts = () => ({ theme: st.theme, date: st.date ? dateText() : '', name: st.name && name ? name : '' });
+    const opts = () => ({ theme: st.theme, shape: st.shape, date: st.date ? dateText() : '', name: st.name && name ? name : '' });
+    const canSave = !!(U.imageSaveCan && U.imageSaveCan());
     const body = `<div class="sheet-pad sc-share">
-        <div class="sc-preview" data-theme-card="${st.theme}"><canvas class="sc-canvas" width="${W}" height="${H}" role="img" aria-label="${U.esc(`The ${def.title} badge card`)}"></canvas></div>
+        <div class="sc-preview" data-theme-card="${st.theme}" data-shape="${st.shape}"><canvas class="sc-canvas" width="${W}" height="${H}" role="img" aria-label="${U.esc(`The ${def.title} badge card`)}"></canvas></div>
         <ul class="rf-list sc-opts">
           ${name ? U.sw(`Show my name (${name})`, false, 'data-on="scName"') : ''}
           ${U.sw('Show the date', true, 'data-on="scDate"')}
         </ul>
+        ${U.choice('scShape', [['portrait', 'Portrait'], ['square', 'Square'], ['story', 'Story']], st.shape, 'Shape', ' data-on="scShape"')}
         ${U.choice('scTheme', [['light', 'Light'], ['dark', 'Dark']], st.theme, 'Card colours', ' data-on="scTheme"')}
         <p class="t-footnote rf-muted sc-note">Only this picture goes, and only to the app you pick. ${name ? 'Your name shows only if you turn it on.' : 'It doesn\'t show your name.'}</p>
-        <div class="bdg-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="scShare">${U.icon('share')}Share</button></div>
+        <div class="bdg-actions${canSave ? ' po-actions' : ''}">${canSave ? `<button type="button" class="rf-btn" data-variant="gray" data-size="lg" data-act="scSave">${U.icon('download')}Save</button>` : ''}<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="scShare">${U.icon('share')}Share</button></div>
       </div>`;
     let drawing = Promise.resolve();
     const redraw = () => {
@@ -267,13 +287,28 @@
       if (!cv) return drawing;
       drawing = drawing.then(() => draw(def, opts(), cv)).catch((e) => { if (G.console) G.console.error(e); });
       const box = ctl.el.querySelector('.sc-preview');
-      if (box) box.setAttribute('data-theme-card', st.theme);
+      if (box) { box.setAttribute('data-theme-card', st.theme); box.setAttribute('data-shape', st.shape); }
       return drawing;
     };
     const ctl = U.sheet({ title: 'Share badge', size: 'auto', detent: 'large', cls: 'sc-sheet', body, after: () => setTimeout(redraw, 0) });
     U.on.scName = (el, ev, v) => { st.name = !!v; redraw(); };
     U.on.scDate = (el, ev, v) => { st.date = !!v; redraw(); };
     U.on.scTheme = (el, ev, v) => { st.theme = v === 'dark' ? 'dark' : 'light'; redraw(); };
+    U.on.scShape = (el, ev, v) => { st.shape = SHAPES[v] ? v : 'portrait'; redraw(); };
+    // Save: the same picture, kept in the phone's gallery (src/ui/posts.js).
+    U.act.scSave = async () => {
+      if (st.busy || !U.imageSave) return;
+      st.busy = true;
+      try {
+        await redraw();
+        const cv = ctl.el.querySelector('.sc-canvas');
+        const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+        if (blob && await U.imageSave(blob, `gradient-health-${def.id.toLowerCase()}.png`)) { U.haptic('save'); U.toast('Saved to your gallery', 'positive'); } else U.toast('Couldn\'t save the picture', 'caution', 'Try again in a moment.');
+      } catch (e) {
+        if (G.console) G.console.error(e);
+        U.toast('Couldn\'t save the picture', 'caution');
+      } finally { st.busy = false; }
+    };
     U.act.scShare = async () => {
       if (st.busy) return;
       st.busy = true;
@@ -295,5 +330,5 @@
     };
     return ctl;
   };
-  GH.shareCard = { draw, shareText, W, H };
+  GH.shareCard = { draw, shareText, W, H, SHAPES, kit: { look, backdrop, FONT, fontsReady, image, roundRect, lines, spaced } };
 })(typeof window !== 'undefined' ? window : globalThis);
