@@ -129,9 +129,11 @@
         const x = MX + i * (tw + gap);
         tile(x, y, tw, th, 34);
         line(String(s.label).toUpperCase(), x + 28, y + 50 * k, { size: 22 * k, weight: 700, color: L.label2, maxW: tw - 56, spacing: 2.5 });
-        const u = s.unit ? line(s.unit, 0, 0, { size: 30 * k, weight: 600, color: L.label2, maxW: tw * 0.4, dry: true }) : { w: 0 };
-        const v = line(s.value, x + 28, y + th - 30 * k, { size: 68 * k, min: 40 * k, weight: 800, color: 'grad', maxW: tw - 56 - (u.w ? u.w + 12 : 0) });
-        if (s.unit) line(s.unit, x + 28 + v.w + 12, y + th - 30 * k, { size: 30 * k, weight: 600, color: L.label2, maxW: tw * 0.4 });
+        // The number is never cut short: it gets smaller first (its unit too, which may be cut).
+        const U0 = { size: 30 * k, min: 20 * k, weight: 600, color: L.label2, maxW: tw * 0.36 };
+        const u = s.unit ? line(s.unit, 0, 0, Object.assign({ dry: true }, U0)) : { w: 0 };
+        const v = line(s.value, x + 28, y + th - 30 * k, { size: 68 * k, min: 22 * k, weight: 800, color: 'grad', maxW: tw - 56 - (u.w ? u.w + 12 : 0) });
+        if (s.unit) line(s.unit, x + 28 + v.w + 12, y + th - 30 * k, U0);
       });
       return y + th;
     }

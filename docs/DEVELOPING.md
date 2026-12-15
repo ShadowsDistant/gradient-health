@@ -77,7 +77,14 @@ src/ui/badges.js         the badge medals and sealed capsules, the shelf, the ga
                          and the reveal, where a capsule is opened (see Badges)
 src/ui/badges3d.js       the medals' 3D side, in the 3D chunk: drawing their stills and keeping them,
                          the live medal on a stage
-src/ui/sharecard.js      a badge's share image (a 1080×1350 canvas, the 3D medal on it) and sharing it
+src/ui/sharecard.js      a badge's share image (a 1080×1350 canvas, the 3D medal on it; square and story
+                         too) and sharing it
+src/posts.js             ready-made posts (GH.posts): what a workout's, a week's, a milestone's and a
+                         before and after's picture holds, and what's off unless switched on
+src/ui/posts.js          the posts' drawings on a canvas (GH.postCard) and the composer, in the share
+                         card's part
+src/photos.js            progress photos (GH.photos): the app's files or a browser's database, never
+                         the saved state; src/ui/photos.js is their page, the camera and compare
 src/ui/chat.js           the coach chat, its list of chats, and the coach button on every tab
 src/chats.js             the saved conversations (GH.chats): at most 50, 60 messages each, and the
                          move from 1.10's one log per engine
@@ -109,9 +116,12 @@ src/ui/review.js         Why this plan, the Coach's review sheet and the weekly 
 src/ui/*.js              screens: onboarding, player, today, plan, health, food, progress, moves,
                          coach page, profile, science (How it works), settings
 src/styles.css, src/styles/*.css   the app's styles (the per-area files are appended in order)
+src/styles/parts/*.css   a lazy part's own style sheet, shipped in its chunk (scripts/build.mjs, styles)
 android/src/…/HealthSync*.java     background Health Connect sync (a JobScheduler job every 15 minutes)
 android/src/…/Activity*.java       outdoor activity recording (a location foreground service, the track)
 android/src/…/Notif*.java          notifications: the schedule the page plans, its alarm, posting each one
+android/src/…/PhotoStore.java      progress photos as files in the app's no-backup folder, and a picture
+                                   saved to the gallery
 android/jni/             the on-device coach's native engine (C++ over llama.cpp) and its host test
 scripts/build-native.sh  builds android/jni for arm64 (or --host, and tests it)
 scripts/build.mjs        inlines everything into dist/gradient-health.html, minified (MINIFY=0 to read
@@ -135,12 +145,15 @@ npm ci
 npm test          # simulations, insights, AI (mocked API), what a model is told about the person and the
                   # plans it builds (person), coach, poses, persistence, food, health, gym,
                   # your plans, activities, release notes, the plan engine and every combination of
-                  # answers (combos; --full before a release), badges, haptics, security, the build
+                  # answers (combos; --full before a release), badges, haptics, progress photos and
+                  # posts, security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/, docs/PRIVACY.md and docs/p/index.html
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, controls
                   # (real touches), haptics, motion, the You tab, badges, the plan review, icons, toasts,
-                  # speed, scrolling and Plan's cold 3D stills budgets, barcodes on a filmed camera
+                  # speed, scrolling and Plan's cold 3D stills budgets, barcodes on a filmed camera,
+                  # progress photos and posts on Chromium's fake camera
+node test/ui-posts.mjs [--dark] [--shots=<dir>]   # photos and posts; --shots saves every layout as a PNG
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
@@ -290,6 +303,12 @@ Why this plan (`src/planreview.js`, `src/ui/review.js`), How it works (`src/data
 (`src/notify.js`, loaded by `src/ui/notify.js` for someone who has them on) and the Food page with
 its sheets (`src/ui/foodpage.js`, whose stand-ins are in `src/ui/food.js`) aren't in the page: they're
 `APP_CHUNKS` in `scripts/build.mjs`, built into `dist/lazy/` and loaded with `GH.lazy(name)`.
+Progress photos (`src/photos.js`, `src/ui/photos.js`) are a part too, and the ready-made posts
+(`src/posts.js`, `src/ui/posts.js`) are in the share card's. A part's style sheet stays in the page
+when other screens share its classes; one that nothing else uses can come with the part instead
+(`styles` on its `APP_CHUNKS` entry, files in `src/styles/parts/`, which the page doesn't inline):
+the chunk puts it in a `<style data-gh-part>` before its scripts run, so the launch never parses
+it. The photos' and the posts' sheets do.
 `src/ui/lazy.js` puts small stand-ins in their place: an action loads its part and then runs the
 real one, a screen draws its bar and title until its part is in, and `GH.planReview.available`
 answers at once. A couple of seconds after launch the likely parts load while the phone is idle,
@@ -1522,7 +1541,8 @@ the screens (`test/ui-customplan.mjs`).
 ## Notifications
 
 A reminder on workout days, a walk or run on a rest day, a badge waiting to be opened, a word the
-morning after a good night and a gentle note after a few days away. All local: no server, no push
+morning after a good night, a gentle note after a few days away and, only for someone who asked
+for it, a weekly one to take the next progress photo. All local: no server, no push
 service, nothing sent anywhere. Set-up turns them on for someone new as it ends: its last screen says
 so over the button that finishes it, and on Android 13 and newer Android asks for the permission as
 that's tapped, once, with set-up still showing (`U.notifySetupAsk`, `U.notifySetupDone` in
@@ -1556,6 +1576,13 @@ that's the back-off, with no page running. The rules (`test/notify.mjs`, in any 
   minutes until a read has the night. Only good news; otherwise the day's walk (`alt`) goes instead.
 - comeback: days 3, 10, 17, 24, 31, 38 and 45 after the last open, each worded differently, then
   nothing. The everyday kinds come only within 2 days of the last open.
+- photo: the one kind that's off until asked for (`OPT_IN`; the Photos page's switch, or its row in
+  Settings). Once a week, on the weekday and at the time of the person's last photo
+  (`prefs.notify.photoAt`, "same day, same light"), this week's and next week's, not in a week with
+  a photo in the four days before (`o.photoLast`, which `src/ui/notify.js` reads from the names of
+  the app's photo files: photos aren't in the state). It comes before a workout reminder on the same
+  day and says the workout's ready too. Turned on from the Photos page with notifications off, they
+  come on for this kind alone (`U.notifyKindOn`). Its tap opens Photos.
 
 **Android** (`Notifier.java`, `NotifyReceiver.java`) checks what the page sends (64 KB, 60 items,
 plain ids, known kinds and screens, short texts, times ahead and within two months), keeps it in the
@@ -1617,7 +1644,9 @@ the categories it touched.
   first, on a glass ledge; rarer medals glow more there and in the gallery. Next up lists each
   series' next tier with a pip for each badge in the series, and a badge's sheet shows its series
   and, once earned, the next one up and how far along it is. The share card has the 3D medal, drawn
-  at the card's own size, with rays of its tier's colour behind it.
+  at the card's own size, with rays of its tier's colour behind it; its sheet also offers it square
+  (the same card at four fifths) and as a story (the card in the middle of a taller glow), and Save
+  beside Share (see Progress photos and posts).
 
 - **Sealed until opened.** A badge is earned sealed: `S.achievements.earned[id]` is `{ day, at,
   opened: false }` (the record's v 2). `GH.achievements.unopened(S)` lists the ones still sealed,
@@ -1647,6 +1676,85 @@ the categories it touched.
   closes; on a page nothing moves forever (a sealed tile nudges twice as it first shows, and the You
   tab shakes a newly earned one awake once, with Refract's wiggle). Refract's click effect is off on
   the capsule (`data-rf-effect="none"`), whose round shape it filled with a grey disc.
+
+## Progress photos and posts
+
+Two parts that load when they're needed: `photos` (`src/photos.js`, `src/ui/photos.js`) and the
+posts, which are in the share card's (`src/posts.js`, `src/ui/posts.js` after `sharecard.js`).
+Progress has one row for the first (`U.photosRow`) and a Share button in its bar for the second;
+the workout's finish has a plain Share under Done (`U.postBtn('workout')`, one hook in
+`player.js`); a badge's sheet shares as before. All of those are stand-ins in `src/ui/lazy.js`.
+There's no account, no server and no feed: a post is a picture, handed to the app the person
+picks on Android's share sheet or saved to their gallery.
+
+**Where photos are kept.** A photo is two JPEGs (1080 × 1440 at most, about 150 to 400 KB, and a
+320 px high copy for lists) and nothing else. What's known about it is in its id, `<day><pose
+letter><time added in base 36>`, so there's no index to keep or to fall out of step: the list is
+the files' names. In the app they're files in `noBackupFilesDir/photos/` (`PhotoStore.java`,
+through `AndroidBridge.photoSave`, `photoRead`, `photoList`, `photoDelete`, `photoClear`, base64
+both ways, each call answering only the app's page): the app's own storage, which no other app
+reads, not a cache (neither Android nor the WebView sweeps it, where a WebView's IndexedDB is the
+browser's to evict when the phone runs low), and kept across updates. The manifest has
+`allowBackup` on, with rules that back up the app's `file` domain when the backup is end-to-end
+encrypted, and that's where `state.json` is; photos are deliberately not there. The no-backup
+folder is left out of cloud backups and phone-to-phone transfers on every Android version,
+whatever the rules say: the feature is "private, kept on your phone", Android's cloud backup stops
+at 25 MB an app (a year of photos would take the state's backup down with it), and the privacy
+policy can say plainly that they never leave unless shared. The cost is that they don't follow to
+a new phone: Save a copy (to the gallery) is the way, and the page and the policy say so. In a
+plain browser they're in a database of their own (`gh-photos`). They are never in the saved state
+(so never in a backup, Copy my data, Claude's summary or the on-device coach's brief, which are
+all made from it), never in localStorage. Delete removes one, the page's menu all, and Reset
+everything all (`store.clear`, by the bridge's call and the database's name, whether or not the
+part is in). `test/photos.mjs` checks all of that against a stand-in for the files; `test/security.mjs`
+reads the Java.
+
+**Taking one** (`openCamera`): a full sheet with the pose (front, side, back; a flexed arm for
+someone whose goal is arms or who has one), the camera in a 3:4 viewfinder (`getUserMedia`, the
+front camera first and mirrored like a mirror, Flip for the back one; the WebView grants video
+only, to the app's page, as for the barcode scanner), a timer (3 s, 10 s or none) and the photo
+to use or take again. The last photo in that pose shows over the live picture as its outline (a
+Sobel pass over a small grey copy: white edges, clear elsewhere), as the photo itself, faint, or
+not at all; with none yet, marks for head and feet. A front or a side photo taken leads to the
+other if today doesn't have it. The camera stops as its sheet closes, while the photo is looked
+at and whenever the app is left. Gallery is a file input: Android's own picker for one picture
+(`onShowFileChooser` in `MainActivity.java`, `ACTION_GET_CONTENT`, no storage permission), brought
+down to size on a canvas, with the day it's from to change.
+
+**Seeing change.** The page is one pose's timeline, newest first. A photo's sheet has the weight
+and measurements nearest its day (`GH.photos.facts`: a weigh-in within 3 days, each measurement
+within a week), Compare, Save a copy and Delete. Compare is two dates of a pose side by side or
+one over the other under a slider (a finger anywhere on it, or the arrow keys), with what changed
+between the numbers as they're shown.
+
+**Posts.** `GH.posts` makes each post's model from the state: a workout (its name, minutes, sets,
+each exercise with its sets and reps, a streak line), a week (workouts done of those planned, a
+mark for each day, minutes, sets, the streak), a milestone (a personal best, a level up, a
+heavier weight) and a before and after (two photos, how far apart). `defaults()` is what shows
+unless switched: the weights lifted and the date are on; body weight, measurements and the name
+are off, and a model made with one off doesn't hold that fact at all. `GH.postCard.draw` draws a
+model square (1080 × 1080) or as a story (1080 × 1920, its words clear of the top 250 and the
+bottom 270 px that story apps cover), light or dark, with the badge card's pieces
+(`GH.shareCard.kit`). Every word goes through one pen (`tools().line`) that fits it to the width
+it's given (smaller first, then an ellipsis; a number only ever gets smaller) and notes its box on
+the canvas (`ghBoxes`); a list takes the rows there's room for and says "+3 more"
+(`GH.posts.cap`); the photos and a milestone's mark take the room the words leave. The post is
+drawn on a sheet of its own and set in the middle of the room there is, so a short one isn't
+stranded at the top. The composer (`U.postCompose`) shows the very canvas that Share and Save
+send, as a PNG: `GH.platform.shareImage` (the badge card's way out) or `U.imageSave`
+(`AndroidBridge.imageSave`: MediaStore's Pictures/Gradient Health, no permission, Android 10 and
+newer; older ones don't offer Save; a download in a browser). Nothing goes without one of those
+two taps.
+
+**Tests.** `test/photos.mjs` (what's kept, what's deleted, never in the state or what a coach is
+told), `test/posts.mjs` (what each post holds, the defaults, the caps), `test/notify.mjs` (the
+reminder) and `test/ui-posts.mjs`, on Chromium's fake camera (`--use-fake-device-for-media-stream`):
+take, line up, gallery, compare, delete, the reminder, the composer from each way in, and every
+layout drawn plain, with everything on and stretched (long names, twenty exercises, numbers in the
+millions), checking each picture's size and that no word leaves its box or lands on another.
+`--shots=<dir>` saves them all to look at. None of the Android side runs here: compile the Java as
+`build-apk.sh` does, and on a phone check the camera permission, the gallery picker, that photos
+are still there after an update, Save to the gallery and the reminder.
 
 ## Updates
 

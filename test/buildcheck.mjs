@@ -44,7 +44,10 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // setup and review parts), the plan code's styles and hooks and the motion's (about 3 KB) and the
 // AI's safety checks (about 4 KB), and moves Build me a plan out of the page (about 16 KB less); it
 // ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000.
-const BUDGET = 2136000;
+// 1.16's progress photos and posts are lazy parts; the page takes 5,351 bytes for them (the privacy
+// policy's words, 2.8 KB; the weekly photo reminder's switch and turn-on, 1.2 KB; the parts'
+// stand-ins, Progress's row and Reset's clean-up, 1.3 KB), and the budget moves up by 5,400.
+const BUDGET = 2141400;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

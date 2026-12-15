@@ -338,6 +338,7 @@
 
   function stopStream(c) {
     c.token++;
+    c.starting = false;
     if (c.tick) { clearTimeout(c.tick); c.tick = 0; }
     if (c.stream) for (const t of c.stream.getTracks()) { try { t.stop(); } catch (e) { /* gone already */ } }
     c.stream = null;
@@ -355,17 +356,20 @@
     view.removeAttribute('data-off');
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { view.setAttribute('data-off', ''); say(c, 'The camera isn\'t available here. Add a photo from your gallery instead.'); return; }
     say(c, 'Starting the camera…');
+    c.starting = true;
     let stream;
     try {
       stream = await nav.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: c.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     } catch (e) {
       if (c.closed || c.token !== mine0) return;
+      c.starting = false;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       view.setAttribute('data-off', '');
       say(c, denied ? 'Camera access is off. Allow it in the app\'s Android settings, or add a photo from your gallery.' : 'Couldn\'t start the camera. Add a photo from your gallery instead.');
       return;
     }
     if (c.closed || c.token !== mine0) { for (const t of stream.getTracks()) { try { t.stop(); } catch (e) { /* ignore */ } } return; }
+    c.starting = false;
     c.stream = stream;
     const video = q(c, '.ph-video');
     video.srcObject = stream;
@@ -580,13 +584,12 @@
   };
   // The camera never runs with the app out of sight: it stops as the app is left (the gallery's
   // picker included) and starts again when the app is back.
-  if (doc) {
-    doc.addEventListener('visibilitychange', () => {
-      const c = cam;
-      if (!c || c.closed) return;
-      if (doc.visibilityState === 'hidden') { if (c.phase === 'count') setPhase(c, 'live'); stopStream(c); } else if (c.phase === 'live' && !c.stream) startStream(c);
-    });
-  }
+  // (Heard as the page hidden or shown, and from the Android app as its pause and resume: Android
+  // asking for the camera permission pauses the app too, and the camera starts once it's back.)
+  const away = () => { const c = cam; if (!c || c.closed) return; if (c.phase === 'count') setPhase(c, 'live'); stopStream(c); };
+  const back = () => { const c = cam; if (c && !c.closed && c.phase === 'live' && !c.stream && !c.starting && (!doc || doc.visibilityState !== 'hidden')) startStream(c); };
+  if (doc) doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') away(); else back(); });
+  if (plat() && plat().on) { plat().on('pause', away); plat().on('resume', back); }
 
   /* ---------------------------------------------------------------- compare */
   // Two photos of one pose: side by side, or one over the other under a slider. `b` is the later one.
@@ -595,11 +598,13 @@
     const A = set.find((x) => x.id === cmp.a), Z = set.find((x) => x.id === cmp.b);
     const fa = PH().facts(S, A.day), fb = PH().facts(S, Z.day);
     const rows = [];
-    // A change in what's shown (a tenth of a unit), with its sign; none when that rounds to nothing.
-    const delta = (d, unit) => (Math.abs(d) < 0.05 ? 'No change' : `${d > 0 ? '+' : '−'}${U.num(Math.abs(d), 1)} ${unit}`);
-    if (fa.kg != null && fb.kg != null) rows.push(['Weight', U.fmtW(fa.kg), U.fmtW(fb.kg), delta(U.kgTo(fb.kg) - U.kgTo(fa.kg), U.wUnit())]);
+    // A change between the two numbers as they're shown (to a tenth, so 157.0 to 149.8 is 7.2), with
+    // its sign; none when they show the same.
+    const r1 = (v) => Math.round(v * 10) / 10;
+    const delta = (a, b, unit) => { const d = r1(r1(b) - r1(a)); return d === 0 ? 'No change' : `${d > 0 ? '+' : '−'}${U.num(Math.abs(d), 1)} ${unit}`; };
+    if (fa.kg != null && fb.kg != null) rows.push(['Weight', U.fmtW(fa.kg), U.fmtW(fb.kg), delta(U.kgTo(fa.kg), U.kgTo(fb.kg), U.wUnit())]);
     const len = (v) => (U.lb() ? v / 2.54 : v);
-    for (const [k, name] of [['waist', 'Waist'], ['armL', 'Left arm'], ['armR', 'Right arm']]) if (fa[k] != null && fb[k] != null) rows.push([name, cm(fa[k]), cm(fb[k]), delta(len(fb[k]) - len(fa[k]), U.lb() ? 'in' : 'cm')]);
+    for (const [k, name] of [['waist', 'Waist'], ['armL', 'Left arm'], ['armR', 'Right arm']]) if (fa[k] != null && fb[k] != null) rows.push([name, cm(fa[k]), cm(fb[k]), delta(len(fa[k]), len(fb[k]), U.lb() ? 'in' : 'cm')]);
     const dates = set.map((m) => [m.id, dateOf(m.day)]);
     const tag = (m, word) => `<span class="ph-tag t-caption">${word} · ${U.esc(dateOf(m.day))}</span>`;
     const stage = cmp.mode === 'slider'

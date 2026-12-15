@@ -187,9 +187,11 @@ section('Settings: Notifications');
   check('off to begin with: only the switch', (await rows()).join() === 'Notifications', await rows());
   await ev(() => document.querySelector('#screen [data-on="notifyOn"]').click());
   await settle(1500);
-  check('on (Android allowed it already, so nothing is asked): a switch per kind and the reminder time', (await rows()).join() === 'Notifications,Workout days,Walks and runs,New badges,Good nights,After a few days away,Reminder time' && (await ev(() => window.__notify.asked)) === 0, await rows());
+  check('on (Android allowed it already, so nothing is asked): a switch per kind and the reminder time', (await rows()).join() === 'Notifications,Workout days,Walks and runs,New badges,Good nights,After a few days away,Progress photos,Reminder time' && (await ev(() => window.__notify.asked)) === 0, await rows());
+  // (1.16: the weekly photo reminder is a kind too, the one that's off until it's asked for.)
+  check('every kind is on but the weekly photo, which waits to be asked for', (await ev(() => [...document.querySelectorAll('#screen [data-on="notifyKind"]')].map((i) => `${i.dataset.k}:${i.checked}`))).join() === 'workout:true,move:true,badge:true,sleep:true,comeback:true,photo:false' && (await sub('photo')) === 'Once a week, on the day and time of your last photo');
   const lists = await ev(() => [...document.querySelectorAll('#screen ul[data-group="notify"]')].map((ul) => ul.children.length));
-  check('in three lists: the switch, what they\'re for, and when', lists.join() === '1,5,1' && (await ev(() => (document.getElementById('set-notify-kinds') || {}).textContent)) === 'What they\'re for', lists);
+  check('in three lists: the switch, what they\'re for, and when', lists.join() === '1,6,1' && (await ev(() => (document.getElementById('set-notify-kinds') || {}).textContent)) === 'What they\'re for', lists);
   check('the time is worked out: 5:30 pm, 30 minutes before they usually start', /Auto: 5:30 pm, 30 minutes before you usually start/.test(await ev(() => document.querySelector('#screen [data-key="nf-time"]').textContent)));
   check('the footer says it all stays on the phone', /nothing is sent anywhere/.test(await ev(() => document.querySelector('#screen .rf-list-footer[data-group="notify"]').textContent)));
   check('Good nights says what it needs, if it does (background sync is on here)', (await sub('sleep')) === 'The morning after a good night\'s sleep', await sub('sleep'));

@@ -139,7 +139,8 @@ section('A before and after');
   check('given the other way round, still before then after', P.photos(S, z, a).before.id === 'aaa');
   check('no weight, no measurements, no name: off unless switched on', F.body === '' && F.facts.length === 0 && F.by === '' && !/lb|\bin\b|waist|arm|Alex/i.test(words(Object.assign({}, F, { text: '', alt: '', title: '', eyebrow: '' }))), F);
   const on = P.photos(S, a, z, { bodyWeight: true, measures: true, name: true, date: false });
-  check('with them on: the change in weight and in each measurement, signed, in the person\'s units', on.facts.join('|') === '−7.3 lb|Waist −1 in|Left arm +0.3 in|Right arm the same' && on.body === on.facts.join(' · ') && on.by === 'by Alex', on.facts);
+  // (157.6 lb to 150.4 lb: the change between the numbers as they'd be shown, not 7.3 from the kilograms.)
+  check('with them on: the change in weight and in each measurement, signed, in the person\'s units', on.facts.join('|') === '−7.2 lb|Waist −1 in|Left arm +0.3 in|Right arm the same' && on.body === on.facts.join(' · ') && on.by === 'by Alex', on.facts);
   check('the dates off: Before and After alone', on.before.label === 'Before' && on.after.label === 'After');
   const far = P.photos(S, a, { id: 'zzz', day: D0 - 12, pose: 'front' }, { bodyWeight: true, measures: true });
   check('a photo with nothing logged near it says nothing of weight or measurements', far.facts.length === 0 && far.body === '');

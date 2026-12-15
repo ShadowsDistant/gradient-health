@@ -62,6 +62,9 @@
     return h >= 10 ? { value: big(h), unit: 'h' } : { value: `${h}:${String(r).padStart(2, '0')}`, unit: 'h' };
   }
   const signed = (d, text) => `${d > 0 ? '+' : '−'}${text}`;
+  // The change between two numbers as they're shown, to a tenth: 157.6 to 150.4 is 7.2 less.
+  const tenth = (v) => Math.round(v * 10) / 10;
+  const change = (a, b) => tenth(tenth(b) - tenth(a));
   const dayWords = (d, wd) => B().fmtDay(d, wd);
   const year = (d) => B().dayStr(d).slice(0, 4);
   const dated = (d) => `${dayWords(d, false)}, ${year(d)}`;
@@ -227,12 +230,12 @@
     const facts = [];
     if (x.bodyWeight) {
       const w0 = weightNear(S, p.day, 3), w1 = weightNear(S, q.day, 3);
-      if (w0 != null && w1 != null) { const d = (lb(S) ? B().LB_PER_KG : 1) * (w1 - w0); facts.push(Math.abs(d) < 0.05 ? 'Same weight' : `${signed(d, `${trim(Math.abs(d), 1)} ${unit(S)}`)}`); }
+      if (w0 != null && w1 != null) { const k = lb(S) ? B().LB_PER_KG : 1, d = change(w0 * k, w1 * k); facts.push(d === 0 ? 'Same weight' : `${signed(d, `${trim(Math.abs(d), 1)} ${unit(S)}`)}`); }
     }
     if (x.measures) {
       for (const [k, name] of [['waist', 'Waist'], ['armL', 'Left arm'], ['armR', 'Right arm']]) {
         const m0 = measureNear(S, p.day, k), m1 = measureNear(S, q.day, k);
-        if (m0 != null && m1 != null) { const d = m1 - m0; facts.push(`${name} ${Math.abs(lb(S) ? d / 2.54 : d) < 0.05 ? 'the same' : signed(d, length(S, Math.abs(d)))}`); }
+        if (m0 != null && m1 != null) { const k = lb(S) ? 1 / 2.54 : 1, d = change(m0 * k, m1 * k); facts.push(`${name} ${d === 0 ? 'the same' : signed(d, `${trim(Math.abs(d), 1)} ${lb(S) ? 'in' : 'cm'}`)}`); }
       }
     }
     const gap = p.day === q.day ? 'The same day' : apart(p.day, q.day);

@@ -109,14 +109,13 @@
 
   /* ---------------------------------------------------------------- ready-made posts (src/posts.js, src/ui/posts.js) */
   // A picture to share, made on the phone: the composer, and its quiet button on the workout's
-  // finish ('workout', once today's has sets in it) and in Progress's bar ('progress').
+  // finish ('workout', for one just saved with sets in it) and in Progress's bar ('progress').
   stand(U, 'postCompose', 'shareCard');
   U.act.postOpen = (el) => U.postCompose({ from: el.dataset.arg });
   U.postBtn = (from) => {
-    const S = U.S;
     if (from !== 'workout') return U.glassBtn('share', 'Share your progress', 'postOpen', `data-arg="${from}"`);
-    const day = U.today();
-    return S && S.log.some((l) => l.type === 'workout' && l.day === day && l.doneSets > 0) ? `<button type="button" class="rf-btn" data-variant="plain" data-act="postOpen" data-arg="workout">${U.icon('share')}Share</button>` : '';
+    const l = U.S && U.S.log[U.S.log.length - 1];
+    return l && l.type === 'workout' && l.doneSets > 0 && Date.now() - l.endedAt < 3600000 ? `<button type="button" class="rf-btn" data-variant="plain" data-act="postOpen" data-arg="workout">${U.icon('share')}Share</button>` : '';
   };
 
   /* ---------------------------------------------------------------- warming */
