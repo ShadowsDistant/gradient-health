@@ -494,8 +494,8 @@
   F.sitStandHands = {
     view: 'side', pin: { joint: 'hip' }, key: 'c', props: [STS_CHAIR],
     poses: {
-      a: sts([-24, -54], 4, { ik: { anN: STS_FEET, hdN: [-14, -47] } }),
-      b: sts([-20, -54], 34, { n: -12, ik: { anN: STS_FEET, hdN: [-10, -47] } }),
+      a: sts([-20, -54], 4, { ik: { anN: STS_FEET, hdN: [-6, -47] } }),
+      b: sts([-20, -54], 34, { n: -12, ik: { anN: STS_FEET, hdN: [-6, -47] } }),
       r: sts([-12, -63], 32, { n: -12, ik: { anN: STS_FEET, hdN: [-9.5, -54] } }),
       c: sts([8, -91], 2, { ik: { anN: STS_FEET, hdN: [12, -88] } }),
     },
@@ -511,7 +511,7 @@
     view: 'side', pin: { joint: 'toN', at: [14, -8] }, key: 'b', props: [WALL_AHEAD],
     poses: {
       a: { t: 3, lN: { h: 0, k: 0, fd: 90 }, ik: { hdN: ON_WALL } },
-      b: { t: 3, lN: { h: 0, k: 0, fd: 56 }, ik: { hdN: ON_WALL } },
+      b: { at: [14, -4.5], t: 3, lN: { h: 0, k: 0, fd: 56 }, ik: { hdN: ON_WALL } },
     },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1500 }), muscles: ['calves'],
   };
@@ -951,13 +951,13 @@
   /* ------------------------------------------------------------------ standing, with support */
   const STS = { group: 'legs', joints: ['knee', 'hip'], req: ['chair'], load: null, pos: 'stand', mistake: 'Dropping onto the chair instead of lowering.', breathe: 'Breathe out as you stand, in as you sit.' };
   move('sq_sts_hands', 'sitStandHands', { ...STS, name: 'Sit to stand, hands on the seat', range: [6, 15], start: 8,
-    cues: ['Sit near the front of a sturdy chair, feet under your knees.', 'Lean forward and push through your hands and feet to stand.', 'Reach back for the seat and sit down slowly.'] });
+    cues: ['Sit near the front of a chair, feet just behind your knees.', 'Lean forward and push through your hands and feet to stand.', 'Reach back for the seat and sit down slowly.'] });
   move('sq_sts', 'sitStand', { ...STS, name: 'Sit to stand', range: [8, 20], start: 10,
     cues: ['Sit near the front of the chair, arms reaching forward.', 'Nose over toes, then stand up tall.', 'Sit back down slowly, all the way.'] });
   move('sq_sts_slow', 'sitStand', { ...STS, name: 'Sit to stand, 3-sec lowering', range: [6, 15], start: 8,
     cues: ['Arms forward, nose over toes, stand up tall.', SLOW, 'Touch the seat lightly, then stand again.'] }, { ecc: 3000 });
   move('lg_heel_wall', 'heelRaiseWall', { group: 'legs', name: 'Heel raises at a wall', req: ['wall'], load: null, pos: 'stand', support: true, range: [12, 30], start: 15, joints: ['ankle'],
-    cues: ['Fingertips on the wall.', 'Rise up onto the balls of your feet.', 'Lower your heels slowly.'], mistake: 'Bouncing at the bottom.', breathe: 'Breathe out as you rise.' });
+    cues: ['Hands on the wall.', 'Rise up onto the balls of your feet.', 'Lower your heels slowly.'], mistake: 'Bouncing at the bottom.', breathe: 'Breathe out as you rise.' });
   const HP = { group: 'legs', load: null, joints: ['hip'], mistake: 'Leaning your body to lift the leg higher.', breathe: 'Breathe out as you lift.' };
   move('hp_ext_chair', 'hipExtChair', { ...HP, name: 'Standing hip extension', req: ['chair'], pos: 'stand', support: true, range: [10, 20], start: 12, uni: true,
     cues: ['Hands on a sturdy chair back, standing tall.', 'Take one straight leg back, squeezing your seat.', 'Keep your back straight.'] });
@@ -1013,7 +1013,7 @@
   move('wu_march', 'marchEasy', { ...MBS, name: 'March in place', range: [30, 45], start: 30, joints: ['hip'],
     cues: ['Stand tall near a wall or counter.', 'March your knees up, arms swinging.', 'Start easy, then a little higher.'] });
   move('wu_heel', 'heelRaiseWall', { ...MBS, name: 'Heel raises at a wall', req: ['wall'], support: true, timed: false, range: [10, 10], start: 10, joints: ['ankle'],
-    cues: ['Fingertips on the wall.', 'Rise onto the balls of your feet.', 'Lower slowly.'] });
+    cues: ['Hands on the wall.', 'Rise onto the balls of your feet.', 'Lower slowly.'] });
   move('mob_quad', 'quadStretchWall', { ...MBS, name: 'Standing thigh stretch', req: ['wall'], support: true, range: [30, 45], start: 30, uni: true, joints: ['knee'],
     cues: ['One hand on the wall.', 'Hold your other foot behind you, knees together.', 'Stand tall. A towel round the foot helps you reach.'] });
 
@@ -1059,7 +1059,7 @@
   if (MOVES.sq_goblet_power) MOVES.sq_goblet_power.cuesBy = { db: [MOVES.sq_goblet_power.cues[0], 'Hold a dumbbell in each hand at your chest.', MOVES.sq_goblet_power.cues[2]] };
   // 1.13: from 60, every leg day (the safest, from 75, pushes up with the hands), step-ups and the
   // leg press at the gym. A machine's fast version starts at a lighter weight of its own.
-  power('sq_sts_hands_power', 'sq_sts_hands', 'Fast sit to stand, hands on the seat', [`Push up through your hands and feet as fast as you can, then sit down slowly. ${QUICK}`, 'Sit near the front of a sturdy chair, feet under your knees.', 'Reach back for the seat and lower yourself gently.']);
+  power('sq_sts_hands_power', 'sq_sts_hands', 'Fast sit to stand, hands on the seat', [`Push up through your hands and feet as fast as you can, then sit down slowly. ${QUICK}`, 'Sit near the front of a chair, feet just behind your knees.', 'Reach back for the seat and lower yourself gently.']);
   power('sq_stepup_power', 'sq_stepup', 'Fast step-up', [`Step up as fast as you can, then step down slowly. ${QUICK}`, 'One foot flat on a sturdy low chair or stair.', 'Drive through that heel, not your back foot.']);
   power('leg_press_power', 'leg_press', 'Fast leg press', [`Press out as fast as you can, then let it come back slowly. ${QUICK}`, 'A lighter weight than usual, feet flat on the plate.', 'Keep your knees soft at the top.']);
   if (MOVES.leg_press_power) MOVES.leg_press_power.ratio = 0.5;

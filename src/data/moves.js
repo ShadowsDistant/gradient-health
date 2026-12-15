@@ -1193,9 +1193,9 @@
     props: [{ type: 'cable', x: 92, y: -190, to: 'hdN' }, { type: 'cable', x: -92, y: -190, to: 'hdF' }],
     equip: [{ type: 'handle', hands: 'both' }],
     poses: {
-      a: fly([72, -150, -5], { ts: 0.96, lN: { h: 5 } }),
-      m: fly([54, -122, 35], { ts: 0.96, lN: { h: 5 } }),
-      b: fly([6, -112, 42], { ts: 0.96, lN: { h: 5 } }),
+      a: fly([72, -150, -5], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
+      m: fly([54, -122, 35], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
+      b: fly([6, -112, 42], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
     },
     rep: flyRep('a', 'b', 500), muscles: ['chest', 'frontDelts'],
   };
@@ -1564,7 +1564,7 @@
       c: walkUp(TOEOFF, 60, STRIKE, 110, 24),
       d: walkUp(SWING, 92, MIDSTANCE, 98, 0),
     },
-    rep: cyc(['b', 'c', 'd', 'a'], 440, 0), muscles: ['glutes', 'calves', 'hamstrings'],
+    rep: cyc(['b', 'c', 'd', 'a'], 270, 0), muscles: ['glutes', 'calves', 'hamstrings'],
   };
 
   /* ------------------------------------------------------------------ moves */
@@ -1757,7 +1757,7 @@
   move('calf_bw', 'calfBW', { ...CALF, name: 'Calf raise', req: [], range: [12, 30], start: 15,
     cues: ['Feet hip-width apart, stand tall.', 'Rise as high as you can onto the balls of your feet.', 'Lower your heels all the way down.'] });
   move('calf_wall_slow', 'calfWall', { ...CALF, name: 'Wall calf raise, 3-sec lowering', req: ['wall'], range: [10, 25], start: 12,
-    cues: ['Fingertips on the wall for balance.', 'Rise high and hold for a second.', SLOW] }, { ecc: 3000 });
+    cues: ['Hands on the wall for balance.', 'Rise high and hold for a second.', SLOW] }, { ecc: 3000 });
   move('calf_load', 'calfLoad', { ...CALF, name: 'Weighted calf raise', req: ['kb|db'], load: 'kb|db', range: [12, 30], start: 15,
     cues: ['Hold the weight with long arms.', 'Rise as high as you can.', 'Lower your heels all the way down.'] });
   move('calf_1leg', 'calf1', { ...CALF, name: 'One-leg calf raise', req: ['wall'], range: [8, 20], start: 10, uni: true,
@@ -1910,7 +1910,7 @@
   move('side_knee', 'sidePlankKnee', { ...SIDE, name: 'Side plank on knees', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Knees bent, hips lifted.', 'Straight line from knees to head.'] });
   move('side_carry', 'carry', { ...SIDE, name: 'Suitcase carry', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back'],
     cues: ['Weight in one hand at your side.', 'Walk tall, shoulders level, or step on the spot.', 'Short, steady steps.'], mistake: 'Leaning toward the weight.' });
-  move('side_plank', 'sidePlank', { ...SIDE, name: 'Side plank', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Feet stacked, hips high.', 'Straight line from feet to head.'] });
+  move('side_plank', 'sidePlank', { ...SIDE, name: 'Side plank', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Feet stacked, hips high.', 'Top arm up, a straight line from feet to head.'] });
   move('side_march', 'march', { ...SIDE, name: 'Suitcase march', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back', 'hip'],
     cues: ['Weight in one hand at your side.', 'Drive each knee to hip height.', 'Stay tall, no lean.'], mistake: 'Leaning toward the weight.' });
   move('side_star', 'starPlank', { ...SIDE, name: 'Side plank, top leg raised', timed: true, range: [10, 40], start: 15, uni: true, complex: true, joints: ['shoulder', 'hip'],
@@ -1971,7 +1971,7 @@
      landings a rep of the figure]. */
   const IMPACT = { group: 'impact', load: null, req: [], pos: 'stand', timed: true, range: [150, 180], start: 150, breathe: 'Breathe steadily the whole time.', impacts: [10, 2] };
   move('imp_heel', 'calfWall', { ...IMPACT, name: 'Heel drops', req: ['wall'], support: true, joints: ['ankle', 'knee'], muscles: ['calves'], impacts: [10, 1],
-    cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Fingertips on the wall, rise up onto your toes.', 'Let your heels drop to the floor with a firm thud.'],
+    cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Hands on the wall, rise onto the balls of your feet.', 'Let your heels drop to the floor with a firm thud.'],
     mistake: 'Landing on stiff, locked knees.',
     rep: [{ to: 'b', ms: 600, hold: 150, ph: 'con' }, { to: 'a', ms: 160, hold: 450, ph: 'ecc' }] });
   move('imp_stamp', 'march', { ...IMPACT, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],

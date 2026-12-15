@@ -138,12 +138,6 @@
       "wrist": "the wrist bends past 95°: wrN@400ms (96.8 past)"
     }
   },
-  "dipBent": {
-    "open": {
-      "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
-      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 64° behind@2000ms (2.0 past)"
-    }
-  },
   "dipStraight": {
     "open": {
       "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
@@ -203,11 +197,6 @@
   "seatRaiseF": {
     "open": {
       "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
-    }
-  },
-  "seatSelfPress": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
     }
   },
   "seatTwist": {
