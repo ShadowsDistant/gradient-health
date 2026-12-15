@@ -1150,8 +1150,8 @@
   "bytes": 225
  },
  "heelRaiseWall": {
-  "hash": "2a8b8cwgf7d",
-  "inputs": "1s68pv7pmjb",
+  "hash": "10ujg27s66t",
+  "inputs": "2xfhz4tjyc",
   "form": "heelRaiseWall",
   "moves": [
    "lg_heel_wall",
@@ -1159,10 +1159,10 @@
   ],
   "keys": "a>b:3",
   "off": [
-   0.23,
+   0.1,
    0.9
   ],
-  "bytes": 308
+  "bytes": 300
  },
  "heelToe": {
   "hash": "9cyylrn0s4",

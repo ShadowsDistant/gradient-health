@@ -1,0 +1,69 @@
+{
+  "$about": "Release 1.16.0 review, helper b: twenty of the families the plan engine schedules most that had no reviewed spec. Sources: NSCA, Essentials of Strength Training and Conditioning (4th ed., Haff & Triplett), ch. 15 Exercise Technique for Free Weight and Machine Training; NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACE Exercise Library (acefitness.org); ACSM's Guidelines for Exercise Testing and Prescription (11th ed.).",
+  "heelRaiseWall": {
+    "source": "ACE Exercise Library: Standing calf raise (hands on a wall for balance, up onto the balls of the feet, lowered slowly); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Standing calf (heel) raise (knees straight, the body upright, as high as possible)",
+    "rules": [
+      {
+        "say": "Up onto the balls of the feet, heels high",
+        "m": "heelLift.N",
+        "when": "b",
+        "lo": 7
+      },
+      {
+        "say": "Heels all the way down between reps",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "The front of the foot stays on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees straight: the calves do the work",
+        "m": "kneeFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The body stays tall, leaning only a little toward the wall",
+        "m": "trunkLean",
+        "lo": 0,
+        "hi": 6
+      },
+      {
+        "say": "The body rises straight up",
+        "m": "hipHeight",
+        "when": "range",
+        "lo": 5
+      },
+      {
+        "say": "The hands stay on the wall",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Both hands on the wall",
+        "m": "wristHeight.F",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            1.5,
+            0
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and the feet close up",
+    "notes": "The feet turned about the tip of the shoe, so at the top no part of the sole touched the floor (1.5 cm up) and the knees bent 14°. The toes are now held on the floor (the pose's toe is raised with the heel, as the calf raise has it) and the hips rise 1.5 cm more at the top, so the knees stay straight: up 8 cm onto the front of the foot, all the way down, the hands still on the wall."
+  }
+}

@@ -491,7 +491,7 @@
     view: 'side', pin: { joint: 'toN', at: [14, -8] }, key: 'b', props: [WALL_AHEAD],
     poses: {
       a: { t: 3, lN: { h: 0, k: 0, fd: 90 }, ik: { hdN: ON_WALL } },
-      b: { t: 3, lN: { h: 0, k: 0, fd: 56 }, ik: { hdN: ON_WALL } },
+      b: { at: [14, -4.5], t: 3, lN: { h: 0, k: 0, fd: 56 }, ik: { hdN: ON_WALL } },
     },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1500 }), muscles: ['calves'],
   };
