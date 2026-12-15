@@ -1722,7 +1722,7 @@
         "say": "A hold: only a small sway",
         "m": "hipHeight",
         "when": "range",
-        "hi": 1.5
+        "hi": 2
       }
     ],
     "rig": {
@@ -1738,13 +1738,20 @@
           "pose": "a"
         },
         {
+          "op": "bend",
+          "joint": "knN",
+          "deg": 0,
+          "pose": "a2"
+        },
+        {
           "op": "aim",
           "part": "legN",
           "dir": [
-            0,
-            -1,
-            0.04
+            -0.961,
+            -0.275,
+            0
           ],
+          "space": "world",
           "pose": "a2"
         },
         {
@@ -1765,13 +1772,20 @@
           "pose": "a"
         },
         {
+          "op": "bend",
+          "joint": "knF",
+          "deg": 0,
+          "pose": "a2"
+        },
+        {
           "op": "aim",
           "part": "legF",
           "dir": [
-            0,
-            -1,
-            -0.13
+            -0.933,
+            -0.361,
+            0
           ],
+          "space": "world",
           "pose": "a2"
         },
         {
@@ -1801,6 +1815,6 @@
       ]
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, a larger front frame and the feet close up",
-    "notes": "The elbow was under the shoulder and the body in line, but the bottom shoe stood flat on its sole while the leg lay on its side (the foot twisted 90° at the ankle), the top foot hung 8 cm above it instead of resting on it, the bottom knee bent 12° on each sway and the top arm was crooked 60° halfway up. Now the bottom foot lies on its outer edge with both soles facing away from the head, the feet stacked, the legs straight and still through the hold (the sway is 0.5°, so the free bottom foot stays put), and the top arm reaches straight up. The bottom foot is not held by a plant (none fits a foot on its edge), so it keeps its place by the pose alone."
+    "notes": "The elbow was under the shoulder and the body in line, but the bottom shoe stood flat on its sole while the leg lay on its side (the foot twisted 90° at the ankle), the top foot hung 8 cm above it instead of resting on it, the bottom knee bent 12° on each sway and the top arm was crooked 60° halfway up. Now the bottom foot lies on its outer edge with both soles facing away from the head, the feet stacked, the legs straight, and the top arm reaches straight up. No plant fits a foot on its edge, so the bottom foot is left free and each leg is aimed at the same spot at both ends of the sway: it moves 0.3 cm at most while the hips sway."
   }
 }

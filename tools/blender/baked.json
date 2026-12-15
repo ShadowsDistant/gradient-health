@@ -3044,18 +3044,18 @@
   "bytes": 180
  },
  "sidePlank": {
-  "hash": "1piu2tlvo46",
-  "inputs": "1bvx3xk6cfi",
+  "hash": "svzzh59yyy",
+  "inputs": "usymxs6o5r",
   "form": "sidePlank",
   "moves": [
    "side_plank"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.04,
+   0.03,
    0.8
   ],
-  "bytes": 168
+  "bytes": 179
  },
  "sidePlankKnee": {
   "hash": "4bj0thd0l5",
@@ -3442,6 +3442,20 @@
    0.7
   ],
   "bytes": 636
+ },
+ "starPlank": {
+  "hash": "jdw6mx718d",
+  "inputs": "9hulwbyve9",
+  "form": "starPlank",
+  "moves": [
+   "side_star"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.04,
+   0.9
+  ],
+  "bytes": 209
  },
  "stepJack": {
   "hash": "16yd3bvpmyt",
