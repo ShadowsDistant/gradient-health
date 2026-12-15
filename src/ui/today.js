@@ -14,6 +14,7 @@
 
   let shortDay = null;
   let feelOpen = null; // the day whose questions are open
+  let feelAt = null; // Today's visit they were opened on (U.route): coming back finds the one row again
   const isShort = (day) => shortDay === day;
 
   /* ---------------------------------------------------------------- session list */
@@ -84,8 +85,8 @@
         ${where === 'both' ? `<div class="place-row">${U.seg('place', [['home', 'At home'], ['gym', 'At the gym']], s.place, 'Where you train today', ' data-on="setPlace"')}</div>` : ''}
         ${s.flare ? '' : `<div class="td-opts">${U.chip('Short on time', isShort(day), 'data-on="toggleShort" data-key="short"')}</div>`}
         ${U.more('See the exercises', `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
-          ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
           ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
+          ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
           ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
           ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`)}
       </div>
@@ -159,6 +160,7 @@
     const chip = S.sleepChip[day];
     const complete = f.energy && f.sore && (hasSleep || chip);
     const flare = flareRow(S, day, plan);
+    if (U.route !== feelAt) feelOpen = null;
     if (feelOpen !== day) {
       const bits = [ENERGY[f.energy], SORE[f.sore]].filter(Boolean);
       if (!hasSleep && chip) bits.push(`${chip} h sleep`);
@@ -243,9 +245,9 @@
       const ck = U.checklist ? U.checklist(S, day) : '';
       // What else belongs to today, one row each: every row opens its own place.
       const rows = [
-        workouts && U.coachRow ? U.coachRow(S, day, session) : '',
+        workouts && U.coachRow ? U.coachRow(S, day, session, plan) : '',
         GH.food && GH.food.full(S) ? '' : proteinRow(S, day),
-        U.actTodayCard ? U.actTodayCard(S, day, plan) : '',
+        U.actTodayCard ? U.actTodayCard(S, day, workouts ? plan : null) : '',
         measure ? U.row({ key: 'measure', icon: 'pin', tone: 'violet', title: 'Time to measure', sub: 'Waist and arms, once a month', act: 'logMeasure', chevron: true }) : '',
         top ? U.row({ key: 'insight', icon: top.icon, tone: top.tone === 'good' ? 'green' : top.tone === 'watch' ? 'amber' : top.tone === 'alert' ? 'rose' : 'sky', title: U.esc(top.title), sub: U.esc(top.evidence), act: 'goHealth', chevron: true }) : '',
       ].join('');
@@ -361,7 +363,7 @@
     const calm = () => (M.settled ? Promise.race([M.settled(), new Promise((r) => setTimeout(r, 320))]) : null);
     return folded.then(calm);
   };
-  U.act.feelEdit = () => { feelOpen = U.today(); U.haptic('tap'); U.render(); };
+  U.act.feelEdit = () => { feelOpen = U.today(); feelAt = U.route; U.haptic('tap'); U.render(); };
   U.on.feelEnergy = (el, ev, v) => { GH.health.setFeel(U.S, U.today(), { energy: v }); U.save(); maybeClose(); };
   U.on.feelSore = (el, ev, v) => { GH.health.setFeel(U.S, U.today(), { sore: v }); U.save(); maybeClose(); };
   U.on.sleepChip = (el, ev, v) => { GH.health.setSleepChip(U.S, U.today(), v); U.save(); maybeClose(); };

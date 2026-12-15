@@ -386,7 +386,7 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .ex-muted .ex-name { font-weight: 450; color: var(--label-secondary); cursor: default; }
 .check-list { background: var(--fill-3); }
 .check-done { color: var(--positive); display: inline-flex; }
-.light-train { justify-self: start; text-align: start; height: auto; min-block-size: var(--hit-min); white-space: normal; margin-inline-start: calc(-1 * var(--space-4)); } /* (its words on the card's inset) */
+.light-train { justify-self: start; text-align: start; height: auto; min-block-size: var(--hit-min); white-space: normal; margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); } /* (its words on the card's inset, in its bottom inset as a card's last line is) */
 /* How you feel: a row of its own until it's opened, then its questions in a card. */
 .td-feel { min-width: 0; }
 .feel-row { display: grid; gap: var(--space-1); }

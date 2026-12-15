@@ -70,7 +70,7 @@ src/ui/sheet.js          the bottom sheets: detents, dragging, springs (U.sheet 
 src/ui/controls.js       switches, segmented controls and single-choice chips (U.choice): the touch
                          handling that makes every tap count, on Refract's liquid glass
 src/ui/hapticsui.js      the haptics rows for Settings (U.hapticRows) and the Feel each one gallery
-src/ui/you.js            the You tab: profile, badges, plans, your answers, Settings and help
+src/ui/you.js            the You tab: your card, badges, Your answers and Help; Settings is its button
 src/ui/settings.js       Settings: a short top page of parts, a page for each (PAGES), the search across
                          them; the coach set-up, backups and the privacy page
 src/ui/badges.js         the badge medals and sealed capsules, the shelf, the gallery, the detail sheet
@@ -94,8 +94,8 @@ src/ui/planbuilder.js    the plan builder, a part of its own (planUi, loaded on 
                          its code, a shared plan's preview, Build me a plan and Improve
 src/ui/metric.js         a health number's sheet: its history, chart, and adding or changing it
 src/ui/bodymap.js        Progress's body map (front and back, 17 muscles) and the muscle sheet
-src/ui/guide.js          tour (cards over Today after the first workout), first-week checklist, tab
-                         tips, What's new
+src/ui/guide.js          tour (cards over Today after the first workout), first-week checklist (one
+                         line on Today until it's opened), tab tips, What's new
 src/ui/firstrun.js       Before you start: health and privacy, once, before set-up or Today
 src/ui/motion.js         route changes, glides, collapse and expand, glass that forms and changes
                          shape (U.motion), menus (U.menu)
@@ -196,14 +196,15 @@ left alone. A few conventions:
   its glass, one the new route lacks pinches off, a new one buds out. A tab change doesn't: the new
   tab's buttons fade in and the old ones fade out as pictures (`swapButtons` in `motion.js`), since
   shape-shifting animates widths, which laid the bar out and gave each button's lens a new size, and
-  so a new filter, in every frame for half a second after every tab change. Today's floating buttons and
+  so a new filter, in every frame for half a second after every tab change. Today's floating button and
   the workout capsule form and dissolve (`U.motion.glassIn` and `glassOut`: `Refract.materialize`,
-  `dematerialize`), and a button whose words change (`U.floatKey`) flows to its new width. That's
+  `dematerialize`), and a button whose words change (`U.floatKey`: Start workout becoming Resume)
+  flows to its new width. That's
   Refract's own motion, asked for by name; the lint counts it apart and holds it to what Refract's
   API animates.
 - Cancelling a workout is a moment of its own (`src/ui/player.js`): in the player, what's on it drops
   and shrinks away, then the panel dissolves into Today, whose cards rise back with the workout not
-  started; from Today, its buttons pinch away and its card folds and settles back
+  started; from Today (Cancel workout, on its card), its floating button pinches away and its card folds and settles back
   (`U.todayCancelled`); the toast with Undo only comes after. Reduced motion: short fades.
 - Motion for particular moments is a part of its own, `src/ui/moments.js` (the `moments` chunk,
   warmed first of the parts a moment after launch): launch pays nothing for it, nothing in it plays
@@ -473,8 +474,8 @@ through `store.sanitize` first: a size cap, no `__proto__` keys, and every field
 checked, so a crafted file can't break the app.
 
 **Settings** (`src/ui/settings.js`) is a short top page and a page for each part (`PAGES`: Workouts,
-Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data,
-About), opened as `U.open('settings', id)`; the top page's row for each says what's set there now
+Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Privacy and
+data, About), opened as `U.open('settings', id)`; the top page's row for each says what's set there now
 (its `line`). A new setting goes on its part's page, in a list of its kind: controls (`form`: no
 icon tiles, every title on one inset) or places to go and things to do (`menu`: an icon on each
 row), with a short line under its title and anything longer in the list's footer. Give its row a
@@ -482,6 +483,49 @@ row), with a short line under its title and anything longer in the list's footer
 search on the top page reads every page's rows from their own markup, and a result opens its page
 with the row in the middle, lit up a moment. Older ids still open their page (`food` opens Tracking
 at Food), Back from a page a link opened goes back to the link, and `'all'` has every page on one.
+
+**One job a screen, one way in (1.16).** Each main screen answers one question on its first screen and
+keeps the rest a tap away, and each feature has one way in on the tabs. A new card or row goes where
+its feature already lives, not on Today.
+
+- **Today** (`src/ui/today.js`) answers "what do I do today?": the day's card (what it is, about how
+  long, how many exercises; "Your first workout" and how to start it before the first one), the one
+  choice to make before starting (the Short on time chip), and its details behind `U.more` (See the
+  exercises: the list, pairs, "Planned around"; What changes next time on a finished one). One
+  floating button starts or resumes it; Cancel is on the card of a workout that's going. Under the
+  card: how you feel (one row; a tap opens its two or three questions, which fold back into the row),
+  then one list, `ul.td-list`, a row each for what else belongs to today: Coach notes
+  (`U.coachRow`), protein (the row opens Add protein, its button adds the usual amount), a walk to
+  record (`U.actTodayCard`), measurements when they're due and one insight. The streak is a chip on
+  the date's line that opens Progress, which has its card with the tally marks. The checklist is one
+  line and its bar until it's opened. Something asked once (notifications, updates) is still a card,
+  between the day's card and the list.
+- **Plan** (`src/ui/plan.js`) is the week, the day picked, and Make it yours: every way to change
+  the plan, in one list (Tailor my plan, Your plans, Equipment, Why this plan, the AI check, Built
+  around you), with days and time behind Schedule at the top right. This week's sets by muscle are
+  on Progress only, and next week is the strip's Next week.
+- **You** (`src/ui/you.js`) is your card, your badges, Your answers (one row; each answer is a row in
+  its sheet) and Help. Settings is the labelled button at the top right, as Schedule is on Plan
+  (`.bar-pill`).
+- **Settings** has everything about the app, What's new (About) and Privacy (Privacy and data)
+  included, and its search finds them. New rows from other parts go on the page of what they change:
+  how a workout runs on Workouts (its list of controls), what shows outside the app (widgets) on
+  General or a page of its own in the second group.
+- **Progress** has the streak's card, this week's sets by muscle and, for long lists, the newest few
+  rows with the rest behind `U.more` (levels, moments). A row for something new about the body
+  (photos) goes in a list of its own after Totals.
+- **Coach notes** (`src/ui/coachpage.js`) opens from Today's row: today's changes, suggestions, what
+  it's watching, and recent changes (three days in sight, earlier ones behind `U.more`).
+
+`U.more(label, body, key)` (`core.js`) is the one disclosure: a `<details class="gh-drop gh-more">`
+whose line is in the accent with a chevron that turns, and which grows open (Dropdowns, below). It
+starts shut each time its page is drawn, and a re-render leaves it as the person left it. What's in
+a shut one has no box on screen but still answers `getBoundingClientRect`, so a check that measures
+what's drawn skips `details:not([open])` content.
+
+Plain words on the surface: two moves done back to back are a "pair" (`U.pairLabel`, `U.PAIR_NOTE`;
+"Pair 1", "Pair 2" when a session has two), a usual week names no phase, and Settings' switch is
+Pair up exercises (the search still finds it by "supersets").
 
 ## Refract, the design system
 

@@ -13,13 +13,15 @@
 
   const STATUS = { good: ['positive', 'On track'], info: ['accent', 'Note'], watch: ['caution', 'Watch'] };
 
-  // Today's session (or null on a light/rest day), built the same way Today builds it.
-  function todaySession(S, day) {
-    if (S.active && S.active.day === day) return S.active.session;
-    const cal = B().calendar(S, day);
-    const plan = B().todayPlan(S, day, cal);
-    if (plan.type !== 'workout') return null;
-    return B().buildSession(S, day, plan.tpl, { cal });
+  // What the coach decided for today: for a workout (its session built the same way Today builds
+  // it, or the one that's going) or a light day. A rest day, or a workout that's done, has nothing
+  // left to decide. plan: today's, when the caller has it.
+  function todayNotes(S, day, session, plan) {
+    const s = session || (S.active && S.active.day === day ? S.active.session : null);
+    if (s) return { session: s, list: C().decisions(S, day, s) };
+    const p = plan || B().todayPlan(S, day, B().calendar(S, day));
+    if (p.type === 'workout' && !S.active) { const built = B().buildSession(S, day, p.tpl, {}); return { session: built, list: C().decisions(S, day, built) }; }
+    return { session: null, list: p.type === 'light' ? C().decisions(S, day, null) : [], done: p.type === 'done' };
   }
 
   function decisionRow(d, links) {
@@ -29,9 +31,10 @@
 
   // The row on Today: the first thing the coach changed and how many more, or that today runs as
   // planned. It's the way in to this page.
-  U.coachRow = (S, day, session) => {
-    const list = C().decisions(S, day, session || (S.active && S.active.day === day ? S.active.session : null));
-    const sub = list.length ? `${list[0].text}${list.length > 1 ? `, and ${list.length - 1} more` : ''}` : session ? 'Today runs as planned' : 'Nothing to adjust today';
+  U.coachRow = (S, day, session, plan) => {
+    const t = todayNotes(S, day, session, plan);
+    // (A light day's one line is what its card already says.)
+    const sub = t.session && t.list.length ? `${t.list[0].text}${t.list.length > 1 ? `, and ${t.list.length - 1} more` : ''}` : t.session ? 'Today runs as planned' : 'What it changed lately, and what it\'s watching';
     return U.row({ key: 'coach', icon: 'sparkle', tone: 'violet', title: 'Coach notes', sub: U.esc(sub), act: 'openCoach', chevron: true });
   };
   U.act.openCoach = () => U.open('coach');
@@ -84,15 +87,15 @@
 
   U.screens.coach = {
     render(S, day) {
-      const session = todaySession(S, day);
-      const decisions = C().decisions(S, day, session);
+      const t = todayNotes(S, day);
+      const session = t.session, decisions = t.list;
       const sugs = C().suggestions(S, day);
       const api = S.ai.mode === 'api' && GH.ai && GH.ai.hasKey();
       return `${U.navbar('Coach notes', '', U.glassBtn('chevron-left', 'Back', 'back'))}
         <h1 class="rf-large-title">Coach notes</h1>
         <p class="lt-sub t-footnote rf-muted">Your plan only changes when you apply something.</p>
         <h2 class="sec-title t-title-3">Today</h2>
-        <div class="section"><div class="card">${decisions.length ? `<ul class="co-list">${decisions.map((d) => decisionRow(d, true)).join('')}</ul>` : `<p class="t-callout rf-muted">${session ? 'Full session as planned: sleep, heart rate and how you feel look normal.' : 'Nothing to adjust today.'}</p>`}</div></div>
+        <div class="section"><div class="card">${decisions.length ? `<ul class="co-list">${decisions.map((d) => decisionRow(d, true)).join('')}</ul>` : `<p class="t-callout rf-muted">${session ? 'Full session as planned: sleep, heart rate and how you feel look normal.' : t.done ? 'Today\'s workout is done. What changes next time is on its card, on Today.' : 'Nothing to adjust today.'}</p>`}</div></div>
         <h2 class="sec-title t-title-3">Suggestions</h2>
         <div class="section">
           ${sugs.length ? sugs.map(suggestionCard).join('') : '<div class="card" data-key="nosug"><p class="t-callout rf-muted">None right now. They come when a pattern needs your say, like a day that keeps getting missed.</p></div>'}
