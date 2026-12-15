@@ -216,12 +216,13 @@
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
-  // Arms crossed on the chest, tipping forward with the trunk.
+  // Arms crossed on the chest (high on it, so they stay clear of the thighs at the bottom), tipping
+  // forward with the trunk.
   F.seatHinge = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
     poses: {
-      a: sit(merge({ t: -2 }, crossed(SIT.at, -2))),
-      b: sit(merge({ t: 40, n: -10 }, crossed(SIT.at, 40))),
+      a: sit(merge({ t: -2 }, crossed(SIT.at, -2, 34))),
+      b: sit(merge({ t: 40, n: -10 }, crossed(SIT.at, 40, 34))),
     },
     rep: ce('a', 'b', { holdB: 500, con: 1400, ecc: 1400 }), muscles: ['lowerBack', 'glutes', 'hamstrings'],
   };
@@ -294,13 +295,16 @@
     poses: { a: sit({ aN: { s: 12, e: 78, w: -38 } }), b: sit({ aN: { s: 12, e: 78, w: 36 } }) },
     rep: cyc(['b', 'a'], 900, 150), muscles: ['forearms'],
   };
+  // The toes draw a circle: up toward the shin (u), out (o), pointed down (d), in (i), one way
+  // round and then the other. The side view shows up and down; the 3D figure turns the foot out
+  // and in at o and i (its family's edits).
+  const ankleAt = (a) => sitWork({ lN: { h: 78, k: 6, flat: false, a }, ik: { hdN: ON_THIGH } });
+  const circleTo = (to, hold = 0) => ({ to, ms: 450, hold, ph: 'move', through: !hold });
   F.ankleCircles = {
-    view: 'side', pin: SIT, key: 'b', props: [CHAIR],
-    poses: {
-      a: sitWork({ lN: { h: 78, k: 6, flat: false, a: -26 }, ik: { hdN: ON_THIGH } }),
-      b: sitWork({ lN: { h: 78, k: 6, flat: false, a: 34 }, ik: { hdN: ON_THIGH } }),
-    },
-    rep: cyc(['b', 'a'], 950, 150), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
+    view: 'side', pin: SIT, key: 'u', props: [CHAIR],
+    poses: { u: ankleAt(-25), o: ankleAt(6), d: ankleAt(38), i: ankleAt(6) },
+    rep: [circleTo('o'), circleTo('d'), circleTo('i'), circleTo('u', 150), circleTo('i'), circleTo('d'), circleTo('o'), circleTo('u', 150)],
+    muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
   F.seatHamStretch = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
@@ -311,9 +315,11 @@
     },
     rep: iso('a', 'b', 2600), muscles: ['hamstrings'], uni: true, leadLimbs: ['lN'],
   };
+  // Arms out in front at shoulder height, reaching further as the trunk tips forward from the hips:
+  // the arms stay level (s is 90 plus the lean).
   F.seatReach = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
-    poses: { a: sit({ aN: { s: 88, e: 4 } }), b: sit({ t: 26, n: -6, aN: { s: 96, e: 2 } }) },
+    poses: { a: sit({ aN: { s: 88, e: 4 } }), b: sit({ t: 26, n: -6, aN: { s: 116, e: 2 } }) },
     rep: ce('a', 'b', { holdB: 1200, con: 1500, ecc: 1500 }), muscles: ['abs', 'lowerBack'],
   };
 
@@ -644,9 +650,9 @@
 
   /* ------------------------------------------------------------------ gentle cardio, standing */
   // Marching in place: one knee comes up while the other foot stays flat, and the foot comes back
-  // down beside it (m) before the other knee lifts. A foot peels off heel first and lands toes
-  // first (pa, pb: the heel up, the toes still down), so it never slides along the floor. Each arm
-  // swings forward with the other leg.
+  // down beside it (m: both feet down for a moment) before the other knee lifts. A foot peels off
+  // heel first and lands toes first (pa, pb: the heel up, the toes still down), so it never slides
+  // along the floor. Each arm swings forward with the other leg.
   const MARCH_UP = { h: 52, k: 62, flat: false, a: 16 };
   const MARCH_PEEL = { h: 17, k: 37, flat: false, a: -4 };
   const MARCH_STAND = { h: 0, k: 3, flat: true };
@@ -661,10 +667,10 @@
       b: merge(marchArms(22, -18), { lN: MARCH_STAND, lF: MARCH_UP }),
     },
     rep: [
-      { to: 'pa', ms: 120, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 180, hold: 50, ph: 'move' },
-      { to: 'pa', ms: 180, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 120, hold: 0, ph: 'move' },
-      { to: 'pb', ms: 120, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 180, hold: 50, ph: 'move' },
-      { to: 'pb', ms: 180, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 120, hold: 0, ph: 'move' },
+      { to: 'pa', ms: 120, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 180, hold: 10, ph: 'move' },
+      { to: 'pa', ms: 180, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 120, hold: 40, ph: 'move' },
+      { to: 'pb', ms: 120, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 180, hold: 10, ph: 'move' },
+      { to: 'pb', ms: 180, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 120, hold: 40, ph: 'move' },
     ],
     muscles: ['hipFlexors', 'quads'],
   };
