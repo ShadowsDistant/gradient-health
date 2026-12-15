@@ -146,6 +146,7 @@ public final class MainActivity extends Activity {
 
         bridge = new Bridge(this);
         current = new WeakReference<MainActivity>(this);
+        LiveService.stop(this); // [live] a page just starting has no workout open: no notification of one is left
         diagnostics.start(getWindow());
         diagnostics.traceDone(); // a recording the last run left half read
         String url = APP_URL;
@@ -345,6 +346,7 @@ public final class MainActivity extends Activity {
             c.release();
         }
         destroyed = true;
+        LiveService.stop(this); // [live] the workout's notification and voice go with the page
         if (current.get() == this) {
             current = new WeakReference<MainActivity>(null);
             front = false;
@@ -1354,6 +1356,7 @@ public final class MainActivity extends Activity {
         }
         webView = null;
         pageLoaded = false;
+        LiveService.stop(this); // [live] the page that had the workout open is gone
         if (destroyed || isFinishing()) {
             return;
         }

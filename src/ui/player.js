@@ -64,6 +64,7 @@
     plat().keepAwake(true);
     if (!timer) timer = setInterval(loop, 200);
     scene = null;
+    if (!was && P.mode === 'workout' && A()) live('start', { title: A().session.title, steps: A().steps.length, at: A().idx }); // [live]
     draw();
     U.renderAccessory();
     // The backdrop turns solid fast; the content rises in a little slower, all of it in under 0.45 s.
@@ -81,6 +82,7 @@
   const EXIT = 'cubic-bezier(0.3, 0, 0.8, 0.15)', STANDARD = 'cubic-bezier(0.2, 0, 0, 1)';
   function hide(how) {
     const el = root();
+    live('close'); // [live] (nothing once the workout is done)
     if (timer) { clearInterval(timer); timer = null; }
     plat().keepAwake(false);
     const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); };
@@ -726,6 +728,7 @@
     if (host && st && (P.phase === 'step' || P.phase === 'countdown' || P.phase === 'running')) mountFig(host, st, true);
     else if (host && nx) mountFig(host, nx, false);
     else if (fig) fig.ctl.pause(); // no figure on this view (the check-in, say): stop drawing it
+    if (changed && phase === 'step' && st && P.mode === 'workout') liveStep(st); // [live]
     loop();
   }
 
@@ -881,6 +884,7 @@
       const s = Math.ceil(left);
       const tick = left > 0 && s <= 3 && s !== P.lastCue;
       if (tick) { plat().cue('countdown'); P.lastCue = s; }
+      if (left > 0 && s !== P.liveLeft) { P.liveLeft = s; live('count', { left: s, of: P.dur, rest: false }); } // [live]
       if (left <= 0) { plat().cue('done'); finishTimed(P.dur, true); return; }
       setCount(U.fmtDur(left));
       if (tick) beat();
@@ -890,9 +894,11 @@
       const s = Math.ceil(left);
       const tick = left > 0 && s <= 3 && s !== P.lastCue;
       if (tick) { plat().cue('countdown'); P.lastCue = s; }
+      if (left > 0 && s !== P.liveLeft) { P.liveLeft = s; live('count', { left: s, of: Math.round(P.restTotal), rest: true }); } // [live]
       if (left <= 0) {
         plat().cue('done');
         P.restEnd = null; P.lastCue = null;
+        live('restEnd', { skipped: false }); // [live]
         if (P.askRir && P.rirAnswered == null) { draw(); beat(true); return; } // keep the question up
         endRest();
         return;
@@ -950,6 +956,7 @@
   U.act.plMore = () => { if (P && P.restEnd) { P.restEnd += 15000; P.restTotal += 15; P.rolledAt = Date.now(); loop(); U.haptic('extend'); } };
   U.act.plSkipRest = () => {
     if (!P) return;
+    if (P.restEnd) live('restEnd', { skipped: true }); // [live]
     P.restEnd = null;
     if (P.askRir && P.rirAnswered == null) draw(); else endRest();
     if (!counting()) U.haptic('skip');
@@ -981,6 +988,7 @@
     P.autoStart = st.kind === 'interval' && next && next.kind === 'interval';
     if (rest > 0 && next) {
       P.phase = 'rest'; P.restTotal = rest; P.restEnd = Date.now() + rest * 1000; P.lastCue = null;
+      live('rest', { secs: rest, next: next.item.name, nextSide: next.side || null }); // [live]
     } else if (P.askRir) {
       P.phase = 'rest'; P.restTotal = 0; P.restEnd = null;
     } else if (!next) {
@@ -1111,6 +1119,7 @@
       st.kind === 'set' ? { act: 'plSkipItem', icon: 'skip-forward', label: 'Skip remaining sets' } : false,
       null,
     ] : [];
+    if (U.liveMenu) items.push(...U.liveMenu(), null); // [live] the voice coach and the lock-screen controls
     items.push({ act: 'plFinishNow', icon: 'flag', label: 'Finish now and check in' }, { act: 'plCancel', icon: 'close', label: 'Cancel workout', tone: 'critical' });
     U.menu(el && el.closest ? el : document.querySelector('.player [data-act="plMenu"]'), items, { label: 'Workout options' });
   };
@@ -1194,6 +1203,7 @@
     const before = B().calendar(S, A().day).streak.current;
     const res = B().finishWorkout(S, { rating: ck.rating, complicated: ck.complicated, pain: ck.pain, weightKg: ck.weight ? U.toKg(ck.weight) : null, now: Date.now() });
     S.pendingLines = res ? res.lines : [];
+    live('done', res && res.entry ? { title: res.entry.title, minutes: Math.round((res.entry.endedAt - res.entry.startedAt) / 60000) } : {}); // [live]
     if (U.markSeen) U.markSeen('playerHint');
     // Badges this workout earned (and any not shown yet): the Next screen shows them itself.
     const fresh = U.badgeCheck ? U.badgeCheck('workout') : [];
@@ -1264,6 +1274,40 @@
         <p class="t-callout pl-pad">${P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
   }
+
+  /* ---------------------------------------------------------------- [live] the workout's events */
+  // What the voice coach and the lock-screen controls hear (U.live in core.js; the events are listed
+  // in docs/DEVELOPING.md, While you train): start, step, count, rest, restEnd, done and close, each
+  // sent from the one line marked [live] above. And U.player.command('next'), what the main button
+  // does now. (This player has no changeover between sides and no pause, so it never sends switch,
+  // pause or resume.)
+  let liveOn = false; // between start and done or close
+  function live(type, d) {
+    if (!U.live || (type === 'start' ? liveOn : !liveOn)) return;
+    liveOn = type !== 'done' && type !== 'close';
+    U.live(type, d || {});
+  }
+  function liveStep(st) {
+    const it = st.item, timed = isTimed(st), w = st.kind === 'set' ? weightOf(it) : null, nx = stepsLeft()[0];
+    // (first: a set of a move no saved workout has. Warm-ups and stretches aren't logged, so never.)
+    const before = st.kind !== 'set' || (U.S.log || []).some((l) => l.type === 'workout' && (l.items || []).some((x) => x.moveId === it.moveId));
+    live('step', {
+      i: A().idx, kind: st.kind, name: it.name, side: st.side || null,
+      reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st) : parseInt(st.target || it.target, 10) || null,
+      secs: timed ? durationOf(st) : null, set: st.kind === 'set' && !st.leadOnly ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: st.of || null,
+      load: w ? w.label : (it.load && it.load.label) || null, cue: ((M().MOVES[it.moveId] || {}).cues || [])[0] || null, first: !before, next: nx && nx.item ? nx.item.name : null,
+    });
+  }
+  U.player = {
+    command(name) {
+      if (name !== 'next' || !P || P.mode !== 'workout' || root().hidden || !['step', 'countdown', 'running', 'rest'].includes(P.phase)) return false;
+      const b = root().querySelector('.pl-actions [data-act]');
+      const act = b ? b.dataset.act : P.restEnd ? 'plSkipRest' : null;
+      if (!act || !U.act[act]) return false;
+      U.act[act](b);
+      return true;
+    },
+  };
 
   // Opening the app mid-workout.
   U.resumePrompt = () => {

@@ -1900,6 +1900,26 @@
     });
   };
 
+  /* ---------------------------------------------------------------- the workout's live events */
+  // The workout player says what happens as it happens (a step, a second of a clock, a rest: the
+  // events are listed in docs/DEVELOPING.md, While you train). Nothing listens unless the voice coach
+  // or the lock-screen controls are on: then the 'live' part loads (src/live.js, src/ui/live.js) and
+  // gets every event in order, the ones sent while it loaded too. The workout and the step on screen
+  // are kept either way, for a part turned on in the middle of a workout.
+  U.live = (type, data) => {
+    const L = U.live;
+    if (type === 'start') L.last = { start: data };
+    else if (type === 'step') (L.last || (L.last = {})).step = data;
+    else if (type === 'done' || type === 'close') L.last = null;
+    const p = U.S && U.S.profile.prefs.live;
+    if (!U.liveEvent && !(p && (p.voice === true || p.lock === true))) return;
+    const q = L.q || (L.q = []);
+    q.push([type, data, Date.now()]);
+    const send = () => { for (const e of q.splice(0)) safe(() => U.liveEvent(e[0], e[1], e[2])); };
+    if (U.liveEvent) send();
+    else if (q.length === 1) GH.lazy('live').then(send, () => { q.length = 0; });
+  };
+
   /* ---------------------------------------------------------------- back button */
   function onBack() {
     // An open menu (U.menu) closes first, even over a sheet it was opened from.

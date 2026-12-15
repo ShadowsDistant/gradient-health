@@ -27,6 +27,9 @@ src/notify.js            notifications' planner (GH.notify, a lazy chunk): what 
 src/widget.js            home-screen widgets' page side (GH.widget, a lazy chunk): the 14-day snapshot
                          Android draws them from, its hand-off and a widget's tap; src/ui/widgets.js
                          (a chunk too) is their page in Settings
+src/live.js              while you train (GH.live, a lazy chunk with src/ui/live.js): what the voice coach
+                         says and when, and what the lock-screen notification shows, from the workout
+                         player's events; src/ui/live.js speaks and shows it through the Android shell
 src/planweek.js          one week of the plan for the Plan tab (GH.planWeek), cached
 src/body.js              weighted sets per muscle, how training splits, what improved (GH.body)
 src/health.js            Health Connect client (read and write), hand logs, per-day records
@@ -120,6 +123,8 @@ android/src/…/HealthSync*.java     background Health Connect sync (a JobSchedu
 android/src/…/Activity*.java       outdoor activity recording (a location foreground service, the track)
 android/src/…/Notif*.java          notifications: the schedule the page plans, its alarm, posting each one
 android/src/…/Widget*.java, NextWidget, WeekWidget   the home-screen widgets (see Widgets)
+android/src/…/LiveService.java     while you train: the voice coach's voice, and the workout's notification
+                                   with the lock-screen controls (a foreground service, see While you train)
 android/jni/             the on-device coach's native engine (C++ over llama.cpp) and its host test
 scripts/build-native.sh  builds android/jni for arm64 (or --host, and tests it)
 scripts/build.mjs        inlines everything into dist/gradient-health.html, minified (MINIFY=0 to read
@@ -145,12 +150,15 @@ npm test          # simulations, insights, AI (mocked API), what a model is told
                   # plans it builds (person), coach, poses, persistence, food, health, gym,
                   # your plans, activities, release notes, the plan engine and every combination of
                   # answers (combos; --full before a release), badges, haptics, widgets (with their
-                  # Java on this machine's JVM), security, the build
+                  # Java on this machine's JVM), notifications, the voice coach and lock-screen
+                  # controls (live), security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/ and docs/PRIVACY.md
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, controls
                   # (real touches), haptics, motion, the You tab, badges, the plan review, icons, toasts,
-                  # speed, scrolling and Plan's cold 3D stills budgets, barcodes on a filmed camera
+                  # notifications, the voice coach and lock-screen controls against a stand-in for
+                  # Android (ui-live), speed, scrolling and Plan's cold 3D stills budgets, barcodes on
+                  # a filmed camera
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
@@ -299,7 +307,9 @@ left alone. A few conventions:
 **Parts that load when they're needed.** The moments' motion (`src/ui/moments.js`, above), set-up (`src/ui/onboarding.js`), the plan review with
 Why this plan (`src/planreview.js`, `src/ui/review.js`), How it works (`src/data/science.js`,
 `src/ui/science.js`), a badge's share card (`src/ui/sharecard.js`), notifications' planner
-(`src/notify.js`, loaded by `src/ui/notify.js` for someone who has them on) and the Food page with
+(`src/notify.js`, loaded by `src/ui/notify.js` for someone who has them on), the voice coach and the
+lock-screen controls (`src/live.js`, `src/ui/live.js`, loaded at a workout's first event for someone
+who has either on; see While you train) and the Food page with
 its sheets (`src/ui/foodpage.js`, whose stand-ins are in `src/ui/food.js`) aren't in the page: they're
 `APP_CHUNKS` in `scripts/build.mjs`, built into `dist/lazy/` and loaded with `GH.lazy(name)`.
 `src/ui/lazy.js` puts small stand-ins in their place: an action loads its part and then runs the
@@ -485,8 +495,8 @@ through `store.sanitize` first: a size cap, no `__proto__` keys, and every field
 checked, so a crafted file can't break the app.
 
 **Settings** (`src/ui/settings.js`) is a short top page and a page for each part (`PAGES`: Workouts,
-Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data,
-About), opened as `U.open('settings', id)`; the top page's row for each says what's set there now
+While you train, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance,
+General, Your data, About), opened as `U.open('settings', id)`; the top page's row for each says what's set there now
 (its `line`). A new setting goes on its part's page, in a list of its kind: controls (`form`: no
 icon tiles, every title on one inset) or places to go and things to do (`menu`: an icon on each
 row), with a short line under its title and anything longer in the list's footer. Give its row a
@@ -824,7 +834,8 @@ controls, sheets, menus and dialogs by themselves (a dialog's action can name it
 `src/ui/hapticsui.js` has the Settings rows (`U.hapticRows`), the Feel each one gallery and the
 haptics of menus Refract opens by itself (a popover a button points at). With the
 app out of sight, workout timer alerts fall back to alarm-class vibrations (`vibrate`,
-`vibratePattern`), the only kind Android lets through then.
+`vibratePattern`), the only kind Android lets through then; with the lock-screen controls on,
+Android buzzes a countdown's end itself, the page being asleep (`LiveService`, see While you train).
 
 **Health Connect.** The platform API needs Android 14 or newer. Gradient Health reads steps, sleep, weight,
 height, body fat, resting heart rate, HRV and exercise, and since 1.2 heart rate (30-minute averages,
@@ -891,7 +902,7 @@ back to where the stop or the move began, so the fixes it was unsure of are stor
 two agreeing fix for fix. A pause or resume by hand takes over. With `voice`, `ActivityVoice` says
 each km or mile ("2 kilometres. Time, 10 minutes 24 seconds. Pace, 5 minutes 12 seconds per
 kilometre.", speed for a ride) through Android's TextToSpeech, with transient audio focus that ducks
-other audio and no permission.
+other audio and no permission. The workout's voice coach speaks through it too (see While you train).
 
 `ActivityTrack` keeps the recording in `noBackupFilesDir/activity/`: `<key>.json` with its details
 (replaced atomically on every change and every 20 seconds) and `<key>.track`, one point a line,
@@ -1656,7 +1667,8 @@ of set-up and when they're turned on (`notifyRequest`, answered with `__gh.onNot
 after a no, Settings opens Android's settings for them. A tap opens its screen the way a plan link
 does: `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
 opens Badges with what's still sealed coming up over it, ready to be opened (`openRoute` in
-`src/ui/core.js`).
+`src/ui/core.js`). The workout's own notification, with the lock-screen controls, isn't one of
+these: it's `LiveService`'s, on a channel of its own (see While you train).
 `test/ui-notify.mjs` covers the card, Settings, taps and the hand-off against a stand-in
 (`test/fixtures.mjs`); compile the Java as `build-apk.sh` does.
 
@@ -1788,6 +1800,167 @@ Today's own `startWorkout` when today has a workout to do or one under way, afte
 opened by itself at launch is put away; otherwise it's Today.
 
 `test/ui-widget.mjs` covers the page's side against a stand-in (the hand-off, Settings, taps).
+
+## While you train
+
+Two things a workout can do with the phone on the floor, both off until the person turns them on
+(Settings, While you train, or the workout player's menu): a **voice coach** that says each move,
+counts reps and holds and says when to switch sides, and **lock-screen controls**, a notification
+with the move, its timer and Done and Pause. Nothing leaves the phone.
+
+**The events (the contract with the player).** The player doesn't know either exists. At each
+moment it calls `U.live(type, data)`, and it takes `U.player.command(name)`:
+
+| type      | when                                   | data |
+|-----------|----------------------------------------|------|
+| `start`   | the workout begins or is resumed       | `{ title, steps, at }` (steps: how many, at: index now) |
+| `step`    | a step comes on screen                 | `{ i, kind, name, side, reps, secs, set, of, load, cue, first, next }` |
+| `count`   | once a second on a timed step or rest  | `{ left, of, rest }` (seconds left; rest: true during rest) |
+| `switch`  | the changeover between sides begins    | `{ side, secs }` (the side coming up, seconds to change over) |
+| `rest`    | rest begins                            | `{ secs, next, nextSide }` (next: the next step's name) |
+| `restEnd` | rest ends (time up or skipped)         | `{ skipped }` |
+| `pause`   | paused                                 | `{}` |
+| `resume`  | resumed                                | `{}` |
+| `done`    | the workout is finished and saved      | `{ title, minutes }` |
+| `close`   | the player closes without finishing    | `{}` |
+
+`kind` is `set`, `warmup`, `cooldown`, `interval` or `test`; `side` is `'L'`, `'R'` or null; `reps`
+and `secs` are the target or null; `set` and `of` the set number (from 1) and how many; `load` a
+short text like `10 lb`; `cue` the one instruction the screen shows; `first` true the first time this
+person meets the move; `next` the name of the step after. All text is what the screen shows. The
+order is always `start`, then for each step `step`, `count`..., (`switch`, `count`...), (`rest`,
+`count`..., `restEnd`), then `done` or `close`. The commands are `next` (what the main button does
+now), `pause` and `resume`; `command` answers false when one doesn't apply. The player works the same
+with nothing listening, and the listener never changes the workout itself: it only sends commands.
+
+Two things the listener makes of that, both optional for a player: a `step` may also carry the move's
+`id` or its `tempo` (seconds a rep), which save looking the move up by its name; and when Android's
+clock says a countdown ended with the page asleep, the listener asks `command('sync')`, for a player
+that can look at its own clock on request (one that can't answers false, and nothing is lost but
+time: see the end kept on Android, below).
+
+**`U.live`** (`src/ui/core.js`) is all the page carries: with both parts off and the part not loaded
+it only keeps the last `start` and `step` (for a part turned on mid-workout) and returns; otherwise
+it loads the `live` chunk at the first event and hands every event over in order, with the time it
+was sent (`U.liveEvent(type, data, t)`), the ones sent while the chunk loaded too. An error in the
+part never reaches the player. `U.liveMenu` (`src/ui/lazy.js`) is the two rows the player's menu
+shows ("Turn voice coach on"), and Settings' page draws its lists from the part (`U.livePage`).
+
+**The coach** (`src/live.js`, `GH.live`) is the logic, with no page and no phone in it, so
+`test/live.mjs` plays whole scripted workouts through it. `coach(o)` follows the events:
+`event(type, data, t)`, then `next(t)` is the mouth (the one line to say now, or when to ask again),
+`done(t, key)` says a line has ended, and `card(t)` is the notification. `script(events, o)` runs a
+list of events through it with a voice that takes `est(text)` to say each line. What it says:
+
+- a step: the move and the amount ("Single-arm curl, left arm, 12 reps."), less for the same move
+  again ("Set 2, left arm, 12 reps.", "Last set, ...", and for its other side "Right arm, 12 reps.");
+  a weight in words ("25 pounds", "10 pound dumbbells"); then the one cue, the first time (`first`,
+  once a workout);
+- reps counted at the move's own pace, where it has one (a way down and a way up, the moves the
+  screen shows "Control 2 s · Drive 1 s" for; the pace is the figure's, `rep`'s times and holds),
+  starting a moment after the move's line really ended (`done` moves the counts if the voice was
+  quicker or slower than `est`);
+- a clock: "Go" at its first count, "Halfway" from 28 s, "10 seconds" from 20 s, then "3", "2", "1".
+  They're planned from where the end is, so they come on time even if the player's counts don't;
+  each count can only bring the end earlier (a count can come late, never early), and a count more
+  than a second and a half off is a new end (time added, a pause). A clock of under 5 s before the
+  step's real one (a player's own get-ready 3-2-1) says nothing itself: "Go" comes with the real one;
+- "Switch sides" (at `switch`, or with the other side's line when a player sends that side as the
+  very next step), a rest ("Rest 45 seconds. Next: incline push-up.", and "10 seconds" before it
+  ends), "Paused" and "Back to it", and a short finish ("Workout done. 24 minutes. Nice work.").
+
+The mouth's rules: one line at a time; a line that couldn't start in its time is dropped, not said
+late (a count waits 0.6 s, a move's line 6 s); each new moment drops what was still waiting from the
+last one, and a pause or the player closing stops the line being said; nothing is said twice (each
+line has a key; a step sent again is silent, a resumed workout says its step again but not a cue it
+gave). `S.profile.prefs.live` holds the switches (`voice`, `lock`, and `moves`, `counts`, `cues` for
+what it says); `GH.live.prefs(S)` reads them whatever is saved there.
+
+**The page's side** (`src/ui/live.js`) speaks and shows. The voice is `AndroidBridge.liveSay(id,
+text, hold)` in the app, else the browser's `speechSynthesis` where it exists, else nothing; the
+next line goes only when the last is reported ended (`window.__gh.onLive('said', {id, ok, why})`).
+The notification is `AndroidBridge.liveCard(json)`, sent when it changes (a countdown is its end
+time, so a second passing sends nothing). Android calls back through `window.__gh.onLive(name,
+arg)`: `next`, `pause` and `resume` are the notification's buttons and go to `U.player.command` (a
+`next` the player turns down shows "Open the app to go on"; a `pause` it turns down takes the button
+away); `said`; `tick` (Android's clock: a countdown's end, or a time the page asked to be woken at
+with `liveWake`, which it does while the notification is up and the page is hidden, since its own
+timers stall then); `ended` and `stopped` (below). The notification permission is asked for only
+when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
+
+**Android** (`LiveService.java`, and `ActivityVoice.java`, which the spoken splits share):
+
+- *The voice.* Android's TextToSpeech, in English, as navigation guidance: it takes transient audio
+  focus that lets other audio duck and gives it back when the line ends, or after the `hold` the
+  page names when the next line is about to follow (between two counts, or within a second and a
+  half: a count every few seconds would otherwise pump the music up and down). A line isn't said,
+  and no focus is taken, while the media volume is at zero (`why: "muted"`). The engine starts as a
+  workout opens (`liveVoice(true)`) and is let go a minute after its last line. From Android 15 an
+  app is given audio focus only while it's the top app or runs a foreground service, of any type
+  (neither the behavior change nor the audio focus guide names one). The player keeps the screen
+  on, so the app is the top app unless the person locks the phone; then the music is turned down
+  only while `LiveService` runs, that is with the lock-screen controls on. If the request is
+  refused, the line is still said, over audio that isn't turned down. (Not yet checked on a phone.)
+- *The notification.* One ongoing, public notification on its own quiet channel ("Workout in
+  progress": no sound, on the lock screen in full): the move as its title, "Set 2 of 3 · 12 reps"
+  and the side as its text, the step's place in the workout as its sub-text, and a hold's or a
+  rest's countdown as the notification's own chronometer (`setUsesChronometer`,
+  `setChronometerCountDown`, `setWhen(end)`), which keeps time with the page asleep. Its buttons
+  (Done, Next or Skip rest; Pause or Resume) are drawn in the collapsed notification too, which is
+  what a lock screen shows, by the media layout (`Notification.MediaStyle` with no media session:
+  it stays an ordinary notification). They're broadcasts to `LiveService$Buttons`, not exported,
+  through immutable PendingIntents that name the class; a tap on the notification opens the app as
+  it is. What the page sends is checked (4 KB, 80-character texts, known button words, an end at
+  most two hours ahead).
+- *Staying alive.* It's a foreground service, started (`startForegroundService`, then
+  `startForeground` at once) while the app is in front, which is the only time Android 12 and newer
+  allow, and the only time a workout opens. From Android 14 a foreground service has to name a type
+  the app declares, and each type has its own permission and, for some, a runtime permission that
+  must already be granted:
+
+  | type | fits? |
+  |---|---|
+  | `health` | The closest in name ("fitness apps such as exercise trackers"), but Android only starts it if the app holds a granted `ACTIVITY_RECOGNITION`, body-sensor or (Android 16) heart-rate permission, or declares `HIGH_SAMPLING_RATE_SENSORS`. A workout's timers use none of them. The app asks for physical activity only to count steps on a run, so most people haven't granted it, and asking for it here, or declaring a sensor rate it doesn't use, wouldn't be true. |
+  | `mediaPlayback` | For audio that goes on in the background. With the voice off there's none. |
+  | `shortService` | No permission at all, but it has to end within about three minutes. |
+  | `specialUse` | What Android gives a real use the others don't cover. No runtime permission; the manifest says what it's for (`PROPERTY_SPECIAL_USE_FGS_SUBTYPE`), and Google Play reviews that by hand. **This one.** |
+
+  So the manifest declares `FOREGROUND_SERVICE_SPECIAL_USE` and the service's type `specialUse`
+  with its reason, and nothing new is asked of the person. On Android 8 to 13 the service starts
+  with the manifest's type as it is (the type names nothing there); on 14 and newer with
+  `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`. If Android refuses the start (the app isn't in front), the
+  same notification is posted without a service: it still shows, counts down and takes its buttons
+  for as long as the app's process lives, and the next update made with the app in front starts the
+  service. The service is never sticky. Everything stops, and the notification goes, when the page
+  says the workout finished or closed (`{"on": false}`), when the page goes away (the activity
+  destroyed, the renderer gone, the page unloading), when the app is swiped out of the recent apps
+  (`onTaskRemoved`), when a button finds no page with a workout to answer it, and after 45 minutes
+  with no countdown running and nothing from the page (the page hears `stopped`). A notification
+  posted without the service would outlive a process Android ended, so it carries a time to go by
+  itself (`setTimeoutAfter`, moved on by every update), and a new launch of the app clears any left.
+- *The end, kept on Android.* The page's timers run late or not at all once it's hidden, so the
+  countdown's end is Android's: a partial wake lock (`WAKE_LOCK`) is held until it (an hour at
+  most, never without a time limit), the page is woken at the end (`tick`), and if it has sent
+  nothing new a second and a half later Android says the line the page left for then ("Rest over.
+  Incline push-up.", "Time"), or buzzes as an alarm when the voice is off or the volume is at zero
+  and Vibration is on, shows "Rest over" or "Time is up" with no clock, and tells the page (`ended`).
+  A page that's awake gets there first, so nothing is said twice; and when Android has said a
+  rest's end with the next move's name, the page tells the coach (`ended(t)`), so that step's own
+  line, when the player catches up within half a minute, leaves the name out ("Right arm, 10
+  reps.").
+
+`test/live.mjs` (in `npm test`) covers the coach on whole workouts with pauses, skips, time added, a
+workout closed and resumed, a sleeping page and a slow voice, each setting, the notification at
+every moment, and that the page, the bridge, `LiveService` and the manifest name the same methods,
+words and types. `test/ui-live.mjs` runs the page against a stand-in for the Android side: Settings'
+page, the permission, a workout driven from the notification's buttons, the player's menu, a plain
+browser; `test/sweep.d/live.mjs` adds Settings' page and the player's menu to the sweep. None runs
+Android: the service, the voice and the lock screen need a phone.
+
+The player's calls are the lines marked `[live]` in `src/ui/player.js` (with `live()`,
+`liveStep()` and `U.player` at the end of the file). It has no pause and no changeover between
+sides, so it never sends `pause`, `resume` or `switch`, and answers false to a `pause` from the
+notification (whose button then goes).
 
 ## Badges
 
@@ -1993,15 +2166,28 @@ SHA-256.
    `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` (an activity's route, only while one the person
    started records; no `ACCESS_BACKGROUND_LOCATION`, so no location declaration form),
    `ACTIVITY_RECOGNITION` (steps during an activity), `POST_NOTIFICATIONS` (the recording's
-   notification, and the reminders the person turns on, asked for then) and `RECEIVE_BOOT_COMPLETED`
-   (keeps the background sync's job and the reminders' alarm after a restart). The reminders use
-   inexact alarms only, so there's no exact-alarm permission to declare.
+   notification, the workout's with the lock-screen controls on, and the reminders the person turns
+   on, each asked for then), `WAKE_LOCK` (held only while a workout's countdown runs with the
+   lock-screen controls on, so its end is said on time with the screen off) and
+   `RECEIVE_BOOT_COMPLETED` (keeps the background sync's job and the reminders' alarm after a
+   restart). The reminders use inexact alarms only, so there's no exact-alarm permission to declare.
 7. **Foreground service declaration** (App content, Foreground service permissions).
    `FOREGROUND_SERVICE_LOCATION` for `ActivityService`: the use case is fitness tracking the person
    starts ("Record a run, walk, hike or ride: the route, distance and pace with the screen off"). It
    runs only while an activity records, shows an ongoing notification with Pause and Finish, and
    stops when the person finishes. Play asks for a short video of the flow: start an activity, lock
    the phone, show the notification, finish it.
+   `FOREGROUND_SERVICE_SPECIAL_USE` for `LiveService` (see While you train for why no other type
+   fits): pick "Other" and describe it as the manifest does ("A workout in progress: shows its move,
+   its countdown and Done and Pause on the lock screen, and says or buzzes when a countdown ends").
+   The form asks what the person loses if it's put off or interrupted (the timer's end isn't
+   announced with the phone locked, and the lock-screen buttons stop answering), that it's started
+   by the person (they turn the lock-screen controls on, then start a workout) and stoppable (it
+   ends with the workout), and for a video: turn the controls on, start a workout, lock the phone,
+   use Done and Pause on the lock screen, let a rest run out, finish. Google reviews special use by
+   hand; if it's turned down, the fallback is the same notification without the service (delete the
+   service's type and permission, and `launch()` in `LiveService.java`), which loses only the end
+   announced with the phone locked.
 8. **Privacy policy.** Play needs a public URL. [docs/PRIVACY.md](PRIVACY.md) has the text; host it
    somewhere public (GitHub Pages works) and link it in the listing and the Console.
 9. **Data safety form.** Declare what the optional features send, as optional and for app

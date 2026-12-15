@@ -1306,6 +1306,94 @@ public final class Bridge {
         return tap == null ? "" : tap;
     }
 
+    // ---------------------------------------------------------------- [live] while you train (LiveService)
+
+    /** {"voice": ready|starting|none|off, "volume": 0 to 1 (the media volume), "notifications": granted|ask|denied}. */
+    @JavascriptInterface
+    public String liveState() {
+        if (!trusted()) {
+            return "{}";
+        }
+        try {
+            return LiveService.state(activity);
+        } catch (Throwable t) {
+            return "{}";
+        }
+    }
+
+    /** The voice coach's engine, started ahead of a workout's first line (true) or let go after its last. */
+    @JavascriptInterface
+    public void liveVoice(boolean on) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.keepVoice(activity, on);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Says one line now, turning other audio down while it does (not at all with the media volume
+     * off). hold: ms the audio stays down after it, when the next line follows. Answers with
+     * window.__gh.onLive("said", {"id", "ok", "why"?}). False if it isn't a line.
+     */
+    @JavascriptInterface
+    public boolean liveSay(String id, String text, double hold) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return LiveService.say(activity, id, text, hold > 0 && hold < 60000 ? (long) hold : 0L);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Stops what's being said. */
+    @JavascriptInterface
+    public void liveHush() {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.hush();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The workout's notification with the lock-screen controls, in place of the last one: {"on",
+     * "title", "text", "sub", "endAt", "main", "pause", "buzz", "end": {"say", "title", "text"}}
+     * ({"on": false} takes it away). Its buttons answer with window.__gh.onLive("next" | "pause" |
+     * "resume"). False if it isn't one.
+     */
+    @JavascriptInterface
+    public boolean liveCard(String json) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return LiveService.show(activity, json);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Wakes the page (window.__gh.onLive("tick")) at a time, in ms, while the notification is up; 0 for no need. */
+    @JavascriptInterface
+    public void liveWake(double at) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            LiveService.wake(activity, at > 0 ? (long) at : 0L);
+        } catch (Throwable ignored) {
+        }
+    }
+    // [live] (end of while you train)
+
+
     // ---------------------------------------------------------------- on-device AI models (ModelStore)
 
     /** Installed models: [{"id","file","bytes"}]. */

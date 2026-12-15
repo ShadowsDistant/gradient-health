@@ -370,6 +370,11 @@ export const APP_CHUNKS = [
   { name: 'widget', scripts: ['src/widget.js'] },
   // Their page in Settings (the look, adding one), when it's opened.
   { name: 'widgetUi', scripts: ['src/ui/widgets.js'] },
+  // While you train: what the voice coach says and what the lock-screen notification shows, worked
+  // out from the workout player's events (src/live.js), and the page's side of both with Settings'
+  // page for them (src/ui/live.js). U.live in src/ui/core.js loads it at a workout's first event, for
+  // someone who turned either on.
+  { name: 'live', scripts: ['src/live.js', 'src/ui/live.js'] },
 ];
 
 // Heavy parts that load only when they're used (the 3D figure, the on-device model runtime, the
