@@ -499,7 +499,15 @@ section('Planned around: the sheet and what it changes');
   await page.waitForTimeout(800);
   const p = await page.evaluate(() => { const S = window.GH.ui.S; return { c: S.profile.conditions, since: S.profile.conditionsSince, age: S.profile.age }; });
   check('finishing saves them', p.c.join() === 'balance' && p.since && p.since.balance != null && p.age === 72, p);
-  check('Today says what the plan is built around', /Planned around age 72 and balance/.test(await page.locator('#screen').innerText()));
+  // (With the workout's exercises, a tap away on its card; and on Plan, under Make it yours.)
+  await page.click('#screen .session .gh-more > summary');
+  await page.waitForTimeout(500);
+  check('Today says what the plan is built around, with the exercises', /Planned around age 72 and balance/.test(await page.locator('#screen .session .around-line').innerText()));
+  await page.evaluate(() => window.GH.ui.go('plan'));
+  await page.waitForSelector('#screen ul[data-key="mine"] [data-act="planAround"]');
+  check('and so does Plan\'s Built around you', /Planned around age 72 and balance/.test(await page.locator('#screen ul[data-key="mine"] [data-act="planAround"]').innerText()));
+  await page.evaluate(() => window.GH.ui.go('today'));
+  await page.waitForTimeout(500);
 
   section('Your answers: every detailed screen, as before');
   check('the same screens to edit one at a time', await page.evaluate(() => window.GH.ui.editableSteps().map((s) => s.id).join()) === 'about,conditions,goals,experience,schedule,equipment,body,nutrition');
@@ -603,7 +611,7 @@ section('After the first workout: Health Connect, then the tour');
   await page.click('.ob-actions [data-act="obLook"]');
   await page.waitForSelector('#screen[data-view="today"] .session', { timeout: 5000 });
   await page.clock.runFor(2500); await page.waitForTimeout(500);
-  const before = await page.evaluate(() => ({ tour: !!document.querySelector('dialog.tour-sheet[open]'), card: window.GH.ui.hcInvite(window.GH.ui.S), list: (document.querySelector('#screen .checklist') || {}).innerText || '' }));
+  const before = await page.evaluate(() => ({ tour: !!document.querySelector('dialog.tour-sheet[open]'), card: window.GH.ui.hcInvite(window.GH.ui.S), list: (document.querySelector('#screen .checklist') || {}).textContent || '' }));
   check('before it: no tour and no Health Connect card; the checklist keeps both for later', !before.tour && before.card === '' && /Connect Health Connect/.test(before.list) && /Do a level check/.test(before.list), before);
   // The first workout, done and checked in as the player does it.
   await page.evaluate(() => { const GH = window.GH, U = GH.ui, B = GH.brain, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 }); for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : {}); if (st.askRir) B.setRir(S, st.item, '12'); } B.finishWorkout(S, { rating: 'right', now: Date.now() }); U.save(true); });
@@ -653,10 +661,11 @@ section('A flare day (rheumatoid arthritis)');
   await page.reload();
   await page.waitForSelector('#screen[data-view="today"] .session');
   await page.waitForTimeout(400);
-  const has = await page.locator('#screen .feel-flare input[role="switch"]').count();
+  // (Under How you feel's row, in sight without opening its questions.)
+  const has = await page.locator('#screen .td-feel input[role="switch"][data-on="feelFlare"]').count();
   check('the feel check offers a flare day', has === 1);
   if (has) {
-    await page.locator('#screen .feel-flare input[role="switch"]').check({ force: true });
+    await page.locator('#screen .td-feel input[role="switch"][data-on="feelFlare"]').check({ force: true });
     // Today changes once the switch's knob has landed (a re-render waits for it, src/ui/core.js).
     await page.waitForFunction(() => /Flare day/.test((document.querySelector('#screen .session') || {}).innerText || ''), null, { timeout: 4000 }).catch(() => {});
     const card = await page.locator('#screen .session').innerText().catch(() => '');

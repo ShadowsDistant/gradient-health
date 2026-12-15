@@ -1704,7 +1704,7 @@
     U.syncHealth('manual');
     if (U.afterOnboarding) U.afterOnboarding();
     if (start) { U.act.startWorkout(); return; }
-    // The review opens as it does from You and Plan (their "Check my plan with AI").
+    // The review opens as it does from Plan (its "Check my plan with AI").
     if (how === 'review') {
       setTimeout(() => {
         try {
@@ -1714,7 +1714,7 @@
       }, 450);
     }
     else if (friend) setTimeout(() => U.toast(`Using ${sh.plan.name}`, 'positive', 'Your week follows it from today.'), 500);
-    else if (kept) setTimeout(() => U.toast(`${sender(sh) ? `${sender(sh)}'s plan is` : 'The plan you were sent is'} in Your plans`, 'neutral', 'Open it from You any time.'), 500);
+    else if (kept) setTimeout(() => U.toast(`${sender(sh) ? `${sender(sh)}'s plan is` : 'The plan you were sent is'} in Your plans`, 'neutral', 'Open it from Plan any time.'), 500);
   }
   function saveEdit() {
     const S = U.S;

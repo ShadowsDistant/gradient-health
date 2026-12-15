@@ -50,16 +50,7 @@
 .pw-seg .rf-segmented { width: 100%; }
 .pw-seg + .pw-sub { margin-top: calc(-1 * var(--space-1)); }
 .pw-seg ~ .moves-list > .tip:first-child { margin-bottom: var(--space-1); }
-.pw-to-progress { justify-self: start; gap: 6px; margin: calc(-1 * var(--space-1)) 0 calc(-1 * var(--space-1)) calc(-1 * var(--space-3)); } /* (its icon on the card's inset, under the muscles' names: it sat 4 px in) */
-.pw-to-progress > .rf-icon { --rf-icon-size: 16px; }
-.pw-to-progress > .rf-icon:last-child { opacity: .7; }
 
-/* ---------------------------------------------------------------- Today: the streak opens Progress */
-.streak.tap-card { appearance: none; border: 0; margin: 0; font: inherit; color: var(--label); text-align: start; width: 100%; cursor: pointer; }
-.streak.tap-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.streak-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.streak-foot > .t-footnote:first-child { flex: 1; min-width: 0; text-wrap: pretty; }
-.streak-go { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-weight: 600; --rf-icon-size: 14px; }
 
 /* ---------------------------------------------------------------- Settings */
 /* The top page: the search, then the parts in groups a group's gap apart (or, while something's

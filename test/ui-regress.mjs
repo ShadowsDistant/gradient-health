@@ -130,7 +130,7 @@ for (const t of ['today', 'plan', 'health', 'progress', 'you']) {
 
 section('Titles that used to be cut off');
 await tab('you');
-await page.click('#screen [data-act="openSettings"]'); await settle();
+await page.click('#topbar [data-act="openSettings"]'); await settle();
 const cutOff = () => page.evaluate(() => [...document.querySelectorAll('#screen .rf-list-title, #screen .rf-list-sub')].filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth).map((e) => e.textContent.trim()));
 let cut = await cutOff();
 check('no row title or description is cut off on Settings\' top page', cut.length === 0, cut.join(' | '));
@@ -158,9 +158,10 @@ await settle();
 section('You → Your answers → Equipment');
 await page.click('#topbar [data-act="back"]'); await settle();
 await page.click('#topbar [data-act="back"]'); await settle();
-const equipment = '#screen [data-act="editStep"][data-arg="equipment"]';
-await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), equipment); await settle(300);
-await page.click(equipment); await settle(900);
+// (Your answers is one row on You; each answer is a row in its sheet.)
+const equipment = 'dialog.rf-sheet[open] [data-act="editStep"][data-arg="equipment"]';
+const openEquipment = async () => { await page.evaluate(() => document.querySelector('#screen [data-act="editAnswers"]').scrollIntoView({ block: 'center' })); await settle(300); await page.click('#screen [data-act="editAnswers"]'); await settle(900); await page.click(equipment); await settle(900); };
+await openEquipment();
 const ob = await page.evaluate(() => { const el = document.getElementById('onboard'); const cs = getComputedStyle(el); return { hidden: el.hidden, opacity: Number(cs.opacity) }; });
 check('the equipment editor is visible', !ob.hidden && ob.opacity > 0.95, JSON.stringify(ob));
 const one = await page.evaluate(() => ({ title: document.querySelector('.onboard .rf-large-title').textContent, btn: document.querySelector('.ob-actions [data-variant="tinted"]').textContent.trim(), close: !!document.querySelector('.ob-top [aria-label="Close"]') }));
@@ -169,11 +170,11 @@ await page.evaluate(() => window.__gh.back());
 await settle(900);
 const back = await page.evaluate(() => ({ hidden: document.getElementById('onboard').hidden, view: document.getElementById('screen').dataset.view }));
 check('back closes it and returns to You', back.hidden && back.view === 'you', JSON.stringify(back));
-await page.click(equipment); await settle(900);
+await openEquipment();
 const again = await page.evaluate(() => { const el = document.getElementById('onboard'); return !el.hidden && Number(getComputedStyle(el).opacity) > 0.95; });
 check('it opens again after closing (no invisible overlay)', again);
 await page.evaluate(() => window.__gh.back()); await settle(900);
-await page.click('#screen [data-act="openSettings"]'); await settle();
+await page.click('#topbar [data-act="openSettings"]'); await settle();
 check('taps reach the page afterwards', await page.evaluate(() => document.getElementById('screen').dataset.view === 'settings'));
 await page.click('#topbar [data-act="back"]'); await settle();
 await tab('today');
@@ -222,6 +223,9 @@ const endGap = () => page.evaluate(() => {
   for (const e of scr.querySelectorAll('*')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height) continue;
+    // (What a shut dropdown holds isn't drawn, though it has a box when asked.)
+    const shut = e.closest('details:not([open])');
+    if (shut && !e.closest('summary')) continue;
     let clip = false;
     for (let q = e.parentElement; q && q !== scr; q = q.parentElement) if (getComputedStyle(q).overflowY !== 'visible' && r.bottom > q.getBoundingClientRect().bottom + 1) { clip = true; break; }
     if (!clip) low = Math.max(low, r.bottom);
@@ -253,10 +257,10 @@ await page.click('dialog.leave-sheet [data-act="plKeep"]');
 await settle(900);
 const resume = await page.evaluate(() => {
   const box = (b) => { if (!b) return null; const r = b.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), text: b.textContent.trim() }; };
-  return { main: box(document.querySelector('#float .btn-main')), cancel: box(document.querySelector('#float [data-act="cancelWorkout"]')), w: innerWidth, player: !document.querySelector('.player').hidden };
+  return { main: box(document.querySelector('#float .btn-main')), cancel: box(document.querySelector('#screen [data-key="main"] [data-act="cancelWorkout"]')), floats: document.querySelectorAll('#float [data-act]').length, w: innerWidth, player: !document.querySelector('.player').hidden };
 });
 check('Keep it for later goes back to Today', !resume.player && /Resume workout/.test((resume.main || {}).text || ''), JSON.stringify(resume));
-check('with Cancel beside Resume, both on screen', resume.cancel && resume.main && resume.cancel.l >= 0 && resume.main.r <= resume.w && resume.cancel.r <= resume.main.l, JSON.stringify(resume));
+check('with Resume the one floating button and Cancel on the workout\'s card, both on screen', resume.cancel && resume.main && resume.floats === 1 && resume.cancel.l >= 0 && resume.cancel.r <= resume.w && resume.main.l >= 0 && resume.main.r <= resume.w, JSON.stringify(resume));
 for (const t of ['health', 'today', 'plan', 'health']) await tab(t);
 const cap = await page.evaluate(() => { const a = document.getElementById('accessory'); const layer = a.querySelector(':scope > .rf-lens-layer'); const cs = layer ? getComputedStyle(layer) : getComputedStyle(a); return { shown: !a.hidden, layer: !!layer, bg: cs.backgroundColor }; });
 check('the workout capsule shows on other tabs', cap.shown);
@@ -305,7 +309,7 @@ section('Toasts at the bottom');
   const capsule = await box('#accessory'), top = await box('#topbar');
   check('over the workout capsule, just above it, and nowhere near the bar at the top', t && capsule && t.bottom <= capsule.top && capsule.top - t.bottom < 30 && t.top > top.bottom + 200, { t, capsule, top });
   await clear();
-  // Today: above its floating buttons (Resume and Cancel), clear of the title.
+  // Today: above its floating button (Resume), clear of the title.
   await tab('today');
   await say('Walk logged');
   await settle(900);
@@ -395,21 +399,22 @@ const after = () => page.evaluate(() => ({
   player: !document.querySelector('.player').hidden,
   eyebrow: ((document.querySelector('#screen [data-key="main"] .rf-card-eyebrow') || {}).textContent || '').trim(),
   floats: [...document.querySelectorAll('#float [data-act]')].map((b) => b.dataset.act).join(),
+  short: !!document.querySelector('#screen [data-key="main"] [data-on="toggleShort"]'),
   copies: document.querySelectorAll('.motion-copy').length,
   dialog: !!document.querySelector('dialog.rf-dialog[open]'),
   toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' | '),
 }));
 const only = (list, props) => list.length > 0 && list.every((a) => a.props === props);
 const toastUndo = () => page.evaluate(() => { const t = [...document.querySelectorAll('.rf-toast')].pop(); t.querySelector('.rf-btn:not(.rf-toast-close)').click(); });
-let m = await cancelMoment('#float [data-act="cancelWorkout"]');
+let m = await cancelMoment('#screen [data-act="cancelWorkout"]');
 check('Today\'s Cancel: the cancel haptic, once', m.haptics.join() === 'cancel', m.haptics);
-check('its buttons pinch away: a copy of them dissolves where they were (Refract\'s dematerialize), the row hidden at once', m.floatHidden && m.copy.some((a) => /--rf-mat/.test(a.props)), m);
+check('its button pinches away: a copy of it dissolves where it was (Refract\'s dematerialize), the row hidden at once', m.floatHidden && m.copy.some((a) => /--rf-mat/.test(a.props)), m);
 check('the session card folds, by transform and opacity only', only(m.card, 'opacity,transform') && m.card.every((a) => a.ms <= 400), m.card);
 check('and the toast waits for the moment', !m.toastAtOnce);
 await until(() => !!document.querySelector('.rf-toast'));
 const c1 = await after();
 check('Today\'s Cancel ends a workout with nothing done, without asking', !c1.active && !c1.dialog, JSON.stringify(c1));
-check('the card settles back to not started, and today\'s workout can be started again', /^Workout/.test(c1.eyebrow) && c1.floats === 'toggleShort,startWorkout', JSON.stringify(c1));
+check('the card settles back to not started, and today\'s workout can be started again', /^Today's workout/.test(c1.eyebrow) && c1.floats === 'startWorkout' && c1.short, JSON.stringify(c1));
 await until(() => !document.querySelector('.motion-copy'));
 check('then the toast says so and offers Undo, with nothing left over', /Workout cancelled/.test(await toast()) && /Undo/.test(await toast()) && (await after()).copies === 0, await toast());
 await toastUndo();
@@ -434,7 +439,7 @@ check('the player folds away: what\'s on it drops and shrinks (transform and opa
 check('and the toast waits for it', !m.toastAtOnce);
 await until(() => !!document.querySelector('.rf-toast'));
 const c2 = await after();
-check('then the workout is gone and the player closed', !c2.active && !c2.player && /^Workout/.test(c2.eyebrow) && c2.floats === 'toggleShort,startWorkout', JSON.stringify(c2));
+check('then the workout is gone and the player closed', !c2.active && !c2.player && /^Today's workout/.test(c2.eyebrow) && c2.floats === 'startWorkout' && c2.short, JSON.stringify(c2));
 check('the toast offers Undo once it\'s gone', /Workout cancelled/.test(c2.toast) && /Undo/.test(c2.toast), c2.toast);
 // Undo brings back the same workout (not a copy, which broke every set after it).
 await toastUndo();
@@ -465,18 +470,18 @@ m = await playerMoment();
 check('reduced motion, from the player: the panel only fades, briefly, and nothing on it moves', only(m.panel, 'opacity') && m.panel.every((a) => a.ms <= 150) && m.parts.every((p) => !p.length), m);
 await until(() => !!document.querySelector('.rf-toast'));
 let r = await after();
-check('and it ends the same: no workout, the player closed, Today ready to start, the toast with Undo', !r.active && !r.player && /^Workout/.test(r.eyebrow) && r.floats === 'toggleShort,startWorkout' && /Undo/.test(r.toast), JSON.stringify(r));
+check('and it ends the same: no workout, the player closed, Today ready to start, the toast with Undo', !r.active && !r.player && /^Today's workout/.test(r.eyebrow) && r.floats === 'startWorkout' && r.short && /Undo/.test(r.toast), JSON.stringify(r));
 await page.evaluate(() => { for (const t of document.querySelectorAll('.rf-toast')) t.remove(); });
 await page.click('#float [data-act="startWorkout"]');
 await page.waitForSelector('.player:not([hidden]) .pl-name');
 await settle(600);
 await page.evaluate(() => window.GH.ui.act.plKeep());
 await settle(900);
-m = await cancelMoment('#float [data-act="cancelWorkout"]');
-check('reduced motion, from Today: the buttons and the card only fade, briefly', m.haptics.join() === 'cancel' && only(m.card, 'opacity') && only(m.copy, 'opacity') && [...m.card, ...m.copy].every((a) => a.ms <= 150) && !m.toastAtOnce, m);
+m = await cancelMoment('#screen [data-act="cancelWorkout"]');
+check('reduced motion, from Today: the button and the card only fade, briefly', m.haptics.join() === 'cancel' && only(m.card, 'opacity') && only(m.copy, 'opacity') && [...m.card, ...m.copy].every((a) => a.ms <= 150) && !m.toastAtOnce, m);
 await until(() => !!document.querySelector('.rf-toast'));
 r = await after();
-check('and ends the same', !r.active && /^Workout/.test(r.eyebrow) && r.floats === 'toggleShort,startWorkout' && /Undo/.test(r.toast) && r.copies === 0, JSON.stringify(r));
+check('and ends the same', !r.active && /^Today's workout/.test(r.eyebrow) && r.floats === 'startWorkout' && r.short && /Undo/.test(r.toast) && r.copies === 0, JSON.stringify(r));
 await page.emulateMedia({ reducedMotion: 'no-preference' });
 await page.evaluate(() => { const U = window.GH.ui; if (U.S.active) { U.act.plKeep(); window.GH.brain.cancelWorkout(U.S); window.GH.store.save(U.S); } for (const t of document.querySelectorAll('.rf-toast')) t.remove(); U.render(); });
 await settle(700);
@@ -746,7 +751,8 @@ const today = await page.evaluate(() => {
   const ink = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
   const inset = (el, c) => { const cr = c.getBoundingClientRect(); return Math.round((cr.right - ink(el).right) * 10) / 10; };
   const tip = s.querySelector('.tip'), got = tip && tip.querySelector('.rf-btn');
-  const feel = s.querySelector('.feel-done'), change = feel && feel.querySelector('[data-act="feelEdit"]');
+  // (How you feel, answered: one row that opens the questions again, its chevron on the list's inset.)
+  const feel = s.querySelector('.td-feel .feel-done[data-act="feelEdit"]'), change = feel && feel.querySelector('.rf-list-chevron');
   const head = card && card.querySelector('.session-head'), title = card && card.querySelector('h2');
   return {
     gap: head && title ? Math.round(title.getBoundingClientRect().top - head.getBoundingClientRect().bottom) : null,
@@ -756,7 +762,11 @@ const today = await page.evaluate(() => {
 });
 check('the workout card\'s title sits in the card\'s gap under its eyebrow (it kept 18 px heading margins)', today.gap != null && today.gap <= 12, JSON.stringify(today));
 check('the tip\'s Got it ends on the card\'s inset', today.got != null && Math.abs(today.got - today.pad) <= 1.5, JSON.stringify(today));
-check('the feel summary\'s Change sits at the card\'s right edge, on its inset', today.change != null && Math.abs(today.change - today.pad) <= 1.5, JSON.stringify(today));
+check('the feel summary is one row that opens its questions, its chevron on the list\'s inset', today.change != null && Math.abs(today.change - today.pad) <= 1.5, JSON.stringify(today));
+// The exercises are a tap away: the card's own line opens them.
+await page.click('#screen .session .gh-more > summary');
+await settle(600);
+check('See the exercises opens the workout\'s list in the card', await page.evaluate(() => { const d = document.querySelector('#screen .session .gh-more'), r = d.querySelector('.ex-list').getBoundingClientRect(); return d.open && r.height > 100; }));
 // A tap on a move's second line (its sets and weight) opens that move, like a tap on its name.
 const rowHit = await page.evaluate(() => {
   const m = document.querySelector('#screen .ex-list .ex button.ex-name');
@@ -768,18 +778,18 @@ const rowHit = await page.evaluate(() => {
   return { hit: !!(h && h.closest('[data-act="moveInfo"]')), same: h && h.closest('[data-act="moveInfo"]') === m };
 });
 check('a move\'s row opens it from its second line too (its name alone was a 24 px target)', rowHit && rowHit.hit && rowHit.same, JSON.stringify(rowHit));
-// The floating row measures its buttons as laid out: Short on time still swollen from the finger
-// that pressed it (Refract's glass grows while held) kept its words; it went to a bare icon.
+// The floating row measures its button as laid out: one still swollen from the finger that pressed
+// it (Refract's glass grows while held) isn't a row that doesn't fit.
 const swollen = await page.evaluate(async () => {
   const fl = document.getElementById('float');
-  const side = fl.querySelector('[data-act="toggleShort"]');
+  const side = fl.querySelector('.btn-main');
   side.style.scale = '1.08';
   window.dispatchEvent(new Event('resize'));
   const out = { tight: fl.classList.contains('is-tight') };
   side.style.scale = '';
   return out;
 });
-check('Short on time, swollen from a press, keeps its words', swollen && !swollen.tight, JSON.stringify(swollen));
+check('the floating button, swollen from a press, still fits its row', swollen && !swollen.tight, JSON.stringify(swollen));
 await page.evaluate(() => { const S = window.GH.ui.S; S.seen.tip_today = true; window.GH.ui.render(); });
 await settle(600);
 
@@ -888,7 +898,7 @@ await page.evaluate(() => window.GH.ui.open('coach'));
 await settle(900);
 const whyChip = await page.evaluate(() => { const c = document.querySelector('#screen .why-chip'); return c ? getComputedStyle(c).fontSize : null; });
 check('a Why chip is 12 px', whyChip === null || whyChip === '12px', whyChip);
-check('Today\'s coach card keeps "See all" on one line', await page.evaluate(() => { const U = window.GH.ui; U.back(); const m = document.querySelector('#screen .co-more'); return !m || getComputedStyle(m).whiteSpace === 'nowrap'; }));
+check('Today\'s way in to Coach notes is one row of its list', await page.evaluate(() => { const U = window.GH.ui; U.back(); return document.querySelectorAll('#screen .td-list [data-key="coach"] [data-act="openCoach"]').length === 1; }));
 await settle(700);
 // A sheet has one tinted button: the chat's Chats, a way to the list, is plain glass beside Send.
 await page.evaluate(() => window.GH.ui.act.askCoach());

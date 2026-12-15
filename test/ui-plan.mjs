@@ -125,12 +125,13 @@ check('with Start and Move', await page.locator('#screen .pw-card [data-act="pla
 // own background until its 3D still is drawn (below).
 check('each exercise has a tile for a still of the move, waiting for its 3D still', s.thumbs >= 4 && s.drawn === s.drawn3d, `${s.drawn3d} in 3D, ${s.drawn} drawn of ${s.thumbs}`);
 const sub = (await page.locator('#screen .pw-sub').innerText()).replace(/\s+/g, ' ');
-check('the summary says the week, the phase and what\'s done', /Week 6 · Full volume · 0 of 4 done/.test(sub), sub);
+check('the summary says the week and what\'s done (a usual week names no phase)', /Week 6 · 0 of 4 done/.test(sub) && !/volume/i.test(sub), sub);
 check('the navigation bar has Schedule', await page.locator('#topbar [data-act="daysSheet"]').count() === 1);
-check('Coming up lists next week\'s workouts', await page.locator('#screen .pw-cu li').count() === s.nextKinds.filter((k) => k === 'workout').length);
+check('next week is the strip\'s own Next week: no second list of it under the day', await page.locator('#screen .pw-cu').count() === 0 && await page.locator('#screen .pw-strip [data-act="planWeek"][data-arg="1"]').count() === 1);
 // Days and time has one place on Plan, Schedule at the top (and the schedule in Your answers on You).
 check('Make it yours has equipment, and days and time only behind Schedule', await page.locator('#screen [data-key="mine"] [data-act="daysSheet"]').count() === 0 && await page.locator('#screen [data-key="mine"] [data-act="planEquipment"]').count() === 1);
-check('sets by muscle has a bar for each muscle with a target', await page.locator('#screen .pw-mu').count() >= 5);
+check('this week\'s sets by muscle aren\'t repeated here (Progress has them): the week, the day, then Make it yours', await page.locator('#screen .pw-mu, #screen .pw-mus-card').count() === 0 && (await page.evaluate(() => [...document.querySelectorAll('#screen > .sec-title')].map((h) => h.textContent).join())) === 'Make it yours');
+check('Make it yours starts with Tailor my plan and Your plans', (await page.evaluate(() => [...document.querySelectorAll('#screen [data-key="mine"] > li [data-act]')].slice(0, 2).map((b) => b.dataset.act).join())) === 'tailorPlan,openPlans');
 await shotFull(page, '01-week');
 
 section('Stills in 3D');
@@ -334,19 +335,19 @@ await settle(900);
 check('and a swipe to the left shows next week', (await state(page)).page === 1);
 await page.click('#screen [data-act="planWeek"][data-arg="0"]');
 await settle(900);
-await page.evaluate(() => { document.querySelector('#screen .pw-cu [data-act="planPick"]').scrollIntoView(); });
-await page.click('#screen .pw-cu [data-act="planPick"] >> nth=1');
+// Next week's days are the strip's: its Next week, then a day.
+await page.click('#screen .pw-strip [data-act="planWeek"][data-arg="1"]');
+await settle(900);
+await page.click(pill(1, 1));
 await settle(1200);
 s = await state(page);
-check('a row in Coming up opens that day of next week', s.page === 1 && s.selected === 1 && s.cardTitle === s.nextTitles[1], JSON.stringify({ page: s.page, sel: s.selected, title: s.cardTitle }));
-const back = await page.waitForFunction(() => document.querySelector('#screen .pw-strip').getBoundingClientRect().top > 0, null, { timeout: 3000 }).then(() => true, () => false);
-check('and scrolls the strip back into view', back);
+check('Next week, then a day, shows that day of next week', s.page === 1 && s.selected === 1 && s.cardTitle === s.nextTitles[1], JSON.stringify({ page: s.page, sel: s.selected, title: s.cardTitle }));
 
 section('What the week means');
 await page.click('#screen .pw-info');
 await settle(900);
 const sheet = await page.evaluate(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d ? { title: d.querySelector('.rf-sheet-title').textContent, marks: d.querySelectorAll('.pw-key li').length, text: d.textContent } : null; });
-check('the info button explains the phase and the marks', sheet && sheet.title === 'Full volume' && sheet.marks === 5 && /one week in five is lighter/.test(sheet.text), JSON.stringify(sheet && { title: sheet.title, marks: sheet.marks }));
+check('the info button explains the phase and the marks', sheet && sheet.title === 'A full week' && sheet.marks === 5 && /one week in five is lighter/.test(sheet.text), JSON.stringify(sheet && { title: sheet.title, marks: sheet.marks }));
 await shot(page, '07-info');
 await page.evaluate(() => window.GH.ui.closeSheets());
 await settle(900);
@@ -458,7 +459,7 @@ check('a rest day says what\'s next', /Rest and recover/.test((await state(page)
 await shot(page, '13-rest');
 await page.click('#screen .pw-info');
 await settle(900);
-check('the info sheet explains easing in', await page.evaluate(() => /Easing in/.test(document.querySelector('dialog.rf-sheet[open] .rf-sheet-title').textContent) && /Full volume starts in week/.test(document.querySelector('dialog.rf-sheet[open]').textContent)));
+check('the info sheet explains easing in', await page.evaluate(() => /Easing in/.test(document.querySelector('dialog.rf-sheet[open] .rf-sheet-title').textContent) && /Every set is back in week/.test(document.querySelector('dialog.rf-sheet[open]').textContent)));
 await page.evaluate(() => window.GH.ui.closeSheets());
 await settle(700);
 await ctx.close();
@@ -477,7 +478,7 @@ check('the summary says so in plain words', /Week 6 · Lighter week/.test((await
 await page.click('#screen .pw-info');
 await settle(900);
 const deload = await page.evaluate(() => document.querySelector('dialog.rf-sheet[open]').textContent);
-check('and the info sheet explains it', /40% fewer sets/.test(deload) && /back to full volume/.test(deload), deload.slice(0, 160));
+check('and the info sheet explains it', /40% fewer sets/.test(deload) && /next week has every set again/.test(deload), deload.slice(0, 160));
 await shot(page, '14-deload');
 await ctx.close();
 

@@ -402,6 +402,9 @@ check('closing it brings the page forward', await page.evaluate(() => !document.
 {
   await page.evaluate(() => { window.GH.ui.go('today'); });
   await wait(800);
+  // (A move's row, in the workout's exercises, opened on its card.)
+  await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; });
+  await wait(500);
   await page.evaluate(() => { document.getElementById('screen').scrollTop = 260; });
   await wait(400);
   const opener = '#screen .ex-name[data-act="moveInfo"]';
@@ -595,6 +598,10 @@ section('The glass holds back the page\'s words');
   const alpha = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(c); return m ? parseFloat(m[1] || m[2]) : 1; };
   await page.evaluate(() => window.GH.ui.go('today'));
   await wait(900);
+  // (Today with its exercises opened on the workout's card: long enough to scroll its words under
+  // the screen's bottom edge, as the whole page was before 1.16.)
+  await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; });
+  await wait(500);
   const detail = async (box) => {
     const png = await page.screenshot({ clip: box });
     return reader.evaluate(async (b64) => {

@@ -1,10 +1,10 @@
 /* Settings: a short top page and a page for each part of the app, the coach set-up, backups and the
- * privacy page.
+ * privacy page. Everything about the app is here, and only here: You's one button opens it.
  *  - The top page: a search field, then the parts in three groups (Workouts, While you train,
  *    Tracking and Health Connect; Notifications, AI coach, Sound and haptics, Appearance, Widgets (in
- *    the Android app) and General; Your data and About), each a row with its icon, its name and a line
- *    on what's set there now. A row opens the part's page, U.open('settings', id), which pushes in as
- *    any page does.
+ *    the Android app) and General; Privacy and data, and About, which has What's new), each a row
+ *    with its icon, its name and a line on what's set there now. A row opens the part's page,
+ *    U.open('settings', id), which pushes in as any page does.
  *  - A part's page: the settings used most first, in lists of one kind each. A list of controls
  *    (switches, segmented controls, sliders, swatches, and plain rows that open more of the same)
  *    has no icon tiles, so its titles, lines and hairlines start at one inset; a list of places to go
@@ -42,12 +42,13 @@
   const stack = (title, subline, control, words, key) => `<li${key ? ` data-key="${key}"` : ''}${words ? ` data-keywords="${U.esc(words)}"` : ''}><div class="rf-list-row set-stack"><span class="rf-list-text"><span class="rf-list-title">${U.esc(title)}</span>${subline ? `<span class="rf-list-sub">${U.esc(subline)}</span>` : ''}</span>${control}</div></li>`;
   // A row in a list of controls that opens more of them (a sheet, Health Connect): no icon, a chevron.
   const more = (o) => U.row(Object.assign({}, o, { icon: null, chevron: true }));
-  const REST_FOOT = 'Auto rests 90 s after big moves and 60 s after small ones and supersets, and about 2.5 min after the main lifts on a strength plan when there\'s time.';
+  const REST_FOOT = 'Auto rests 90 s after big moves and 60 s after small ones and pairs, and about 2.5 min after the main lifts on a strength plan when there\'s time.';
   const DAY_STARTS = [['0', 'Midnight'], ['2', '2 am'], ['4', '4 am'], ['6', '6 am']];
 
   /* ---------------------------------------------------------------- the parts */
   // The parts themselves (PAGES) are further down, each with the rows it draws. The top page's
-  // groups: what you train and track, how the app behaves, and the app itself.
+  // groups: what you train and track, how the app behaves, and the app itself. (A new part goes in
+  // the group it belongs to: what shows outside the app, such as widgets, in the second.)
   const GROUPS = [['workouts', 'train', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'widgets', 'general'], ['data', 'about']];
   const page = (id) => PAGES.find((p) => p.id === id) || null;
   const isOn = (pg, S) => !pg.on || pg.on(S);
@@ -244,12 +245,13 @@
     on(S) { return S.profile.workouts !== false; },
     line(S) {
       const p = S.profile, pr = p.prefs;
-      return [`${p.days} days a week`, `${p.minutes} min`, pr.rest && pr.rest !== 'auto' ? `${pr.rest} s rest` : '', pr.supersets === false ? 'no supersets' : ''].filter(Boolean).join(' · ');
+      return [`${p.days} days a week`, `${p.minutes} min`, pr.rest && pr.rest !== 'auto' ? `${pr.rest} s rest` : '', pr.supersets === false ? 'no pairs' : ''].filter(Boolean).join(' · ');
     },
     body(S) {
       const pr = S.profile.prefs;
       return menu('workouts', answersRow(S) + kw(U.row({ key: 'level', icon: 'checklist', tone: 'green', title: 'Retake the level check', sub: 'Push-ups, plank and curls set where you start', act: 'baselineSheet', chevron: true }), 'baseline test levels push-ups plank curls'))
-        + form('workouts', kw(U.sw('Supersets', pr.supersets !== false, 'data-on="setPref" data-k="supersets"', 'Pair exercises that don\'t share muscles'), 'pairs back to back')
+        // (While you train, another part's row, goes in this list.)
+        + form('workouts', kw(U.sw('Pair up exercises', pr.supersets !== false, 'data-on="setPref" data-k="supersets"', 'Two that don\'t share muscles, back to back. Saves time.'), 'supersets pairs back to back')
           + stack('Rest between sets', 'Auto picks it for each exercise', U.seg('setRest', [['auto', 'Auto'], ['60', '60 s'], ['90', '90 s']], String(pr.rest), 'Rest between sets', ' data-on="setRest"'), 'timer seconds minutes pause', 'rest'))
         + foot('workouts', U.esc(REST_FOOT));
     },
@@ -413,22 +415,25 @@
         + stack('Start of the day', 'Late nights count as the day before until then', U.choice('setRollHour', DAY_STARTS, String(U.rollHour()), 'Start of the day', ' data-on="setRollHour"'), 'midnight night owl day begins rollover', 'daystart'));
     },
   }, {
-    // A copy to keep, restoring one, and starting over.
-    id: 'data', title: 'Your data', icon: 'archive', tone: 'green', words: 'backup export import save transfer',
-    line() { return 'Copy, restore or reset'; },
+    // What stays on the phone and what can leave it, then a copy to keep, restoring one, and
+    // starting over.
+    id: 'data', title: 'Privacy and data', icon: 'lock', tone: 'green', words: 'your data backup export import save transfer policy',
+    line() { return 'Privacy · copy, restore or reset'; },
     body() {
-      return menu('data', kw(U.row({ key: 'export', icon: 'copy', tone: 'teal', title: 'Copy my data', sub: 'Everything but the API key, as text to keep safe', act: 'exportData' }), 'backup export')
+      return menu('data', kw(U.row({ key: 'privacy', icon: 'lock', tone: 'green', title: 'Privacy', sub: 'What stays on this phone and what can leave', act: 'openPrivacyView', chevron: true }), 'policy data shared sent'))
+        + menu('data', kw(U.row({ key: 'export', icon: 'copy', tone: 'teal', title: 'Copy my data', sub: 'Everything but the API key, as text to keep safe', act: 'exportData' }), 'backup export')
         + kw(U.row({ key: 'restore', icon: 'download', tone: 'indigo', title: 'Restore from a copy', act: 'restoreSheet', chevron: true }), 'backup import')
         + kw(U.row({ key: 'reset', cls: 'is-danger', icon: 'trash', tone: 'rose', title: 'Reset everything', act: 'resetAll' }), 'delete erase start over'))
         + foot('data', 'Keep the copy in a note or an email to yourself, then paste it into Restore, here or on a new phone.');
     },
   }, {
-    // Updates, then how it works, the credits and the scroll diagnostics.
-    id: 'about', title: 'About', icon: 'info', tone: 'sky', words: 'version licenses research science',
-    line() { return `Version ${String(version()).split(' ')[0]}`; },
+    // Updates and What's new, then how it works, the credits and the scroll diagnostics.
+    id: 'about', title: 'About', icon: 'info', tone: 'sky', words: 'version licenses research science whats new changes',
+    line() { return `Version ${String(version()).split(' ')[0]} · What's new`; },
     body(S) {
       return form('about', U.updateRows ? U.updateRows(S) : U.row({ key: 'version', title: 'Version', detail: U.esc(version()) }))
-        + menu('about', kw(U.row({ key: 'science', icon: 'library', tone: 'violet', title: 'How it works', sub: 'The research behind every rule', act: 'openScience', chevron: true }), 'science research studies rules why')
+        + menu('about', kw(U.row({ key: 'news', icon: 'sparkle', tone: 'amber', title: 'What\'s new', sub: U.esc(`Version ${String(version()).split(' ')[0]}`), act: 'openWhatsNew', chevron: true }), 'changes changelog release notes update')
+          + kw(U.row({ key: 'science', icon: 'library', tone: 'violet', title: 'How it works', sub: 'The research behind every rule', act: 'openScience', chevron: true }), 'science research studies rules why')
           + kw(U.row({ key: 'licenses', icon: 'doc', tone: 'indigo', title: 'Open-source licenses', act: 'licensesSheet', chevron: true }), 'credits open source')
           + kw(U.row({ key: 'refract', lead: U.refractMark('sm'), title: 'Built with Refract', sub: 'The liquid glass design system behind every screen', act: 'licensesSheet', chevron: true }), 'refract design system glass credits')
           + kw(U.row({ key: 'diag', icon: 'activity', tone: 'amber', title: 'Scroll diagnostics', sub: 'For the developer, if a scroll freezes or jumps', act: 'scrollDiag', chevron: true }), 'scroll freeze jump stutter lag debug diagnostics report'))
@@ -591,7 +596,8 @@
 
   // Each answer opens on its own screen with Save, so nothing else has to be gone through again.
   const STEP_ICON = { about: ['person', 'sky'], conditions: ['heart', 'rose'], goals: ['flag', 'green'], experience: ['chart', 'indigo'], schedule: ['calendar', 'teal'], equipment: ['bag', 'amber'], body: ['shuffle', 'coral'], nutrition: ['food', 'green'], food: ['food', 'green'] };
-  // One row per set-up screen, with its current answer: on You, and in this sheet from Settings.
+  // One row per set-up screen, with its current answer, in this sheet (from You's Your answers row
+  // and from Settings, Workouts).
   U.answerRows = (p) => U.editableSteps().map((st) => { const [ic, tone] = STEP_ICON[st.id] || ['pencil', 'sky']; return U.row({ key: `ans-${st.id}`, icon: ic, tone, title: U.esc(st.title), sub: U.esc(U.answerSummary(st.id, p)), act: 'editStep', arg: st.id, chevron: true }); }).join('');
   U.act.editAnswers = () => {
     U.sheet({ title: 'Your answers', size: 'auto', body: `<p class="t-footnote rf-muted sheet-lead">Your plan updates when you save a change.</p>

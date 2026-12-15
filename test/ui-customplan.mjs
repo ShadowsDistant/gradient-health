@@ -474,7 +474,8 @@ await settle(7000);
 await shot('10-plan-tab');
 await page.click('.rf-tab[data-tab="today"]');
 await settle(900);
-check('Today shows the plan\'s first day', /Morning strength/.test(await page.locator('#screen .session').innerText()) && /Push-up/.test(await page.locator('#screen .session').innerText()));
+// (The plan's name is on the card; its exercises are a tap away, under See the exercises.)
+check('Today shows the plan\'s first day', /Morning strength/.test(await page.locator('#screen .session').innerText()) && /Push-up/.test(await page.evaluate(() => document.querySelector('#screen .session .ex-list').textContent)));
 await shot('11-today');
 
 section('Running it in the player');

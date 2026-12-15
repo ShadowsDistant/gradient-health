@@ -1,7 +1,8 @@
 /* Progress: the training picture. First your body: which muscles your training reaches and which
- * are getting stronger, on a front and back figure. Then your totals, what improved most, this week's
- * sets, the last 12 weeks, the left/right gap, strength trends for gym lifts, levels and the moments
- * worth celebrating. A tab, or a page opened from You, Today's streak and Plan when Food has the tab.
+ * are getting stronger, on a front and back figure. Then your streak and totals, what improved most,
+ * this week's sets by muscle (the one place for them), the last 12 weeks, the left/right gap,
+ * strength trends for gym lifts, levels and the moments worth celebrating (the newest of each list in
+ * sight, the rest a tap away). Today's streak chip opens it.
  */
 (function (G) {
   'use strict';
@@ -155,11 +156,14 @@
     </div>${chart}</div>`;
   }
 
+  // This week's sets by muscle: done, of the week's target. (A week run by your own plan has its
+  // sets, not the coach's weekly targets.)
   function weekSets(S, day) {
     const ws = B().weeklySets(S, day);
-    const rows = B().GROUPS.filter((g) => ws[g] && ws[g].target > 0).map((g) => ({ name: B().GROUP_NAME[g], done: ws[g].done, target: ws[g].target, planned: ws[g].planned }));
-    const short = rows.filter((r) => r.planned < r.target);
-    return `<div class="card" data-key="sets"><div class="row-between"><span class="t-headline">Sets this week</span><span class="t-footnote rf-muted">done of target</span></div>
+    const own = !!GH.customPlan && !!GH.planWeek && GH.planWeek(S, day).days.some((e) => GH.customPlan.owns(e.tpl));
+    const rows = B().GROUPS.filter((g) => ws[g] && ws[g].target > 0).map((g) => ({ name: B().GROUP_NAME[g], done: ws[g].done, target: own ? Math.max(ws[g].planned, ws[g].done) : ws[g].target, planned: own ? null : ws[g].planned })).filter((r) => r.target > 0);
+    const short = rows.filter((r) => r.planned != null && r.planned < r.target);
+    return `<div class="card" data-key="sets"><div class="row-between"><span class="t-headline">Sets this week</span><span class="t-footnote rf-muted">${own ? 'done of your plan\'s' : 'done of target'}</span></div>
       ${U.meterRows(rows)}
       ${short.length ? `<p class="t-footnote rf-muted">Your sessions are too short for the target sets in ${U.esc(short.map((r) => r.name.toLowerCase()).join(', '))}. A few more minutes each closes the gap.</p>` : ''}</div>`;
   }
@@ -199,16 +203,42 @@
       const best = Math.max(0, ...Object.entries(st.best || {}).filter(([id]) => id === st.rung).map(([, v]) => v));
       rows.push(U.row({ title: U.esc(lad.name), sub: `${U.esc(mv.name)} · level ${lv.level} of ${lv.of}`, detail: best ? U.esc(U.target(mv, best)) : '', act: 'ladder', arg: fam, chevron: true }));
     }
-    return `<ul class="rf-list">${rows.join('')}</ul><p class="t-footnote rf-muted">Detail shows your best set at the current level.</p>`;
+    return `${foldList(rows, 5, 'levels', 'level')}<p class="t-footnote rf-muted">Detail shows your best set at the current level.</p>`;
+  }
+  // A long list: its first rows in sight, the rest a tap away (a dropdown that grows open).
+  const foldList = (rows, n, key, word) => `<ul class="rf-list">${rows.slice(0, n).join('')}</ul>${rows.length > n ? U.more(`${U.plural(rows.length - n, `more ${word}`)}`, `<ul class="rf-list">${rows.slice(n).join('')}</ul>`, key) : ''}`;
+
+  // The streak: the count, a tally mark for each day (thirty at most), and what keeps it going.
+  // Today has it as a quiet chip that opens this page.
+  function tallies(n) {
+    const shown = Math.min(n, 30);
+    const groups = Math.ceil(shown / 5);
+    const w = Math.max(1, groups) * 34;
+    let d = '';
+    for (let g = 0; g < groups; g++) {
+      const inGroup = Math.min(5, shown - g * 5);
+      const x0 = g * 34 + 4;
+      for (let k = 0; k < Math.min(4, inGroup); k++) d += `M${x0 + k * 6} 4V26`;
+      if (inGroup === 5) d += `M${x0 - 3} 22L${x0 + 21} 8`;
+    }
+    return `<svg class="tally" viewBox="0 0 ${w} 30" width="${w}" height="30" aria-hidden="true"><path d="${d || 'M0 0'}"/></svg>${n > 30 ? `<span class="t-footnote rf-muted">+${n - 30}</span>` : ''}`;
+  }
+  function streakCard(st) {
+    const foot = st.current || st.best
+      ? `${st.weekly ? `${U.plural(st.weekly, 'full week')} in a row · ` : ''}${st.freezeThisWeek ? 'Freeze used this week' : '1&nbsp;freeze left this week'}${st.best > st.current ? ` · best ${st.best}` : ''}. A freeze covers one missed workout a week.`
+      : 'It starts with your first workout. A light day\'s walk and mobility count too.';
+    return `<div class="card streak" data-key="streak">
+      <div class="streak-main"><span class="streak-n">${U.roll(st.current, 't-large-title')}<span class="t-callout rf-muted">day streak</span></span>${st.current ? `<span class="streak-tally">${tallies(st.current)}</span>` : ''}</div>
+      <p class="t-footnote rf-muted">${foot}</p></div>`;
   }
 
-  // Everything so far: workouts, the streak, sets, time, level-ups and personal bests.
+  // Everything so far: workouts, full weeks, sets, time, level-ups and personal bests.
   function totals(S, day) {
     const x = U.profileStats(S, day);
     const tile = (label, value, sub) => `<div class="stat"><span class="t-footnote rf-muted">${U.esc(label)}</span><span class="t-title-2">${value}</span>${sub ? `<span class="t-caption rf-muted">${U.esc(sub)}</span>` : ''}</div>`;
     return `<div class="stat-grid" data-key="totals">
       ${tile('Workouts', U.roll(x.workouts, 't-title-2'), x.weeks ? `${U.plural(x.weeks, 'week')} with training` : 'Your first is waiting')}
-      ${tile('Streak', `${U.roll(x.current)} <small>days</small>`, x.best > x.current ? `Best ${x.best}` : x.current ? 'Your best so far' : 'Starts with the next one')}
+      ${tile('Full weeks', U.roll(x.weekly || 0), x.weeklyBest > (x.weekly || 0) ? `In a row · best ${x.weeklyBest}` : 'In a row, every workout done')}
       ${tile('Sets done', U.roll(U.num(x.sets)), 'Across every workout')}
       ${tile('Time trained', U.esc(x.minutes ? U.fmtTrained(x.minutes) : '0 min'), 'In the workout player')}
       ${tile('Level-ups', U.roll(x.ups), 'Harder moves and heavier weights')}
@@ -221,7 +251,7 @@
     for (const l of S.log) if (l.type === 'workout') for (const c of l.celebrate || []) list.push({ day: l.day, c });
     list.sort((a, b) => b.day - a.day);
     if (!list.length) return '<p class="t-callout rf-muted">Level-ups, heavier weights and personal bests show up here.</p>';
-    return `<ul class="rf-list">${list.slice(0, 12).map((x) => U.row({ icon: x.c.kind === 'pr' ? 'star' : x.c.kind === 'weight' ? 'bolt' : 'sparkle', tone: x.c.kind === 'pr' ? 'amber' : 'green', title: U.esc(x.c.text), sub: U.esc(U.fmtDay(x.day)) })).join('')}</ul>`;
+    return foldList(list.slice(0, 12).map((x) => U.row({ icon: x.c.kind === 'pr' ? 'star' : x.c.kind === 'weight' ? 'bolt' : 'sparkle', tone: x.c.kind === 'pr' ? 'amber' : 'green', title: U.esc(x.c.text), sub: U.esc(U.fmtDay(x.day)) })), 4, 'moments', 'moment');
   }
 
   U.screens.progress = {
@@ -239,7 +269,7 @@
         </div>
         ${U.photosRow ? U.photosRow(S, day) : ''}
         <h2 class="sec-title t-title-3">Totals</h2>
-        <div class="section">${totals(S, day)}</div>
+        <div class="section">${streakCard(cal.streak)}${totals(S, day)}</div>
         <h2 class="sec-title t-title-3">Most improved</h2>
         <div class="section">${mostImproved(S, improved)}</div>
         <h2 class="sec-title t-title-3">Training</h2>

@@ -82,7 +82,7 @@ const overflow = () => ev(() => { const d = window.GH.ui.topSheet(); if (!d) ret
 section('Where it is');
 check('the review is in the app', await ev(() => !!(window.GH.planReview && window.GH.planReview.available && window.GH.planReview.open && window.GH.ui.act.reviewPlan && window.GH.ui.act.whyPlan)));
 await go('you');
-check('You: Check my plan with AI, under Your plans', await ev(() => !!document.querySelector('#screen ul[data-key="plans"] [data-act="reviewPlan"]')));
+check('You has no plan rows of its own (they\'re on Plan)', await ev(() => !document.querySelector('#screen [data-act="reviewPlan"]') && !document.querySelector('#screen [data-act="openPlans"]')));
 await go('plan');
 check('Plan\'s Make it yours: Why this plan and Check my plan with AI', await ev(() => !!document.querySelector('#screen ul[data-key="mine"] [data-act="whyPlan"]') && !!document.querySelector('#screen ul[data-key="mine"] [data-act="reviewPlan"]')));
 check('with no AI set up, it says so', await ev(() => window.GH.planReview.available(window.GH.ui.S) === false));
