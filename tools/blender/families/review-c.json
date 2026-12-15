@@ -1479,5 +1479,62 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "The upper arms already hung straight down and stayed still through the curl (the lifted picture let them swing forward; the bake had fixed that). The arms now go all the way down to long (bent 20 degrees at the bottom), the hands under the shoulders."
+  },
+  "pikeIncline": {
+    "source": "ACE Exercise Library: Pike push-up (hands on the edge of a raised surface, the hips piked high with the legs straight; bend the elbows, keeping them back rather than flared, to lower the top of the head toward the surface, then press back up to straight arms; the hips stay high); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up (elbow path, full extension)",
+    "rules": [
+      {
+        "say": "Hips high: the body stays piked, not a push-up",
+        "m": "lineHip",
+        "lo": 75
+      },
+      {
+        "say": "The hips don't drop",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "Arms straight at the top",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 10
+      },
+      {
+        "say": "Lower until the elbows bend to about a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "The head goes down toward the edge",
+        "m": "headHeight",
+        "when": "range",
+        "lo": 20
+      },
+      {
+        "say": "The elbows stay back, not flared out",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "hi": 30
+      },
+      {
+        "say": "Legs straight",
+        "m": "kneeFlex.N",
+        "hi": 15
+      },
+      {
+        "say": "Hands stay on the couch edge",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "open": {
+      "slide": "a planted point moves: hdF@67ms (0.7 past)"
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Hips stay high and piked, the head lowers 28 cm toward the couch edge with the elbows back about 35 degrees, and the arms straighten fully at the top: no change needed after the general pass. Open: at full lockout the palms sit 0.7 cm short of their spot on the couch; bringing them into reach (a reach or move edit of under a centimetre) makes the bake keep the elbows bent 21 to 30 degrees at the top instead, which is the worse fault, so the straight arms stay."
   }
 }
