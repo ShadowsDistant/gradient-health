@@ -46,7 +46,8 @@
 
   /* ---------------------------------------------------------------- the parts */
   // The parts themselves (PAGES) are further down, each with the rows it draws. The top page's
-  // groups: what you train and track, how the app behaves, and the app itself.
+  // groups: what you train and track, how the app behaves, and the app itself. (A new part goes in
+  // the group it belongs to: what shows outside the app, such as widgets, in the second.)
   const GROUPS = [['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']];
   const page = (id) => PAGES.find((p) => p.id === id) || null;
   const isOn = (pg, S) => !pg.on || pg.on(S);

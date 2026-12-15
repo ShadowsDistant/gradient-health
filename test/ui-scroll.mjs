@@ -62,11 +62,16 @@ const BUDGET = {
 const SCREENS = ['today', 'plan', 'health', 'progress', 'you', 'badges', 'badges-next', 'coach', 'settings', 'setup']
   .filter((s) => !ONLY.length || ONLY.includes(s));
 
+// Today is one short card and a list since 1.16, with its exercises a tap away: it's scrolled here
+// with them opened, which makes it a page that scrolls (the card's list, then its rows), under the
+// same floating glass.
+const OPEN_LIST = "(() => { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; return 1; })()";
 // In the page: go to a screen from Today.
 async function show(page, id) {
   await page.evaluate(async (id) => {
     const U = window.GH.ui;
     if (['today', 'plan', 'health', 'progress', 'you'].includes(id)) U.go(id);
+    if (id === 'today') { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; }
     else if (id === 'badges' || id === 'badges-next') U.open('badges');
     else if (id === 'coach') U.open('coach');
     else if (id === 'settings') U.open('settings', 'all'); // every page of Settings on one: its switches, segments and lists
@@ -350,6 +355,7 @@ async function openRaw(build, prefs) {
   await cdp.send('Page.navigate', { url: build.server.url });
   for (let i = 0; i < 120; i++) { await sleep(500); if (await ev("!!document.querySelector('#screen[data-view=\"today\"] .session')").catch(() => false)) break; }
   await sleep(1500);
+  await ev(OPEN_LIST);
   await ev('(window.GH.ui.closeSheets && window.GH.ui.closeSheets(), 1)');
   await sleep(500);
   return { ctx, page, cdp, ev };
@@ -448,6 +454,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   await cdp.send('Page.navigate', { url: builds[0].server.url });
   for (let i = 0; i < 120; i++) { await sleep(500); if (await ev("!!document.querySelector('#screen[data-view=\"today\"] .session')").catch(() => false)) break; }
   await sleep(1500);
+  await ev(OPEN_LIST);
   await ev('(window.GH.ui.closeSheets && window.GH.ui.closeSheets(), 1)');
   // The figure warms up now (it would on its own 8 s after launch).
   await ev('(window.GH.ui.warmFigure(), 1)');
@@ -702,6 +709,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('today') || ONLY.includes('se
     await ev(`(window.GH.ui.on.setGlass(null, null, ${JSON.stringify(mode)}), 1)`);
     for (const id of ['today', 'settings']) {
       await ev(`(() => { const U = window.GH.ui; if (${JSON.stringify(id)} === 'today') U.go('today'); else U.open('settings', 'all'); return 1; })()`);
+      if (id === 'today') await ev(OPEN_LIST);
       await sleep(1200);
       await fling(cdp, 650, -400);
       await sleep(250);
@@ -715,6 +723,7 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('today') || ONLY.includes('se
   check('in Liquid, Frosted, Flat and Auto, on Today and Settings, while and after a fling: no animation runs on a scroll\'s timeline and no page names one', bad.length === 0, bad.length ? bad : found.map((x) => `${x.mode}/${x.id}`).join(' '));
   // The glow: Liquid, back on Today at its top, then scrolled down, then back up.
   await ev(`(window.GH.ui.on.setGlass(null, null, 'liquid'), window.GH.ui.go('today'), 1)`);
+  await ev(OPEN_LIST);
   await sleep(1200);
   await ev("(document.getElementById('screen').scrollTo(0, 0), 1)");
   await sleep(900);
@@ -758,8 +767,11 @@ if (!measureOnly) {
     await sleep(2500);
     const after = await glass();
     const by = (list, w) => (list || []).filter((x) => x.where === w);
-    check('at rest, the tab bar, the floating buttons and the top bar\'s buttons bend (a lens in their glass)', ['tabbar', 'float', 'topbar'].every((w) => by(atRest, w).some((x) => x.lens)), atRest);
-    check('while the page moves, the tab bar and the floating buttons have no bend, and keep their frost', ['tabbar', 'float'].every((w) => by(moving, w).length && by(moving, w).every((x) => !x.lens && x.frost && Number(x.scale) === 0)), moving);
+    check('at rest, the tab bar and the top bar\'s buttons bend (a lens in their glass)', ['tabbar', 'topbar'].every((w) => by(atRest, w).some((x) => x.lens)), atRest);
+    // (Today's one floating button is tinted glass, which never refracts: nothing of it to bend or
+    // to filter again while the page moves under it.)
+    check('Today\'s floating button is one piece of tinted glass, with no lens', by(atRest, 'float').length === 0 && await ev("document.querySelectorAll('#float .rf-glass').length === 1 && document.querySelector('#float .rf-glass').matches('.btn-main[data-variant=\"tinted\"]:not([data-lens])')"), atRest);
+    check('while the page moves, the tab bar has no bend, and keeps its frost', ['tabbar'].every((w) => by(moving, w).length && by(moving, w).every((x) => !x.lens && x.frost && Number(x.scale) === 0)), moving);
     check('and the top bar\'s buttons keep theirs', by(moving, 'topbar').length > 0 && by(moving, 'topbar').every((x) => x.lens), moving);
     check('once it stops, the glass is as it was, bend and all', JSON.stringify(after) === JSON.stringify(atRest), { atRest, after });
     const light = await ev("(() => { const r = window.Refract; return !!(r && r.light && r.light.refresh); })()");

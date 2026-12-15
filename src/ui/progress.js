@@ -261,6 +261,7 @@
       const improved = Y().improved(S, day, view().weeks);
       // A page (with Back) when it's opened on top of another tab.
       const asPage = U.route && U.route.view === 'progress';
+      // (A row for something new about the body, such as photos, goes after Totals, in a list of its own.)
       return `${U.navbar('Progress', '', asPage ? U.glassBtn('chevron-left', 'Back', 'back') : '')}
         <h1 class="rf-large-title">Progress</h1>
         <div class="section">

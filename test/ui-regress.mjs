@@ -160,7 +160,7 @@ await page.click('#topbar [data-act="back"]'); await settle();
 await page.click('#topbar [data-act="back"]'); await settle();
 // (Your answers is one row on You; each answer is a row in its sheet.)
 const equipment = 'dialog.rf-sheet[open] [data-act="editStep"][data-arg="equipment"]';
-const openEquipment = async () => { await page.click('#screen [data-act="editAnswers"]'); await settle(900); await page.click(equipment); await settle(900); };
+const openEquipment = async () => { await page.evaluate(() => document.querySelector('#screen [data-act="editAnswers"]').scrollIntoView({ block: 'center' })); await settle(300); await page.click('#screen [data-act="editAnswers"]'); await settle(900); await page.click(equipment); await settle(900); };
 await openEquipment();
 const ob = await page.evaluate(() => { const el = document.getElementById('onboard'); const cs = getComputedStyle(el); return { hidden: el.hidden, opacity: Number(cs.opacity) }; });
 check('the equipment editor is visible', !ob.hidden && ob.opacity > 0.95, JSON.stringify(ob));

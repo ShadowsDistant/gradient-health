@@ -101,7 +101,7 @@ check('and the first workout\'s badge is earned in the gallery', await ev(() => 
 await ev(() => window.GH.ui.back());
 await settle();
 // Your answers: one row here, each set-up screen a row in its sheet.
-const answersSheet = async () => { await page.click('#screen ul[data-key="app"] [data-act="editAnswers"]'); await page.waitForSelector('dialog.rf-sheet[open] [data-act="editStep"]'); await settle(700); };
+const answersSheet = async () => { await ev(() => document.querySelector('#screen ul[data-key="app"] [data-act="editAnswers"]').scrollIntoView({ block: 'center' })); await settle(300); await page.click('#screen ul[data-key="app"] [data-act="editAnswers"]'); await page.waitForSelector('dialog.rf-sheet[open] [data-act="editStep"]'); await settle(700); };
 await answersSheet();
 check('your answers are each set-up screen, with its answer, a tap away', await ev(() => { const rows = [...document.querySelectorAll('dialog.rf-sheet[open] [data-act="editStep"]')]; return rows.length >= 6 && rows.some((r) => r.dataset.arg === 'schedule') && rows.some((r) => r.dataset.arg === 'equipment') && rows.every((r) => r.querySelector('.rf-list-sub').textContent.trim()) && !document.querySelector('#screen [data-act="editStep"]'); }));
 await ev(() => window.GH.ui.closeSheets());

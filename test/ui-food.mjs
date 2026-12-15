@@ -626,7 +626,7 @@ await settle(900);
 check('Plan and Progress go away: Today, Health and You', (await tabs()) === 'today,health,you', await tabs());
 await home();
 await tab('today');
-check('Today leads with the day instead of a workout', await ev(() => !!document.querySelector('#screen .day-card') && !document.querySelector('#screen .session') && !document.querySelector('#screen .streak')));
+check('Today leads with the day instead of a workout', await ev(() => !!document.querySelector('#screen .day-card') && !document.querySelector('#screen .session') && !document.querySelector('#screen .td-streak') && !document.querySelector('#float [data-act]')));
 check('no Start workout button', await ev(() => document.getElementById('float').hidden));
 check('the food card is on Today', await ev(() => !!document.querySelector('#screen .fd-card')));
 await tab('health');
