@@ -612,6 +612,9 @@
       const day = p.startDay != null ? p.startDay : b.weekStart(20000);
       const S0 = b.newState(Object.assign({}, p), null, day);
       S0.complexity = p.complexity || 0;
+      // [kinds] (These answers are a week's strength days already, src/brain.js weekInputs: the
+      // other kinds of session have taken theirs, and take none from the trial.)
+      S0.kindsFrom = null;
       return b.op(() => planWeek(S0, b.weekStart(day), normPhase({ mult: 1 }), cand)).score;
     } catch (e) {
       return null;
@@ -1294,10 +1297,15 @@
     const freq = {};
     for (const t of tpl) for (const u of t.units) freq[u] = (freq[u] || 0) + 1;
     const legIdx = (tpl.find((x) => x.units.includes('legs')) || {}).idx;
+    // [kinds] In a week planned with 1.16's other kinds of session (src/kinds.js), a strength day
+    // has the minutes they leave its sets, and its finisher is theirs to say: planned (the fat-loss
+    // and fitter rows' S+), none (you'd rather keep it comfortable; a gate), or when there's time.
+    const K = b.kindsOn && b.kindsOn(S, ws) ? GH.kinds : null;
     const days = tpl.map((t, k) => {
       const day = ws + t.offset;
-      const budget = clamp(Math.round(Number(b.settingsAt(S, day).minutes) || Number(p.minutes) || 25), 10, 60);
-      return { k, tpl: t.idx, idx: t.idx, offset: t.offset, day, budget, units: t.units.slice(), planUnits: t.units.slice(), occ: b.occurrences(tpl, t), legIdx, tplLen: tpl.length, freq, finisher: plannedFin, now: now15 && !legacy, cap: now15 && !legacy ? exCap(budget, p) : 0 };
+      const budget = b.budgetAt ? b.budgetAt(S, day) : clamp(Math.round(Number(b.settingsAt(S, day).minutes) || Number(p.minutes) || 25), 10, 60);
+      const kf = K ? K.finisher(S, day) : undefined;
+      return { k, tpl: t.idx, idx: t.idx, offset: t.offset, day, budget, units: t.units.slice(), planUnits: t.units.slice(), occ: b.occurrences(tpl, t), legIdx, tplLen: tpl.length, freq, finisher: kf === undefined ? plannedFin : tw.finisher === 'on' || (kf === true && tw.finisher !== 'off'), now: now15 && !legacy, cap: now15 && !legacy ? exCap(budget, p) : 0 };
     });
     // Workouts already done this week, by template day: the sets done per group (not for the normal
     // week a lighter one is measured against).
@@ -1622,6 +1630,8 @@
     const budget = o.budget;
     const focusGroups = new Set((prog.focus || []).map((mu) => b.MUSCLE_GROUP[mu]).filter(Boolean));
     const dp = o.dp || EMPTY_DAY;
+    // [kinds] (The day's finisher in a week planned with the other kinds: see planWeek.)
+    const kf = b.kindsOn && b.kindsOn(S, s.day) ? GH.kinds.finisher(S, s.day) : undefined;
     return {
       b, p, prog, tw, dp, budget, short: !!o.short, maxItems: itemCap(S, s, dp.cap && !o.short ? dp.cap : exCap(budget, p), o.maxItems || 0), H: budget + OVER, F: FILL * budget,
       // (1.15's weeks: at most 4 sets an exercise and 8 a group, 2 where an exercise is added.)
@@ -1630,8 +1640,8 @@
       // is only what its lighter target leaves).
       reduced: !!(o.short || ready.minus),
       legsTired: !!ready.legsMinus,
-      cond: tw.finisher === 'on' || (tw.finisher !== 'off' && prog.finisherPerWeek >= 7),
-      finisherOk: tw.finisher !== 'off' && !ready.noFinisher && !ready.minus && !phase.deload && S.complexity < 2 && !o.short,
+      cond: tw.finisher === 'on' || (tw.finisher !== 'off' && (kf === undefined ? prog.finisherPerWeek >= 7 : kf === true)),
+      finisherOk: tw.finisher !== 'off' && kf !== false && !ready.noFinisher && !ready.minus && !phase.deload && S.complexity < 2 && !o.short,
       coolOk: tw.mobility !== 'off' && !o.short,
       autoRest: b.autoRest(S),
       // The extra rest from 50 (src/access.js restPlus), and whether muscle size is a goal (the 90 s
