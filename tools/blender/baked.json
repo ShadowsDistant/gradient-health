@@ -467,7 +467,7 @@
  },
  "calfWall": {
   "hash": "29xtwb8kioy",
-  "inputs": "130vqhddqch",
+  "inputs": "24b1p6v1b5i",
   "form": "calfWall",
   "moves": [
    "calf_wall_slow",
@@ -475,10 +475,10 @@
   ],
   "keys": "a>b:3",
   "off": [
-   0.17,
-   0.6
+   0.19,
+   0.4
   ],
-  "bytes": 317
+  "bytes": 303
  },
  "carry": {
   "hash": "24o9lginwnh",
