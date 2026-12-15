@@ -201,11 +201,6 @@
       "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
     }
   },
-  "row": {
-    "open": {
-      "body": "a limb goes into the trunk: forearmN in the trunk@1000ms (3.2 past) in row@kb"
-    }
-  },
   "seatArmRaise": {
     "open": {
       "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"

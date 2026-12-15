@@ -834,5 +834,112 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
     "notes": "The bottom is at ear height with the forearms upright and the elbows out under the wrists (the arm was folded 150 degrees, the elbows low and wide of the hands, the forearms tilted 23); the press goes straight up through a halfway pose (the elbows swung 58 degrees forward on the way) to straight arms over the shoulders (they stopped 20 degrees short, 12 cm wide). The rep's timing is kept: up 1 s, down 2 s."
+  },
+  "row": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Bent-over row (torso flexed forward with a flat back, knees slightly bent; the weights pulled up toward the lower ribs and hips with the elbows close, the torso still, then lowered until the arms are fully extended); ACE Exercise Library: Bent-over row (dumbbells or one kettlebell in both hands)",
+    "rules": [
+      {
+        "say": "Hinged forward with a flat back",
+        "m": "trunkLean",
+        "lo": 45,
+        "hi": 75
+      },
+      {
+        "say": "The trunk stays still: no heaving",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The hips stay put",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Knees slightly bent",
+        "m": "kneeFlex.N",
+        "lo": 15,
+        "hi": 40
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Arms long at the bottom",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 10
+      },
+      {
+        "say": "hanging straight down from the shoulders",
+        "m": "upperArmTilt.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Elbows pulled back past the trunk",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": -5
+      },
+      {
+        "say": "close to the sides",
+        "m": "elbowOff.N",
+        "when": "b",
+        "hi": 14
+      },
+      {
+        "say": "The weight comes up to the hips",
+        "m": "wristHeight.N-hipHeight",
+        "when": "b",
+        "lo": -12,
+        "hi": 2
+      },
+      {
+        "say": "No shrugging",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The neck stays long",
+        "m": "headTilt",
+        "hi": 20
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "ua*",
+          "about": "fwd",
+          "deg": -10,
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "ua*",
+          "about": "fwd",
+          "deg": 8,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, with dumbbells and with a kettlebell",
+    "notes": "Arms long and hanging straight down at the bottom (bent 20 degrees, with dumbbells angled out); at the top the elbows open 8 degrees so, with one kettlebell in both hands, the forearms clear the belly (they went 3 cm into it). Hinged 60 degrees with a still trunk, knees soft, elbows back to the hips."
   }
 }
