@@ -478,25 +478,40 @@
     if (oc) oc.ctx.set(ws, out);
     return out;
   }
-  function ctxOf0(S, ws) {
+  // (What the log says by week, worked out once a piece of work: the weeks with a workout done, and
+  // with a walk done, each kind's week from S.kindsFrom; the kinds events by day.)
+  function logIndex(S) {
     const b = B();
-    const from = S.kindsFrom != null ? S.kindsFrom : ws;
-    const weeks = new Set(), kweeks = new Set(), walks = new Set();
+    const oc = opCache(S);
+    if (oc && oc.idx) return oc.idx;
+    const done = new Set(), walked = new Set();
     for (const l of S.log || []) {
-      if (!l || typeof l.day !== 'number' || l.day >= ws) continue;
+      if (!l || typeof l.day !== 'number') continue;
       const w = b.weekStart(l.day);
-      if (l.type === 'workout' && b.isDone(l)) { weeks.add(w); if (w >= from) kweeks.add(w); if (l.kind === 'walk' && w >= from) walks.add(w); }
-      else if (l.type === 'light' && l.walk && w >= from) walks.add(w);
+      if (l.type === 'workout' && b.isDone(l)) { done.add(w); if (l.kind === 'walk') walked.add(w); }
+      else if (l.type === 'light' && l.walk) walked.add(w);
     }
+    const idx = { done: [...done].sort((x, y) => x - y), walked: [...walked].sort((x, y) => x - y), ev: (S.events || []).filter((e) => e && e.type === 'kinds').sort((x, y) => x.day - y.day) };
+    if (oc) oc.idx = idx;
+    return idx;
+  }
+  // How many of sorted weeks fall in [lo, hi).
+  const countIn = (a, lo, hi) => { let n = 0; for (const w of a) { if (w >= hi) break; if (w >= lo) n++; } return n; };
+  function ctxOf0(S, ws) {
+    const from = S.kindsFrom != null ? S.kindsFrom : ws;
+    const ix = logIndex(S);
     const ev = { full: false, swap: {}, back: 0 };
-    for (const e of S.events || []) {
-      if (!e || e.type !== 'kinds' || !(e.day <= ws)) continue;
+    let evKey = '';
+    for (const e of ix.ev) {
+      if (!(e.day <= ws)) break;
       if (e.reset) { ev.swap = {}; ev.back = 0; }
       if (e.size === 'full') ev.full = true;
       if (e.swap) ev.swap[e.swap[0]] = e.swap[1];
       if (e.back) ev.back += e.back;
+      evKey = null;
     }
-    return { weeks: weeks.size, kweeks: kweeks.size, walks: walks.size, wk: Math.max(0, Math.round((ws - from) / 7)), ev, prog: S.kindProg || null, day: ws };
+    // (A log entry counts from the day it's on: a week's own workouts count from the week after.)
+    return { weeks: countIn(ix.done, -Infinity, ws), kweeks: countIn(ix.done, from, ws), walks: countIn(ix.walked, from, ws), wk: Math.max(0, Math.round((ws - from) / 7)), ev, evKey: evKey == null ? JSON.stringify(ev) : '', prog: S.kindProg || null, day: ws };
   }
   // The week as predicted for a person (kept for the state and week it was worked out for).
   const memo = new WeakMap();
@@ -537,7 +552,7 @@
     const st = set || b.weekSettings(S, ws);
     const x = ctxOf(S, ws);
     const a = answersAt(S, ws);
-    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${S.kindsFrom}|${x.weeks}|${x.kweeks}|${x.walks}|${x.wk}|${JSON.stringify(x.ev)}|${JSON.stringify(a)}|${profKey(S)}`;
+    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${S.kindsFrom}|${x.weeks}|${x.kweeks}|${x.walks}|${x.wk}|${x.evKey}|${a === NO_ANSWERS ? '' : JSON.stringify(a)}|${profKey(S)}`;
     let m = memo.get(S);
     if (m && m.has(key)) return m.get(key);
     const out = predict(Object.assign({}, S.profile, a), st, x);
@@ -1398,6 +1413,7 @@
   function answered(S, day, prev) { if (on(S, day) || S.kindsFrom != null) S.events.push({ type: 'kinds', day: Math.max(B().weekStart(day), S.kindsFrom || 0), at: day, reset: true, answers: pick(S.profile), was: prev ? pick(prev) : null }); }
   // The four answers a week was planned with: the ones given by then (answered above); before the
   // first change, what was there before it; with none, the profile's. Fields left null are unset.
+  const NO_ANSWERS = Object.freeze({});
   function answersAt(S, ws) {
     let at = null, first = null;
     for (const e of S.events || []) {
@@ -1406,7 +1422,7 @@
       if (e.day <= ws && (!at || e.day >= at.day)) at = e;
     }
     const a = at ? at.answers : first && first.was ? first.was : null;
-    if (!a) return {};
+    if (!a) return NO_ANSWERS;
     const out = {};
     for (const k of KEYS) out[k] = a[k] == null ? undefined : a[k];
     return out;
