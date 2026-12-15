@@ -1309,5 +1309,87 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
     "notes": "The hips hung 13 cm in front of the edge, so the arms slanted forward over the hands (the wrists bent 105°), and at the bottom the upper arms went 64° behind the body, the shoulders' limit. The hips now drop straight down 4 cm closer to the chair, the arms straighten at the top, and the dip stops with the elbows at 97° and the upper arms 59° behind. Still open: with the palm flat and the arms straight the wrist bends 101° at the top (the figure's hand can't curl over the edge)."
+  },
+  "wallRaiseIso": {
+    "source": "Kisner, Colby and Borstad, Therapeutic Exercise: Foundations and Techniques 7th ed., ch. 6 and 17: isometric shoulder abduction (standing side-on to a wall, the arm at the side with the elbow straight, the back of the wrist pressed out into the wall, the shoulder kept down, the trunk not leaning away)",
+    "rules": [
+      {
+        "say": "The back of the wrist stays on the wall",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "The arm by the side, pressing a little out",
+        "m": "upperArmOut.N",
+        "lo": 8,
+        "hi": 25
+      },
+      {
+        "say": "Elbow straight",
+        "m": "elbowFlex.N",
+        "hi": 15
+      },
+      {
+        "say": "Shoulder down: no shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "Shoulder down: no shrug",
+        "m": "shouldersLevel",
+        "hi": 1.5
+      },
+      {
+        "say": "Don't lean away from the wall",
+        "m": "trunkSide",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Standing tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "The other arm hangs relaxed",
+        "m": "elbowFlex.F",
+        "hi": 20
+      },
+      {
+        "say": "The other arm hangs relaxed",
+        "m": "upperArmOut.F",
+        "hi": 18
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "reach",
+          "limb": "hdN",
+          "by": [
+            0,
+            -1,
+            0
+          ]
+        },
+        {
+          "op": "bend",
+          "joint": "elN",
+          "deg": 10,
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "elF",
+          "deg": 12,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the wrist on the wall close up",
+    "notes": "Standing side-on with the back of the near wrist on the wall, the trunk tall and not leaning away, as the cues ask; but the pressing arm was bent 21°, which turns it into a push with the forearm. The wrist's spot on the wall is now 1 cm lower so the arm is straight (10°), out 17° from the side; the other arm hangs at 12°."
   }
 }
