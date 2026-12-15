@@ -51,8 +51,8 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // both sides (about 12,500; the how-to words load as a part of their own); and the other kinds of
 // session at launch, as the calendar plans every week with them: src/kinds.js (about 46 KB), their
 // 42 moves (about 24 KB) and their hooks in the engine, the screens and Tailor my plan (about 15 KB;
-// their words and set-up's new screen are in the setup and review parts). It ships at 2,231,611.
-const BUDGET = 2232500;
+// their words and set-up's new screen are in the setup and review parts), and 1.16.0's What's new. It ships at 2,232,939.
+const BUDGET = 2234500;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
