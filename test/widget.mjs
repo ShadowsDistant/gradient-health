@@ -309,7 +309,7 @@ if (!has('javac') || !has('java')) {
       return r.stdout.split('\n').slice(0, -1);
     };
     const snapLines = (s) => (s ? [`snap\t${s.state}\t${s.from}\t${s.roll}\t${s.look}\t${s.days.length}`].concat(s.days.map((d) => [d.kind, d.title || '', d.min || 0, d.active ? 1 : 0, d.next ? d.next.in : 0, d.next ? d.next.title : '', d.next ? d.next.min : 0, d.streak, d.week].join('\t'))) : ['snap\tnone\t0\t4\tfrosted\t0']);
-    const nextOf = (line) => { const [state, label, title, detail, start, resume, streak, say] = line.split('\t'); return { state: Number(state), label, title, detail, start: start === '1', resume: resume === '1', streak: Number(streak), say }; };
+    const nextOf = (line) => { const [state, label, title, detail, start, resume, streak, say, message] = line.split('\t'); return { state: Number(state), label, title, detail, start: start === '1', resume: resume === '1', streak: Number(streak), say, message: message === '1' }; };
     const weekOf = (line) => { const [state, marks, today, streak, doneN, planned, title, say] = line.split('\t'); return { state: Number(state), marks, today: Number(today), streak: Number(streak), done: Number(doneN), planned: Number(planned), title, say }; };
     // The zone this test runs in, for times made with at().
     const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -412,6 +412,7 @@ if (!has('javac') || !has('java')) {
       const [e0, e1] = [now, at(MON + 1, 9)].map((t) => say(empty, t));
       check('nothing ahead: "Nothing planned yet", with the way to change that', e0.state === 2 && e0.label === 'Next workout' && e0.title === 'Nothing planned yet' && e0.detail === 'Open your plan to add a workout' && e0.streak === 2 && !e0.start, e0);
       check('done with nothing after it: "Done today", "Nothing else planned yet"', e1.state === 1 && e1.label === 'Done today' && e1.title === 'Nothing else planned yet' && e1.detail === '' && e1.say === 'Done today. Nothing else planned yet. 3 day streak.', e1);
+      check('with no workout to name, the title is the whole of it (the small widget gives it both lines)', [before, states[0], states[1], states[2], e0].every((x) => x.message) && [n0, going, doneN, wed, sat, e1].every((x) => !x.message));
       const all = [n0, going, doneN, wed, sat, before, tue].concat(states, [e0, e1], ans);
       check('plain words everywhere: no dashes, a short line on top, and never an empty name', all.every((x) => !/[—–]/.test(`${x.label}${x.title}${x.detail}${x.say}`) && x.label.length > 0 && x.label.length <= 24 && x.title.length > 0 && x.title.length <= 80 && x.say.length > 0));
     }

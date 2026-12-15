@@ -18,7 +18,7 @@ import java.time.ZoneId;
  *   json  text                       the snapshot through WidgetData.clean and parse (needs org.json
  *                                    on the class path; answers the cleaned text, "null" or "unavailable")
  *   text  words                      -> WidgetData.text (or "unavailable")
- *   next  nowMs zone                 -> state label title detail start resume streak say
+ *   next  nowMs zone                 -> state label title detail start resume streak say message
  *   week  nowMs zone                 -> state marks today streak done planned title say
  */
 public final class WidgetLogicTest {
@@ -83,7 +83,7 @@ public final class WidgetLogicTest {
             } else if ("next".equals(cmd)) {
                 WidgetLogic.Next n = WidgetLogic.next(snap, Long.parseLong(a[1]), ZoneId.of(a[2]));
                 out.println(n.state + "\t" + n.label + "\t" + n.title + "\t" + n.detail + "\t" + (n.start ? 1 : 0) + "\t"
-                        + (n.resume ? 1 : 0) + "\t" + n.streak + "\t" + n.say);
+                        + (n.resume ? 1 : 0) + "\t" + n.streak + "\t" + n.say + "\t" + (n.message ? 1 : 0));
             } else if ("week".equals(cmd)) {
                 WidgetLogic.Week w = WidgetLogic.week(snap, Long.parseLong(a[1]), ZoneId.of(a[2]));
                 out.println(w.state + "\t" + new String(w.marks) + "\t" + w.today + "\t" + w.streak + "\t" + w.done + "\t" + w.planned + "\t"

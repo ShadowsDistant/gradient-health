@@ -1631,7 +1631,9 @@ words. It uses nothing of Android, and `test/widget.mjs` runs it on this machine
 the day's start earlier, 4 am unless changed) in 13 time zones across clock changes, the year's end
 and a leap day, and its words. A day with no entry (the app not opened for 14 days, or the clock set
 back) says "Open to refresh" rather than what may no longer be true; no plan yet and workouts off
-have their own words.
+have their own words, and so has a widget placed before the app has handed anything over (right
+after the update that brought widgets): "Open to see your plan", not "Set up your plan". With no
+workout to name, the small widget gives what it says both of its lines.
 
 They're drawn again: when a snapshot comes; when one is added or resized; as the app's day turns
 over (one alarm, `setWindow` on `RTC`: inexact within ten minutes, no exact-alarm permission, and it

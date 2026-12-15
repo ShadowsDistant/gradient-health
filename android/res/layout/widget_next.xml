@@ -31,6 +31,14 @@
             android:id="@+id/w_s_title"
             style="@style/WidgetText.Title"
             android:text="Arms and abs" />
+
+        <!-- In their place when there's no workout to name ("Open to refresh"): two lines of its own. -->
+        <TextView
+            android:id="@+id/w_s_msg"
+            style="@style/WidgetText.Title"
+            android:layout_marginTop="0dp"
+            android:maxLines="2"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- With more room: the name on two lines, and a third line (what comes after it). -->

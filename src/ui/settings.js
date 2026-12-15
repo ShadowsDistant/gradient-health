@@ -1,9 +1,9 @@
 /* Settings: a short top page and a page for each part of the app, the coach set-up, backups and the
  * privacy page.
  *  - The top page: a search field, then the parts in three groups (Workouts, Tracking and Health
- *    Connect; Notifications, AI coach, Sound and haptics, Appearance and General; Your data and
- *    About), each a row with its icon, its name and a line on what's set there now. A row opens the
- *    part's page, U.open('settings', id), which pushes in as any page does.
+ *    Connect; Notifications, AI coach, Sound and haptics, Appearance, Widgets (in the Android app)
+ *    and General; Your data and About), each a row with its icon, its name and a line on what's set
+ *    there now. A row opens the part's page, U.open('settings', id), which pushes in as any page does.
  *  - A part's page: the settings used most first, in lists of one kind each. A list of controls
  *    (switches, segmented controls, sliders, swatches, and plain rows that open more of the same)
  *    has no icon tiles, so its titles, lines and hairlines start at one inset; a list of places to go

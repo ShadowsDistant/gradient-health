@@ -218,6 +218,9 @@
       if (job !== j) return;
       if (current() !== j.S) { job = null; soon(); return; }
       if (busy()) { setTimeout(() => { if (job === j) step(j); }, WAIT_MS); return; }
+      // (An idle moment can come up to two seconds after the page went quiet: not if a finger is
+      // back on it by then.)
+      if (U.quiet && !U.quiet()) { step(j); return; }
       let r;
       try { r = j.it.next(); } catch (e) { job = null; if (G.console) G.console.error(e); return; }
       if (!r.done) { step(j); return; }

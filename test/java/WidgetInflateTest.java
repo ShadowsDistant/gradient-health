@@ -144,7 +144,7 @@ public class WidgetInflateTest {
             assertNotNull(v.getBackground());
             assertEquals("Today \u00b7 25 min", text(v, "w_s_label"));
             assertEquals("Arms, legs and abs", text(v, "w_s_title"));
-            assertTrue(shown(v, "w_s") && !shown(v, "w_t"));
+            assertTrue(shown(v, "w_s") && !shown(v, "w_t") && shown(v, "w_s_label") && shown(v, "w_s_title") && !shown(v, "w_s_msg"));
             assertTrue(shown(v, "w_start") && !shown(v, "w_start_label") && shown(v, "w_streak"));
             assertEquals("16", text(v, "w_streak_n"));
             assertEquals("Next workout: Today, Arms, legs and abs, 25 min. 16 day streak.", v.getContentDescription().toString());
@@ -200,6 +200,11 @@ public class WidgetInflateTest {
             assertEquals("Open to refresh", text(v, "w_t_title"));
             assertEquals("Tap to see what's next", text(v, "w_t_detail"));
             assertTrue(!shown(v, "w_start") && !shown(v, "w_streak"));
+            // one row high, what there is to say has both lines
+            v = apply(views("nextViews", s, nowAt(day + 4, 9), size(150, 70)));
+            assertEquals("Open to refresh", text(v, "w_s_msg"));
+            assertTrue(shown(v, "w_s_msg") && !shown(v, "w_s_title") && !shown(v, "w_s_label"));
+            assertEquals(2, ((TextView) v.findViewById(res("id", "w_s_msg"))).getMaxLines());
 
             // --- This week
             v = apply(views("weekViews", s, now, size(300, 70)));
@@ -225,7 +230,7 @@ public class WidgetInflateTest {
         }
         // nothing kept at all: the frosted look, asking for set-up
         View v = apply(views("nextViews", null, now, null));
-        assertEquals("Open to see your plan", text(v, "w_s_title"));
+        assertEquals("Open to see your plan", text(v, "w_s_msg"));
         v = apply(views("weekViews", null, now, null));
         assertEquals("Open to see your week", text(v, "w_msg"));
         // what the picker and a widget just placed show: the layouts as they're written
@@ -296,7 +301,7 @@ public class WidgetInflateTest {
 
         // forgotten: back to asking for set-up
         assertTrue(Widgets.store(ctx(), ""));
-        assertEquals("Open to see your plan", text(sm.getViewFor(next), "w_s_title"));
+        assertEquals("Open to see your plan", text(sm.getViewFor(next), "w_s_msg"));
         // the corner: the home screen's own from Android 12, ours before
         float radius = ctx().getResources().getDimension(res("dimen", "widget_radius"));
         assertTrue("radius " + radius, radius > 0);

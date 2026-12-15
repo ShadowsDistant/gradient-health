@@ -171,6 +171,8 @@ final class WidgetLogic {
         String title = "";
         /** A third line where there's room: what comes after today's, the next one's minutes, or the rest of what there is to say. */
         String detail = "";
+        /** There's no workout to name: the title is all there is to say (the small widget gives it both lines). */
+        boolean message;
         /** Today's workout is still to do: the Start target shows. */
         boolean start;
         /** It's under way: the target says Resume. */
@@ -220,6 +222,7 @@ final class WidgetLogic {
             n.say = "Next workout: " + join(nextWhen, nextTitle, minutes(d.nextMinutes)) + "." + streakSay(n.streak);
         } else {
             n.state = EMPTY;
+            n.message = true;
             n.label = "Next workout";
             n.title = "Nothing planned yet";
             n.detail = "Open your plan to add a workout";
@@ -229,6 +232,7 @@ final class WidgetLogic {
     }
 
     private static Next words(Next n, String label, String title, String detail) {
+        n.message = true;
         n.label = label;
         n.title = title;
         n.detail = detail;

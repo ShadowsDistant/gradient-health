@@ -40,9 +40,9 @@ function widgetBridge() {
 // A page with someone five weeks in, on Monday Oct 19 at 8:10 am (a workout day). o.widget: the
 // Android side's state before the app starts; o.browser: a bridge without the widget methods;
 // o.noHealth: no Health Connect on this phone (the stand-in's readings are made from the time the
-// page loads, so a second launch would read them a few seconds apart).
+// page loads, so a second launch would read them a few seconds apart); o.width: the screen's.
 async function open(o = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
+  const ctx = await browser.newContext({ viewport: { width: o.width || 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -223,6 +223,41 @@ section('A home screen that can\'t be asked');
   await settle();
   const pg = await ev(() => ({ btns: document.querySelectorAll('#screen [data-act="widgetAdd"]').length, rows: document.querySelectorAll('#screen [data-key^="wg-"]').length, foot: document.querySelector('#screen .rf-list-footer').textContent }));
   check('no Add buttons, and the footer says how it\'s done by hand', pg.btns === 0 && pg.rows === 3 && /^To add one, touch and hold an empty spot on your home screen, tap Widgets and pick Gradient Health\./.test(pg.foot), pg);
+  await ctx.close();
+}
+
+section('The page on a narrow screen with large text');
+{
+  // 360 px wide, text at 130% (the most the app allows), both widgets placed already: the longest
+  // words the page has. Nothing past the edge, no label wider than its button.
+  const { ctx, page, settle, ev, ready } = await open({ width: 360, widget: { placed: { next: 2, week: 1 } } });
+  await ready();
+  await ev(() => window.GH.ui.open('settings', 'widgets'));
+  await settle();
+  await page.waitForFunction(() => window.GH.widgetUi);
+  await settle();
+  const bad = await ev(() => {
+    // (WebView's text zoom scales every font size; this does the same to what's on screen.)
+    const els = [...document.querySelectorAll('body *')].filter((e) => !e.closest('svg'));
+    const sizes = els.map((e) => parseFloat(getComputedStyle(e).fontSize));
+    els.forEach((e, i) => { if (sizes[i]) e.style.setProperty('font-size', `${sizes[i] * 1.3}px`, 'important'); });
+    window.dispatchEvent(new Event('resize'));
+    const W = window.innerWidth, scr = document.getElementById('screen'), out = [];
+    if (document.documentElement.scrollWidth > W + 1 || scr.scrollWidth > scr.clientWidth + 1) out.push('scrolls sideways');
+    for (const e of scr.querySelectorAll('.set-page *')) {
+      const r = e.getBoundingClientRect();
+      if (r.width && r.height && !e.closest('svg') && (r.right > W + 1.5 || r.left < -1.5)) out.push(`past the edge: ${e.tagName} "${e.textContent.trim().slice(0, 30)}"`);
+    }
+    for (const b of scr.querySelectorAll('.set-page button, .set-page .rf-segment')) {
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const c = range.getBoundingClientRect();
+      if (c.width > 0 && c.right > b.getBoundingClientRect().left + b.clientLeft + b.clientWidth + 2) out.push(`label wider than its control: "${b.textContent.trim()}"`);
+    }
+    return { out, rows: [...scr.querySelectorAll('[data-key^="wg-"]')].map((x) => `${(x.querySelector('.rf-list-sub') || {}).textContent} / ${(x.querySelector('button') || {}).textContent || ''}`) };
+  });
+  check('everything fits: nothing past the edge, no label wider than its button', bad.out.length === 0 && bad.rows.length === 3, bad.out.slice(0, 5));
+  check('with one placed twice saying so', /^On your home screen, 2 times \/ Add another$/.test(bad.rows[1]) && /^On your home screen \/ Add another$/.test(bad.rows[2]), bad.rows);
   await ctx.close();
 }
 

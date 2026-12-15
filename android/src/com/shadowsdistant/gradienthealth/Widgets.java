@@ -213,9 +213,13 @@ final class Widgets {
             v.setTextViewText(id(context, "w_t_detail"), n.detail);
             v.setViewVisibility(id(context, "w_t_detail"), n.detail.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
+            // (What there is to say with no workout to name gets both lines to itself.)
+            boolean tiny = height > 0 && height < TINY_DP * scale;
             v.setTextViewText(id(context, "w_s_label"), n.label);
-            v.setTextViewText(id(context, "w_s_title"), n.title);
-            v.setViewVisibility(id(context, "w_s_label"), height > 0 && height < TINY_DP * scale ? View.GONE : View.VISIBLE);
+            v.setTextViewText(id(context, n.message ? "w_s_msg" : "w_s_title"), n.title);
+            v.setViewVisibility(id(context, "w_s_label"), tiny || n.message ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(id(context, "w_s_title"), n.message ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(id(context, "w_s_msg"), n.message ? View.VISIBLE : View.GONE);
         }
 
         // Start (or Resume), on a day with a workout still to do.

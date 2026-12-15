@@ -15,7 +15,7 @@
          Clear: a faint shade and a light rim, with white words over the wallpaper itself. -->
     <color name="widget_frost">#ccf7f8fb</color>
     <color name="widget_solid">#ffffffff</color>
-    <color name="widget_clear">#24000000</color>
+    <color name="widget_clear">#2e000000</color>
     <color name="widget_rim">#1f0c0d12</color>
     <color name="widget_rim_on">#38ffffff</color>
 
