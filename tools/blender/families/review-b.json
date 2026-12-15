@@ -149,5 +149,75 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the stride, six side frames and the feet close up on the belt",
     "notes": "The standing foot sank 2.5 to 3.5 cm into the belt all through its stance, and the back foot's toes hung 1.7 cm over the belt as the front heel landed. The figure is raised 2.6 cm onto the belt and the back foot points a little more at push-off, so the heel lands on the belt, the whole foot rides it back and the toes push off from it (between keys the rolling toe still dips up to 1.5 cm into it). The stride took 1.76 s (68 steps a minute, a slow stroll); it now takes 1.08 s, 111 steps a minute, a brisk walk as the cues ask."
+  },
+  "seatSelfPress": {
+    "source": "Kisner, Colby and Borstad, Therapeutic Exercise: Foundations and Techniques 7th ed., ch. 6: isometric (static) resistance exercise, resistance applied by the person's own other hand, the joint held still at mid-range; ACE Exercise Library: seated posture (sitting tall, feet flat under the knees)",
+    "rules": [
+      {
+        "say": "The working elbow bent to a right angle",
+        "m": "elbowFlex.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Its upper arm by the side",
+        "m": "upperArmTilt.N",
+        "hi": 15
+      },
+      {
+        "say": "Its forearm level, palm down",
+        "m": "forearmTilt.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The wrist straight",
+        "m": "wristBend.N",
+        "hi": 10
+      },
+      {
+        "say": "The other hand just under that wrist",
+        "m": "wristHeight.N-wristHeight.F",
+        "lo": 0.5,
+        "hi": 6
+      },
+      {
+        "say": "and close to it",
+        "m": "handsApart",
+        "hi": 14
+      },
+      {
+        "say": "A hold: the elbow doesn't move",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 4
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the hands close up",
+    "notes": "The arms were right (the working elbow at a right angle by the side, palm down, the other hand under its wrist), but the feet were tucked far back under the chair, the shins slanting back 58° and the ankles bent 58° (past their range). The legs are now seated properly: thighs along the seat, shins upright, feet flat under the knees."
   }
 }

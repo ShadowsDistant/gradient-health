@@ -2975,7 +2975,7 @@
  },
  "seatSelfPress": {
   "hash": "25ea33m54et",
-  "inputs": "ljebc9x1qm",
+  "inputs": "ddyiidk0l3",
   "form": "seatSelfPress",
   "moves": [
    "tr_self"
@@ -2985,7 +2985,7 @@
    0.01,
    0.8
   ],
-  "bytes": 172
+  "bytes": 178
  },
  "seatSqueeze": {
   "hash": "1xk61idwwr8",
