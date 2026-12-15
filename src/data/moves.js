@@ -1487,14 +1487,17 @@
     },
     rep: ce('a', 'b', { con: 1000, ecc: 1800, holdB: 300 }), muscles: ['abs', 'hipFlexors'],
   };
+  // Side-on to the cable (or band), set at chest height: the handle held at the breastbone, then
+  // pressed straight out in front of it to long arms and held. The hands reach targets in depth, so
+  // the 3D figure presses toward you, not just the flat one.
   F.pallof = {
     view: 'front', pin: FRONT_CENTER, key: 'b', armLayer: 'front', equip: [{ type: 'handle', hands: 'both', shared: true }],
-    props: [{ type: 'cable', x: -86, y: -118, to: 'both' }],
+    props: [{ type: 'cable', x: -86, y: -128, to: 'both' }],
     propsBy: { band: [{ type: 'door', x: -92 }] },
-    equipBy: { band: [{ type: 'band', hands: 'both', from: [-86, -118] }] },
+    equipBy: { band: [{ type: 'band', hands: 'both', from: [-86, -128] }] },
     poses: {
-      a: { lN: { h: 5 }, sc: { uaN: 0.85, uaF: 0.85, faN: 0.5, faF: 0.5 }, ik: { hdN: [3, -118], hdF: [-3, -118] } },
-      b: { lN: { h: 5 }, sc: ARMS(0.46, 0.46), ik: { hdN: [3, -122], hdF: [-3, -122] } },
+      a: { lN: { h: 5 }, sc: { uaN: 0.85, uaF: 0.85, faN: 0.5, faF: 0.5 }, ik: { hdN: [3, -128, 17], hdF: [-3, -128, 17] }, pole: { hdN: [0.2, 1, 0.1], hdF: [0.2, 1, 0.1] } },
+      b: { lN: { h: 5 }, sc: ARMS(0.46, 0.46), ik: { hdN: [3, -129, 62], hdF: [-3, -129, 62] }, pole: { hdN: [0.2, 1, 0.1], hdF: [0.2, 1, 0.1] } },
     },
     bend: { hdN: 1, hdF: 1 }, // elbows down by the ribs
     rep: ce('a', 'b', { holdB: 1500 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],

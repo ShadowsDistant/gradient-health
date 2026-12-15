@@ -482,31 +482,31 @@
  },
  "carry": {
   "hash": "24o9lginwnh",
-  "inputs": "11fwtkfenpe",
+  "inputs": "1su1jeo96ls",
   "form": "carry",
   "moves": [
    "side_carry"
   ],
-  "keys": "a>b:4 a>c:4",
+  "keys": "a>b:9 a>c:9",
   "off": [
-   0.02,
-   0.7
+   0.07,
+   0.6
   ],
-  "bytes": 306
+  "bytes": 460
  },
  "carry@db": {
   "hash": "1hhbrvyfmt0",
-  "inputs": "1il3j2n2i9k",
+  "inputs": "e3aeblf6iu",
   "form": "carry",
   "moves": [
    "side_carry@db"
   ],
-  "keys": "a>b:4 a>c:4",
+  "keys": "a>b:9 a>c:9",
   "off": [
-   0.02,
-   0.7
+   0.07,
+   0.6
   ],
-  "bytes": 306
+  "bytes": 460
  },
  "catCow": {
   "hash": "ppxrr2fdgr",
@@ -920,7 +920,7 @@
  },
  "floorPress": {
   "hash": "195gezyrdw9",
-  "inputs": "1lsuetj6y14",
+  "inputs": "2cxx2dvummy",
   "form": "floorPress",
   "moves": [
    "chest_press",
@@ -930,9 +930,9 @@
   "keys": "a>b:2",
   "off": [
    0.03,
-   0.7
+   0.6
   ],
-  "bytes": 165
+  "bytes": 163
  },
  "floorPress1": {
   "hash": "10160l2oqzp",
@@ -1010,17 +1010,17 @@
  },
  "halfKneel": {
   "hash": "1dmh6vs8leu",
-  "inputs": "20kp9g3e6tt",
+  "inputs": "2g6sanbds43",
   "form": "halfKneel",
   "moves": [
    "get_halfkneel"
   ],
-  "keys": "a>s:9 s>b:3",
+  "keys": "a>s:9 s>b:5",
   "off": [
    0.16,
    0.9
   ],
-  "bytes": 829
+  "bytes": 937
  },
  "halo": {
   "hash": "wbbhpgmneb",
@@ -2060,32 +2060,32 @@
   "bytes": 1234
  },
  "pallof": {
-  "hash": "237oscbczp4",
-  "inputs": "np375zercv",
+  "hash": "18czvmxi1bg",
+  "inputs": "ceaason5nw",
   "form": "pallof",
   "moves": [
    "pallof"
   ],
-  "keys": "a>b:2",
+  "keys": "a>b:6",
   "off": [
    0.04,
-   0.7
+   0.8
   ],
-  "bytes": 172
+  "bytes": 340
  },
  "pallof@band": {
-  "hash": "n594skluxs",
-  "inputs": "26v00rgmv0s",
+  "hash": "2arpi4jqcws",
+  "inputs": "ojemhdd9x3",
   "form": "pallof",
   "moves": [
    "pallof@band"
   ],
-  "keys": "a>b:2",
+  "keys": "a>b:6",
   "off": [
    0.04,
-   0.7
+   0.8
   ],
-  "bytes": 172
+  "bytes": 340
  },
  "pecFly": {
   "hash": "2s0mn1t6cy",
@@ -2733,18 +2733,18 @@
   "bytes": 246
  },
  "seatHinge": {
-  "hash": "19b7gxtjlmt",
-  "inputs": "2gm5et1iz5b",
+  "hash": "whweupcr1o",
+  "inputs": "2a1qgmgme5c",
   "form": "seatHinge",
   "moves": [
    "hp_seat_hinge"
   ],
-  "keys": "a>b:2",
+  "keys": "a>b:3",
   "off": [
-   0.02,
-   0.7
+   0.04,
+   0.8
   ],
-  "bytes": 206
+  "bytes": 271
  },
  "seatKickback": {
   "hash": "2cfgm0yf1h7",
@@ -3718,7 +3718,7 @@
  },
  "towelApart": {
   "hash": "1gj485ytfj5",
-  "inputs": "29q7w1lssfj",
+  "inputs": "1anqdyowczk",
   "form": "towelApart",
   "moves": [
    "rear_towel"
@@ -3726,9 +3726,9 @@
   "keys": "a>a2:2",
   "off": [
    0.02,
-   0.6
+   0.7
   ],
-  "bytes": 170
+  "bytes": 168
  },
  "towelCurl": {
   "hash": "1gkz0iiflnw",

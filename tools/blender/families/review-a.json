@@ -252,7 +252,7 @@
     "notes": "The legs now sit properly (thighs along the seat, shins upright, feet flat): the front-view seated figure had its knees below the seat and its shins tucked back under it on pointed feet, past the ankle's range. The arms were right."
   },
   "towelCurl": {
-    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric (static) resistance exercise (the joint held still at the angle trained, the effort built up and held for about 6 seconds, breathing throughout); ACE Exercise Library: Biceps curl (elbows at the sides, bent toward the shoulders)",
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric (static) resistance exercise (the joint held still at the angle trained, the effort built up and held for about 6 seconds, breathing throughout); ACE Exercise Library: Seated biceps curl (sitting tall, the elbows at the sides)",
     "rules": [
       {
         "say": "Elbows bent to a right angle and still",
@@ -785,5 +785,578 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
     "notes": "The legs now sit properly, as in seatSelfCurl (they were tucked under the seat on pointed feet). Arms out to the sides to shoulder height with soft elbows; they were right."
+  },
+  "pallof": {
+    "source": "ACE, 7 Exercises to Create an Anti-Rotation Progression Sequence (the cable Pallof press: the handle held close to the chest, the arms pressed straight out and drawn back while the trunk does not turn, progressed from kneeling to standing); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: a neutral, braced trunk",
+    "rules": [
+      {
+        "say": "Hips and shoulders stay square: no turning toward the cable",
+        "m": "twist",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "No leaning toward the cable",
+        "m": "trunkSide",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Standing tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Start with the handle at the chest",
+        "m": "wristOverShoulder.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Press straight out to long arms",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "at chest height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "lo": -20,
+        "hi": 0
+      },
+      {
+        "say": "Both hands on the handle",
+        "m": "handsApart",
+        "hi": 22
+      },
+      {
+        "say": "Feet planted, knees soft",
+        "m": "kneeFlex.N",
+        "hi": 15
+      },
+      {
+        "say": "Feet planted, knees soft",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "cam": [
+      55,
+      12
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The press never happened: the hands stayed at the belly (2 cm of travel, elbows bent 80 degrees all the way). The hands now hold the handle at the breastbone and press it straight out to long arms at chest height (targets in depth, the cable set at chest height), the arms eased between the two so the elbows no longer flip. Camera further round to the side, where the press shows (it pointed at the camera)."
+  },
+  "seatHinge": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: the hip hinge (the back flat, the bend at the hips, the head in line), done seated; Kisner & Colby, Therapeutic Exercise 7th ed.: seated forward lean from the hips with a neutral spine",
+    "rules": [
+      {
+        "say": "Start sitting tall",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "Tip forward from the hips",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 30,
+        "hi": 50
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "The arms stay crossed on the chest",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "clear of the thighs",
+        "m": "elbowToThigh.N",
+        "lo": 8
+      },
+      {
+        "say": "Seat on the chair, feet flat",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Seat on the chair, feet flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Tips 42 degrees from the hips with the head in line and the feet flat. The crossed arms now sit high on the chest (they were low on it, and came down onto the thighs at the bottom)."
+  },
+  "halfKneel": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: half-kneeling and floor transfers (one hand on a stable support, step back and lower the back knee, the front knee over the ankle with the foot flat, the trunk upright; up by pushing through the front foot); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: balance and functional training for older adults",
+    "rules": [
+      {
+        "say": "A hand stays on the chair",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The front foot stays flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Down onto the back knee",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The front knee bends to about a right angle",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 105
+      },
+      {
+        "say": "The front shin near upright, the knee over the ankle",
+        "m": "shinTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The front knee tracks over the foot",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      },
+      {
+        "say": "The back foot rests on its toes",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "The trunk stays upright",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 15
+      },
+      {
+        "say": "Stand all the way up at the end",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "F",
+          "deg": -30,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Step back, the back knee down, the front knee at a right angle over its ankle, a hand on the chair throughout, the trunk upright. The back foot now rests on its toes at the bottom (it floated, pointed, 6 cm off the floor)."
+  },
+  "towelApart": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric exercise and scapular retraction (standing tall, the arms straight out in front at shoulder height with the hands a little wider than the shoulders, pulled apart against the towel and held, the shoulder blades drawn together and down, no shrug)",
+    "rules": [
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "In front at shoulder height",
+        "m": "upperArmTilt.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "In front, not out to the sides",
+        "m": "upperArmOut.N",
+        "hi": 20
+      },
+      {
+        "say": "Hands a little wider than the shoulders, the towel taut",
+        "m": "handsApart",
+        "lo": 45,
+        "hi": 65
+      },
+      {
+        "say": "Held: the hands barely move",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "Shoulders down: no shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Standing tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.98,
+            -0.03,
+            0.2
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.977,
+            -0.03,
+            0.215
+          ],
+          "pose": "a2"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Arms now straight out in front at shoulder height with the hands 55 cm apart (cue: arms straight in front); they were splayed 30 degrees out to the sides, 80 cm apart, with the elbows bent 20 degrees."
+  },
+  "hangKnee": {
+    "source": "ACE, 6 Exercises for a Stronger Core: hanging leg lowers (hanging from the hands, the knees bent and lifted as high as possible, lowered slowly); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: controlled tempo, no momentum",
+    "rules": [
+      {
+        "say": "Hang with straight arms",
+        "m": "elbowFlex.N",
+        "hi": 15
+      },
+      {
+        "say": "Shoulders set: no pulling up",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Hands about shoulder-width on the bar",
+        "m": "handsApart",
+        "lo": 38,
+        "hi": 55
+      },
+      {
+        "say": "Knees up past the hips",
+        "m": "thighDrop.N",
+        "when": "b",
+        "hi": -10
+      },
+      {
+        "say": "Down to long legs",
+        "m": "thighDrop.N",
+        "when": "a",
+        "lo": 75
+      },
+      {
+        "say": "No swinging",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The trunk stays near upright, a little tuck at the top",
+        "m": "trunkLean",
+        "lo": -15,
+        "hi": 3
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Straight arms, knees up to 30 degrees above the hips with a small tuck, down to long legs, no swing; no change needed after the general pass."
+  },
+  "floorPress": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Dumbbell bench press (pressed up over the chest to straight arms; lowered with the forearms upright under the weights and the elbows angled out from the body), on the floor, where the upper arms touching it end the lowering; knees bent with the feet flat",
+    "rules": [
+      {
+        "say": "Knees bent, feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees bent, feet flat on the floor",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Pressed up to straight arms",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "over the chest, not the face",
+        "m": "wristOverShoulder.N",
+        "when": "a",
+        "hi": 8
+      },
+      {
+        "say": "Down until the upper arms rest on the floor",
+        "m": "upperArmTilt.N",
+        "when": "b",
+        "lo": 70,
+        "hi": 95
+      },
+      {
+        "say": "Elbows about 45 degrees out from the body",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 30,
+        "hi": 60
+      },
+      {
+        "say": "Forearms upright under the weights",
+        "m": "wristOverElbow.N",
+        "hi": 5
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            1,
+            0,
+            0.06
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.2,
+            -0.68,
+            0.7
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            1,
+            0,
+            0
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "legN",
+          "about": "out",
+          "deg": -3,
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "legF",
+          "about": "out",
+          "deg": 3,
+          "pose": "*"
+        },
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": -40,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "At the bottom the upper arms now rest on the floor 45 degrees out from the body with the forearms upright under the weights (cue: lower until your upper arms touch the floor); they stopped 15 cm above it, tucked along the sides and pointing to the feet. Straight arms at the top (were bent 20 degrees). The feet now stand flat (they floated 2 to 5 cm off the floor)."
+  },
+  "squatSmith": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Back squat (heels down, the knees over the feet, down to thighs about parallel, the back flat and the chest up), on a Smith machine with the feet a little in front of the bar so the trunk stays more upright",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Down to thighs about parallel",
+        "m": "thighDrop.N",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      },
+      {
+        "say": "Knees do not cave in",
+        "m": "kneesApart-feetApart",
+        "lo": -4
+      },
+      {
+        "say": "Chest tall",
+        "m": "trunkLean",
+        "hi": 32
+      },
+      {
+        "say": "The head stays in line",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Feet in front of the bar, the bar straight up and down, heels down, knees out over the toes, thighs to parallel with the chest up; no change needed after the general pass."
+  },
+  "carry": {
+    "source": "ACE Exercise Library: Suitcase carry (one weight held firmly, the arm resting along the side of the body so the weight sits beside the hip, the back straight while walking); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: a braced, upright trunk",
+    "rules": [
+      {
+        "say": "Walk tall: no leaning toward the weight",
+        "m": "trunkSide",
+        "lo": -2,
+        "hi": 2
+      },
+      {
+        "say": "Walk tall: no leaning toward the weight",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Shoulders level",
+        "m": "shouldersLevel",
+        "hi": 1.5
+      },
+      {
+        "say": "The weight hangs on a long arm at the side",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "The weight hangs on a long arm at the side",
+        "m": "elbowOff.N",
+        "hi": 5
+      },
+      {
+        "say": "The standing leg stays tall",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 10
+      },
+      {
+        "say": "Short steps: the foot lifts just off the floor",
+        "m": "footHeight.N",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            0.8,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0.02,
+            -1,
+            0.07
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "elN",
+          "deg": 6,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0.04,
+            -1,
+            0.12
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "elF",
+          "deg": 12,
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Upright and level, stepping on the spot. The weight now hangs on a long arm close to the side (the elbow was bent 20 degrees with the weight held out from the hip), and the standing knees are straight (the hip sat 1 cm low, which bent both knees 17 degrees)."
   }
 }

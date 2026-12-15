@@ -216,12 +216,13 @@
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
-  // Arms crossed on the chest, tipping forward with the trunk.
+  // Arms crossed on the chest (high on it, so they stay clear of the thighs at the bottom), tipping
+  // forward with the trunk.
   F.seatHinge = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
     poses: {
-      a: sit(merge({ t: -2 }, crossed(SIT.at, -2))),
-      b: sit(merge({ t: 40, n: -10 }, crossed(SIT.at, 40))),
+      a: sit(merge({ t: -2 }, crossed(SIT.at, -2, 34))),
+      b: sit(merge({ t: 40, n: -10 }, crossed(SIT.at, 40, 34))),
     },
     rep: ce('a', 'b', { holdB: 500, con: 1400, ecc: 1400 }), muscles: ['lowerBack', 'glutes', 'hamstrings'],
   };
