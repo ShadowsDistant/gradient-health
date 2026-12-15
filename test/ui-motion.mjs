@@ -284,7 +284,7 @@ section('A tab change');
   check('a tab change morphs in place (Refract\'s page motion): the old page grows to 101.5%, the new one settles from 98.5%', /scale\(1\.015\)/.test(r.layerTo) && /scale\(0\.985\)/.test(r.screenFrom), `${r.layerTo} / ${r.screenFrom}`);
   check('quick: the new page is in within 200 ms (1.7.0 took 640, 1.9.0 240)', r.ms > 0 && r.ms <= 200, r.ms);
   check('the bar has the new title', r.title === 'Plan', r.title);
-  check('the floating buttons go with the old page: a copy of them dissolves where they were (Refract\'s dematerialize)', r.float.had && r.float.hidden && r.float.copy && r.float.glass === 2 && r.float.dissolves && r.float.ms <= 300, r.float);
+  check('the floating buttons go with the old page: a copy of them dissolves where they were (Refract\'s dematerialize)', r.float.had && r.float.hidden && r.float.copy && r.float.glass === 1 && r.float.dissolves && r.float.ms <= 300, r.float); // (1.16: Today has one floating button)
   check('when it ends the layer is gone, with nothing left over', r.after.exit === 0 && r.after.copies === 0 && r.after.fading === 0 && r.oldGone, r.after);
   check('Refract cleans up the old page\'s controls', r.behaviours === 0 || r.cleaned === 1, `${Math.round(r.cleaned * 100)}% of ${r.behaviours}`);
   check('the new page rests in place', r.rest);
@@ -439,6 +439,8 @@ section('Glass forms, dissolves and shape-shifts (Refract\'s material motion)');
     out.widthFlows = m.anims(now).some((a) => 'width' in m.frames(a)[0] && Math.abs(parseFloat(m.frames(a)[0].width) - w0) < 1);
     out.copies = document.querySelectorAll('.float-actions.motion-copy').length;
     await U.motion.settled();
+    // (On its own the button fills the row at phone width, so a longer label may not change its width.)
+    out.sameWidth = Math.abs(now.offsetWidth - w0) < 1;
     window.GH.brain.cancelWorkout(U.S);
     U.render();
     await U.motion.settled();
@@ -446,7 +448,7 @@ section('Glass forms, dissolves and shape-shifts (Refract\'s material motion)');
   });
   check('the one floating button forms when it appears (Refract\'s materialize: its material arrives from nothing)', fl.n === 1 && fl.forms, fl);
   check('it\'s tinted glass, which doesn\'t refract', !fl.mainLens, fl);
-  check('a new label shape-shifts the button to its new width (the same glass, no copy fading)', fl.sameNode && fl.label === 'Resume workout' && fl.widthFlows && fl.copies === 0, fl);
+  check('a new label shape-shifts the button to its new width, if it has one (the same glass, no copy fading)', fl.sameNode && fl.label === 'Resume workout' && (fl.widthFlows || fl.sameWidth) && fl.copies === 0, fl);
 
   // The workout capsule over the tab bar forms on another tab, and dissolves on the way back to Today.
   const cap = await page.evaluate(async () => {
