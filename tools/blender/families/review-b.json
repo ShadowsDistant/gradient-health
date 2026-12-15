@@ -1391,5 +1391,120 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the wrist on the wall close up",
     "notes": "Standing side-on with the back of the near wrist on the wall, the trunk tall and not leaning away, as the cues ask; but the pressing arm was bent 21°, which turns it into a push with the forearm. The wrist's spot on the wall is now 1 cm lower so the arm is straight (10°), out 17° from the side; the other arm hangs at 12°."
+  },
+  "rdlBB": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Romanian deadlift (the bar held against the front of the thighs with straight arms, the knees slightly flexed and kept so; the hips pushed back with the back flat and the bar kept close to the thighs and shins, down until a stretch is felt, the bar about at the knees or just below; then the hips driven forward to stand tall); ACE Exercise Library: Romanian deadlift",
+    "rules": [
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "lo": 5,
+        "hi": 28
+      },
+      {
+        "say": "The knees keep about the same bend: the hips do the work",
+        "m": "kneeFlex.N",
+        "when": "range",
+        "hi": 16
+      },
+      {
+        "say": "Push the hips back",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 20
+      },
+      {
+        "say": "The trunk tips well forward, back flat",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 50,
+        "hi": 80
+      },
+      {
+        "say": "The shins stay upright",
+        "m": "shinTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "Arms long: the bar hangs from straight arms",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Down until the bar is at or just below the knees",
+        "m": "wristHeight.N-kneeHeight.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Stand tall at the top, hips through",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 6
+      },
+      {
+        "say": "Stand tall at the top, hips through",
+        "m": "hipBehindHeels",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "Feet flat, heels down",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 12
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            1.5,
+            0
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.17,
+            -1,
+            0.2
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "head",
+          "deg": -6,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
+    "notes": "The elbows stayed bent 19 to 24° (the arms should hang long), the knees bent from 11° to 29° on the way down (the hips should do the work), and at the bottom the head was craned up 16°. Now the arms hang straight with the bar resting on the front of the thighs at the top and sliding down to the knees, the knees bend from 11° to 21° (26° between keys), and the head stays in line with the back."
   }
 }

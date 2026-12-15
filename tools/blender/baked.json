@@ -2316,17 +2316,17 @@
  },
  "rdlBB": {
   "hash": "2e9lbf4s6lh",
-  "inputs": "1azoev5ftqb",
+  "inputs": "22c4nrba3q3",
   "form": "rdlBB",
   "moves": [
    "rdl_bb"
   ],
   "keys": "a>b:3",
   "off": [
-   0.33,
-   2.2
+   0.35,
+   2.4
   ],
-  "bytes": 346
+  "bytes": 336
  },
  "rdlDB": {
   "hash": "10v94551vqs",
