@@ -128,7 +128,8 @@ for (const theme of themes) {
   const warm = ([r, g, b]) => r > 200 && b < r - 90 && g > b && g <= r + 4;
   const reader = await ctx.newPage();
   const where = [
-    ['Today', () => window.GH.ui.go('today'), '#screen .ex-tag.is-art .gh-art[data-art="sun"]', 22, 26],
+    // (Today's exercises are a tap away on the workout's card: opened here.)
+    ['Today', () => { window.GH.ui.go('today'); setTimeout(() => { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; }, 300); }, '#screen .ex-tag.is-art .gh-art[data-art="sun"]', 22, 26],
     ['Plan', () => window.GH.ui.go('plan'), '#screen .pw-thumb.is-art .gh-art[data-art="sun"]', 38, 42],
     ['Moves', () => window.GH.ui.open('moves'), '#screen .rf-list-icon.is-art .gh-art[data-art="sun"]', 26, 30],
   ];

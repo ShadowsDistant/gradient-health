@@ -401,9 +401,14 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .td-prot .rf-progress { margin-top: 6px; }
 .td-quick { margin-inline-end: var(--space-4); }
 .td-undo { justify-self: center; }
+/* "Planned around ..." with the workout's exercises: taps through to what's built around you. */
+.around-line { appearance: none; border: 0; background: none; padding: 0; margin: 0; position: relative; display: flex; align-items: center; gap: 6px; color: var(--label-secondary); font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
+.around-line > svg:first-child { color: var(--hue-rose, var(--accent)); flex: none; }
+.around-line > span { flex: 1; min-width: 0; }
+.around-line > svg:last-child { flex: none; opacity: .6; }
 /* Text that's a button dims while it's pressed (as a move's row does). */
-.sci-key, .rf-search-clear { transition: opacity var(--duration-fast); }
-:is(.td-streak, .sci-key, .rf-search-clear):active { opacity: .55; transition-duration: 0ms; }
+.around-line, .sci-key, .rf-search-clear { transition: opacity var(--duration-fast); }
+:is(.td-streak, .around-line, .sci-key, .rf-search-clear):active { opacity: .55; transition-duration: 0ms; }
 
 /* ---------------------------------------------------------------- plan */
 

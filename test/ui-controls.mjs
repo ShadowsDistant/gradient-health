@@ -740,8 +740,8 @@ const targets = async (label, prep, only) => {
 };
 const scrollTo = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'center' }); }, sel);
 await page.evaluate(() => { const U = window.GH.ui; U.closeSheets(); while (U.back()) { /* back to the tab */ } });
-await targets('Today, its top (the tip\'s Got it, "Planned around", a move\'s row)', async () => { await page.evaluate(() => { const U = window.GH.ui; delete U.S.seen.tip_today; U.go('today'); U.render(); }); await wait(400); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
-await targets('Today, a move\'s rows and the cards under them', () => scrollTo('#screen .ex-list'));
+await targets('Today, its top (the tip\'s Got it, the streak\'s chip, Short on time, See the exercises, the rows under the card)', async () => { await page.evaluate(() => { const U = window.GH.ui; delete U.S.seen.tip_today; U.go('today'); U.render(); }); await wait(400); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
+await targets('Today, the exercises opened (a move\'s rows, "Planned around") and the rows under them', async () => { await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; }); await wait(500); await scrollTo('#screen .ex-list'); });
 await targets('Plan (the sections, the phase\'s info, Next week)', async () => { await page.evaluate(() => window.GH.ui.go('plan')); await wait(500); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
 await targets('Progress (its ranges)', async () => { await page.evaluate(() => window.GH.ui.go('progress')); await wait(500); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });
 await targets('Settings\' top page (its search and every part)', async () => { await settings(null); await page.evaluate(() => { document.getElementById('screen').scrollTop = 0; }); });

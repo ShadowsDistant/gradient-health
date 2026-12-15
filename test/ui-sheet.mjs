@@ -388,6 +388,9 @@ check('closing it brings the page forward', await page.evaluate(() => !document.
 {
   await page.evaluate(() => { window.GH.ui.go('today'); });
   await wait(800);
+  // (A move's row, in the workout's exercises, opened on its card.)
+  await page.evaluate(() => { document.querySelector('#screen .session .gh-more').open = true; });
+  await wait(500);
   await page.evaluate(() => { document.getElementById('screen').scrollTop = 260; });
   await wait(400);
   const opener = '#screen .ex-name[data-act="moveInfo"]';

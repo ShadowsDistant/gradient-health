@@ -150,7 +150,7 @@ check('status bar icons follow the page theme', await page.evaluate((d) => windo
 
 section('Today');
 let todayText = await page.locator('#screen').innerText();
-check('a first day leads with the first workout: what it is, how long, and how to start', /Your first workout/.test(todayText) && /About \d+ min · \d+ exercises/.test(todayText) && /Press Start when you.re ready/.test(todayText), todayText.slice(0, 300));
+check('a first day leads with the first workout: what it is, how long, and how to start', /Your first workout/.test(todayText) && /About \d+ min\s· \d+ exercises/.test(todayText) && /Press Start when you.re ready/.test(todayText), todayText.slice(0, 300));
 // Getting started is one line and its bar until it's opened.
 check('a getting-started checklist for the first week, one line until it\'s opened', /Getting started/.test(todayText) && await page.evaluate(() => { const c = document.querySelector('#screen .checklist'); return c.matches('details') && !c.open && c.getBoundingClientRect().height < 110; }));
 await page.click('#screen .checklist > summary');

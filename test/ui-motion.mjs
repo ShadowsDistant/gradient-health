@@ -413,7 +413,7 @@ section('Glass forms, dissolves and shape-shifts (Refract\'s material motion)');
   check('and the copy is gone when it ends', bar.ghostGone, bar);
   check('a push: the coach becomes Back in the same piece of glass, its symbol cross-fading (only the symbol)', bar.pushSame && bar.symbolFades && !bar.ghostLeft, bar);
 
-  // Today's floating buttons form when they appear, and a new label shape-shifts the button.
+  // Today's floating button forms when it appears, and a new label shape-shifts it.
   await page.evaluate(() => window.GH.ui.go('today'));
   await settle();
   const fl = await page.evaluate(async () => {
@@ -426,25 +426,27 @@ section('Glass forms, dissolves and shape-shifts (Refract\'s material motion)');
     const glass = [...float.querySelectorAll(':scope > .rf-glass')];
     const out = { n: glass.length, forms: glass.length > 0 && glass.every((g) => m.anims(g).some((a) => Number(m.frames(a)[0]['--rf-mat']) === 0 && Number(m.frames(a).slice(-1)[0]['--rf-mat']) === 1)) };
     out.mainLens = float.querySelector('.btn-main[data-variant="tinted"]').hasAttribute('data-lens');
-    out.sideLens = !!float.querySelector('[data-rf-key="side"][data-lens]');
     await U.motion.settled();
-    const side = float.querySelector('[data-rf-key="side"]');
+    // (Start workout becomes Resume workout as one starts: the same button, by its place.)
+    const side = float.querySelector('[data-rf-key="main"]');
     const w0 = side.offsetWidth;
-    U.act.toggleShort();
-    const now = float.querySelector('[data-rf-key="side"]');
+    window.GH.brain.startWorkout(U.S, U.today(), { now: Date.now() });
+    U.render();
+    const now = float.querySelector('[data-rf-key="main"]');
     out.sameNode = now === side;
     // Its words, less the old ones cross-fading out (Refract's .rf-ghost) while it changes shape.
     out.label = Array.from(now.childNodes).filter((n) => !(n.classList && n.classList.contains('rf-ghost'))).map((n) => n.textContent).join('').trim();
     out.widthFlows = m.anims(now).some((a) => 'width' in m.frames(a)[0] && Math.abs(parseFloat(m.frames(a)[0].width) - w0) < 1);
     out.copies = document.querySelectorAll('.float-actions.motion-copy').length;
     await U.motion.settled();
-    U.act.toggleShort();
+    window.GH.brain.cancelWorkout(U.S);
+    U.render();
     await U.motion.settled();
     return out;
   });
-  check('the floating buttons form when they appear (Refract\'s materialize: their material arrives from nothing)', fl.n === 2 && fl.forms, fl);
-  check('the tinted main button doesn\'t refract; the other one does', !fl.mainLens && fl.sideLens, fl);
-  check('a new label shape-shifts the button to its new width (the same glass, no copy fading)', fl.sameNode && fl.label === 'Full session' && fl.widthFlows && fl.copies === 0, fl);
+  check('the one floating button forms when it appears (Refract\'s materialize: its material arrives from nothing)', fl.n === 1 && fl.forms, fl);
+  check('it\'s tinted glass, which doesn\'t refract', !fl.mainLens, fl);
+  check('a new label shape-shifts the button to its new width (the same glass, no copy fading)', fl.sameNode && fl.label === 'Resume workout' && fl.widthFlows && fl.copies === 0, fl);
 
   // The workout capsule over the tab bar forms on another tab, and dissolves on the way back to Today.
   const cap = await page.evaluate(async () => {
@@ -828,7 +830,7 @@ section('Moments: rings and bars fill as a page brings them');
     const U = window.GH.ui;
     const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
     const bar = () => document.querySelector('#screen [data-key="protein"] .rf-progress');
-    const look = () => { const b = bar(); const f = b.querySelector('.rf-progress-fill'); return { v: b.style.getPropertyValue('--rf-value').trim(), held: f.style.transition === 'none', w: Math.round(f.getBoundingClientRect().width) }; };
+    const look = () => { const b = bar(); const f = b.querySelector('.rf-progress-fill'); return { v: b.style.getPropertyValue('--rf-value').trim(), held: f.style.transition === 'none', w: Math.round(f.getBoundingClientRect().width), of: Math.round(b.getBoundingClientRect().width) }; };
     const visit = async () => {
       U.go('plan'); await U.motion.settled();
       U.go('today');
@@ -867,7 +869,7 @@ section('Moments: rings and bars fill as a page brings them');
   });
   const full = Number(r.first.end.v);
   check('the first time a page shows a bar it starts empty, held there without a glide', r.first.at0.v === '0' && r.first.at0.held && r.first.at0.w === 0, r.first.at0);
-  check('then it is given its value and Refract\'s own fill glides it there', full > 0.3 && r.first.mid.v === r.first.end.v && !r.first.mid.held && r.first.end.w > 100, r.first);
+  check('then it is given its value and Refract\'s own fill glides it there', full > 0.3 && r.first.mid.v === r.first.end.v && !r.first.mid.held && r.first.end.of > 120 && Math.abs(r.first.end.w - full * r.first.end.of) <= 2, r.first);
   check('the page again with nothing changed: the bar is simply there', r.again.at0.v === r.first.end.v && !r.again.at0.held && Math.abs(r.again.end.w - r.first.end.w) <= 1 && r.again.mid.v === r.first.end.v, r.again);
   check('after a change made elsewhere it glides from what it last showed to the new value', r.moved0.v === r.first.end.v && r.moved0.held && Number(r.moved1.v) > full && r.moved1.w > r.first.end.w, { from: r.moved0, to: r.moved1 });
 }

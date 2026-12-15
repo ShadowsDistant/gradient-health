@@ -68,7 +68,9 @@
     const s = session || B().buildSession(S, day, plan.tpl, { short: isShort(day), cal });
     const budget = isShort(day) ? '12-15' : (S.profile.minutes || 25);
     const where = S.profile.where || 'home';
-    // Any reminders for today from age and health (src/access.js).
+    // Age and health (src/access.js): any reminders for today, on the card; what the plan works
+    // around, with the exercises (and on Plan, under Make it yours).
+    const around = GH.access ? GH.access.plannedAround(S.profile) : null;
     const notes = (s.notes || []).filter((n) => n && n.text);
     const n = s.items.length + (s.tests || []).length + (s.finisher ? 1 : 0);
     const first = !doneOne(S);
@@ -82,6 +84,7 @@
         ${where === 'both' ? `<div class="place-row">${U.seg('place', [['home', 'At home'], ['gym', 'At the gym']], s.place, 'Where you train today', ' data-on="setPlace"')}</div>` : ''}
         ${s.flare ? '' : `<div class="td-opts">${U.chip('Short on time', isShort(day), 'data-on="toggleShort" data-key="short"')}</div>`}
         ${U.more('See the exercises', `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
+          ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
           ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
           ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
           ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`)}
