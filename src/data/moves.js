@@ -108,8 +108,8 @@
     view: 'side', pin: { joint: 'hip', at: [0, -54] }, key: 'b',
     props: [{ type: 'chair', x: -30, w: 42, h: 45, back: -1 }], equip: DBN,
     poses: {
-      a: { t: 32, aN: { s: 33, e: 8 }, lN: { h: 122, k: 90 }, ik: { hdF: [38, -58] } },
-      b: { t: 32, aN: { s: 37, e: 132 }, lN: { h: 122, k: 90 }, ik: { hdF: [38, -58] } },
+      a: { t: 50, aN: { s: 50, e: 8 }, lN: { h: 135, k: 90 }, ik: { hdF: [38, -58] } },
+      b: { t: 50, aN: { s: 52, e: 132 }, lN: { h: 135, k: 90 }, ik: { hdF: [38, -58] } },
     },
     rep: ce('a', 'b'), muscles: ['biceps', 'forearms'], uni: true, leadLimbs: ['aN'],
   };
@@ -172,8 +172,8 @@
   F.wallPush = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', props: [{ type: 'wall', x: 100, side: 1 }],
     poses: {
-      a: { t: 18, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -128] } },
-      b: { t: 29, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -128] } },
+      a: { t: 18, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -131] } },
+      b: { t: 29, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -131] } },
     },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
@@ -182,6 +182,8 @@
     poses: { a: plank(47, [101, -48]), b: plank(63, [101, -48]) },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
+  F.inclinePushClose = merge(F.inclinePush, {});
+  F.kneePushClose = merge(F.kneePush, {});
   F.declinePush = {
     view: 'side', pin: { joint: 'toN', at: [0, -46] }, key: 'b', props: [{ type: 'box', x: -48, w: 52, h: 45 }],
     poses: { a: plank(91, [128, -3], { n: -14 }), b: plank(106, [128, -3], { n: -14 }) },
@@ -496,11 +498,12 @@
     },
     rep: ce('a', 'b', { con: 1100, ecc: 1300, holdB: 500 }), muscles: ['lats', 'upperBack', 'lowerBack'], prime: 2,
   };
-  // Doorframe row: hands on the frame's edge, feet close to it, lean back and pull the chest in.
+  // Doorframe row: hands on the frame's edge, feet close to it, lean back until the arms are long
+  // and pull the chest in.
   F.doorRow = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', props: [{ type: 'door', x: 18 }],
     poses: {
-      a: { t: -14, n: 8, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
+      a: { t: -15.5, n: 8, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
       b: { t: -3, n: 2, lN: { h: 0, k: 0 }, ik: { hdN: [16, -112] } },
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['lats', 'upperBack', 'biceps', 'rearDelts'], prime: 2,
@@ -718,7 +721,7 @@
   };
   F.kbCrunch = merge(F.crunch, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
-    poses: { a: { aN: { s: 10, e: 82 } }, b: { aN: { s: 10, e: 82 } } },
+    poses: { a: { aN: { s: 25, e: 115 } }, b: { aN: { s: 25, e: 115 } } },
   });
   F.kbCrunchArms = merge(F.crunch, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
@@ -962,10 +965,13 @@
     poses: { f: halo(0), fl: halo(45), l: halo(90), bl: halo(135), b: halo(180), br: halo(225), r: halo(270), fr: halo(315) },
     rep: cyc(['bl', 'b', 'br', 'r', 'fr', 'f', 'fl', 'l'], 320, 0), muscles: ['sideDelts', 'upperBack'],
   };
+  // Arm circles: arms straight out at shoulder height, the hands drawing small circles (forward, up,
+  // back, down; depth + toward the viewer).
+  const circ = (s, z) => ({ aN: { s, e: 0 }, aF: { s, e: 0 }, depth: { elN: r1(z * 0.5), wrN: z, elF: r1(z * 0.5), wrF: z } });
   F.armCircles = {
-    view: 'front', pin: FRONT_STAND, key: 'a', armLayer: 'front',
-    poses: { a: { aN: { s: 84, e: 0 } }, b: { aN: { s: 94, e: 0 } } },
-    rep: cyc(['b', 'a'], 350, 0), muscles: ['sideDelts'],
+    view: 'front', pin: FRONT_STAND, key: 'a', armLayer: 'front', flow: true,
+    poses: { a: circ(84, 0), f: circ(89, 10), b: circ(94, 0), k: circ(89, -10) },
+    rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   F.wallAngel = {
     view: 'front', pin: FRONT_STAND, key: 'b', armLayer: 'front',
@@ -980,8 +986,8 @@
   F.wgs = {
     view: 'side', pin: { joint: 'anN', at: [40, -8] }, key: 'b',
     poses: {
-      a: { t: 84, n: -14, lN: { h: 161, k: 118 }, lF: { flat: false, a: 70 }, aN: { s: 56, e: 70 }, ik: { anF: [-46, -8], hdF: [68, -3] } },
-      b: { t: 82, n: 30, lN: { h: 162, k: 115 }, lF: { flat: false, a: 70 }, aN: { s: 250, e: 0 }, ik: { anF: [-46, -8], hdF: [68, -3] } },
+      a: { t: 84, n: -14, lN: { h: 161, k: 105 }, lF: { flat: false, a: 70 }, aN: { s: 56, e: 70 }, ik: { anF: [-48, -8], hdF: [68, -3] } },
+      b: { t: 82, n: 30, lN: { h: 162, k: 104 }, lF: { flat: false, a: 70 }, aN: { s: 250, e: 0 }, ik: { anF: [-48, -8], hdF: [68, -3] } },
     },
     rep: cyc(['b', 'a'], 1600, 900, 'iso'), muscles: ['hipFlexors', 'hamstrings', 'upperBack'], uni: true, leadLimbs: ['lN', 'aN'],
   };
@@ -1001,8 +1007,8 @@
   F.childPose = {
     view: 'side', pin: QUAD, key: 'a',
     poses: {
-      a: { t: 105, n: 22, lN: { h: 156, k: 141, flat: false, a: 90 }, aN: { s: 196, e: 0 } },
-      a2: { t: 108, n: 22, lN: { h: 158, k: 141, flat: false, a: 90 }, aN: { s: 198, e: 0 } },
+      a: { t: 105, n: 22, lN: { h: 156, k: 141, flat: false, a: 90 }, aN: { s: 180, e: 0 } },
+      a2: { t: 108, n: 22, lN: { h: 158, k: 141, flat: false, a: 90 }, aN: { s: 182, e: 0 } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['lowerBack', 'lats'],
   };
@@ -1639,9 +1645,9 @@
     cues: ['Elbow points straight up, close to your head.', 'Lower the weight behind your head until you feel a stretch.', 'Other hand steadies the working elbow.'] });
   // Close-grip push-ups: the triceps' other heads, with your body weight (Kikuchi & Nakazato 2017).
   const CLOSE = { ...TRI, req: [], load: null, since: 15, hands: true, muscles: ['triceps', 'chest'], joints: ['wrist', 'elbow', 'shoulder'], mistake: 'Hips sagging toward the floor.', breathe: 'Breathe in on the way down, out as you push.' };
-  move('tri_close_incline', 'inclinePush', { ...CLOSE, name: 'Close-grip incline push-up', req: ['chair'], range: [8, 20], start: 10, pos: 'stand',
+  move('tri_close_incline', 'inclinePushClose', { ...CLOSE, name: 'Close-grip incline push-up', req: ['chair'], range: [8, 20], start: 10, pos: 'stand',
     cues: ['Hands on the couch edge, a hand\'s width apart.', 'Elbows brush your ribs on the way down.', 'Body in one straight line.'] });
-  move('tri_close_knee', 'kneePush', { ...CLOSE, name: 'Close-grip knee push-up', range: [6, 20], start: 8, pos: 'kneel',
+  move('tri_close_knee', 'kneePushClose', { ...CLOSE, name: 'Close-grip knee push-up', range: [6, 20], start: 8, pos: 'kneel',
     cues: ['Knees down, hands a hand\'s width apart.', 'Elbows brush your ribs on the way down.', 'Hips in line with your back.'] });
 
   /* Chest */

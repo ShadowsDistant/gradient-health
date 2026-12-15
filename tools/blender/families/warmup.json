@@ -1,0 +1,379 @@
+{
+  "$about": "Warm-ups. Sources: ACE Exercise Library (acefitness.org); NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 14 Warm-Up and Flexibility Training (dynamic stretches); ACSM's Guidelines for Exercise Testing and Prescription (11th ed.).",
+  "legSwing": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic stretches (forward leg swing); ACE Exercise Library: Standing leg swings",
+    "rules": [
+      {
+        "say": "The trunk stays tall while the leg swings",
+        "m": "trunkLean",
+        "lo": -12,
+        "hi": 14
+      },
+      {
+        "say": "The standing foot stays flat where it is",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing knee stays soft, not locked or bent deep",
+        "m": "kneeFlex.F",
+        "hi": 25
+      },
+      {
+        "say": "The leg swings forward to about hip height at most",
+        "m": "hipFlex.N",
+        "when": "max",
+        "lo": 40,
+        "hi": 75
+      },
+      {
+        "say": "And back behind the body without arching",
+        "m": "hipFlex.N",
+        "when": "min",
+        "lo": -40,
+        "hi": -15
+      },
+      {
+        "say": "The hips stay level",
+        "m": "hipsLevel",
+        "hi": 3
+      },
+      {
+        "say": "The swinging foot clears the floor",
+        "m": "footHeight.N",
+        "lo": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Standing foot planted, the leg swings to hip height and behind; no change needed after the general pass."
+  },
+  "armCircles": {
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 3,
+          "pose": "*"
+        }
+      ]
+    },
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic warm-up (arm circles: arms straight out to the sides at shoulder height, small circles); ACE Exercise Library: Arm circles",
+    "rules": [
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 8
+      },
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.F",
+        "hi": 8
+      },
+      {
+        "say": "Arms out to the sides at shoulder height",
+        "m": "upperArmLift.N",
+        "lo": 78,
+        "hi": 100
+      },
+      {
+        "say": "The hands draw circles: up and down",
+        "m": "upperArmLift.N",
+        "when": "range",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "and forward and back",
+        "m": "upperArmFwd.N",
+        "when": "range",
+        "lo": 4,
+        "hi": 20
+      },
+      {
+        "say": "The trunk stays tall and still",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Real small circles (forward, up, back, down) instead of an up-and-down wave; arms straight (were bent 20°)."
+  },
+  "wgs": {
+    "rig": {
+      "edits": [
+        {
+          "op": "twist",
+          "deg": 45,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0,
+            1,
+            0
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "elN",
+          "deg": 4,
+          "pose": "b"
+        }
+      ]
+    },
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic flexibility (a long lunge with a reach and a turn of the chest; the world's greatest stretch as coached in warm-ups)",
+    "rules": [
+      {
+        "say": "A long lunge: the front heel stays down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The front knee stays over the foot: the shin no more than 30 degrees forward",
+        "m": "shinTilt.N",
+        "hi": 30
+      },
+      {
+        "say": "The back leg stays long, on the ball of the foot",
+        "m": "kneeFlex.F",
+        "hi": 65
+      },
+      {
+        "say": "The back heel stays up",
+        "m": "heelLift.F",
+        "lo": 8
+      },
+      {
+        "say": "The other hand stays on the floor",
+        "m": "wristHeight.F",
+        "hi": 4
+      },
+      {
+        "say": "The chest turns open toward the front leg",
+        "m": "twist",
+        "when": "b",
+        "hi": -35
+      },
+      {
+        "say": "The top arm reaches to the ceiling",
+        "m": "upperArmTilt.N",
+        "when": "b",
+        "lo": 160
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The chest now turns 45° open and the top arm points straight up (it swept back behind the body with no turn, past the shoulder's range); front shin 25 to 28° instead of 41°, back leg long on its ball."
+  },
+  "catCow": {
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            0,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            -0.16,
+            -1,
+            0
+          ],
+          "pose": "*"
+        }
+      ]
+    },
+    "source": "ACE Exercise Library: Cat-cow (hands under the shoulders, knees under the hips; the spine rounds up and lets down, the head following)",
+    "rules": [
+      {
+        "say": "Hands under the shoulders",
+        "m": "shoulderOverWrist.N",
+        "hi": 8
+      },
+      {
+        "say": "Knees under the hips",
+        "m": "hipOverKnee.N",
+        "hi": 12
+      },
+      {
+        "say": "Knees hip-width apart",
+        "m": "kneesApart",
+        "lo": 12,
+        "hi": 24
+      },
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The head drops in cat and lifts in cow",
+        "m": "headTilt",
+        "when": "range",
+        "lo": 25
+      },
+      {
+        "say": "The knees stay on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Knees moved under the hips, hip-width (were 11 cm wider), shins along the floor. The figure's trunk is one rigid piece, so the back can't round or arch: only the head and the trunk's tilt show cat and cow."
+  },
+  "scapPush": {
+    "source": "ACE Exercise Library: Scapular push-up (a straight-arm plank; only the shoulder blades move, the chest sinking between them and pushed back up)",
+    "rules": [
+      {
+        "say": "Arms stay straight: only the shoulder blades move",
+        "m": "elbowFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The elbows don't bend to do it",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The chest sinks between the shoulders and comes back up",
+        "m": "headHeight",
+        "when": "range",
+        "lo": 2
+      },
+      {
+        "say": "One straight line from shoulders to ankles",
+        "m": "lineBody",
+        "hi": 8
+      },
+      {
+        "say": "Hands under the shoulders",
+        "m": "shoulderOverWrist.N",
+        "hi": 10
+      },
+      {
+        "say": "The head in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "On the toes, feet where they are",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms straight, the chest sinks 2 to 4 cm between the shoulders. Subtle by nature."
+  },
+  "squatBW": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Back squat (heels down, knees over the feet, thighs to parallel, back flat); ACE Exercise Library: Bodyweight squat",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Knees don't cave in: at the bottom they're at least as wide as the feet",
+        "m": "kneesApart-feetApart",
+        "when": "b",
+        "lo": -2
+      },
+      {
+        "say": "Hips back and down",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 15
+      },
+      {
+        "say": "Chest up: the trunk leans no more than 45 degrees",
+        "m": "trunkLean",
+        "hi": 45
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Heels down, knees over the toes and wider than the feet at the bottom, thighs level."
+  },
+  "wallAngel": {
+    "source": "ACE Exercise Library: Wall angels (back against the wall; arms in a goalpost at shoulder height, slid up overhead and back down)",
+    "rules": [
+      {
+        "say": "Elbows at shoulder height at the start",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "Forearms upright at the start",
+        "m": "forearmTilt.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "Up until the arms are overhead",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 145
+      },
+      {
+        "say": "The arms stay in line with the body, as against the wall",
+        "m": "upperArmFwd.N",
+        "lo": -10,
+        "hi": 12
+      },
+      {
+        "say": "The back stays flat: no arching",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Goalpost to overhead with the arms in the body's plane. No wall is drawn (the default camera is behind the figure, where the back works)."
+  }
+}

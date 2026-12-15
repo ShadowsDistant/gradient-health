@@ -1,0 +1,13 @@
+{
+  "$about": "Joint ranges (degrees) the rig keeps and test/form.mjs checks: what a healthy adult reaches, after the AAOS ranges of motion that NSCA's Essentials of Strength Training and Conditioning (4th ed.) and ACSM's Guidelines for Exercise Testing and Prescription (11th ed.) use. The figure's trunk is one rigid line from hip to neck, so a thigh against the trunk counts the hip and the low back together (hip flexion 125 + lumbar flexion 40; hip extension 20 + lumbar extension 25). A foot resting on its top (kneeling, lying face down) is pressed further than it points by itself (50 active, 65 passive).",
+  "elbow": [0, 150],
+  "knee": [0, 150],
+  "wrist": 90,
+  "neck": 60,
+  "trunk_twist": 50,
+  "hip_flexion": 165,
+  "hip_extension": 45,
+  "ankle_dorsiflexion": 35,
+  "ankle_plantarflexion": 65,
+  "shoulder_behind": 60
+}

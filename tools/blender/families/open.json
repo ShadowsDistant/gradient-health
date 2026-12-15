@@ -1,0 +1,296 @@
+{
+  "$about": "Families not reviewed yet that still break a general rule (test/form.mjs): what, where in the rep, and how far past the limit. Each is fixed in its own source when its family is reviewed; the test fails if one breaks a rule that is not listed here, or keeps one that still is.",
+  "burpee": {
+    "rig": {
+      "edits": [
+        {
+          "op": "reach",
+          "limb": "hdN",
+          "by": [
+            0,
+            0,
+            -7
+          ]
+        },
+        {
+          "op": "reach",
+          "limb": "hdF",
+          "by": [
+            0,
+            0,
+            7
+          ]
+        }
+      ]
+    },
+    "open": {
+      "ankle": "the ankle goes past its range: anF 48°@433ms (10.9 past)",
+      "jumps": "a joint jumps between two frames: elN 2.2 cm in a frame@500ms (1.8 past)"
+    }
+  },
+  "deadliftBB": {
+    "rig": {
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    }
+  },
+  "situp": {
+    "rig": {
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": -28,
+          "pose": "*"
+        }
+      ]
+    },
+    "open": {
+      "jumps": "a joint jumps between two frames: elF 12.8 cm in a frame@833ms (7.5 past) in situp@ball"
+    }
+  },
+  "squatThrust": {
+    "rig": {
+      "edits": [
+        {
+          "op": "reach",
+          "limb": "hdN",
+          "by": [
+            0,
+            0,
+            -7
+          ]
+        },
+        {
+          "op": "reach",
+          "limb": "hdF",
+          "by": [
+            0,
+            0,
+            7
+          ]
+        }
+      ]
+    },
+    "open": {
+      "ankle": "the ankle goes past its range: anF 48°@2833ms (10.9 past)"
+    }
+  },
+  "staggerRdl": {
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.42,
+            -1,
+            -0.3
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            1,
+            -0.15,
+            -0.3
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 8,
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "open": {
+      "balance": "the weight is not over the feet: centre of mass@1733ms (13.0 past) in staggerRdl@db",
+      "jumps": "a joint jumps between two frames: hip 10.1 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
+    }
+  },
+  "ankleRock": {
+    "open": {
+      "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
+    }
+  },
+  "benchFly": {
+    "open": {
+      "elbow": "an elbow reads as bent the wrong way: elF -5°@667ms (5.1 past)"
+    }
+  },
+  "bulgarian": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF -79°@800ms (12.1 past)"
+    }
+  },
+  "chestRow": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 66°@133ms (28.8 past)"
+    }
+  },
+  "declinePush": {
+    "open": {
+      "wrist": "the wrist bends past 95°: wrN@400ms (96.8 past)"
+    }
+  },
+  "dipBent": {
+    "open": {
+      "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
+      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 64° behind@2000ms (2.0 past)"
+    }
+  },
+  "dipStraight": {
+    "open": {
+      "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
+      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 63° behind@2000ms (0.5 past)"
+    }
+  },
+  "hamWalk": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN -69°@1260ms (2.3 past)"
+    }
+  },
+  "hipFlexor": {
+    "open": {
+      "floor": "a part dips below the floor: anF@1800ms (0.5 past)"
+    }
+  },
+  "hips9090": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 41°@0ms (3.5 past)"
+    }
+  },
+  "marchEasy": {
+    "open": {
+      "jumps": "a joint jumps between two frames: knN 2.5 cm in a frame@650ms (2.0 past)"
+    }
+  },
+  "openBook": {
+    "open": {
+      "floor": "a part dips below the floor: elN@0ms (3.8 past)",
+      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shF 73° behind@3933ms (11.3 past)"
+    }
+  },
+  "pecFly": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
+    }
+  },
+  "pikeIncline": {
+    "open": {
+      "slide": "a planted point moves: hdF@67ms (0.7 past)"
+    }
+  },
+  "pistol": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 38°@2000ms (0.8 past)"
+    }
+  },
+  "proneLift": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
+    }
+  },
+  "revFlyMachine": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
+    }
+  },
+  "row": {
+    "open": {
+      "body": "a limb goes into the trunk: forearmN in the trunk@1000ms (3.2 past) in row@kb"
+    }
+  },
+  "seatArmRaise": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
+    }
+  },
+  "seatArmsOut": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@4233ms (21.1 past)"
+    }
+  },
+  "seatChestOpen": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@967ms (21.1 past)"
+    }
+  },
+  "seatCircles": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+    }
+  },
+  "seatPallof": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@3333ms (21.1 past)"
+    }
+  },
+  "seatPullApart": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@3300ms (21.1 past)"
+    }
+  },
+  "seatRaiseF": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
+    }
+  },
+  "seatSelfCurl": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
+    }
+  },
+  "seatSelfPress": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
+    }
+  },
+  "seatSqueeze": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
+    }
+  },
+  "seatTwist": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 60°@1400ms (23.0 past)",
+      "jumps": "a joint jumps between two frames: wrN 3.3 cm in a frame@5767ms (2.0 past)"
+    }
+  },
+  "sideLyingLift": {
+    "open": {
+      "floor": "a part dips below the floor: elN@3033ms (4.7 past)"
+    }
+  },
+  "sidePlankKnee": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 74°@2200ms (37.2 past)"
+    }
+  },
+  "slam": {
+    "open": {
+      "ankle": "the ankle goes past its range: anF 55°@420ms (18.4 past)"
+    }
+  },
+  "stepUp": {
+    "open": {
+      "ankle": "the ankle goes past its range: anN 40°@33ms (2.8 past)",
+      "jumps": "a joint jumps between two frames: knF 7.4 cm in a frame@300ms (1.5 past)"
+    }
+  },
+  "walk": {
+    "open": {
+      "floor": "a part dips below the floor: soleN@167ms (0.4 past)"
+    }
+  }
+}
