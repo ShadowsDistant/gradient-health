@@ -1,7 +1,8 @@
 // The calendar moving under the app: the day's start on the nights the clocks change (several time
 // zones), the week that holds the turn of the year, a leap day, a workout that runs past the start
 // of the next day, a phone that changes time zone mid-plan (a day gained or lost, a workout dated
-// tomorrow), a day that starts at midnight, and a night's sleep that ends before the day starts.
+// tomorrow), a day that starts at midnight (and midnight striking mid-workout on New Year's Eve),
+// and a night's sleep that ends before the day starts.
 // Usage: node test/dates.mjs (it sets the time zones it needs itself)
 import { load, check, section, done } from './lib.mjs';
 
@@ -188,6 +189,27 @@ section('A day that starts at midnight');
   let load = null;
   try { load = B.loadInfo(S, GH.moves.MOVES.bench_bb); } finally { Date.now = realNow; }
   check('at 1 am a move\'s weight is for today\'s place (the gym), not yesterday\'s: hour 0 is an answer, not none', B.dayOf(wall('2026-12-30', 1, 0), 0) === today && !!load && load.key != null && !B.loadInfo(S, GH.moves.MOVES.bench_bb, today - 1), load);
+}
+{
+  // Midnight strikes mid-workout on New Year's Eve: started 11:40 pm on Thursday Dec 31 (a workout
+  // day for this person), finished 12:15 am on Friday Jan 1, which is a workout day too.
+  const S = person(MON - 35);
+  S.profile.prefs.rollHour = 0;
+  train(S, MON - 35, NYD - 2);
+  const t0 = wall('2026-12-31', 23, 40), t1 = wall('2027-01-01', 0, 15);
+  const eve = B.dayOf(t0, 0), now = B.dayOf(t1, 0);
+  check('11:40 pm is Dec 31 and 12:15 am is Jan 1, both workout days', eve === NYD - 1 && now === NYD && B.todayPlan(S, eve).type === 'workout' && B.todayPlan(S, now).type === 'workout');
+  const before = B.calendar(S, NYD - 2).streak.current;
+  B.startWorkout(S, eve, { now: t0 });
+  S.profile.prefs.notify.on = true;
+  const mid = N.plan(S, t1, {});
+  check('at 12:15, with it still going, New Year\'s Day has its own workout and its reminder', S.active.day === eve && B.todayPlan(S, now).type === 'workout' && mid.some((x) => x.id === `workout:${now}`), mid.map((x) => x.id));
+  finish(S, t1);
+  const l = S.log.filter((x) => x.type === 'workout').pop();
+  check('finished at 12:15, it\'s logged on Dec 31, the day it started, and New Year\'s Eve is done', l.day === eve && l.startedAt === t0 && l.endedAt === t1 && B.todayPlan(S, eve).type === 'done' && B.calendar(S, now).streak.current === before + 1, [ymd(l.day), B.calendar(S, now).streak]);
+  GH.achievements.check(S, now, 'test', {});
+  check('it\'s a Night owl\'s (started after 9 pm), and not Fresh start: that one was last year\'s', !!S.achievements.earned.nightOwl && !S.achievements.earned.newYear, Object.keys(S.achievements.earned));
+  check('New Year\'s Day\'s own workout is done the same day, and earns Fresh start', workout(S, now) && B.calendar(S, now).streak.current === before + 2 && (GH.achievements.check(S, now, 'test', {}), !!S.achievements.earned.newYear && S.achievements.earned.newYear.day === now));
 }
 
 /* ------------------------------------------------------------------ a night's sleep */
