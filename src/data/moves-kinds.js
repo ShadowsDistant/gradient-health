@@ -165,12 +165,8 @@
       v3: BW(-52, -92.5, flat(-52), swingL(-52), 2), s3: BW(-44, -91.5, flat(-52), heel(-26), -6),
       v4: BW(-26, -92.5, swingL(-26), flat(-26), -2),
     },
-    rep: [
-      { to: 'v1', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's1', ms: 450, hold: 80, ph: 'move' },
-      { to: 'v2', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's2', ms: 450, hold: 250, ph: 'move' },
-      { to: 'v3', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's3', ms: 450, hold: 80, ph: 'move' },
-      { to: 'v4', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's0', ms: 450, hold: 250, ph: 'move' },
-    ],
+    // (Through each passing pose; a short pause on each step, a longer one where it turns.)
+    rep: ['v1', 's1', 'v2', 's2', 'v3', 's3', 'v4', 's0'].map((to, i) => (i % 2 ? { to, ms: 450, hold: i % 4 === 3 ? 250 : 80, ph: 'move' } : { to, ms: 450, hold: 0, ph: 'move', through: true })),
     muscles: ['calves', 'glutes'],
   };
   // The march with the knees to hip height, toes up, and a bigger arm drive (elbows at a right
