@@ -49,7 +49,7 @@ body{margin:0;background:${dark ? '#0b0c10' : '#f1f2f6'};font:11px system-ui,san
 .row span{text-align:center;opacity:.7}
 #stage{position:fixed;left:-10000px;top:0;width:${CW}px;height:${CH}px}
 </style></head><body><div id="grid"></div><div id="stage"></div>
-<script>${src('src/data/moves.js')}</script><script>${src('src/data/moves-access.js')}</script><script>${src('src/engine/pose.js')}</script><script>${src('src/platform.js')}</script>
+<script>${src('src/data/moves.js')}</script><script>${src('src/data/moves-access.js')}</script><script>${src('src/data/moves-kinds.js')}</script><script>${src('src/engine/pose.js')}</script><script>${src('src/platform.js')}</script>
 </body></html>`;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.wasm': 'application/wasm' };

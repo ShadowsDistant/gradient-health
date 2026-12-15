@@ -36,7 +36,7 @@
       b: merge(SQUAT, { aN: { s: 100, e: 6 }, lN: { fd: 90 } }),
       c: { at: [16, -3.5], t: 0, aN: { s: -14, e: 8 }, lN: { h: 0, k: 0, fd: 50 } },
     },
-    rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'a', ms: 550, hold: 0, ph: 'con', through: true }, { to: 'c', ms: 300, hold: 250, ph: 'con' }, { to: 'a', ms: 350, hold: 60, ph: 'move' }],
+    rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'a', ms: 600, hold: 0, ph: 'con' }, { to: 'c', ms: 300, hold: 250, ph: 'con' }, { to: 'a', ms: 350, hold: 60, ph: 'move' }],
     muscles: ['quads', 'glutes', 'calves'], prime: 2,
   };
   // Squat, then stand and reach both arms overhead.
@@ -79,20 +79,26 @@
   };
   // Skater steps (front view): a wide step to one side, the body leaning over that knee, the other
   // foot lifting behind (its shin drawn short) and the far hand reaching across, then the same to
-  // the other side.
+  // the other side. Between the two the stepping foot lands wide while the other is still down (m),
+  // each on the spot it stands on, so neither slides (and the step eases down onto it). The
+  // standing leg is drawn a little short: its knee bends forward over the toes, not out to the side.
+  // The trunk drawn short leans it forward from the hips; each arm's depth swings the far one
+  // forward and the near one back, as the 3D figure shows them.
+  const REACH = { s: -14, e: 40 }, BACK = { s: 22, e: 20 };
   const skate = (k) => ({
-    at: [26 * k, -82], t: 9 * k, n: -3 * k,
-    aN: { s: k > 0 ? 8 : 58, e: 30 }, aF: { s: k > 0 ? 58 : 8, e: 30 },
-    lN: { flat: k > 0 }, lF: { flat: k < 0 }, sc: k > 0 ? { shF: 0.5 } : { shN: 0.5 },
-    ik: k > 0 ? { anN: [32, -8], anF: [13, -25] } : { anN: [-13, -25], anF: [-32, -8] },
+    at: [26 * k, -82], t: 9 * k, n: -3 * k, ts: 0.93,
+    aN: k > 0 ? BACK : REACH, aF: k > 0 ? REACH : BACK,
+    depth: k > 0 ? { elN: -8, wrN: -18, elF: 16, wrF: 34 } : { elN: 16, wrN: 34, elF: -8, wrF: -18 },
+    lN: { flat: k > 0 }, lF: { flat: k < 0 }, sc: k > 0 ? { thN: 0.86, shN: 0.86, shF: 0.5 } : { thF: 0.86, shF: 0.86, shN: 0.5 },
+    ik: k > 0 ? { anN: [32, -8], anF: [13, -30] } : { anN: [-13, -30], anF: [-32, -8] },
   });
   F.skater = {
     view: 'front', pin: { joint: 'hip' }, key: 'l', armLayer: 'front',
     poses: {
       l: skate(1), r: skate(-1),
-      m: { at: [0, -87], t: 0, aN: { s: 16, e: 26 }, aF: { s: 16, e: 26 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [13, -8], anF: [-13, -8] } },
+      m: { at: [0, -84], t: 0, ts: 0.985, aN: { s: 16, e: 26 }, aF: { s: 16, e: 26 }, depth: { elN: 2, wrN: 6, elF: 2, wrF: 6 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [32, -8], anF: [-32, -8] } },
     },
-    rep: [{ to: 'm', ms: 330, hold: 0, ph: 'move', through: true }, { to: 'r', ms: 330, hold: 140, ph: 'move' }, { to: 'm', ms: 330, hold: 0, ph: 'move', through: true }, { to: 'l', ms: 330, hold: 140, ph: 'move' }],
+    rep: [{ to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'r', ms: 330, hold: 140, ph: 'move' }, { to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'l', ms: 330, hold: 140, ph: 'move' }],
     muscles: ['glutes', 'quads', 'calves'], prime: 2,
   };
   // Shadow boxing: a split stance and a guard, then a straight punch with each hand in turn.
@@ -105,15 +111,24 @@
   };
   // Heel digs with arm curls: one heel taps the floor in front, toes up, as both arms curl; then
   // the other. The standing knee softens.
-  const dig = (n, f) => ({ t: 3, aN: { s: 12, e: 120 }, lN: n, lF: f });
-  const DIG_OUT = { h: 30, k: 2, flat: false, a: -26 }, DIG_STAND = { h: -4, k: 14, flat: true };
+  // (The standing leg's thigh tips forward half as far as its knee bends, so its foot stays on its
+  // spot under the hip as the knee softens and the hips drop; the other leg reaches about a foot's
+  // length forward, far enough for the heel to touch.)
+  const dig = (n, f) => ({ at: [0, -90.1], t: 3, aN: { s: 12, e: 120 }, lN: n, lF: f });
+  // On the way out the foot lifts a little (pa, pb), so the heel never drags; on the way back the
+  // toes come down as the leg returns, which lifts the heel clear.
+  const DIG_OUT = { h: 27, k: 14, flat: false, a: -30 }, DIG_STAND = { h: 10, k: 20, flat: true }, DIG_LIFT = { h: 22, k: 44, flat: false, a: -4 };
+  const digVia = (n, f) => ({ at: [0, -92.6], t: 2, aN: { s: 10, e: 70 }, lN: n, lF: f });
+  const digStep = (via, to) => [
+    { to: via, ms: 140, hold: 0, ph: 'move', through: true }, { to, ms: 190, hold: 60, ph: 'move' }, { to: 'm', ms: 330, hold: 60, ph: 'move' },
+  ];
   F.heelDig = {
-    view: 'side', pin: { joint: 'hip', at: [0, -91] }, key: 'a',
+    view: 'side', pin: { joint: 'hip', at: [0, -93] }, key: 'a',
     poses: {
       m: { t: 0, aN: { s: 8, e: 16 }, lN: { h: 0, k: 3, flat: true }, lF: { h: 0, k: 3, flat: true } },
-      a: dig(DIG_OUT, DIG_STAND), b: dig(DIG_STAND, DIG_OUT),
+      pa: digVia(DIG_LIFT, DIG_STAND), a: dig(DIG_OUT, DIG_STAND), pb: digVia(DIG_STAND, DIG_LIFT), b: dig(DIG_STAND, DIG_OUT),
     },
-    rep: cyc(['a', 'm', 'b', 'm'], 330, 60),
+    rep: digStep('pa', 'a').concat(digStep('pb', 'b')),
     muscles: ['hamstrings', 'biceps', 'calves'],
   };
   // Seated jacks (front view): sitting tall, the arms sweep up as the feet step out wide, and back.
@@ -127,9 +142,25 @@
     muscles: ['sideDelts', 'hipFlexors', 'glutes'],
   };
   F.walkBack = merge(F.walk, { rep: cyc(['d', 'c', 'b', 'a'], 520, 0) });
-  // The march with the knees to hip height and a bigger arm drive, one foot always on the floor.
-  const HIGH = { h: 84, k: 92, flat: false, a: 16 };
-  F.marchHigh = merge(F.marchEasy, { poses: { a: { aN: { s: -34 }, aF: { s: 40 }, lN: HIGH }, b: { aN: { s: 40 }, aF: { s: -34 }, lF: HIGH } } });
+  // The march with the knees to hip height, toes up, and a bigger arm drive (elbows at a right
+  // angle), one foot always on the floor. The knee travels further, so each step takes a little
+  // longer, and the foot sets down over 180 ms.
+  const HIGH = { h: 84, k: 92, flat: false, a: 0 };
+  const highStep = (p, up) => [
+    { to: p, ms: 120, hold: 0, ph: 'move', through: true }, { to: up, ms: 200, hold: 50, ph: 'move' },
+    { to: p, ms: 200, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 180, hold: 0, ph: 'move' },
+  ];
+  // (Both feet down between steps, the knees soft and the hips a touch lower: a foot sets down on
+  // a soft knee.)
+  // The heel peels up only a little before the knee drives (and rolls down last), so the foot rolls
+  // on and off its toes instead of hovering.
+  const SOFT = { h: 6, k: 12, flat: true }, PEEL = { h: 11, k: 24, flat: false, a: 8 };
+  const E90 = { aN: { e: 90 }, aF: { e: 90 } };
+  F.marchHigh = merge(F.marchEasy, { poses: {
+    m: merge(E90, { at: [0, -92.1], lN: SOFT, lF: SOFT }), pa: merge(E90, { lN: PEEL }), pb: merge(E90, { lF: PEEL }),
+    a: { aN: { s: -34, e: 90 }, aF: { s: 40, e: 90 }, lN: HIGH }, b: { aN: { s: 40, e: 90 }, aF: { s: -34, e: 90 }, lF: HIGH },
+  } });
+  F.marchHigh.rep = highStep('pa', 'a').concat(highStep('pb', 'b'));
 
   /* ------------------------------------------------------------------ stretches */
   // Figure-four, lying: one ankle across the other knee, both hands drawing that thigh in.

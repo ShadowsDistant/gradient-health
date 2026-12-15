@@ -8,12 +8,12 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 export const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
 
-// GH with the moves, the pose engine, the 3D figure (GH.figure3d) and the motion module (GH.motion).
+// GH with the moves (and 1.16's moves-kinds.js), the pose engine, the 3D figure (GH.figure3d) and the motion module (GH.motion).
 // data: the text of motion-data.js to play instead of the one on disk (pack.mjs checks its own output).
 let loaded = null;
 export async function engine(opts = {}) {
   if (loaded && !opts.data) return loaded;
-  for (const f of ['src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js']) require(join(root, f));
+  for (const f of ['src/data/moves.js', 'src/data/moves-access.js', 'src/data/moves-kinds.js', 'src/engine/pose.js']) require(join(root, f));
   const { build } = require('esbuild');
   const plugins = opts.data ? [{ name: 'motion-data', setup(b) { b.onLoad({ filter: /motion-data\.js$/ }, () => ({ contents: opts.data, loader: 'js' })); } }] : [];
   const r = await build({
