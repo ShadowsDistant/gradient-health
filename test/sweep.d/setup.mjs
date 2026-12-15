@@ -19,7 +19,7 @@ export async function screens({ page, settle, act, setup, chips }) {
       GH.store.save = () => true; GH.store.saveSoon = () => {};
       U.S.profile.onboarded = false;
       const plan = C.normalize({ name: 'Sam\'s gym split with a long name', note: 'Heavy first, then the rest.', days: [{ title: 'Upper body and a long title', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }, { move: 'curl_std', sets: 3, reps: 12 }, { move: 'press_db', sets: 3, reps: 10 }, { move: 'push_std', sets: 2, reps: 12 }] }, { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] }, { title: 'Upper again', items: [{ move: 'push_std', sets: 3, reps: 10 }] }] }).plan;
-      window.__gh.onLink(C.link(await C.encode(plan, { from: 'Samantha' })));
+      window.__gh.onLink(C.appLink(await C.encode(plan, { from: 'Samantha' })));
       U.showOnboarding();
     });
     await settle(1200);

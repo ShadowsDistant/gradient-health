@@ -6,9 +6,12 @@
 // opens the picker at it; closing the picker without Add (a toast, with Undo); one exercise's
 // steppers, rest on one line and Replace; reordering by dragging and with the keyboard; a day's
 // tools (fold, rename, move, duplicate, delete with Undo); set weekdays. Then use it and run its
-// first day in the player to the check-in (targets move on), share it (the QR code, the link in the
-// share text), get a friend's plan from a link through window.__gh.onLink (the preview with its
-// swaps, Save, Use it now, and the same link twice), ask the coach to build one (with a stand-in
+// first day in the player to the check-in (targets move on), share it (one Share button that sends
+// the plan's code in a short message, with Show QR code and Copy code beside it), get a friend's plan
+// from their QR code's link through window.__gh.onLink (the preview with its swaps, Save, Use it now,
+// and the same link twice), a newer version of it shared to the app as a message (what changed,
+// Update with its progress and its place in the week kept, Undo, Keep both), add one with Paste, a
+// typed code or a scan, ask the coach to build one (with a stand-in
 // on-device model held to the moves this person can do), go back to the coach's plan, and pick the
 // ready-made Full body plan, with the limits a plan keeps to (12 exercises a day, 6 days) saying
 // why. No console errors. Screenshots of every screen go to build/ui-customplan/ for a visual pass.
@@ -31,8 +34,7 @@ const OUT = join(root, 'build/ui-customplan');
 if (!tag) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-// The share page (docs/p/, built with the app) is served where GitHub Pages would put it.
-const server = await serveDist({ '/p/index.html': join(root, 'docs/p/index.html'), '/icon-512.png': join(root, 'docs/icon-512.png') });
+const server = await serveDist();
 const browser = await chromium.launch();
 const errors = [];
 const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
@@ -49,6 +51,9 @@ await page.addInitScript(() => {
     window.__shared = [];
     window.AndroidBridge.shareText = (text, target) => { window.__shared.push({ text, target }); };
     window.AndroidBridge.copy = (text) => { window.__copied = text; return true; };
+    // (And what Paste reads, with how often it was read.)
+    window.__clip = ''; window.__pastes = 0;
+    window.AndroidBridge.paste = () => { window.__pastes++; return window.__clip; };
   }, 1);
 });
 await page.goto(server.url);
@@ -514,68 +519,102 @@ await page.evaluate((id) => window.GH.ui.open('planEdit', id), p.id);
 await settle(800);
 await page.click('#topbar [data-act="cpShare"]');
 await settle(900);
-check('the share sheet draws a QR code', await page.locator('dialog[open] .cp-qr svg path').count() === 1 && /A QR code for Morning strength/.test(await page.locator('dialog[open] .cp-qr svg').getAttribute('aria-label')));
-check('with the plan and who it\'s from', /Morning strength/.test(await page.locator('dialog[open] .cp-share-what').innerText()) && /from Alex/.test(await page.locator('dialog[open] .cp-share-what').innerText()));
-await shotSheet('14-share');
-await page.click('dialog[open] [data-act="cpSendLink"]');
-await settle(300);
-const shared = await S(() => window.__shared.slice(-1)[0]);
-const link = shared && (/https:\/\/shadowsdistant\.github\.io\/gradient-health\/p\/#[A-Za-z0-9_-]+/.exec(shared.text) || [])[0];
-check('Send a link opens the share sheet with a short message and the link', !!link && /^Alex shared a workout plan with you: Morning strength \(2 days · 5 exercises\)\. Open it in Gradient Health: /.test(shared.text), shared);
-const sharedBack = link && await S(async (l) => (await window.GH.customPlan.decode(l)).plan, link);
-check('the link holds the plan', sharedBack && sharedBack.name === 'Morning strength' && sharedBack.days[1].title === 'Arms' && sharedBack.from === 'Alex' && JSON.stringify(sharedBack.weekdays) === '[0,4]', sharedBack);
-// The plan code: the same plan as text to copy into a message, read out or type.
+// The plan code: the plan as text to send in a message, read out or type.
 const shareCode = await S(() => { const U = window.GH.ui, C = window.GH.customPlan; return C.toCode(C.get(U.S, U.route.arg)); });
-const codeBox = await S(() => {
-  const box = document.querySelector('dialog[open] .cp-code-box'), code = box.querySelector('.cp-code'), groups = [...code.children];
-  const cs = getComputedStyle(code);
-  return { text: groups.map((g) => g.textContent).join('-'), whole: groups.every((g) => g.getClientRects().length === 1 && g.textContent.length === 4), lines: new Set(groups.map((g) => Math.round(g.getBoundingClientRect().top))).size, how: box.innerText, font: cs.fontFamily, nums: cs.fontVariantNumeric, fits: box.getBoundingClientRect().right <= innerWidth && code.scrollWidth <= code.clientWidth + 1 };
+const opened = await S(() => {
+  const d = document.querySelector('dialog[open]'), body = d.querySelector('.rf-sheet-body');
+  return { title: d.querySelector('.rf-sheet-title').textContent, what: d.querySelector('.cp-share-what').innerText, art: d.querySelectorAll('.cp-imp-head .cp-art .cp-thumb').length, btns: [...d.querySelectorAll('.cp-share .rf-btn')].map((b) => `${b.textContent.trim()}:${b.dataset.variant || 'plain'}`), qr: !!d.querySelector('.cp-qr'), code: !!d.querySelector('.cp-code'), text: d.querySelector('.cp-share').innerText, scrolls: body.scrollHeight > body.clientHeight + 1, wide: document.documentElement.scrollWidth > innerWidth };
 });
-check(`the share sheet shows the plan code (${shareCode.replace(/-/g, '').length} characters), in whole groups of four and even-width characters`, /^GH1/.test(shareCode) && codeBox.text === shareCode && codeBox.whole && /mono/i.test(codeBox.font) && /tabular-nums/.test(codeBox.nums) && codeBox.fits, codeBox);
-check('and says where it goes', /They enter it in Gradient Health, under Your plans\./.test(codeBox.how));
-check('Send a link\'s message carries the code too', shared.text.endsWith(`\nOr enter this code there, under Your plans: ${shareCode}`), shared.text);
-const foot = () => page.locator('dialog[open] .cp-share > p.t-footnote').innerText();
-check('what each of them holds is said, the first name among it', /The plan code holds the days, the exercises and the names you gave them\. The QR code and the link hold your first name too\. Nothing goes through a server\./.test(await foot()), await foot());
+check('the share sheet opens on the plan and one main button, Share, with Show QR code and Copy code as the quieter two', opened.title === 'Share this plan' && opened.btns.join() === 'Share:filled,Show QR code:plain,Copy code:plain' && opened.art >= 1, opened);
+check('with the plan and who it\'s from', /Morning strength/.test(opened.what) && /2 days · 5 exercises · from Alex/.test(opened.what), opened.what);
+check('not on a QR code or a wall of code: neither shows until it\'s asked for, it all fits without scrolling, and nothing is said about links', !opened.qr && !opened.code && !/GH1/.test(opened.text) && !/\blinks?\b/i.test(opened.text) && !opened.wide && (zoom !== 1 || !opened.scrolls), opened.text);
+await shotSheet('14-share');
+await page.click('dialog[open] [data-act="cpSend"]');
+await settle(300);
+const shared = await S(() => Object.assign({ n: window.__shared.length, haptics: window.__haptics.slice(-3) }, window.__shared.slice(-1)[0]));
+check('Share opens Android\'s share sheet with a short message: who and what, how to add it, and the code on its own line', shared.text === `Alex shared a workout plan with you: Morning strength (2 days · 5 exercises).\nCopy this message, then tap Paste in Gradient Health, under Your plans.\n${shareCode}` && !shared.target && shared.haptics.includes('send'), shared);
+check('with no web address in it', !/https?:|github|\blink\b/i.test(shared.text) && /^GH1/.test(shareCode));
+const sharedBack = await S(async (t) => { const C = window.GH.customPlan, g = await C.readShared(t); return { name: g.plan.name, titles: g.plan.days.map((d, i) => C.titleOf(g.plan, i)), items: JSON.stringify(g.plan.days.map((d) => d.items)), from: g.plan.from, source: g.plan.source, wd: g.plan.weekdays, src: g.src, more: g.more }; }, shared.text);
+check('the whole message reads back as the plan, and not who it\'s from (the code never says)', sharedBack.name === 'Morning strength' && sharedBack.titles.length === 2 && sharedBack.titles[1] === 'Arms' && sharedBack.items === JSON.stringify((await plan()).days.map((d) => d.items)) && !sharedBack.from && sharedBack.source === 'shared' && JSON.stringify(sharedBack.wd) === '[0,4]' && sharedBack.src === shareCode && sharedBack.more === 0, sharedBack);
+const sid = (await plan()).sid;
+check('the plan got its share id the first time it was shared', /^[a-z0-9]{8}$/.test(sid || ''), sid);
 await S(() => { window.__copied = null; window.__haptics.length = 0; });
 await page.click('dialog[open] [data-act="cpCopyCode"]');
 await settle(300);
 const copiedCode = await S(() => ({ text: window.__copied, haptics: window.__haptics.slice(), toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' | ') }));
 check('Copy code puts it on the clipboard, with a toast and copy\'s haptic', copiedCode.text === shareCode && copiedCode.haptics.includes('copy') && /Code copied/.test(copiedCode.toast), copiedCode);
-const codeBack = await S(async (c) => { const C = window.GH.customPlan, p = (await C.decode(c)).plan; return { name: p.name, titles: p.days.map((d, i) => C.titleOf(p, i)), items: JSON.stringify(p.days.map((d) => d.items)), from: p.from, source: p.source, wd: p.weekdays }; }, shareCode);
-check('the code holds the plan, and not who it\'s from', codeBack.name === 'Morning strength' && codeBack.titles.length === 2 && codeBack.titles[1] === 'Arms' && codeBack.items === JSON.stringify((await plan()).days.map((d) => d.items)) && !codeBack.from && codeBack.source === 'shared' && JSON.stringify(codeBack.wd) === '[0,4]', codeBack);
+// The QR code, for someone next to you: it holds the app's own link (no web page), with the code
+// written out under it.
+const drawn = () => S(async () => {
+  const U = window.GH.ui, C = window.GH.customPlan, d = document.querySelector('dialog[open]');
+  const svg = d.querySelector('.cp-qr svg'), on = d.querySelector('.cp-share .rf-switch input');
+  const name = on && on.checked ? 'Alex' : '';
+  const plan = C.get(U.S, U.route.arg);
+  const text = C.appLink(await C.encode(plan, { from: name }));
+  const tmp = document.createElement('div');
+  tmp.innerHTML = window.GH.qr.svg(text, { label: `A QR code for ${plan.name}`, cls: 'cp-qr-svg' });
+  const back = (await C.decode(text)).plan;
+  return { label: svg && svg.getAttribute('aria-label'), same: !!svg && svg.querySelector('path').getAttribute('d') === tmp.querySelector('path').getAttribute('d'), text, from: back.from, sid: back.sid, name: back.name, version: window.GH.qr.encode(text).version, w: svg ? Math.round(svg.getBoundingClientRect().width) : 0 };
+});
+await page.click('dialog[open] [data-act="cpShowQr"]');
+await until(() => !!document.querySelector('dialog[open] .cp-qr svg path'));
+await settle(700);
+const qr = await drawn();
+const qrBtn = await S(() => { const b = document.querySelector('dialog[open] [data-act="cpShowQr"]'); return { text: b.textContent.trim(), open: b.getAttribute('aria-expanded'), how: document.querySelector('dialog[open] .cp-qr-box > p').textContent }; });
+check('Show QR code draws the plan\'s QR code, and says where it\'s scanned', /A QR code for Morning strength/.test(qr.label) && qr.w >= 200 && qrBtn.text === 'Hide QR code' && qrBtn.open === 'true' && qrBtn.how === 'They scan it in Gradient Health, under Your plans.', { qr, qrBtn });
+check(`it holds the app's own link with the plan in it, which needs no web page (version ${qr.version})`, qr.same && /^gradienthealth:\/\/plan\?d=[A-Za-z0-9_-]+$/.test(qr.text) && qr.name === 'Morning strength' && qr.from === 'Alex' && qr.sid === sid && qr.version <= 12, qr);
+const codeBox = await S(() => {
+  const box = document.querySelector('dialog[open] .cp-code-box'), code = box.querySelector('.cp-code'), groups = [...code.children];
+  const cs = getComputedStyle(code);
+  return { text: groups.map((g) => g.textContent).join('-'), whole: groups.every((g) => g.getClientRects().length === 1 && g.textContent.length === 4), how: box.innerText, font: cs.fontFamily, nums: cs.fontVariantNumeric, fits: box.getBoundingClientRect().right <= innerWidth && code.scrollWidth <= code.clientWidth + 1 };
+});
+check(`with the code written out under it to read aloud or type (${shareCode.replace(/-/g, '').length} characters), in whole groups of four and even-width characters`, codeBox.text === shareCode && codeBox.whole && /mono/i.test(codeBox.font) && /tabular-nums/.test(codeBox.nums) && codeBox.fits && /Or they type this code/.test(codeBox.how), codeBox);
+const foot = () => page.locator('dialog[open] .cp-share > p.t-footnote').last().innerText();
+check('what each of them holds is said, the first name among it', /The code holds the days, the exercises and the names you gave them\. The QR code holds your first name too\. Nothing goes through a server\./.test(await foot()), await foot());
+await shotSheet('14b-share-qr');
 await page.evaluate(() => { const i = document.querySelector('dialog[open] .rf-list input[role="switch"]'); i.click(); });
 await settle(500);
-check('Show my name off: the code leaves it out', !/from Alex/.test(await page.locator('dialog[open] .cp-share-what').innerText()));
+const noName = await drawn();
+check('Show my name off: the QR code leaves it out, and the sheet no longer says it', !/from Alex/.test(await page.locator('dialog[open] .cp-share-what').innerText()) && noName.same && !noName.from && noName.text !== qr.text, noName);
 check('and the line under it no longer names it', /the names you gave them\. Nothing goes through a server\./.test(await foot()), await foot());
-await page.click('dialog[open] [data-act="cpCopyLink"]');
+await page.click('dialog[open] [data-act="cpSend"]');
 await settle(300);
-const copied = await S(() => window.__copied);
-check('Copy link puts the link on the clipboard', (await page.locator('dialog[open] [data-act="cpCopyLink"]').innerText()).trim() === 'Copy link' && /\/p\/#/.test(copied) && !(await S(async (l) => (await window.GH.customPlan.decode(l)).plan.from, copied)));
+check('nor does the message', /^Here's a workout plan for you: Morning strength \(2 days · 5 exercises\)\.\n/.test(await S(() => window.__shared.slice(-1)[0].text)));
+await page.click('dialog[open] [data-act="cpShowQr"]');
+await settle(400);
+check('Hide QR code puts it away again', await S(() => !document.querySelector('dialog[open] .cp-qr') && document.querySelector('dialog[open] [data-act="cpShowQr"]').textContent.trim() === 'Show QR code'));
+// Where nothing can be shared to (no share sheet): the message is copied instead.
+await S(() => { window.__noShare = window.AndroidBridge.shareText; delete window.AndroidBridge.shareText; window.__navShare = navigator.share; try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (e) { /* stays */ } window.__copied = null; });
+await page.click('dialog[open] [data-act="cpSend"]');
+await settle(300);
+const fallback = await S(() => ({ copied: window.__copied, toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' | ') }));
+check('with nowhere to share to, Share copies the message instead and says so', /^Here's a workout plan for you: Morning strength/.test(fallback.copied || '') && fallback.copied.endsWith(shareCode) && /Message copied/.test(fallback.toast), fallback);
+await S(() => { window.AndroidBridge.shareText = window.__noShare; try { Object.defineProperty(navigator, 'share', { value: window.__navShare, configurable: true }); } catch (e) { /* stays */ } });
 await closeSheets();
 
 /* ------------------------------------------------------------------ getting one */
 section('Getting a shared plan');
-const friend = await S(async () => {
-  const C = window.GH.customPlan;
-  const plan = C.normalize({ name: 'Sam\'s gym split', note: 'Heavy first, then the rest.', weekdays: [1, 3, 5], days: [
-    { title: 'Upper', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'curl_std', sets: 3, reps: 12 }] },
-    { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] },
-    { title: 'Core', items: [{ move: 'ab_deadbug', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] },
-  ] }).plan;
-  return C.link(await C.encode(plan, { from: 'Sam' }));
-});
+// A friend's plan, as their QR code holds it. A phone's camera that reads one opens the app with it
+// (the app's own link, window.__gh.onLink); the app's scanner reads the same text.
+const friendPlan = { name: 'Sam\'s gym split', note: 'Heavy first, then the rest.', weekdays: [1, 3, 5], sid: 'samsplit1', days: [
+  { title: 'Upper', items: [{ move: 'bench_bb', sets: 4, reps: 6 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'curl_std', sets: 3, reps: 12 }] },
+  { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 10 }] },
+  { title: 'Core', items: [{ move: 'ab_deadbug', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] },
+] };
+const friend = await S(async (raw) => { const C = window.GH.customPlan; return C.appLink(await C.encode(C.normalize(raw).plan, { from: 'Sam' })); }, friendPlan);
 check('other links go on to the next handler', await S(() => window.__gh.onLink('https://example.com/elsewhere')) === false);
-check('a plan link is taken', await S((l) => window.__gh.onLink(l), friend) === true);
+check('a plan link is taken', /^gradienthealth:\/\/plan\?d=/.test(friend) && await S((l) => window.__gh.onLink(l), friend) === true);
 await settle(1200);
 check('the preview opens: Sam\'s 3-day plan', /Sam's 3-day plan/.test(await page.locator('dialog[open] .rf-sheet-title').innerText()));
 const preview = await page.locator('dialog[open] .cp-import').innerText();
 check('with its days and exercises', /Upper/.test(preview) && /Barbell bench press/.test(preview) && /Lower/.test(preview) && /Core/.test(preview));
 check('and what replaces the moves you have no equipment for', /Floor press for you: needs a barbell, a bench and a squat rack/.test(preview) && await page.locator('dialog[open] .cp-imp-list .cp-swap').count() >= 3, preview.slice(0, 400));
+check('a plan they don\'t have is simply saved: nothing about a newer version', await page.locator('dialog[open] .cp-upd').count() === 0 && (await page.locator('dialog[open] .cp-imp-btns .rf-btn').allInnerTexts()).map((t) => t.trim()).join() === 'Save to my plans');
 await settle(1500);
 await shotSheet('15-import');
 await page.click('dialog[open] [data-act="cpImpSave"]');
 await settle(600);
-check('Save to my plans saves it, from Sam', /Saved to your plans/.test(await page.locator('dialog[open] .cp-saved').innerText()) && await S(() => window.GH.customPlan.list(window.GH.ui.S).some((x) => x.name === 'Sam\'s gym split' && x.from === 'Sam' && x.source === 'shared')));
+check('Save to my plans saves it, from Sam', /Saved to your plans/.test(await page.locator('dialog[open] .cp-saved').innerText()) && await S(() => window.GH.customPlan.list(window.GH.ui.S).some((x) => x.name === 'Sam\'s gym split' && x.from === 'Sam' && x.source === 'shared' && x.sid === 'samsplit1')));
 await shotSheet('16-import-saved');
 await page.click('dialog[open] [data-act="cpImpUse"]');
 await settle(900);
@@ -585,6 +624,111 @@ await S((l) => window.__gh.onLink(l), friend);
 await settle(1200);
 check('the same link again finds the saved copy', /Already in your plans/.test(await page.locator('dialog[open] .cp-import').innerText()) && await S(() => window.GH.customPlan.list(window.GH.ui.S).filter((x) => x.name === 'Sam\'s gym split').length) === 1);
 await closeSheets();
+// A web link as 1.14 and 1.15 made them still opens when it reaches the app.
+const oldLink = `https://shadowsdistant.github.io/gradient-health/p/#${friend.split('?d=')[1]}`;
+check('an older version\'s web link is still taken', await S((l) => window.__gh.onLink(l), oldLink) === true);
+await until(() => !!document.querySelector('dialog[open] .cp-import'));
+await settle(600);
+check('and opens the same plan', /Already in your plans/.test(await page.locator('dialog[open] .cp-import').innerText()));
+await closeSheets();
+
+/* ------------------------------------------------------------------ a newer version of it */
+section('A newer version of a plan you have');
+const samId = await S(() => { const U = window.GH.ui; return window.GH.customPlan.list(U.S).find((x) => x.name === 'Sam\'s gym split').id; });
+// As if Sam's plan had been the one in use since this morning, spread by the app (Monday, Wednesday,
+// Friday), and today's workout its day 1: part-way through its week, a day done.
+await S((id) => {
+  const U = window.GH.ui, C = window.GH.customPlan, St = U.S;
+  window.__planEvents = JSON.stringify(St.events.filter((e) => e.type === 'plan'));
+  St.activePlan = null;
+  C.update(St, id, (x) => { x.weekdays = null; });
+  St.events = St.events.filter((e) => e.type !== 'plan').concat({ type: 'plan', day: U.today(), id, n: 3, wd: null });
+  St.activePlan = id;
+  // (With progress on two of its exercises: the curl, which the newer version keeps as it is, and
+  // the RDL, which it asks fewer reps of.)
+  St.planProg[id] = { 'curl_std:12': { reps: 13, short: 0, w: 1, n: 2, last: U.today() - 2 }, 'hg_rdl:10': { reps: 11, short: 0, w: 1, n: 1, last: U.today() - 2 } };
+  U.save(true); U.render();
+}, samId);
+const weekOf = () => S((id) => { const U = window.GH.ui, B = window.GH.brain, C = window.GH.customPlan; const day = U.today(); return B.calendar(U.S, day).weeks[B.weekStart(day)].sessions.filter((x) => x.custom === id && !x.dropped).map((x) => `${C.parseTpl(x.tpl).idx + 1}@${x.day - B.weekStart(day)}${x.done ? ' done' : ''}`).join(', '); }, samId);
+check('(the week before the newer version: day 1 done today, days 2 and 3 to come)', await weekOf() === '1@0 done, 2@2, 3@4', await weekOf());
+// Sam sends it again a few days later, changed, as a message with the code in it: more bench, the
+// curl out of day 1, an overhead extension in, a lighter RDL, and a fourth day.
+const samV2 = { name: 'Sam\'s gym split', days: [
+  { title: 'Upper', items: [{ move: 'bench_bb', sets: 5, reps: 5 }, { move: 'row_cable', sets: 3, reps: 10 }, { move: 'tri_oh', sets: 3, reps: 12 }] },
+  { title: 'Lower', items: [{ move: 'squat_bb', sets: 4, reps: 6 }, { move: 'hg_rdl', sets: 3, reps: 8 }] },
+  { title: 'Core', items: [{ move: 'ab_deadbug', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] },
+  { title: 'Arms', items: [{ move: 'curl_std', sets: 3, reps: 12 }, { move: 'tri_oh', sets: 2, reps: 15 }] },
+] };
+const samCode = await S((raw) => window.GH.customPlan.toCode(raw), samV2);
+const samMessage = `Sam shared a workout plan with you: Sam's gym split (4 days · 9 exercises).\nCopy this message, then tap Paste in Gradient Health, under Your plans.\n${samCode}`;
+const logged0 = await S(() => JSON.stringify(window.GH.ui.S.log));
+// It comes in the way a chat's Share hands it over: text shared to the app (the share target).
+check('text shared to the app from another one is taken', await S((t) => window.__gh.onLink(`gradienthealth://share?t=${encodeURIComponent(t)}`), samMessage) === true);
+await until(() => !!document.querySelector('dialog[open] .cp-import'));
+await settle(900);
+const upd = await S(() => {
+  const d = document.querySelector('dialog[open]'), box = d.querySelector('.cp-upd');
+  return { title: d.querySelector('.rf-sheet-title').textContent, eyebrow: box && box.querySelector('.cp-eyebrow').textContent.trim(), lines: box ? [...box.querySelectorAll('.cp-upd-list li')].map((li) => `${li.dataset.kind}: ${li.textContent.trim()}`) : [], marks: box ? box.querySelectorAll('.cp-upd-list li svg').length : 0, notes: box ? [...box.querySelectorAll(':scope > p.t-footnote')].map((x) => x.textContent) : [], btns: box ? [...box.querySelectorAll('.cp-imp-btns .rf-btn')].map((b) => `${b.textContent.trim()}:${b.dataset.variant || 'plain'}`) : [], save: !!d.querySelector('.cp-import > .cp-imp-btns'), wide: document.documentElement.scrollWidth > innerWidth, clipped: box ? [...box.querySelectorAll('li, .rf-btn')].some((x) => x.getBoundingClientRect().right > innerWidth) : true };
+});
+check('the preview knows it for a newer version of a plan of theirs', upd.title === 'A 4-day plan' && upd.eyebrow === 'A newer version of a plan you have', upd);
+check('and says what changed in plain words: added, removed, sets and reps changed, a new day', JSON.stringify(upd.lines) === JSON.stringify([
+  'add: Day 4 is new: Arms, 2 exercises.',
+  'add: Overhead extension added to day 1.',
+  'remove: Dumbbell curl removed from day 1.',
+  'change: Barbell bench press on day 1: 5 sets of 5 reps, was 4 sets of 6 reps.',
+  'change: Staggered-stance RDL on day 2: 8 reps, was 10.',
+]) && upd.marks === 5 && !upd.wide && !upd.clipped, upd.lines);
+check('what stays is said too, and where the week picks up: a day is done, so it carries on with day 2', upd.notes.join(' ') === 'Updating keeps your progress and every workout you\'ve logged. This week carries on with day 2.', upd.notes);
+check('Update comes first, by the plan\'s name, and Keep both second', upd.btns.join() === 'Update Sam\'s gym split:filled,Keep both:plain' && !upd.save, upd.btns);
+await settle(1200);
+await shotSheet('16b-newer-version');
+await S(() => { window.__haptics.length = 0; });
+await page.click('dialog[open] [data-act="cpImpUpdate"]');
+await settle(700);
+const updated = await S((id) => {
+  const U = window.GH.ui, C = window.GH.customPlan, B = window.GH.brain, St = U.S, pl = C.get(St, id), d = document.querySelector('dialog[open]');
+  const e = C.eventAt(St, U.today() + 1);
+  return { n: C.list(St).filter((x) => x.name === 'Sam\'s gym split').length, days: pl.days.map((x, i) => `${C.titleOf(pl, i)}:${x.items.map((it) => `${it.move} ${it.sets}x${it.reps || it.secs}`).join(' ')}`), from: pl.from, source: pl.source, note: pl.note, sid: pl.sid, wd: pl.weekdays, active: St.activePlan === id, prog: St.planProg[id], event: e && { day: e.day - U.today(), n: e.n, i: e.i }, tomorrow: B.todayPlan(St, U.today() + 1).tpl, log: JSON.stringify(St.log), saved: d.querySelector('.cp-saved') && d.querySelector('.cp-saved').innerText.replace(/\s+/g, ' ').trim(), upd: !!d.querySelector('.cp-upd'), toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent.replace(/\s+/g, ' ')).join(' | '), haptics: window.__haptics.slice() };
+}, samId);
+check('Update brings their plan up to it in place: one plan, the newer days and exercises', updated.n === 1 && updated.days.length === 4 && updated.days[0] === 'Upper:bench_bb 5x5 row_cable 3x10 tri_oh 3x12' && updated.days[3] === 'Arms:curl_std 3x12 tri_oh 2x15', updated.days);
+check('still theirs as it was: from Sam, its note, its share id, in use', updated.from === 'Sam' && updated.source === 'shared' && updated.note === 'Heavy first, then the rest.' && updated.sid === 'samsplit1' && updated.active, updated);
+const twoAgo = await S(() => window.GH.ui.today() - 2);
+check('progress stays for the exercise that stays, and the changed one starts from its new reps at the weight they\'d reached', JSON.stringify(updated.prog['curl_std:12']) === JSON.stringify({ reps: 13, short: 0, w: 1, n: 2, last: twoAgo }) && JSON.stringify(updated.prog['hg_rdl:8']) === JSON.stringify({ reps: 8, short: 0, w: 1, n: 1, last: twoAgo }) && !!updated.prog['hg_rdl:10'], updated.prog);
+check('no logged workout is lost', updated.log === logged0);
+check('the week keeps its place: the four-day shape starts tomorrow at day 2, not at day 1 again', updated.event && updated.event.day === 1 && updated.event.n === 4 && updated.event.i === 1 && updated.tomorrow === `c:${samId}:1` && await weekOf() === '1@0 done, 2@1, 3@3, 4@4', { event: updated.event, week: await weekOf() });
+check('the sheet says Updated, with a toast that can undo it, and save\'s haptic', /^Updated/.test(updated.saved || '') && !updated.upd && /Updated Sam's gym split/.test(updated.toast) && /Undo/.test(updated.toast) && updated.haptics.includes('save'), updated);
+await shotSheet('16c-updated');
+await undo(/Updated Sam's gym split/);
+const undone2 = await S((id) => { const U = window.GH.ui, C = window.GH.customPlan, pl = C.get(U.S, id), d = document.querySelector('dialog[open]'); return { days: pl.days.length, curl: pl.days[0].items.map((it) => it.move).join(), prog: Object.keys(U.S.planProg[id]).sort().join(), upd: !!d.querySelector('.cp-upd'), saved: !!d.querySelector('.cp-saved') }; }, samId);
+check('Undo puts the plan, its progress and the week back, and the preview offers the update again', undone2.days === 3 && undone2.curl === 'bench_bb,row_cable,curl_std' && undone2.prog === 'curl_std:12,hg_rdl:10' && undone2.upd && !undone2.saved && await weekOf() === '1@0 done, 2@2, 3@4', undone2);
+await page.click('dialog[open] .cp-upd [data-act="cpImpSave"]');
+await settle(600);
+const both = await S(() => { const U = window.GH.ui, C = window.GH.customPlan; const l = C.list(U.S).filter((x) => x.name === 'Sam\'s gym split'); return { n: l.length, days: l.map((x) => x.days.length).sort().join(), saved: document.querySelector('dialog[open] .cp-saved').innerText.replace(/\s+/g, ' ').trim() }; });
+check('Keep both saves it beside the one they have', both.n === 2 && both.days === '3,4' && /^Saved to your plans/.test(both.saved), both);
+await closeSheets();
+// (Back to one copy, and to the plan as it was in use before, for what follows.)
+await S((id) => {
+  const U = window.GH.ui, C = window.GH.customPlan, St = U.S;
+  for (const x of C.list(St).filter((y) => y.name === 'Sam\'s gym split' && y.id !== id)) C.remove(St, x.id, U.today());
+  St.activePlan = null;
+  C.update(St, id, (x) => { x.weekdays = [1, 3, 5]; });
+  St.events = St.events.filter((e) => e.type !== 'plan').concat(JSON.parse(window.__planEvents));
+  St.activePlan = id;
+  delete St.planProg[id];
+  U.save(true); U.render();
+}, samId);
+await settle(500);
+// Shared text with no plan in it, and with a code that doesn't check out.
+await S(() => { window.__haptics.length = 0; });
+check('text with no plan in it is taken too', await S(() => window.__gh.onLink(`gradienthealth://share?t=${encodeURIComponent('See you at the gym at 6?')}`)) === true);
+await until(() => /No plan in that message/.test([...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' ')));
+const nothing = await S(() => ({ toast: [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent.replace(/\s+/g, ' ')).join(' | '), sheets: document.querySelectorAll('dialog.gh-sheet[open]').length }));
+check('and says so kindly, with what would work, and no sheet', /No plan in that message/.test(nothing.toast) && /Share a message that has a plan code in it\. A code starts with GH\./.test(nothing.toast) && nothing.sheets === 0, nothing);
+await S((c) => window.__gh.onLink(`gradienthealth://share?t=${encodeURIComponent(`here ${c.replace(/.$/, (x) => (x === 'Z' ? 'Y' : 'Z'))}`)}`), samCode);
+await until(() => /couldn't be opened/.test([...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' ')));
+check('a shared code with a typo says that instead', /That plan couldn't be opened/.test(await toasts()) && /That code has a typo\. Check it and try again\./.test(await toasts()), await toasts());
+check('an empty share is taken too, and opens nothing', await S(() => window.__gh.onLink('gradienthealth://share?t=')) === true && await S(() => document.querySelectorAll('dialog.gh-sheet[open]').length) === 0);
+await settle(400);
 
 /* ------------------------------------------------------------------ the coach builds one */
 section('Ask the coach');
@@ -780,8 +924,8 @@ await page.evaluate(() => { const s = document.getElementById('screen'); s.scrol
 await settle(300);
 await shot('21c-six-days', true);
 
-/* ------------------------------------------------------------------ a plan code, typed or pasted */
-section('Adding a plan by its code');
+/* ------------------------------------------------------------------ Paste, a typed code, a scan */
+section('Adding a plan: Paste, a typed code, a scan');
 {
 const CODE = /^GH[0-9A-HJKMNP-TV-Z]{2}(-[0-9A-HJKMNP-TV-Z]{4})+$/;
 // A friend's plan as a code: a day at the pull-up bar (this person has none) and a dumbbell day.
@@ -792,13 +936,36 @@ const friendCode = await S(() => window.GH.customPlan.toCode({ name: 'Garage day
 const field = () => S(() => { const d = document.querySelector('dialog[open]'), say = d.querySelector('#cpCodeSay'); return { v: d.querySelector('#cpCodeIn').value, say: say.textContent, tone: say.dataset.tone || '', see: !d.querySelector('[data-act="cpCodeSee"]').disabled }; });
 await page.evaluate(() => window.GH.ui.open('plans'));
 await settle(800);
-check('the tile names both ways in', /Add a shared plan\s*Enter a code or scan one/.test(await page.locator('#screen .cp-make [data-act="cpScan"]').innerText()));
+check('the tile names the two quick ways in', /Add a shared plan\s*Paste a code or scan one/.test(await page.locator('#screen .cp-make [data-act="cpScan"]').innerText()));
+await S(() => { window.__clip = ''; window.__pastes = 0; });
 await page.click('#screen .cp-make [data-act="cpScan"]');
 await settle(900);
-const enter = await S(() => { const d = document.querySelector('dialog[open]'), f = d.querySelector('#cpCodeIn'); return { title: d.querySelector('.rf-sheet-title').textContent, see: d.querySelector('[data-act="cpCodeSee"]').disabled, scan: d.querySelector('[data-act="cpScanQr"]').textContent.trim(), say: d.querySelector('#cpCodeSay').textContent, caps: f.getAttribute('autocapitalize'), correct: f.getAttribute('autocorrect'), spell: f.getAttribute('spellcheck'), complete: f.getAttribute('autocomplete'), camera: !!d.querySelector('video'), size: parseFloat(getComputedStyle(f).fontSize), font: getComputedStyle(f).fontFamily }; });
-check('a small sheet first: a field for the code, See the plan waiting, and Scan a QR code as the other way in', enter.title === 'Add a shared plan' && enter.see && enter.scan === 'Scan a QR code instead' && !enter.camera && /^It starts with GH\./.test(enter.say), enter);
+const enter = await S(() => { const d = document.querySelector('dialog[open]'), f = d.querySelector('#cpCodeIn'); return { title: d.querySelector('.rf-sheet-title').textContent, btns: [...d.querySelectorAll('.cp-enter .rf-btn')].map((b) => `${b.textContent.trim()}:${b.dataset.variant || 'plain'}${b.hidden ? ':hidden' : ''}${b.disabled ? ':off' : ''}`), icons: d.querySelectorAll('.cp-enter .cp-imp-btns .rf-btn svg path').length, label: d.querySelector('label[for="cpCodeIn"]').textContent, how: d.querySelector('.cp-enter-how').textContent, say: d.querySelector('#cpCodeSay').textContent, caps: f.getAttribute('autocapitalize'), correct: f.getAttribute('autocorrect'), spell: f.getAttribute('spellcheck'), complete: f.getAttribute('autocomplete'), camera: !!d.querySelector('video'), size: parseFloat(getComputedStyle(f).fontSize), font: getComputedStyle(f).fontFamily, pastes: window.__pastes }; });
+check('a small sheet: Paste first, Scan a QR code beside it, then a field for a code typed by hand, with See the plan waiting', enter.title === 'Add a shared plan' && enter.btns.join() === 'Paste:filled,Scan a QR code:plain,See the plan:filled:off' && enter.icons >= 2 && enter.label === 'Or type the code' && enter.how === 'Copy the message the plan came in, then tap Paste.' && !enter.camera && /^It starts with GH\./.test(enter.say) && !/\blinks?\b/i.test(enter.say + enter.how), enter);
 check('the field is big, in even-width characters, and nothing corrects, completes or spell-checks it', enter.size >= 17 && /mono/i.test(enter.font) && enter.caps === 'characters' && enter.correct === 'off' && enter.spell === 'false' && enter.complete === 'off', enter);
+check('opening it reads nothing: the clipboard is read on a tap of Paste and never before', enter.pastes === 0, enter.pastes);
 await shotSheet('23-code-enter');
+// Paste with nothing copied, with a message that has no plan in it, and with a code that's off by a
+// character: each is said under the field, and nothing opens.
+await S(() => { window.__haptics.length = 0; });
+await page.click('dialog[open] [data-act="cpCodePaste"]');
+await settle(300);
+const none0 = Object.assign(await field(), { pastes: await S(() => window.__pastes), haptics: await S(() => window.__haptics.slice()) });
+check('Paste with nothing copied says what to copy', none0.say === 'Nothing to paste yet. Copy the message the plan came in, then tap Paste.' && none0.tone === 'caution' && none0.pastes === 1 && !none0.see && none0.v === '' && none0.haptics.includes('deny'), none0);
+await S(() => { window.__clip = 'See you at the gym at 6?'; });
+await page.click('dialog[open] [data-act="cpCodePaste"]');
+await settle(300);
+const none1 = await field();
+check('a message with no plan in it says so, kindly, and stays out of the field', none1.say === 'There\'s no plan in what you copied. Copy the whole message the plan came in, then tap Paste.' && none1.tone === 'caution' && none1.v === '' && !none1.see, none1);
+await shotSheet('23b-paste-none');
+const offByOne = friendCode.replace(/.$/, (c) => (c === 'Z' ? 'Y' : 'Z'));
+await S((c) => { window.__clip = c; }, offByOne);
+await page.click('dialog[open] [data-act="cpCodePaste"]');
+await settle(300);
+const near = await field();
+check('a pasted code with a typo goes into the field with what\'s wrong, to put right', near.v === offByOne && near.say === 'That code has a typo. Check it and try again.' && near.tone === 'caution' && !near.see && await S(() => document.querySelectorAll('dialog.gh-sheet[open]').length) === 1, near);
+await page.fill('#cpCodeIn', '');
+await settle(200);
 // Typed as someone would: small letters, no hyphens.
 const typed = friendCode.replace(/-/g, '').toLowerCase();
 await page.locator('#cpCodeIn').pressSequentially(typed.slice(0, 10));
@@ -831,23 +998,25 @@ await page.fill('#cpCodeIn', await S(() => window.GH.planCode.seal([2, 7, 31, 0,
 await settle(200);
 const newer = await field();
 check('a code from a newer version says to update', newer.say === 'It was shared from a newer version of the app. Update Gradient Health to open it.' && newer.tone === 'caution' && !newer.see, newer);
-// A link works in the field too (the one shared earlier), alone or in the message it came in.
-await page.fill('#cpCodeIn', shared.text.split('\n')[0]);
+// A whole message in the field is read too (the one shared earlier), and so is a web link an older
+// version made.
+await page.fill('#cpCodeIn', shared.text);
+await settle(400);
+const viaMessage = await field();
+check('a whole message typed or pasted into the field is read too', viaMessage.say === 'Morning strength · 2 days · 5 exercises' && viaMessage.see, viaMessage);
+await page.fill('#cpCodeIn', `Open it in Gradient Health: ${oldLink}`);
 await settle(400);
 const viaLink = await field();
-check('a link is read there too, in the message it came in', viaLink.say === 'Morning strength · 2 days · 5 exercises' && viaLink.see, viaLink);
-// Paste, where the clipboard may be read: here it holds a whole message with the code in it.
-const pasteShown = await until(() => !document.querySelector('dialog[open] [data-act="cpCodePaste"]').hidden);
-await S((c) => { navigator.clipboard.readText = async () => `Here's my plan: ${c.toLowerCase()}. Try it!`; }, friendCode);
+check('and so is a web link from an older version', viaLink.say === 'Sam\'s gym split · 3 days · 7 exercises' && viaLink.see, viaLink);
+await page.fill('#cpCodeIn', '');
+await settle(200);
+// One tap: the clipboard holds a whole message with the code in it, and Paste goes straight to the plan.
+await S((c) => { window.__clip = `Sam: Here's my plan, try it!\n“${c.toLowerCase()}”.\nSee you Monday`; window.__pastes = 0; window.__haptics.length = 0; }, friendCode);
 await page.click('dialog[open] [data-act="cpCodePaste"]');
-await settle(300);
-const pasted = await field();
-check('Paste reads the clipboard: a message with the code in it', pasteShown && /^Here's my plan: gh1/.test(pasted.v) && pasted.say === 'Garage days · 2 days · 5 exercises' && pasted.see, pasted);
-await page.click('dialog[open] [data-act="cpCodeSee"]');
 await until(() => !!document.querySelector('dialog[open] .cp-import'));
 await settle(900);
 const prev = await S(() => { const d = document.querySelector('dialog[open]'), kit = d.querySelector('.cp-kit'); return { title: d.querySelector('.rf-sheet-title').textContent, text: d.querySelector('.cp-import').innerText, kit: kit && kit.innerText.replace(/\s+/g, ' ').trim(), btn: kit && kit.querySelector('[data-act="cpImpKit"]').textContent.trim(), swaps: d.querySelectorAll('.cp-imp-list .cp-swap').length, sheets: document.querySelectorAll('dialog.gh-sheet[open]').length }; });
-check('See the plan opens the preview in its place', prev.title === 'A 2-day plan' && prev.sheets === 1 && /Garage days/.test(prev.text) && /Pull-up/.test(prev.text) && /Tue and Fri/.test(prev.text), prev);
+check('Paste reads the clipboard once and opens the plan it finds there, in one tap', await S(() => window.__pastes) === 1 && prev.title === 'A 2-day plan' && prev.sheets === 1 && /Garage days/.test(prev.text) && /Pull-up/.test(prev.text) && /Tue and Fri/.test(prev.text) && await S(() => window.__haptics.includes('success')), prev);
 check('the equipment it uses that isn\'t theirs is named, with "I have this"', prev.kit && /^Uses a pull-up bar, which isn't in your equipment\. Those exercises are swapped for the closest you can do, shown below\./.test(prev.kit) && prev.btn === 'I have this' && prev.swaps === 2, prev);
 await settle(1200);
 await shotSheet('26-code-preview');
@@ -871,6 +1040,29 @@ await closeSheets();
 // (No bar again, as before, for what follows.)
 await S(() => { const U = window.GH.ui; U.S.profile.equipment.bar = false; U.save(true); U.render(); });
 await settle(400);
+// Typed in full, See the plan opens it (here, one they have now).
+await page.evaluate(() => window.GH.ui.act.cpScan());
+await settle(900);
+await page.fill('#cpCodeIn', friendCode.toLowerCase());
+await page.press('#cpCodeIn', 'Enter');
+await settle(300);
+await page.click('dialog[open] [data-act="cpCodeSee"]');
+await until(() => !!document.querySelector('dialog[open] .cp-import'));
+await settle(600);
+check('a code typed in full: See the plan opens the preview in the sheet\'s place', (await page.locator('dialog[open] .rf-sheet-title').innerText()) === 'A 2-day plan' && await S(() => document.querySelectorAll('dialog.gh-sheet[open]').length) === 1 && /Already in your plans/.test(await page.locator('dialog[open] .cp-import').innerText()));
+await closeSheets();
+// Without the app's shell (a browser): Paste shows only where the clipboard may be read, and works the same.
+await S(() => { window.__bridgePaste = window.AndroidBridge.paste; delete window.AndroidBridge.paste; });
+await page.evaluate(() => window.GH.ui.act.cpScan());
+await settle(900);
+const pasteShown = await until(() => !document.querySelector('dialog[open] [data-act="cpCodePaste"]').hidden);
+await S((c) => { navigator.clipboard.readText = async () => `Here's my plan: ${c.toLowerCase()}. Try it!`; }, friendCode);
+await page.click('dialog[open] [data-act="cpCodePaste"]');
+await until(() => !!document.querySelector('dialog[open] .cp-import'));
+await settle(600);
+check('in a browser, Paste shows where the clipboard may be read and opens the plan the same way', pasteShown && (await page.locator('dialog[open] .rf-sheet-title').innerText()) === 'A 2-day plan');
+await closeSheets();
+await S(() => { window.AndroidBridge.paste = window.__bridgePaste; });
 
 section('One workout: shared on its own, and added to a plan');
 const garage = await S(() => { const U = window.GH.ui; return window.GH.customPlan.list(U.S).find((x) => x.name === 'Garage days').id; });
@@ -878,15 +1070,18 @@ await page.evaluate((id) => window.GH.ui.open('planEdit', id), garage);
 await settle(900);
 await dayMenu('day-0');
 await pickMenu('cpDayShare');
+await until(() => !!document.querySelector('dialog[open] .cp-share'));
+await settle(600);
+await page.click('dialog[open] [data-act="cpShowQr"]');
 await until(() => !!document.querySelector('dialog[open] .cp-share .cp-qr svg'));
 await settle(600);
 const oneDay = await S(() => { const d = document.querySelector('dialog[open]'); return { title: d.querySelector('.rf-sheet-title').textContent, what: d.querySelector('.cp-share-what').innerText.replace(/\s+/g, ' '), code: [...d.querySelectorAll('.cp-code > span')].map((g) => g.textContent).join('-'), qr: d.querySelector('.cp-qr svg').getAttribute('aria-label') }; });
 check(`a day's menu has Share this workout: the share sheet for that day alone (its code: ${oneDay.code.replace(/-/g, '').length} characters)`, oneDay.title === 'Share this workout' && /^Bar 1 day · 3 exercises/.test(oneDay.what) && CODE.test(oneDay.code) && oneDay.code.replace(/-/g, '').length <= 32 && /A QR code for Bar/.test(oneDay.qr), oneDay);
 await shotSheet('27-share-workout');
-await page.click('dialog[open] [data-act="cpSendLink"]');
+await page.click('dialog[open] [data-act="cpSend"]');
 await settle(300);
 const sentDay = await S(() => window.__shared.slice(-1)[0].text);
-check('its message calls it a workout', /^(Alex shared a workout|Here's a workout) (with|for) you: Bar \(1 day · 3 exercises\)\./.test(sentDay) && sentDay.endsWith(oneDay.code), sentDay);
+check('its message calls it a workout, and the plan it came out of gets no share id for it', /^(Alex shared a workout|Here's a workout) (with|for) you: Bar \(1 day · 3 exercises\)\.\n/.test(sentDay) && sentDay.endsWith(`\n${oneDay.code}`) && (await plan()).sid === undefined, sentDay);
 const dayBack = await S(async (c) => (await window.GH.customPlan.decode(c)).plan, oneDay.code);
 check('and the code holds just that day, named for it', dayBack.days.length === 1 && dayBack.name === 'Bar' && dayBack.days[0].title === 'Bar' && dayBack.days[0].items.map((it) => it.move).join() === 'pull_up,push_std,pull_hang' && (await plan()).days.length === 2, dayBack);
 await closeSheets();
@@ -937,42 +1132,8 @@ await page.fill('dialog.sc-sheet[open] #scCode', friendCode.toLowerCase().replac
 await page.press('dialog.sc-sheet[open] #scCode', 'Enter');
 await until(() => !!document.querySelector('dialog[open] .cp-import'));
 await settle(600);
-check('Scan a QR code opens the scanner in the sheet\'s place, and its own field takes a code too', scanner.title === 'Scan a plan code' && scanner.label === 'Plan link or code' && scanner.sheets === 1 && (await page.locator('dialog[open] .rf-sheet-title').innerText()) === 'A 2-day plan', scanner);
+check('Scan a QR code opens the scanner in the sheet\'s place, and its own field takes a code too', scanner.title === 'Scan a plan code' && scanner.label === 'Plan code' && scanner.sheets === 1 && (await page.locator('dialog[open] .rf-sheet-title').innerText()) === 'A 2-day plan', scanner);
 await closeSheets();
-}
-
-/* ------------------------------------------------------------------ the share page */
-section('The share page (a link opened in a browser)');
-const pageUrl = `${server.url.replace('/gradient-health.html', '')}/p/index.html#${link.split('#')[1]}`;
-// The code the app writes for the plan in that link: the page writes its own, and it has to match.
-const linkCode = await S(async (l) => { const C = window.GH.customPlan; return C.toCode((await C.decode(l)).plan); }, link);
-for (const [who, ua] of [['Android', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36'], ['desktop', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36']]) {
-  const c2 = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', userAgent: ua });
-  const p2 = await c2.newPage();
-  const errs = [];
-  p2.on('pageerror', (e) => errs.push(e.message));
-  p2.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  const outside = [];
-  p2.on('request', (r) => { if (!r.url().startsWith(server.url.replace('/gradient-health.html', ''))) outside.push(r.url()); });
-  await p2.goto(pageUrl);
-  await p2.waitForSelector('#plan:not([hidden])', { timeout: 5000 }).catch(() => {});
-  await p2.waitForSelector('#code:not([hidden])', { timeout: 5000 }).catch(() => {});
-  const info = await p2.evaluate(() => ({ name: document.getElementById('name').textContent, meta: document.getElementById('meta').textContent, days: [...document.querySelectorAll('.day h2')].map((h) => h.textContent), ex: [...document.querySelectorAll('.day .ex')].map((e) => e.firstChild.textContent), open: document.getElementById('open').hidden ? null : document.getElementById('open').getAttribute('href'), qr: !!document.querySelector('#scan:not([hidden]) svg path'), code: [...document.querySelectorAll('#code:not([hidden]) #codeText span')].map((g) => g.textContent).join('-'), how: (document.querySelector('#code:not([hidden]) p:last-child') || {}).textContent, wide: document.documentElement.scrollWidth > innerWidth }));
-  check(`${who}: the page shows the plan from the link`, info.name === 'Morning strength' && /2 days a week · 5 exercises/.test(info.meta) && info.days.length === 2 && /Arms/.test(info.days[1]) && info.ex.includes('Push-up'), info);
-  check(`${who}: and its plan code to type into the app, the same one the app writes`, info.code === linkCode && /^GH1/.test(info.code) && /Or type this code into the app: open Your plans, then Add a shared plan\./.test(info.how) && !info.wide, { code: info.code, linkCode, how: info.how });
-  if (who === 'Android') check('Android: Open in Gradient Health goes to the app', !!info.open && info.open.startsWith(`intent://plan?d=${link.split('#')[1]}#Intent;scheme=gradienthealth;package=com.shadowsdistant.gradienthealth;`) && info.open.endsWith(';end'), info.open);
-  else check('elsewhere: a code to scan with the app instead', info.qr && info.open === null);
-  check(`${who}: no other requests, no errors (its policy allows only its own script)`, outside.length === 0 && errs.length === 0, { outside, errs });
-  await p2.screenshot({ path: join(OUT, `22-share-page-${who}${tag}.png`), fullPage: true });
-  await c2.close();
-}
-{
-  const c3 = await browser.newContext({ viewport: { width, height: 700 }, colorScheme: dark ? 'dark' : 'light' });
-  const p3 = await c3.newPage();
-  await p3.goto(`${server.url.replace('/gradient-health.html', '')}/p/index.html#AQnotaplan`);
-  await p3.waitForTimeout(300);
-  check('a broken link says so', await p3.evaluate(() => !document.getElementById('error').hidden && document.getElementById('plan').hidden));
-  await c3.close();
 }
 
 /* ------------------------------------------------------------------ a link that starts the app */
@@ -980,7 +1141,7 @@ section('A link that starts the app');
 const joLink = await S(async () => {
   const C = window.GH.customPlan;
   const plan = C.normalize({ name: 'Lunch break', days: [{ title: 'Quick one', items: [{ move: 'push_std', sets: 3, reps: 10 }, { move: 'sq_goblet', sets: 3, reps: 12 }] }] }).plan;
-  return C.link(await C.encode(plan, { from: 'Jo' }));
+  return C.appLink(await C.encode(plan, { from: 'Jo' }));
 });
 // The link MainActivity was started with, as AndroidBridge.pendingLink() gives it.
 const startedWith = (l) => {

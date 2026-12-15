@@ -118,9 +118,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Shared plans: gradienthealth://plan?d=…, which a plan's QR code holds (a phone's
-                 camera that reads one opens the app with it). The page gets it through
-                 __gh.onLink and AndroidBridge.pendingLink(). -->
+            <!-- Shared plans: gradienthealth://plan?d=…, which a plan's QR code holds (a camera or
+                 scanner app that follows such links opens the app with it). The page gets it
+                 through __gh.onLink and AndroidBridge.pendingLink(). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

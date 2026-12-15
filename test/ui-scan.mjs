@@ -53,7 +53,7 @@ const plan = P.customPlan.normalize({
   ],
   weekdays: [0, 2, 4],
 }).plan;
-const LINK = P.customPlan.link(await P.customPlan.encode(plan, { from: 'Alex' }));
+const LINK = P.customPlan.appLink(await P.customPlan.encode(plan, { from: 'Alex' }));
 const QR = P.qr.encode(LINK);
 
 /* ---------------------------------------------------------------- the videos */
@@ -378,7 +378,7 @@ if (!BASELINE && ALL_ONLY) {
     });
     const end = await stopScan(page);
     await browser.close();
-    check(`a plan's code: a square box, "Paste a link instead", magnified ${qr.zoom} times`, Math.abs(qr.ratio - 1) < 0.05 && qr.type === 'Paste a link instead' && qr.zoom === 1.4 && end.stopped, qr);
+    check(`a plan's code: a square box, "Type the code instead", magnified ${qr.zoom} times`, Math.abs(qr.ratio - 1) < 0.05 && qr.type === 'Type the code instead' && qr.zoom === 1.4 && end.stopped, qr);
   }
 
   /* ---------------------------------------------------------------- the camera's controls */

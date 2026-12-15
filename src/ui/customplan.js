@@ -329,7 +329,8 @@
     const link = pendingLink;
     if (!link) return null;
     let got;
-    try { got = await read(link); } catch (e) { return null; }
+    // (Shared text with no plan in it isn't kept to say so once set-up is done.)
+    try { got = await read(link); } catch (e) { if (e && e.none && pendingLink === link) pendingLink = null; return null; }
     return Object.assign({}, got, { take: () => { if (pendingLink === link) pendingLink = null; } });
   };
   // Links: the Android shell calls __gh.onLink(url) when a plan link opens the running app, or text

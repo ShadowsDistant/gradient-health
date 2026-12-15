@@ -4,13 +4,13 @@
  *
  * A plan: { v, id, name, note, days: [{ title, items: [{ move, sets, reps | secs, rest? }] }],
  * weekdays: [0-6, one per day] | null (spread like the coach's plan), source: 'you' | 'coach' |
- * 'shared', from?, sid?, createdAt, updatedAt }. sid is a shared plan's own id, the same in every copy of
- * it (src/planshare.js), so a newer version finds the one to update. One the coach built also says why it's this person's
- * (src/planbuild.js): why, up to three lines, and a line on each day (day.why); they go when its
- * exercises are changed. They live in S.customPlans; S.activePlan is the one in use
- * (null: the coach's plan). Switching is an event, { type: 'plan', day, id, n, wd }, so the calendar
- * replays each week with the plan that was in force: past days keep their meaning and a switch never
- * turns an earlier day into a missed one. Progress on a plan's exercises is kept per plan in
+ * 'shared', from?, sid?, createdAt, updatedAt }. sid is a shared plan's own id, the same in every
+ * copy of it (src/planshare.js), so a newer version finds the one to update. One the coach built also
+ * says why it's this person's (src/planbuild.js): why, up to three lines, and a line on each day
+ * (day.why); they go when its exercises are changed. They live in S.customPlans; S.activePlan is the
+ * one in use (null: the coach's plan). Switching is an event, { type: 'plan', day, id, n, wd, i? }, so
+ * the calendar replays each week with the plan that was in force: past days keep their meaning and a
+ * switch never turns an earlier day into a missed one (i: where a plan updated mid-week picks up). Progress on a plan's exercises is kept per plan in
  * S.planProg[planId][`${move}:${base}`] (the prescription it grew from), so editing the reps starts
  * that exercise afresh from what you wrote.
  *
