@@ -258,9 +258,11 @@ await shot(page, '08-checkin');
 await page.click('.player input[name="ckRating"][value="right"]', { force: true });
 await page.click('.player [data-act="plSaveCheckin"]');
 await page.waitForSelector('.player .rf-large-title:has-text("Next time")', { timeout: 5000 }).catch(async (e) => { console.log('errors so far:', errors); await shot(page, 'fail-next'); throw e; });
-// The streak rolls up to its number a moment in (Refract.roll), the old number fading out beside the
-// new one until it's done: read mid-roll, the text was "Streak 1 0 day".
-await page.waitForFunction(() => !document.querySelector('.player .streak-roll .rf-ghost'), null, { polling: 50, timeout: 5000 }).catch(() => {});
+// The streak rolls up to its number a moment in (Refract.roll, from a 250 ms timer), the old number
+// fading out beside the new one: read mid-roll, the text was "Streak 1 0 day". The roll is started
+// and let finish before the text is read.
+await page.clock.runFor(300);
+await page.waitForFunction(() => { const n = document.querySelector('.player .streak-roll'); return !n || (!n.querySelector('.rf-ghost') && !n.getAnimations({ subtree: true }).length); }, null, { polling: 50, timeout: 5000 }).catch(() => {});
 const nextText = await page.locator('.player').innerText();
 check('Next time shows the streak', /Streak\s+1\s+day/.test(nextText), nextText.slice(0, 200));
 const saved = await page.evaluate(() => { const l = window.GH.ui.S.log.find((x) => x.type === 'workout'); return l ? l.items.filter((it) => it.rir).map((it) => `${it.rir}/${it.aim}`) : null; });
