@@ -2635,7 +2635,7 @@
  },
  "seatBrace": {
   "hash": "14xs34fs9yr",
-  "inputs": "c043nkyz1i",
+  "inputs": "1l1hhc3sk8d",
   "form": "seatBrace",
   "moves": [
    "co_seat_brace"
@@ -2645,7 +2645,7 @@
    0.02,
    0.8
   ],
-  "bytes": 192
+  "bytes": 193
  },
  "seatChestOpen": {
   "hash": "1zljvszfgmm",

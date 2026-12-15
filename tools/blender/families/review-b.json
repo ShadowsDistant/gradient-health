@@ -473,5 +473,78 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and larger side and three-quarter frames",
     "notes": "Forearms upright on the wall at shoulder width, elbows just below the shoulders (the upper arms square to the body), a straight line from head to heels leaning 18° in, heels down, the head in line 27 cm from the wall; no change needed after the general pass."
+  },
+  "seatBrace": {
+    "source": "McGill, Low Back Disorders: Evidence-Based Prevention and Rehabilitation 3rd ed.: the abdominal brace (the belly wall stiffened all round, as if about to be poked, without sucking in, breathing through it); ACE Exercise Library: seated posture (sitting tall away from the backrest, feet flat under the knees)",
+    "rules": [
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 4
+      },
+      {
+        "say": "A hold: the trunk stays still while you breathe",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "Arms crossed in front",
+        "m": "handsApart",
+        "hi": 18
+      },
+      {
+        "say": "Arms crossed in front",
+        "m": "elbowFlex.N",
+        "lo": 75,
+        "hi": 110
+      },
+      {
+        "say": "The arms stay still",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 12
+      },
+      {
+        "say": "The head in line with the trunk",
+        "m": "headTilt",
+        "hi": 8
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            6,
+            0,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "sit",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and a larger side frame",
+    "notes": "Sitting tall with the arms crossed and the feet flat, but the back was only a few centimetres from the backrest, as if leaning on it (the mistake). The figure now sits 6 cm further forward on the seat, the feet set under the knees again, so the gap behind the back is plain. The brace itself happens inside the belly: only the stillness and the lit abs show it."
   }
 }
