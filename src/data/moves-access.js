@@ -53,14 +53,16 @@
     for (const k of Object.keys(o)) { const v = o[k]; if (v !== undefined && typeof v !== 'function') out[k] = clone(v); }
     return out;
   }
-  const merge = (a, b) => {
-    const out = clone(a);
+  // (b's values go into a's copy as they are, as in moves.js.)
+  const overlay = (out, b) => {
     for (const [k, v] of Object.entries(b || {})) {
-      if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) out[k] = merge(out[k], v);
+      const o = out[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && o && typeof o === 'object' && !Array.isArray(o)) overlay(o, v);
       else out[k] = clone(v);
     }
     return out;
   };
+  const merge = (a, b) => overlay(clone(a), b);
   // A variant's tempo is the whole phase's: a via point (a `through` step) and the pose it leads on
   // to share the new time in proportion, and a pause holds where the phase ends, not at the via.
   const phaseMs = (rep, ph, ms) => {

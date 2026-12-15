@@ -42,14 +42,18 @@
     for (const k of Object.keys(o)) { const v = o[k]; if (v !== undefined && typeof v !== 'function') out[k] = clone(v); }
     return out;
   }
-  const merge = (a, b) => {
-    const out = clone(a);
+  // b's values go into out, a's copy: each nested object of a's is copied once, and b's values go
+  // into that copy. (Until 1.16 merge copied each one again on the way down: the same poses, for
+  // about a tenth more of the time the library takes to build at launch.)
+  const overlay = (out, b) => {
     for (const [k, v] of Object.entries(b || {})) {
-      if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) out[k] = merge(out[k], v);
+      const o = out[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && o && typeof o === 'object' && !Array.isArray(o)) overlay(o, v);
       else out[k] = clone(v);
     }
     return out;
   };
+  const merge = (a, b) => overlay(clone(a), b);
 
   /* ------------------------------------------------------------------ shared poses */
   const FLOOR_ANKLE = { joint: 'anN', at: [0, -8] };
