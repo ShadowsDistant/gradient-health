@@ -942,7 +942,8 @@ pasted, shared or scanned. The app is on Android's share sheet for plain text (`
 `text/plain`, nothing else): `MainActivity.sharedFrom()` takes the intent's `EXTRA_TEXT`, 16 KB at
 most, and hands it on the same way as `gradienthealth://share?t=<the text, encoded>`; the page looks
 for a plan code in it and says so when there's none (not again when the activity is made anew or
-comes back from Recents). `AndroidBridge.paste()` returns the clipboard's text (only text an app put
+comes back from Recents). The share sheet the app opens itself leaves the app off
+(`EXTRA_EXCLUDE_COMPONENTS`). `AndroidBridge.paste()` returns the clipboard's text (only text an app put
 there as text, 16 KB at most), for the Paste button in Add a shared plan: the page calls it on that
 tap and nowhere else, since a WebView lets no page read the clipboard. Android 12 and later show
 their own "pasted from your clipboard" note. `test/security.mjs` holds each of these to that.

@@ -72,6 +72,9 @@ for (const theme of themes) {
     const names = sourceNames();
     const news = await ev(() => [...new Set((window.GH.CHANGELOG || []).flatMap((e) => (e.items || []).map((x) => x[0])))]);
     for (const n of news) if (!names.has(n)) names.set(n, 'src/data/changelog.js');
+    // (With the plans' part in: it brings two glyphs of its own, Paste's and the QR code's, which
+    // only its own sheets draw.)
+    await ev(() => window.GH.lazy('planUi'));
     const unknown = await ev((list) => list.filter(([n]) => !/^<svg[\s>]/.test(window.GH.ui.icon(n))), [...names.entries()]);
     check(`all ${names.size} icon names in the source and What's new draw a glyph`, names.size > 80 && unknown.length === 0, unknown.map(([n, w]) => `${n} (${w})`).join(', '));
     check('a name it doesn\'t know still draws its empty stand-in (the fallback the test above rules out)', await ev(() => /^<span[^>]*data-icon="no-such-glyph"/.test(window.GH.ui.icon('no-such-glyph'))));

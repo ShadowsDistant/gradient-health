@@ -477,6 +477,7 @@ section('The manifest');
   const sf = body(MA, 'static String sharedFrom(');
   check('shared text goes to the page as data: a SEND intent\'s text only, 16 KB at most, encoded into a link of the app\'s own', /!Intent\.ACTION_SEND\.equals\(intent\.getAction\(\)\)\) \{\s*return null;/.test(sf) && /getCharSequenceExtra\(Intent\.EXTRA_TEXT\)/.test(sf) && /s\.length\(\) > MAX_SHARED/.test(sf) && /return "gradienthealth:\/\/share\?t=" \+ Uri\.encode\(s\);/.test(sf) && /MAX_SHARED = 16 \* 1024;/.test(MA) && !/EXTRA_STREAM|getClipData|openInputStream|getData\(\)/.test(sf), sf);
   check('and it reaches the page the way a link does, as a string in a call (never as code)', /evalJs\("\(window\.__gh&&window\.__gh\.onLink\)\?\(window\.__gh\.onLink\(" \+ jsSafe\(jsString\(url\)\)/.test(body(MA, 'private void deliverLink(')) && /deliverLink\(shared\);/.test(body(MA, 'protected void onNewIntent(')));
+  check('the app leaves itself off the share sheet it opens (its own text isn\'t shared back to it)', /chooser\.putExtra\(Intent\.EXTRA_EXCLUDE_COMPONENTS, new android\.content\.ComponentName\[\] \{getComponentName\(\)\}\);\s*tryStartActivity\(chooser\);/.test(body(MA, 'void shareText(')));
   const updates = tags.find((t) => t.name === '.Updater$Receiver');
   check('the APK may install its own updates (REQUEST_INSTALL_PACKAGES), and their status receiver isn\'t exported', /<uses-permission android:name="android\.permission\.REQUEST_INSTALL_PACKAGES" \/>/.test(M) && !!updates && updates.kind === 'receiver' && /android:exported="false"/.test(updates.tag), updates);
 }

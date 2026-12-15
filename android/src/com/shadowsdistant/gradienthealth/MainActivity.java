@@ -1109,7 +1109,11 @@ public final class MainActivity extends Activity {
                 return;
             }
         }
-        tryStartActivity(Intent.createChooser(send, null));
+        Intent chooser = Intent.createChooser(send, null);
+        // [share target] The app takes shared text itself now, so it leaves itself off its own
+        // share sheet: nobody shares a plan to the app they're sharing it from.
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {getComponentName()});
+        tryStartActivity(chooser);
     }
 
     private static final Object SHARED_LOCK = new Object();
