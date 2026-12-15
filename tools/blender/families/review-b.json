@@ -546,5 +546,122 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and a larger side frame",
     "notes": "Sitting tall with the arms crossed and the feet flat, but the back was only a few centimetres from the backrest, as if leaning on it (the mistake). The figure now sits 6 cm further forward on the seat, the feet set under the knees again, so the gap behind the back is plain. The brace itself happens inside the belly: only the stillness and the lit abs show it."
+  },
+  "pulldown": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Lat pulldown (a pronated grip wider than the shoulders, thighs under the pads, the trunk leaned back slightly and held; the bar pulled down to the clavicles and upper chest, then let up until the elbows are fully extended); ACE Exercise Library: Lat pulldown",
+    "rules": [
+      {
+        "say": "Hands a bit wider than the shoulders",
+        "m": "handsApart",
+        "lo": 50,
+        "hi": 75
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 8
+      },
+      {
+        "say": "Up until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down to the upper chest",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "lo": -12,
+        "hi": 0
+      },
+      {
+        "say": "Elbows down and back to the ribs",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": -5
+      },
+      {
+        "say": "Elbows down and back to the ribs",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 120
+      },
+      {
+        "say": "A slight lean back",
+        "m": "trunkLean",
+        "lo": -20,
+        "hi": -5
+      },
+      {
+        "say": "The trunk is held: no leaning way back to yank the weight",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "lean",
+          "deg": -4,
+          "pose": "a"
+        },
+        {
+          "op": "lean",
+          "deg": 4,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.4,
+            1,
+            0.31
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.36,
+            -0.85,
+            0.42
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 142,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
+    "notes": "At the top the elbows stayed bent 56°; the trunk swung from 8° to 16° back on each pull (the cue's mistake, in small); the bar stopped at the chin, its hands 72 cm apart and the forearms slanting out. Now the arms straighten overhead with the bar just in front of the face, the trunk holds a 12° lean, and the bar comes down to the collarbones with the elbows bent 142° and drawn down and back past the trunk; the hands stay 65 cm apart (a bit wider than the shoulders) all the way."
   }
 }

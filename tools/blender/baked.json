@@ -2230,17 +2230,17 @@
  },
  "pulldown": {
   "hash": "23p61534ubh",
-  "inputs": "1r7akukqhgi",
+  "inputs": "1qxv0v2vovx",
   "form": "pulldown",
   "moves": [
    "pulldown"
   ],
   "keys": "a>b:3",
   "off": [
-   0.02,
-   0.7
+   0.03,
+   1
   ],
-  "bytes": 285
+  "bytes": 253
  },
  "pulse": {
   "hash": "1j9plptl5b5",
