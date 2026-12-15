@@ -268,18 +268,18 @@
   "bytes": 200
  },
  "boxing": {
-  "hash": "2c7tebk56xk",
-  "inputs": "3yid65z2gb",
+  "hash": "rexqhr2tpi",
+  "inputs": "z4mxcf62zy",
   "form": "boxing",
   "moves": [
    "cir_box"
   ],
   "keys": "g>j:2 g>c:2",
   "off": [
-   0.02,
-   0.8
+   0.1,
+   1
   ],
-  "bytes": 307
+  "bytes": 345
  },
  "bridge": {
   "hash": "x5hvzu7vpf",
@@ -3055,18 +3055,18 @@
   "bytes": 206
  },
  "seatJack": {
-  "hash": "1d5rp9hr41u",
-  "inputs": "mvdvxsxeoi",
+  "hash": "1vil6bahmvh",
+  "inputs": "13m26ni94a6",
   "form": "seatJack",
   "moves": [
    "cir_seat_jack"
   ],
-  "keys": "a>b:7",
+  "keys": "#0:4 #1:6 #2:4 #3:6",
   "off": [
-   0.02,
+   0.08,
    0.7
   ],
-  "bytes": 481
+  "bytes": 1081
  },
  "seatKickback": {
   "hash": "2cfgm0yf1h7",
@@ -4123,32 +4123,32 @@
   "bytes": 346
  },
  "thruster": {
-  "hash": "prhzqaya8b",
-  "inputs": "1o1au5qdl1v",
+  "hash": "1lzpyy6kq8q",
+  "inputs": "d769ux3rcd",
   "form": "thruster",
   "moves": [
    "cir_thruster"
   ],
-  "keys": "a>b:3 b>c:4 c>a:3",
+  "keys": "#0:5 #1:6 #2:8 #3:5",
   "off": [
-   0.42,
-   0.9
+   0.47,
+   1.7
   ],
-  "bytes": 762
+  "bytes": 1718
  },
  "thruster@db": {
-  "hash": "amxgc9lqhe",
-  "inputs": "2a93vuz0nbr",
+  "hash": "1vje9u9ersr",
+  "inputs": "1r5ocs31ash",
   "form": "thruster",
   "moves": [
    "cir_thruster@db"
   ],
-  "keys": "a>b:3 b>c:4 c>a:3",
+  "keys": "#0:5 #1:7 #2:8 #3:5",
   "off": [
-   0.42,
-   0.9
+   0.46,
+   1.1
   ],
-  "bytes": 745
+  "bytes": 1731
  },
  "toeTap": {
   "hash": "1s8rl0djfaz",

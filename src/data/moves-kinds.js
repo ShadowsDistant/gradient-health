@@ -46,11 +46,16 @@
     rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'c', ms: 800, hold: 250, ph: 'con' }, { to: 'a', ms: 450, hold: 60, ph: 'move' }],
     muscles: ['quads', 'glutes', 'frontDelts'], prime: 2,
   };
-  // One weight at the chest: squat, then stand and press it overhead.
+  // One weight at the chest: squat, then stand and press it overhead. The legs drive up with the
+  // weight still at the chest (u: nearly standing), and the press carries on from there as the
+  // legs finish.
   F.thruster = merge(F.goblet, {
     key: 'c',
-    poses: { a: st({ aN: { s: 22, e: 128 } }), b: merge(SQUAT, { aN: { s: 22, e: 128 } }), c: st({ t: -2, aN: { s: 172, e: 8 } }) },
-    rep: [{ to: 'b', ms: 900, hold: 80, ph: 'ecc' }, { to: 'c', ms: 800, hold: 250, ph: 'con' }, { to: 'a', ms: 550, hold: 80, ph: 'move' }],
+    poses: {
+      a: st({ aN: { s: 22, e: 128 } }), b: merge(SQUAT, { aN: { s: 22, e: 128 } }),
+      u: st({ t: 6, aN: { s: 28, e: 120 }, lN: { h: 20, k: 30 } }), c: st({ t: -2, aN: { s: 172, e: 8 } }),
+    },
+    rep: [{ to: 'b', ms: 900, hold: 80, ph: 'ecc' }, { to: 'u', ms: 460, hold: 0, ph: 'con', through: true }, { to: 'c', ms: 340, hold: 250, ph: 'con' }, { to: 'a', ms: 550, hold: 80, ph: 'move' }],
     muscles: ['quads', 'glutes', 'frontDelts', 'triceps'], prime: 2,
   });
   // Standing knee to elbow: hands by the ears, a knee drives up as the ribs curl down toward it, then
@@ -101,11 +106,13 @@
     rep: [{ to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'r', ms: 330, hold: 140, ph: 'move' }, { to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'l', ms: 330, hold: 140, ph: 'move' }],
     muscles: ['glutes', 'quads', 'calves'], prime: 2,
   };
-  // Shadow boxing: a split stance and a guard, then a straight punch with each hand in turn.
-  const guard = (o) => merge({ t: 5, n: -2, aN: { s: 52, e: 132 }, aF: { s: 46, e: 136 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [16, -8], anF: [-18, -8] } }, o || {});
+  // Shadow boxing: a split stance and a guard, then a straight punch with each hand in turn (the
+  // back heel lifts as the rear hand crosses).
+  // (The guard: elbows tucked down in front of the ribs, fists up by the chin.)
+  const guard = (o) => merge({ t: 5, n: -2, aN: { s: 36, e: 140 }, aF: { s: 32, e: 142 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [16, -8], anF: [-18, -8] } }, o || {});
   F.boxing = {
     view: 'side', pin: { joint: 'hip', at: [0, -89] }, key: 'j',
-    poses: { g: guard(), j: guard({ t: 8, aN: { s: 88, e: 6 } }), c: guard({ t: 10, tw: 14, aF: { s: 90, e: 8 } }) },
+    poses: { g: guard(), j: guard({ t: 8, aN: { s: 88, e: 6 } }), c: guard({ t: 10, tw: 14, aF: { s: 90, e: 8 }, lF: { flat: false, a: 24 }, ik: { anF: [-16.8, -12.6] } }) },
     rep: [{ to: 'j', ms: 200, hold: 60, ph: 'move' }, { to: 'g', ms: 200, hold: 40, ph: 'move' }, { to: 'c', ms: 220, hold: 60, ph: 'move' }, { to: 'g', ms: 220, hold: 140, ph: 'move' }],
     muscles: ['frontDelts', 'triceps', 'obliques', 'chest'],
   };
@@ -132,13 +139,15 @@
     muscles: ['hamstrings', 'biceps', 'calves'],
   };
   // Seated jacks (front view): sitting tall, the arms sweep up as the feet step out wide, and back.
+  // The feet lift a little on the way (l), so they step rather than slide.
   F.seatJack = {
     view: 'front', pin: { joint: 'hip', at: [0, -54] }, key: 'b', armLayer: 'front', props: [{ type: 'chair', x: -21, w: 42, h: 45 }],
     poses: {
-      a: { aN: { s: 10, e: 10 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [9, -8], anF: [-9, -8] } },
-      b: { aN: { s: 150, e: 10 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [28, -8], anF: [-28, -8] } },
+      a: { aN: { s: 10, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [9, -8], anF: [-9, -8] } },
+      l: { aN: { s: 80, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [18.5, -14], anF: [-18.5, -14] } },
+      b: { aN: { s: 150, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [28, -8], anF: [-28, -8] } },
     },
-    rep: cyc(['b', 'a'], 450, 60),
+    rep: [{ to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 250, hold: 60, ph: 'move' }, { to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 250, hold: 60, ph: 'move' }],
     muscles: ['sideDelts', 'hipFlexors', 'glutes'],
   };
   F.walkBack = merge(F.walk, { rep: cyc(['d', 'c', 'b', 'a'], 520, 0) });

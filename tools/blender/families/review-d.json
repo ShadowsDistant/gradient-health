@@ -325,5 +325,368 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
     "notes": "Was: the heel never reached the floor (it stopped 6 cm up), the standing foot floated 1 cm and slid back 16 cm as its knee softened, both knees were bent 24 degrees when standing, and the heel scraped through the floor on the way out. Now the hips stand tall between digs; the standing leg softens with its foot on its spot; the foot lifts a little on the way out and the heel taps about 28 cm in front with the toes up, then returns as the toes come down; the arms curl with each dig."
+  },
+  "boxing": {
+    "source": "ACE (American Council on Exercise), Boxing-inspired workout: a ready stance with one foot forward and the feet about hip-width apart, elbows bent and the hands just below the chin; the jab punched directly out in front at about shoulder height; the cross thrown pivoting on the back foot and turning the hips, the rear arm crossing in front of the body",
+    "rules": [
+      {
+        "say": "Guard: hands up just below the chin",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "g",
+        "lo": -10,
+        "hi": 8
+      },
+      {
+        "say": "Guard: elbows bent",
+        "m": "elbowFlex.N",
+        "when": "g",
+        "lo": 110
+      },
+      {
+        "say": "Guard: elbows tucked down, not lifted",
+        "m": "upperArmFwd.N",
+        "when": "g",
+        "hi": 45
+      },
+      {
+        "say": "The jab goes straight out",
+        "m": "upperArmFwd.N",
+        "when": "j",
+        "lo": 65
+      },
+      {
+        "say": "The jab at about shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "j",
+        "lo": -15,
+        "hi": 5
+      },
+      {
+        "say": "The punching elbow straightens but doesn't lock",
+        "m": "elbowFlex.N",
+        "when": "j",
+        "lo": 8,
+        "hi": 30
+      },
+      {
+        "say": "The punching elbow straightens but doesn't lock",
+        "m": "elbowFlex.F",
+        "when": "c",
+        "lo": 8,
+        "hi": 30
+      },
+      {
+        "say": "The other hand stays in guard",
+        "m": "elbowFlex.F",
+        "when": "j",
+        "lo": 110
+      },
+      {
+        "say": "The other hand stays in guard",
+        "m": "elbowFlex.N",
+        "when": "c",
+        "lo": 110
+      },
+      {
+        "say": "The cross turns the trunk",
+        "m": "twist",
+        "when": "c",
+        "hi": -12
+      },
+      {
+        "say": "The cross pivots on the back foot: its heel lifts",
+        "m": "heelLift.F",
+        "when": "c",
+        "lo": 3
+      },
+      {
+        "say": "One foot forward, the lead foot flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "A split stance",
+        "m": "feetApart",
+        "lo": 30
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.3,
+            0.88,
+            -0.38
+          ],
+          "pose": "g,c"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.3,
+            0.88,
+            -0.38
+          ],
+          "pose": "g,j"
+        },
+        {
+          "op": "twist",
+          "deg": -6,
+          "pose": "j"
+        },
+        {
+          "op": "twist",
+          "deg": 20,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.98,
+            -0.1,
+            0.0
+          ],
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.98,
+            -0.1,
+            0.16
+          ],
+          "pose": "c"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
+    "notes": "Was: the guard held the fists out wide at forehead height with the elbows lifted forward; the cross didn't turn the trunk (the side view's lift drops the 2D twist) and the back foot stayed flat. Now the elbows tuck down with the fists in front of the chin, the jab goes straight out from the lead side and lands in front of the face, the cross turns the chest 20 degrees with the back heel lifting and lands on the midline. The hips themselves can't turn: no edit turns the pelvis against planted feet, so the chest carries the turn."
+  },
+  "thruster": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Front squat (heels down, knees over the feet, thighs to parallel, the trunk upright with the weight at the chest) and Push press (the legs drive the weight up, the arms finish the press overhead with the elbows straight, the weight over the head and the trunk upright)",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      },
+      {
+        "say": "Hips back and down",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 20
+      },
+      {
+        "say": "Chest up: the trunk leans no more than 40 degrees",
+        "m": "trunkLean",
+        "hi": 40
+      },
+      {
+        "say": "The weight stays at the chest through the squat",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "The legs drive up first: nearly standing before the press",
+        "m": "kneeFlex.N",
+        "when": "u",
+        "hi": 35
+      },
+      {
+        "say": "The legs drive up first: the weight still at the chest",
+        "m": "upperArmLift.N",
+        "when": "u",
+        "hi": 45
+      },
+      {
+        "say": "Pressed overhead, arms straight",
+        "m": "upperArmLift.N",
+        "when": "c",
+        "lo": 160
+      },
+      {
+        "say": "Pressed overhead, arms straight",
+        "m": "elbowFlex.N",
+        "when": "c",
+        "hi": 22
+      },
+      {
+        "say": "The weight over the head",
+        "m": "wristOverShoulder.N",
+        "when": "c",
+        "hi": 15
+      },
+      {
+        "say": "Standing tall at the top, no lean back",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 12
+      },
+      {
+        "say": "Standing tall at the top, no lean back",
+        "m": "trunkLean",
+        "when": "c",
+        "lo": -6,
+        "hi": 6
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between, with the kettlebell and with dumbbells",
+    "notes": "Was: the press began at the bottom of the squat (the arms were halfway up while the legs were half bent), the move's own mistake. Now the legs drive up with the weight at the chest (u: knees 28 degrees, the weight not yet moving up) and the press carries on as they finish, straight overhead with the trunk upright; the same tempo. With dumbbells the figure holds one in each hand (as goblet does), not one dumbbell: see the report."
+  },
+  "seatJack": {
+    "source": "American Lung Association, Chair Power seated workout: \"open and close\" (sitting at the front edge of a sturdy seat, feet about hip-width; the arms and legs open out together and close back in, one foot at a time if needed); ACE Exercise Library: Jumping jacks (the arms sweep out and up overhead as the feet go wide)",
+    "rules": [
+      {
+        "say": "Sit tall: no slumping",
+        "m": "trunkLean",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor, in",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor, out",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Heels down, not tucked under the seat",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "Shins about upright under the knees",
+        "m": "shinTilt.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Feet about hip-width when in",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 16,
+        "hi": 32
+      },
+      {
+        "say": "Feet out wide",
+        "m": "feetApart",
+        "when": "b",
+        "lo": 45
+      },
+      {
+        "say": "The feet step out, not slide",
+        "m": "footHeight.N",
+        "when": "l",
+        "lo": 2
+      },
+      {
+        "say": "Arms sweep up overhead as the feet go out",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 140
+      },
+      {
+        "say": "Arms halfway as the feet are halfway",
+        "m": "upperArmLift.N",
+        "when": "l",
+        "lo": 60,
+        "hi": 110
+      },
+      {
+        "say": "Arms down by the sides when in",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "hi": 30
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            -0.1,
+            0.08
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            0.05,
+            0.25
+          ],
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            1,
+            -0.1,
+            0.45
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            0.08,
+            -1,
+            0
+          ],
+          "pose": "a,b"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            0.15,
+            -1,
+            0
+          ],
+          "pose": "l"
+        },
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": 0,
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the feet were tucked back under the chair on their toes (heels 5 to 9 cm up, knees at 124 degrees): the front view's lift treats a figure on a chair (hip above 30 cm) as standing, so its foreshortened shins go back. Now the thighs lie along the seat, the shins are upright and the feet flat in front of the knees, hip-width in and wide out; the feet lift 6 cm halfway (l) so they step out instead of sliding, and the arms sweep out and up with them."
   }
 }
