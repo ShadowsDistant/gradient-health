@@ -168,6 +168,8 @@ public final class MainActivity extends Activity {
         if (tap != null) {
             pendingTap.set(tap);
         }
+        // A home-screen widget's tap (Widgets): Today, or straight into today's workout.
+        Widgets.opened(this, intent, savedInstanceState == null && intent != null && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0);
         createWebView(url);
     }
 
@@ -379,6 +381,7 @@ public final class MainActivity extends Activity {
                 pendingTap.set(tap);
             }
         }
+        Widgets.opened(this, intent, true); // a home-screen widget's tap
     }
 
     @Override

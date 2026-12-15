@@ -100,6 +100,13 @@
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
 
+  /* ---------------------------------------------------------------- home-screen widgets (src/widget.js, src/ui/widgets.js) */
+  // In the Android app with widgets, what they show is worked out in a part of its own, in from a
+  // moment after launch (it follows each saved change from there, and takes a widget's tap).
+  // Settings' Widgets page draws its rows once its own part is in.
+  if (G.AndroidBridge && G.AndroidBridge.widgetSnapshot) setTimeout(() => GH.lazy('widget').catch(() => {}), 1200);
+  U.widgetRows = () => { part('widgetUi').then(() => { if (U.route.view === 'settings') U.render(); }, () => {}); return null; };
+
   /* ---------------------------------------------------------------- warming */
   // A couple of seconds after launch, the parts a tap is likely to want next load one at a time
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Week widget: four cells by one to begin with, three wide at least (see widget_next_info.xml
+     for the rest). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_week_about"
+    android:initialLayout="@layout/widget_loading"
+    android:maxResizeHeight="220dp"
+    android:maxResizeWidth="400dp"
+    android:minHeight="40dp"
+    android:minResizeHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minWidth="250dp"
+    android:previewLayout="@layout/widget_week_frosted"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="1"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />

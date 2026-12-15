@@ -770,7 +770,7 @@
   // food and the coach read: the name, height and sex, the protein and calorie settings and the
   // weight goal (src/food.js), the sleep answers. (The first sync that brought a height in had every
   // plan worked out again, a moment after launch. Body weight stays: a gym move's first load reads it.)
-  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify']);
+  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify', 'widgetLook']);
   // (1.15: sex left this list, as a weight is judged light or heavy by it too: weightFit.)
   const SCREEN_FIELDS = new Set(['name', 'heightCm', 'food', 'protein', 'weightGoal', 'sleepTypical', 'sleepIrregular']);
   function planProfile(p) {

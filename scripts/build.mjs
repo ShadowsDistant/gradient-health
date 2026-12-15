@@ -363,6 +363,11 @@ export const APP_CHUNKS = [
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
   { name: 'person', scripts: ['src/person.js'] },
+  // Home-screen widgets (GH.widget): what they show, worked out a moment after launch and after each
+  // saved change, and handed to the Android app (src/ui/lazy.js loads it there, nowhere else).
+  { name: 'widget', scripts: ['src/widget.js'] },
+  // Their page in Settings (the look, adding one), when it's opened.
+  { name: 'widgetUi', scripts: ['src/ui/widgets.js'] },
 ];
 
 // Heavy parts that load only when they're used (the 3D figure, the on-device model runtime, the

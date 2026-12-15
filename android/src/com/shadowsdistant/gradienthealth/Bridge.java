@@ -1216,6 +1216,61 @@ public final class Bridge {
         return tap == null ? "" : tap;
     }
 
+    // ---------------------------------------------------------------- home-screen widgets (Widgets)
+
+    /**
+     * What the widgets show, as the page worked it out (src/widget.js), in place of the last one: 14
+     * days, each as the app would show it that day, the streak and the look. Checked
+     * (WidgetData.clean), kept, and the widgets drawn again; "" forgets it. False if it isn't one.
+     */
+    @JavascriptInterface
+    public boolean widgetSnapshot(String json) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return Widgets.store(activity, json);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** {"pin": the home screen can be asked to add one, "next", "week": how many are placed, "key"}. */
+    @JavascriptInterface
+    public String widgetState() {
+        if (!trusted()) {
+            return "{}";
+        }
+        try {
+            return Widgets.stateJson(activity);
+        } catch (Throwable t) {
+            return "{}";
+        }
+    }
+
+    /** Asks the home screen to add a widget ("next" or "week"); false where it can't be asked. */
+    @JavascriptInterface
+    public boolean widgetPin(String kind) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return Widgets.pin(activity, kind);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The widget tap the app was opened with ({"target": "today" | "start", "id", "at"}), once; else "". */
+    @JavascriptInterface
+    public String widgetTap() {
+        if (!trusted()) {
+            return "";
+        }
+        String tap = Widgets.takeTap();
+        return tap == null ? "" : tap;
+    }
+
     // ---------------------------------------------------------------- on-device AI models (ModelStore)
 
     /** Installed models: [{"id","file","bytes"}]. */

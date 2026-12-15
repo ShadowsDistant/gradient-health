@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Next workout widget: three cells by one to begin with, from two by one up to about four by
+     two. Android asks for it to be drawn again every three hours, in case the app's own alarm at the
+     day's end was lost (Widgets.java). The picker shows the frosted look with the words written in
+     its layout (Android 12 and newer; the app's icon before that). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_next_about"
+    android:initialLayout="@layout/widget_loading"
+    android:maxResizeHeight="220dp"
+    android:maxResizeWidth="360dp"
+    android:minHeight="40dp"
+    android:minResizeHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minWidth="180dp"
+    android:previewLayout="@layout/widget_next_frosted"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="1"
+    android:targetCellWidth="3"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />

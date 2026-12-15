@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widgets (Widgets.java): what they're drawn with, in the app's own colours
+     (Refract's tokens, src/styles.css). Light here, dark in values-night/widget.xml: the home screen
+     reads these as it draws a widget, so one follows the phone's theme by itself. -->
+<resources>
+    <!-- What the widget picker says under each one (Android 12 and newer). -->
+    <string name="widget_next_about">When your next workout is and what it is, with your streak.</string>
+    <string name="widget_week_about">Your week at a glance: done, to come and rest days, with your streak.</string>
+
+    <!-- The corner: Android 12 and newer use the home screen's own (values-v31). -->
+    <dimen name="widget_radius">22dp</dimen>
+
+    <!-- The panel. Frosted: the app's glass fill, see-through (a widget can't blur what's behind it,
+         so 80% is what keeps secondary words at 4.5:1 over the darkest wallpaper). Solid: a card.
+         Clear: a faint shade and a light rim, with white words over the wallpaper itself. -->
+    <color name="widget_frost">#ccf7f8fb</color>
+    <color name="widget_solid">#ffffffff</color>
+    <color name="widget_clear">#24000000</color>
+    <color name="widget_rim">#1f0c0d12</color>
+    <color name="widget_rim_on">#38ffffff</color>
+
+    <!-- Inks on a panel (label, glass-label-secondary), and on the wallpaper. -->
+    <color name="widget_ink">#0c0d12</color>
+    <color name="widget_ink2">#3f434e</color>
+    <color name="widget_on">#ffffffff</color>
+    <color name="widget_on2">#e6ffffff</color>
+    <color name="widget_on_shadow">#a6000000</color>
+
+    <!-- The streak's flame, a day done and its tick, today's day, and Start's gradient (the app's
+         main call to action: blue into mint, white words at 4.5:1 or more across it). -->
+    <color name="widget_flame">#b25e00</color>
+    <color name="widget_done">#0f8279</color>
+    <color name="widget_done_tick">#ffffffff</color>
+    <color name="widget_today">#170c0d12</color>
+    <color name="widget_today_on">#3dffffff</color>
+    <color name="widget_go_a">#0957cf</color>
+    <color name="widget_go_b">#0c7871</color>
+
+    <!-- A look is a theme over the widget (android:theme on its root, res/layout/widget_*_<look>):
+         the inks its words and icons take. -->
+    <attr name="wInk" format="color" />
+    <attr name="wInk2" format="color" />
+    <attr name="wShadow" format="color" />
+    <attr name="wFlame" format="color" />
+
+    <style name="WidgetLook" />
+
+    <style name="WidgetLook.Frosted">
+        <item name="wInk">@color/widget_ink</item>
+        <item name="wInk2">@color/widget_ink2</item>
+        <item name="wShadow">@android:color/transparent</item>
+        <item name="wFlame">@color/widget_flame</item>
+    </style>
+
+    <style name="WidgetLook.Solid" parent="WidgetLook.Frosted" />
+
+    <style name="WidgetLook.Clear">
+        <item name="wInk">@color/widget_on</item>
+        <item name="wInk2">@color/widget_on2</item>
+        <item name="wShadow">@color/widget_on_shadow</item>
+        <item name="wFlame">@color/widget_on</item>
+    </style>
+
+    <!-- The words. One line each unless said otherwise, cut with an ellipsis; over the wallpaper
+         (Clear) a soft shadow keeps them readable on a busy picture. -->
+    <style name="WidgetText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/wInk</item>
+        <item name="android:shadowColor">?attr/wShadow</item>
+        <item name="android:shadowRadius">4</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+
+    <style name="WidgetText.Label">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">?attr/wInk2</item>
+    </style>
+
+    <style name="WidgetText.Title">
+        <item name="android:textSize">15sp</item>
+        <item name="android:layout_marginTop">2dp</item>
+    </style>
+
+    <style name="WidgetText.Label.Tall">
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="WidgetText.Title.Tall">
+        <item name="android:textSize">18sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:layout_marginTop">3dp</item>
+    </style>
+
+    <style name="WidgetText.Detail">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/wInk2</item>
+        <item name="android:layout_marginTop">3dp</item>
+    </style>
+
+    <style name="WidgetText.Streak">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:layout_marginStart">2dp</item>
+    </style>
+
+    <style name="WidgetText.Start">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">#ffffffff</item>
+        <item name="android:shadowColor">@android:color/transparent</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+    </style>
+
+    <style name="WidgetText.Day">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">?attr/wInk2</item>
+        <item name="android:gravity">center</item>
+    </style>
+</resources>
