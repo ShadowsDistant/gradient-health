@@ -2,6 +2,10 @@
 // effects under the thresholds don't, relationships need enough pairs, and safety wins the ranking.
 import { load, check, section, done } from './lib.mjs';
 
+// The nights below are written as UTC times (bed at 23:00 on a day), so the suite runs in UTC
+// wherever it's run. (test/dates.mjs is the one that goes through time zones.)
+process.env.TZ = 'UTC';
+
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/insights.js', 'src/health.js');
 const B = GH.brain;
 const I = GH.insights;
@@ -76,6 +80,19 @@ check('relationships say what they are based on', /nights with both/.test(find(S
 section('Consistency');
 S = person({ timing: 180 });
 check('bedtime swinging by hours → sleep timing insight', has(S, 'consistency:sleep-timing:loose'));
+check('a steady bedtime → steady sleep timing, around the middle of the night (2:30 am)', (() => { const x = find(person({ timing: 10 }), 'consistency:sleep-timing'); return x && /:steady$/.test(x.id) && /of 2:[23]\d am/.test(x.body); })(), find(person({ timing: 10 }), 'consistency:sleep-timing'));
+{
+  // Night shifts: asleep 8 am to 4 pm, within ten minutes, so the middle of each "night" is about
+  // noon, some just before it and some just after.
+  const T = person();
+  for (let d = D - 13; d <= D; d++) { const bed = (d * 86400 + 8 * 3600) * 1000 + noise(d, 5) * 20 * 60000; T.health.days[d].bed = bed; T.health.days[d].wake = bed + 480 * 60000; }
+  const x = find(T, 'consistency:sleep-timing');
+  check('a day sleeper with a steady routine is steady too, around noon (not swinging by twelve hours)', x && /:steady$/.test(x.id) && /of (11:5\d am|12:0\d pm)/.test(x.body), x);
+  // And a routine that straddles midnight: asleep 8 pm to 4 am.
+  for (let d = D - 13; d <= D; d++) { const bed = (d * 86400 - 4 * 3600) * 1000 + noise(d, 5) * 20 * 60000; T.health.days[d].bed = bed; T.health.days[d].wake = bed + 480 * 60000; }
+  const y = find(T, 'consistency:sleep-timing');
+  check('and one whose nights\' middles fall either side of midnight', y && /:steady$/.test(y.id) && /of (11:5\d pm|12:0\d am)/.test(y.body), y);
+}
 
 section('Dismissing and shape');
 S = person({ sleep: -90 });

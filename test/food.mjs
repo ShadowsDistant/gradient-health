@@ -4,6 +4,11 @@
 // Connect bookkeeping.
 import { load, check, section, done } from './lib.mjs';
 
+// The times below are written as UTC hours on a day (D0 * DAY_MS + hours), so the suite runs in
+// UTC wherever it's run: in another zone its lunches were at night. (test/dates.mjs is the one that
+// goes through time zones.)
+process.env.TZ = 'UTC';
+
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/insights.js', 'src/health.js', 'src/food.js');
 const B = GH.brain, F = GH.food;
 const D0 = B.dayFromStr('2026-09-28');
