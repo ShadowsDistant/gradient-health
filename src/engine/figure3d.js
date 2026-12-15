@@ -20,6 +20,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { trackFor, poseAt, useBakes, hashOf } from './motion.js';
 
 const G = typeof window !== 'undefined' ? window : globalThis;
 const GH = G.GH || (G.GH = {});
@@ -913,6 +914,14 @@ function analyze(move, o) {
   if (A.hint.stance != null) A.stance.z = A.hint.stance;
   if (A.hint.toeOut != null) A.stance.toeOut = A.hint.toeOut * D2R;
   if (A.hint.kneeOut != null) A.stance.kneeOut = A.hint.kneeOut;
+  // When in the rep each named pose is reached (a still of it is posed as at that moment).
+  A.poseT = {};
+  let acc = 0;
+  for (const st of tl.steps) { acc += st.ms; if (!(st.to in A.poseT)) A.poseT[st.to] = acc; acc += st.hold; }
+  // The move's baked motion (authored in Blender, src/engine/motion.js), when it has one: the
+  // figure then plays that instead of lifting the 2D picture (liftBaked).
+  A.lift2d = A.lift;
+  A.bake = trackFor(move);
   return A;
 }
 
@@ -1890,6 +1899,40 @@ function handFrame(A, J, s, sg, dirF, handDir, c, lat, fr, planted) {
   J.hand[s] = { q: frameQ(Y, Z), curl: H.curl, Y, Z, Zfa: perp(Zfa, dirF).normalize() };
 }
 
+/* ---------------------------------------------------------------- baked motion */
+// The rig at rep time t (ms) from the move's bake: the same shape the lifts give, so everything
+// drawn from it (meshes, kit, props, the camera's fit) needs no other change. The joints and every
+// segment's turn come solved from the bake; what's planted stays exactly where it is, and the idle
+// breathing and sway of a hold are added as when lifting.
+const _bq = (a) => new Quaternion(a[0], a[1], a[2], a[3]);
+const _bv = (a) => V3(a[0], a[1], a[2]);
+function liftBaked(A, pts, f, T, t) {
+  if (t == null) t = A.poseT[A.key];
+  if (t == null) return A.lift2d(A, pts, f, T, t);
+  const J = newRig();
+  const hip0 = V3(), neck0 = V3();
+  motion(A, J, T, hip0, neck0);
+  const B = poseAt(A.bake, t, A.rightSide.N, T == null ? null : { shift: J.shift ? [J.shift.x, J.shift.y, J.shift.z] : null, shUp: J.breathUp || 0 });
+  const up = _bv(B.up), fwdC = _bv(B.fwdC), fwdP = _bv(B.fwdP), latC = _bv(B.latC), latP = _bv(B.latP);
+  Object.assign(J, { hip: _bv(B.hip), neck: _bv(B.neck), up, fwd: fwdC, lat: latC, latL: latP, fwdP, latC, fwdC, baked: true });
+  const qh = _bq(B.qh);
+  J.headC = _bv(B.head);
+  J.headUp = V3(0, 1, 0).applyQuaternion(qh);
+  J.headFwd = V3(0, 0, 1).applyQuaternion(qh);
+  J.q = { pelvis: _bq(B.qp), chest: _bq(B.qc) };
+  J.front = {};
+  for (const s of SIDES) {
+    J.sh[s] = _bv(B['sh' + s]); J.el[s] = _bv(B['el' + s]); J.wr[s] = _bv(B['wr' + s]);
+    J.hp[s] = _bv(B['hp' + s]); J.kn[s] = _bv(B['kn' + s]); J.an[s] = _bv(B['an' + s]);
+    const qua = _bq(B['qua' + s]), qfa = _bq(B['qfa' + s]), qhd = _bq(B['qhd' + s]), qft = _bq(B['qft' + s]);
+    Object.assign(J.q, { ['ua' + s]: qua, ['fa' + s]: qfa, ['th' + s]: _bq(B['qth' + s]), ['sh' + s]: _bq(B['qsn' + s]) });
+    J.front[s] = V3(0, 0, 1).applyQuaternion(qua);
+    J.hand[s] = { q: qhd, curl: B['curl' + s], Y: V3(0, 1, 0).applyQuaternion(qhd), Z: V3(0, 0, 1).applyQuaternion(qhd), Zfa: V3(0, 0, 1).applyQuaternion(qfa) };
+    J.foot[s] = { a: V3(0, 1, 0).applyQuaternion(qft), up: V3(0, 0, 1).applyQuaternion(qft), q: qft };
+  }
+  return J;
+}
+
 /* ---------------------------------------------------------------- figure */
 function mesh(geo, mat, parent) {
   const m = new Mesh(geo, mat);
@@ -1915,19 +1958,16 @@ class Figure {
     // N is the right side, front view the left; confirmed from the lifted key pose.
     const nRight = A.view === 'side' || (A.view === 'top' && A.prone);
     A.rightSide = { N: nRight, F: !nRight };
-    const J0 = A.lift(A, A.keyPts, A.keyF, null);
+    const J0 = A.lift2d(A, A.keyPts, A.keyF, null);
     const right = V3().crossVectors(J0.fwd, J0.up);
     A.rightSide = { N: J0.sh.N.clone().sub(J0.neck).dot(right) > 0, F: J0.sh.F.clone().sub(J0.neck).dot(right) > 0 };
     if (A.rightSide.N === A.rightSide.F) A.rightSide.F = !A.rightSide.N;
-    // When in the rep each named pose is reached (a still of it is posed as at that moment), and
-    // which way each elbow faces through the rep.
-    A.poseT = {};
-    let acc = 0;
-    for (const st of A.tl.steps) { acc += st.ms; if (!(st.to in A.poseT)) A.poseT[st.to] = acc; acc += st.hold; }
-    let Js = A.samples.map((sm) => A.lift(A, sm.pts, sm.f, null, sm.t));
+    // Which way each elbow faces through the rep (a baked move brings its own: nothing to work out).
+    if (A.bake) A.lift = liftBaked;
+    let Js = A.bake ? [] : A.samples.map((sm) => A.lift(A, sm.pts, sm.f, null, sm.t));
     // Front view: a foot whose flat ankle never moves stays at one depth too (the knee takes what the
     // foreshortening says), so a planted foot doesn't slide forward and back as the legs turn.
-    if (A.view === 'front' && A.kind !== 'prone') {
+    if (!A.bake && A.view === 'front' && A.kind !== 'prone') {
       const plant = {};
       for (const s of SIDES) {
         const p0 = A.samples[0].pts['an' + s];
@@ -1940,8 +1980,8 @@ class Figure {
         Js = A.samples.map((sm) => A.lift(A, sm.pts, sm.f, null, sm.t));
       }
     }
-    A.hinge = hingeTrack(A, Js);
-    A.feet = footTrack(A, Js);
+    A.hinge = A.bake ? null : hingeTrack(A, Js);
+    A.feet = A.bake ? null : footTrack(A, Js);
     const workSide = A.uni ? A.work : null;
     const matsFor = (s) => (workSide && s !== workSide ? { skin: M.skinB, shirt: M.shirtB, shorts: M.shortsB } : { skin: M.skinA, shirt: M.shirtA, shorts: M.shortsA });
     const P = {};
@@ -2025,9 +2065,9 @@ class Figure {
       const uaY = el.clone().sub(sh), faY = wr.clone().sub(el);
       const hand = J.hand[s];
       P['ua' + s].position.copy(sh);
-      P['ua' + s].quaternion.copy(q(uaY, J.front[s]));
+      P['ua' + s].quaternion.copy(J.q ? J.q['ua' + s] : q(uaY, J.front[s]));
       P['fa' + s].position.copy(el);
-      P['fa' + s].quaternion.copy(q(faY, hand.Zfa));
+      P['fa' + s].quaternion.copy(J.q ? J.q['fa' + s] : q(faY, hand.Zfa));
       const hm = P['hd' + s];
       hm.position.copy(wr);
       hm.quaternion.copy(hand.q);
@@ -2037,12 +2077,12 @@ class Figure {
       const thY = kn.clone().sub(hp), shY = an.clone().sub(kn);
       // The knee faces over the toes unless it's clearly bent some other way.
       const legFront = (y) => perp(J.foot[s].a, y.clone().normalize()).add(perp(J.fwdP, y.clone().normalize()).multiplyScalar(0.3));
-      const tf = hinge(thY, shY.clone().negate(), legFront(thY));
-      const sf = hinge(shY, thY, legFront(shY));
       P['th' + s].position.copy(hp);
-      P['th' + s].quaternion.copy(q(thY, tf));
       P['sh' + s].position.copy(kn);
-      P['sh' + s].quaternion.copy(q(shY, sf));
+      if (J.q) { P['th' + s].quaternion.copy(J.q['th' + s]); P['sh' + s].quaternion.copy(J.q['sh' + s]); } else {
+        P['th' + s].quaternion.copy(q(thY, hinge(thY, shY.clone().negate(), legFront(thY))));
+        P['sh' + s].quaternion.copy(q(shY, hinge(shY, thY, legFront(shY))));
+      }
       const ft = J.foot[s];
       P['ft' + s].position.copy(an);
       if (ft.q) P['ft' + s].quaternion.copy(ft.q);
@@ -2683,8 +2723,8 @@ class Props {
     // Crank centre: middle of every sampled foot position.
     const c = V3();
     let n = 0;
-    for (const { pts, f } of A.samples) {
-      const J = A.lift(A, pts, f, null);
+    for (const { pts, f, t } of A.samples) {
+      const J = A.lift(A, pts, f, null, t);
       for (const s of SIDES) { c.add(J.an[s]); n++; }
     }
     c.divideScalar(n || 1); c.z = 0;
@@ -2952,6 +2992,8 @@ class View {
     if (A.view === 'front' && A.kind === 'stand' && mus.length && mus.every((m) => BACK_MUSCLES.has(m))) this.base.az = 152 * D2R;
     // A wall or door in front of the figure would hide it: look from behind-side instead.
     if (A.view === 'side' && A.props.some((p) => (p.type === 'wall' || p.type === 'door') && p.x > A.keyPts.hip[0] + 8)) this.base.az = -32 * D2R;
+    // A baked move can say where its camera stands (the angle that shows the movement best).
+    if (A.bake && A.bake.cam) this.base = { az: A.bake.cam[0] * D2R, el: A.bake.cam[1] * D2R };
     if (o.mirrored) this.base.az = -this.base.az;
     this.base0 = Object.assign({}, this.base);
     this.bounds();
@@ -4113,6 +4155,11 @@ GH.figure3d = {
   // WebGL needed): [x, y, z] for the head centre, shoulders, elbows, wrists, hands (grip point),
   // hips, knees and ankles. It keeps one figure per move, so asking frame after frame in time
   // order plays the move as the app does (eased elbow swings included); T is the clock (default t).
+  // Internal, for tests and the before/after sheets: play every move by lifting (false) as if nothing
+  // were baked, or with its bake again (true); and whether a move has a bake, and its hash.
+  _bakes(on) { useBakes(!!on); for (const v of jointFigs.values()) v.dispose(); jointFigs.clear(); },
+  _baked(move) { const m = typeof move === 'string' ? GH.moves.MOVES[move] : move; return !!(m && trackFor(m)); },
+  _hashOf(move) { return hashOf(typeof move === 'string' ? GH.moves.MOVES[move] : move); },
   _joints(move, t, T) {
     const m = typeof move === 'string' ? GH.moves.MOVES[move] : move;
     if (!m) return null;
@@ -4125,7 +4172,7 @@ GH.figure3d = {
     fig.setTime(t, T === undefined ? t : T);
     const J = fig.J;
     const a = (v) => [v.x, v.y, v.z];
-    const out = { head: a(J.headC), headUp: a(J.headUp), neck: a(J.neck), hip: a(J.hip), swing: J.swing };
+    const out = { head: a(J.headC), headUp: a(J.headUp), neck: a(J.neck), hip: a(J.hip), swing: J.swing, baked: !!J.baked, curl: { N: J.hand.N.curl, F: J.hand.F.curl }, nRight: fig.A.rightSide.N };
     for (const s of SIDES) {
       Object.assign(out, { ['sh' + s]: a(J.sh[s]), ['el' + s]: a(J.el[s]), ['wr' + s]: a(J.wr[s]), ['hd' + s]: a(fig.eq.gripPoint(J, s)), ['hp' + s]: a(J.hp[s]), ['kn' + s]: a(J.kn[s]), ['an' + s]: a(J.an[s]) });
     }

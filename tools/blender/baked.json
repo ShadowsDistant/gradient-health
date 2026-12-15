@@ -1,0 +1,3890 @@
+{
+ "ankleCircles": {
+  "hash": "76l2atq5hl",
+  "inputs": "1ha9dywzxhy",
+  "form": "ankleCircles",
+  "moves": [
+   "mob_ankle_circles"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 328
+ },
+ "ankleRock": {
+  "hash": "2fofxjeeeb",
+  "inputs": "1ty2i9bybqt",
+  "form": "ankleRock",
+  "moves": [
+   "mob_ankle"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "archer": {
+  "hash": "kdsorpmzgc",
+  "inputs": "i2mleseudw",
+  "form": "archer",
+  "moves": [
+   "push_archer"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.26,
+   0.8
+  ],
+  "bytes": 500
+ },
+ "armCircles": {
+  "hash": "1iitslubdrh",
+  "inputs": "16yxhdzf3j8",
+  "form": "armCircles",
+  "moves": [
+   "wu_circles"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 264
+ },
+ "backExt": {
+  "hash": "9gsy7wrm5m",
+  "inputs": "qe6g1wpc7l",
+  "form": "backExt",
+  "moves": [
+   "back_ext",
+   "back_ext_pause"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 376
+ },
+ "bandCurl": {
+  "hash": "fes0clen62",
+  "inputs": "1fft5e4s1e0",
+  "form": "bandCurl",
+  "moves": [
+   "curl_band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 264
+ },
+ "bandFacePull": {
+  "hash": "2g29ozpl7cz",
+  "inputs": "m6vxndhbym",
+  "form": "bandFacePull",
+  "moves": [
+   "rear_face_band"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 380
+ },
+ "bandGM": {
+  "hash": "7r2hyx267m",
+  "inputs": "hvwa4fbuz5",
+  "form": "bandGM",
+  "moves": [
+   "ham_band_gm"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.35,
+   2.1
+  ],
+  "bytes": 296
+ },
+ "bandHighRow": {
+  "hash": "1loch54huv3",
+  "inputs": "5pd1hs4s24",
+  "form": "bandHighRow",
+  "moves": [
+   "row_band_high"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.05,
+   1
+  ],
+  "bytes": 444
+ },
+ "bandOhExt": {
+  "hash": "g7yjt0bhkm",
+  "inputs": "20709tyi6lx",
+  "form": "bandOhExt",
+  "moves": [
+   "tri_band_oh"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.3
+  ],
+  "bytes": 316
+ },
+ "bandPress": {
+  "hash": "1rhxteo7qiz",
+  "inputs": "17r4m132md5",
+  "form": "bandPress",
+  "moves": [
+   "press_band"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.06,
+   0.8
+  ],
+  "bytes": 584
+ },
+ "bandRow": {
+  "hash": "21g7szgeejf",
+  "inputs": "1nk57k8bkjt",
+  "form": "bandRow",
+  "moves": [
+   "row_band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.03,
+   0.8
+  ],
+  "bytes": 328
+ },
+ "benchBB": {
+  "hash": "200hs94ijd0",
+  "inputs": "8ykg409od0",
+  "form": "benchBB",
+  "moves": [
+   "bench_bb"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 464
+ },
+ "benchDB": {
+  "hash": "cww5uraiqg",
+  "inputs": "191ayh26mmh",
+  "form": "benchDB",
+  "moves": [
+   "bench_db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 380
+ },
+ "benchFly": {
+  "hash": "2d2arijktj3",
+  "inputs": "2dokikj705u",
+  "form": "benchFly",
+  "moves": [
+   "fly_db"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 464
+ },
+ "benchSmith": {
+  "hash": "16fg0v8tyul",
+  "inputs": "29n4gtsf4i1",
+  "form": "benchSmith",
+  "moves": [
+   "bench_smith"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 464
+ },
+ "bike": {
+  "hash": "1fee3jm2uic",
+  "inputs": "1pg5b7kanea",
+  "form": "bike",
+  "moves": [
+   "bike_int"
+  ],
+  "keys": "p0>p1:2 p1>p2:2 p2>p3:2 p3>p4:2 p4>p5:2 p5>p6:2 p6>p7:2 p7>p0:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 1120
+ },
+ "birdDog": {
+  "hash": "1yuxclhwty7",
+  "inputs": "1gwkd1u8i4y",
+  "form": "birdDog",
+  "moves": [
+   "back_birddog",
+   "co_birddog"
+  ],
+  "keys": "#0:4 #1:5 #2:5 #3:4",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 1500
+ },
+ "bladeSqueeze": {
+  "hash": "9pjsukdjl4",
+  "inputs": "mxyetnkrq6",
+  "form": "bladeSqueeze",
+  "moves": [
+   "bk_squeeze"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   1
+  ],
+  "bytes": 288
+ },
+ "bridge": {
+  "hash": "x5hvzu7vpf",
+  "inputs": "25wvckyn3e1",
+  "form": "bridge",
+  "moves": [
+   "hg_bridge",
+   "gl_bridge"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   0.9
+  ],
+  "bytes": 340
+ },
+ "bridge1": {
+  "hash": "ggs7by8u3v",
+  "inputs": "zl8earp7gn",
+  "form": "bridge1",
+  "moves": [
+   "hg_bridge1",
+   "gl_bridge1"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   1
+  ],
+  "bytes": 308
+ },
+ "bulgarian": {
+  "hash": "571m0yrfxl",
+  "inputs": "e5idxq0gsn",
+  "form": "bulgarian",
+  "moves": [
+   "sq_bulgarian"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.06,
+   0.8
+  ],
+  "bytes": 404
+ },
+ "burpee": {
+  "hash": "25syyzuyua4",
+  "inputs": "1393sq94i9l",
+  "form": "burpee",
+  "moves": [
+   "fin_burpee"
+  ],
+  "keys": "#0:11 #1:8 #2:3 #3:3 #4:8 #5:4 #6:5 #7:3 #8:6 #9:5",
+  "off": [
+   0.33,
+   1.4
+  ],
+  "bytes": 6876
+ },
+ "cableCrunch": {
+  "hash": "1ck8w320so5",
+  "inputs": "14hx7fouvz9",
+  "form": "cableCrunch",
+  "moves": [
+   "cable_crunch"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 296
+ },
+ "cableFly": {
+  "hash": "1xo6a280z32",
+  "inputs": "twof35h323",
+  "form": "cableFly",
+  "moves": [
+   "fly_cable"
+  ],
+  "keys": "#0:3 #1:3 #2:3 #3:3",
+  "off": [
+   0.04,
+   0.8
+  ],
+  "bytes": 860
+ },
+ "cableRaise": {
+  "hash": "1e9wa3j699e",
+  "inputs": "1j2v7qrronr",
+  "form": "cableRaise",
+  "moves": [
+   "raise_cable"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 340
+ },
+ "calf1": {
+  "hash": "2glv72oncs8",
+  "inputs": "12gqvy22afc",
+  "form": "calf1",
+  "moves": [
+   "calf_1leg"
+  ],
+  "keys": "a>b:9",
+  "off": [
+   0.26,
+   2.4
+  ],
+  "bytes": 844
+ },
+ "calfBW": {
+  "hash": "1fgznzdeqee",
+  "inputs": "299zoxqwi16",
+  "form": "calfBW",
+  "moves": [
+   "calf_bw"
+  ],
+  "keys": "a>b:12",
+  "off": [
+   0.11,
+   2.4
+  ],
+  "bytes": 772
+ },
+ "calfDB": {
+  "hash": "249gmlum8jv",
+  "inputs": "150iermm1tj",
+  "form": "calfDB",
+  "moves": [
+   "calf_db"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 528
+ },
+ "calfLoad": {
+  "hash": "ca05rmtyod",
+  "inputs": "1a1cxxrna5f",
+  "form": "calfLoad",
+  "moves": [
+   "calf_load"
+  ],
+  "keys": "a>b:12",
+  "off": [
+   0.13,
+   2.5
+  ],
+  "bytes": 1140
+ },
+ "calfLoad@db": {
+  "hash": "16998pjmjlj",
+  "inputs": "1v5rtupbhn3",
+  "form": "calfLoad",
+  "moves": [
+   "calf_load@db"
+  ],
+  "keys": "a>b:9",
+  "off": [
+   0.15,
+   0.7
+  ],
+  "bytes": 620
+ },
+ "calfPress": {
+  "hash": "xy03a0liqf",
+  "inputs": "1doqkeeqwu8",
+  "form": "calfPress",
+  "moves": [
+   "calf_press"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.4
+  ],
+  "bytes": 232
+ },
+ "calfSmith": {
+  "hash": "29ehscynx50",
+  "inputs": "91c3a8csvi",
+  "form": "calfSmith",
+  "moves": [
+   "calf_smith"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 624
+ },
+ "calfWall": {
+  "hash": "29xtwb8kioy",
+  "inputs": "20ls3nvglm2",
+  "form": "calfWall",
+  "moves": [
+   "calf_wall_slow",
+   "imp_heel"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.24,
+   0.8
+  ],
+  "bytes": 800
+ },
+ "carry": {
+  "hash": "24o9lginwnh",
+  "inputs": "4j4dvq6dx6",
+  "form": "carry",
+  "moves": [
+   "side_carry"
+  ],
+  "keys": "a>b:3 a>c:3",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 556
+ },
+ "carry@db": {
+  "hash": "1hhbrvyfmt0",
+  "inputs": "26975guruzg",
+  "form": "carry",
+  "moves": [
+   "side_carry@db"
+  ],
+  "keys": "a>b:3 a>c:3",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 556
+ },
+ "catCow": {
+  "hash": "ppxrr2fdgr",
+  "inputs": "dsliq2d1k3",
+  "form": "catCow",
+  "moves": [
+   "mob_catcow"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.06,
+   0.6
+  ],
+  "bytes": 412
+ },
+ "chestOpen": {
+  "hash": "ncw2z09xhd",
+  "inputs": "2fzj55m336z",
+  "form": "chestOpen",
+  "moves": [
+   "mob_chest"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.06,
+   0.7
+  ],
+  "bytes": 336
+ },
+ "chestRow": {
+  "hash": "1xbdpsustm5",
+  "inputs": "kynedfs763",
+  "form": "chestRow",
+  "moves": [
+   "row_chest"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 380
+ },
+ "childPose": {
+  "hash": "1cy41zfdh7d",
+  "inputs": "1b37cyah3i4",
+  "form": "childPose",
+  "moves": [
+   "mob_child"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.02,
+   1
+  ],
+  "bytes": 288
+ },
+ "chin": {
+  "hash": "1lv8rxbwwxe",
+  "inputs": "4i0fimsn11",
+  "form": "chin",
+  "moves": [
+   "pull_up",
+   "pull_slow"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.03,
+   0.8
+  ],
+  "bytes": 712
+ },
+ "chin:pull_chin": {
+  "hash": "zhfh0ibrzv",
+  "inputs": "1if4z8vde82",
+  "form": "chin",
+  "moves": [
+   "pull_chin"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.03,
+   0.9
+  ],
+  "bytes": 712
+ },
+ "chinTuck": {
+  "hash": "1qgi2ey8lhc",
+  "inputs": "2dh00jpostu",
+  "form": "chinTuck",
+  "moves": [
+   "mob_chin"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 352
+ },
+ "chop": {
+  "hash": "f5o00gmnzi",
+  "inputs": "238jm19hei6",
+  "form": "chop",
+  "moves": [
+   "rot_chop"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.08,
+   1
+  ],
+  "bytes": 704
+ },
+ "climbers": {
+  "hash": "1bqfvx2jac9",
+  "inputs": "1xuk8tf73jw",
+  "form": "climbers",
+  "moves": [
+   "fin_climbers"
+  ],
+  "keys": "b>x:7 x>a:7",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 1392
+ },
+ "clockReach": {
+  "hash": "lmyz0co5o8",
+  "inputs": "rqqlm2mm64",
+  "form": "clockReach",
+  "moves": [
+   "bal_clock"
+  ],
+  "keys": "f>u:2 u>o:5 o>f:3",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 880
+ },
+ "closeGrip": {
+  "hash": "1280923zjvl",
+  "inputs": "5rf9le3hb9",
+  "form": "closeGrip",
+  "moves": [
+   "cg_bench"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 464
+ },
+ "concCurl": {
+  "hash": "otu85lzwa3",
+  "inputs": "jaswnxt23u",
+  "form": "concCurl",
+  "moves": [
+   "curl_conc"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 292
+ },
+ "crunch": {
+  "hash": "2wy0hxj7dz",
+  "inputs": "132ptamns3s",
+  "form": "crunch",
+  "moves": [
+   "abl_crunch"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.9
+  ],
+  "bytes": 292
+ },
+ "curl": {
+  "hash": "x4mw456ei4",
+  "inputs": "11msng5h15f",
+  "form": "curl",
+  "moves": [
+   "curl_std",
+   "curl_slow",
+   "curl_half"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.4
+  ],
+  "bytes": 264
+ },
+ "curl1": {
+  "hash": "1bz6b23n0jx",
+  "inputs": "1c5znrn1xhb",
+  "form": "curl1",
+  "moves": [
+   "curl_1arm"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "curlBar": {
+  "hash": "1r1sblnhut0",
+  "inputs": "1ozgs71gpjh",
+  "form": "curlBar",
+  "moves": [
+   "curl_bb"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 264
+ },
+ "curlBar@bb": {
+  "hash": "27tv5uqqma9",
+  "inputs": "zobp1d59vk",
+  "form": "curlBar",
+  "moves": [
+   "curl_bb@bb"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 264
+ },
+ "curlCable": {
+  "hash": "wupvc1mar5",
+  "inputs": "uknprgip5t",
+  "form": "curlCable",
+  "moves": [
+   "curl_cable"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.06,
+   0.8
+  ],
+  "bytes": 312
+ },
+ "deadBug": {
+  "hash": "12rmab20z4v",
+  "inputs": "hzg7ztkgx1",
+  "form": "deadBug",
+  "moves": [
+   "ab_deadbug"
+  ],
+  "keys": "a>b:2 a>c:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 384
+ },
+ "deadliftBB": {
+  "hash": "yv6lb4j76f",
+  "inputs": "xy0eur5lu2",
+  "form": "deadliftBB",
+  "moves": [
+   "deadlift_bb"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.37,
+   0.8
+  ],
+  "bytes": 1144
+ },
+ "declinePush": {
+  "hash": "25nn6tizi0f",
+  "inputs": "dbc9ln3viv",
+  "form": "declinePush",
+  "moves": [
+   "push_decline"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.36,
+   1.3
+  ],
+  "bytes": 664
+ },
+ "deepSquat": {
+  "hash": "6sdzxpz47x",
+  "inputs": "1tqm1gm1gbp",
+  "form": "deepSquat",
+  "moves": [
+   "mob_squat"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.03,
+   0.7
+  ],
+  "bytes": 320
+ },
+ "diamond": {
+  "hash": "1wjp7cgjk5v",
+  "inputs": "20t2lxnoism",
+  "form": "diamond",
+  "moves": [
+   "tri_diamond"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.12,
+   0.8
+  ],
+  "bytes": 884
+ },
+ "dipBars": {
+  "hash": "thvuk92pi",
+  "inputs": "8cifutj12l",
+  "form": "dipBars",
+  "moves": [
+   "dip_bar"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.44,
+   2.1
+  ],
+  "bytes": 492
+ },
+ "dipBent": {
+  "hash": "jxws9k6nd7",
+  "inputs": "fp8iem461x",
+  "form": "dipBent",
+  "moves": [
+   "tri_dip_bent"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.42,
+   2.4
+  ],
+  "bytes": 532
+ },
+ "dipStraight": {
+  "hash": "2a6nswx2oav",
+  "inputs": "l11zl61moi",
+  "form": "dipStraight",
+  "moves": [
+   "tri_dip"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.4,
+   2.3
+  ],
+  "bytes": 532
+ },
+ "doorRow": {
+  "hash": "3e6hvdsvpp",
+  "inputs": "fbltrvpdd3",
+  "form": "doorRow",
+  "moves": [
+   "row_door",
+   "row_door_slow"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.47,
+   0.7
+  ],
+  "bytes": 984
+ },
+ "facePull": {
+  "hash": "1jxp570pyb3",
+  "inputs": "pcud3ehxhv",
+  "form": "facePull",
+  "moves": [
+   "face_pull"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 456
+ },
+ "floorFly": {
+  "hash": "rol7c78wfu",
+  "inputs": "15dm8v3bzdn",
+  "form": "floorFly",
+  "moves": [
+   "chest_fly"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 268
+ },
+ "floorPress": {
+  "hash": "195gezyrdw9",
+  "inputs": "171tzphoq20",
+  "form": "floorPress",
+  "moves": [
+   "chest_press",
+   "chest_press_slow",
+   "chest_press_half"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 232
+ },
+ "floorPress1": {
+  "hash": "10160l2oqzp",
+  "inputs": "28n0y6vepzt",
+  "form": "floorPress1",
+  "moves": [
+   "chest_press1"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 224
+ },
+ "goblet": {
+  "hash": "p7p1b4odjh",
+  "inputs": "crzpk9sfj0",
+  "form": "goblet",
+  "moves": [
+   "sq_goblet",
+   "sq_goblet_pause",
+   "sq_goblet_power"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.46,
+   1
+  ],
+  "bytes": 428
+ },
+ "goblet@db": {
+  "hash": "yohct6umaq",
+  "inputs": "prial7njut",
+  "form": "goblet",
+  "moves": [
+   "sq_goblet@db",
+   "sq_goblet_pause@db",
+   "sq_goblet_power@db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.46,
+   1
+  ],
+  "bytes": 428
+ },
+ "gobletLunge": {
+  "hash": "r8ekuhxowb",
+  "inputs": "fq4jokf6u4",
+  "form": "gobletLunge",
+  "moves": [
+   "sq_goblet_lunge"
+  ],
+  "keys": "a>step:6 step>b:3",
+  "off": [
+   0.21,
+   1.2
+  ],
+  "bytes": 828
+ },
+ "gobletLunge@db": {
+  "hash": "10km4of66qr",
+  "inputs": "1ydg7o51fzy",
+  "form": "gobletLunge",
+  "moves": [
+   "sq_goblet_lunge@db"
+  ],
+  "keys": "a>step:6 step>b:3",
+  "off": [
+   0.21,
+   1.2
+  ],
+  "bytes": 860
+ },
+ "halfKneel": {
+  "hash": "1dmh6vs8leu",
+  "inputs": "qekuys5ijs",
+  "form": "halfKneel",
+  "moves": [
+   "get_halfkneel"
+  ],
+  "keys": "a>s:4 s>b:3",
+  "off": [
+   0.27,
+   1.5
+  ],
+  "bytes": 864
+ },
+ "halo": {
+  "hash": "wbbhpgmneb",
+  "inputs": "8qwv2cuhd1",
+  "form": "halo",
+  "moves": [
+   "wu_halo"
+  ],
+  "keys": "#0:3 #1:2 #2:2 #3:2 #4:3 #5:2 #6:2 #7:5",
+  "off": [
+   0.46,
+   1.3
+  ],
+  "bytes": 1540
+ },
+ "hamFloss": {
+  "hash": "15zecikbuui",
+  "inputs": "2y4i67zn8m",
+  "form": "hamFloss",
+  "moves": [
+   "mob_hamfloss"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 284
+ },
+ "hamSlide": {
+  "hash": "7ujhyeq7ic",
+  "inputs": "4jxp22ylpu",
+  "form": "hamSlide",
+  "moves": [
+   "ham_slide"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.23,
+   0.6
+  ],
+  "bytes": 1040
+ },
+ "hamSlide1": {
+  "hash": "q3zogazr3r",
+  "inputs": "ozmezmaipc",
+  "form": "hamSlide1",
+  "moves": [
+   "ham_slide1"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.19,
+   0.7
+  ],
+  "bytes": 1064
+ },
+ "hamWalk": {
+  "hash": "1y0qw2nzzuv",
+  "inputs": "1vpu26b817i",
+  "form": "hamWalk",
+  "moves": [
+   "ham_walkout"
+  ],
+  "keys": "#0:2 #1:2 #2:2 #3:2 #4:2 #5:2 #6:2 #7:2 #8:2 #9:2 #10:2 #11:2 #12:2 #13:2 #14:2 #15:2",
+  "off": [
+   0.3,
+   0.8
+  ],
+  "bytes": 4032
+ },
+ "hammer": {
+  "hash": "1h7h5wv7etj",
+  "inputs": "1wulxna4af3",
+  "form": "hammer",
+  "moves": [
+   "curl_hammer",
+   "curl_hammer_slow"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.4
+  ],
+  "bytes": 264
+ },
+ "hammer1": {
+  "hash": "l9uy1wilmz",
+  "inputs": "1jnzbmlg9k8",
+  "form": "hammer1",
+  "moves": [
+   "hammer_1arm"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "hang": {
+  "hash": "22vlhndrpfz",
+  "inputs": "ehjchdttni",
+  "form": "hang",
+  "moves": [
+   "pull_hang"
+  ],
+  "keys": "a>a2:7",
+  "off": [
+   0.19,
+   0.8
+  ],
+  "bytes": 840
+ },
+ "hangKnee": {
+  "hash": "6gcp2l8di9",
+  "inputs": "w2sa6x5wsh",
+  "form": "hangKnee",
+  "moves": [
+   "hang_knee"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.09,
+   0.8
+  ],
+  "bytes": 968
+ },
+ "heelRaiseWall": {
+  "hash": "2a8b8cwgf7d",
+  "inputs": "cp6d3481d",
+  "form": "heelRaiseWall",
+  "moves": [
+   "lg_heel_wall",
+   "wu_heel"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 320
+ },
+ "heelToe": {
+  "hash": "9cyylrn0s4",
+  "inputs": "1l7d7j5l2rb",
+  "form": "heelToe",
+  "moves": [
+   "bal_walk"
+  ],
+  "keys": "#0:7 #1:7 #2:7 #3:7 #4:7 #5:7 #6:7 #7:7",
+  "off": [
+   0.37,
+   1.5
+  ],
+  "bytes": 6000
+ },
+ "highKnees": {
+  "hash": "7v4se935ml",
+  "inputs": "2ainf9kfgbc",
+  "form": "highKnees",
+  "moves": [
+   "fin_march"
+  ],
+  "keys": "#0:7 #1:6 #2:8 #3:6",
+  "off": [
+   0.04,
+   0.9
+  ],
+  "bytes": 2716
+ },
+ "hipAbdWall": {
+  "hash": "eg3e30esc",
+  "inputs": "81xur70i78",
+  "form": "hipAbdWall",
+  "moves": [
+   "hp_abd_wall"
+  ],
+  "keys": "#0:3 #1:2 #2:2 #3:3",
+  "off": [
+   0.35,
+   2.4
+  ],
+  "bytes": 1104
+ },
+ "hipExtChair": {
+  "hash": "114jxp1i2rh",
+  "inputs": "1kp282l0wse",
+  "form": "hipExtChair",
+  "moves": [
+   "hp_ext_chair"
+  ],
+  "keys": "#0:2 #1:7 #2:7 #3:2",
+  "off": [
+   0.17,
+   0.7
+  ],
+  "bytes": 1916
+ },
+ "hipFlexor": {
+  "hash": "12l22m733nt",
+  "inputs": "1hn8ejj0g31",
+  "form": "hipFlexor",
+  "moves": [
+   "mob_hipflexor"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.1,
+   0.8
+  ],
+  "bytes": 720
+ },
+ "hips9090": {
+  "hash": "vvihcyupwn",
+  "inputs": "12fxiqiwfpd",
+  "form": "hips9090",
+  "moves": [
+   "mob_9090"
+  ],
+  "keys": "#0:7 #1:7 #2:7 #3:7",
+  "off": [
+   0.25,
+   1.5
+  ],
+  "bytes": 3080
+ },
+ "hollow": {
+  "hash": "1npvpt58y3i",
+  "inputs": "x2jokhnwkw",
+  "form": "hollow",
+  "moves": [
+   "ab_hollow"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 240
+ },
+ "inclineBB": {
+  "hash": "sldn8ty5p1",
+  "inputs": "w6p6diy2bk",
+  "form": "inclineBB",
+  "moves": [
+   "incline_bb"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 368
+ },
+ "inclineCurl": {
+  "hash": "xrqx9btiii",
+  "inputs": "qy40onw29",
+  "form": "inclineCurl",
+  "moves": [
+   "curl_incline"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   1
+  ],
+  "bytes": 312
+ },
+ "inclineDB": {
+  "hash": "1c2wok8awdg",
+  "inputs": "2043rwd9jee",
+  "form": "inclineDB",
+  "moves": [
+   "incline_db"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 352
+ },
+ "inclinePush": {
+  "hash": "201g9vzw434",
+  "inputs": "1qowb2i6dip",
+  "form": "inclinePush",
+  "moves": [
+   "tri_close_incline",
+   "push_incline"
+  ],
+  "keys": "a>b:12",
+  "off": [
+   0.6,
+   1.2
+  ],
+  "bytes": 1612
+ },
+ "inclineSmith": {
+  "hash": "18o81wrisp7",
+  "inputs": "brip8ztc0x",
+  "form": "inclineSmith",
+  "moves": [
+   "incline_smith"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 368
+ },
+ "inclineWalk": {
+  "hash": "1wuprqo8ox0",
+  "inputs": "1kfzf7lt36y",
+  "form": "inclineWalk",
+  "moves": [
+   "incline_walk"
+  ],
+  "keys": "a>b:2 b>c:2 c>d:2 d>a:2",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 576
+ },
+ "jacks": {
+  "hash": "1p3w7ps11i8",
+  "inputs": "2c3yzv8txz1",
+  "form": "jacks",
+  "moves": [
+   "fin_jacks"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 348
+ },
+ "jumpSquat": {
+  "hash": "1xz37815b3n",
+  "inputs": "4b2zwnn95g",
+  "form": "jumpSquat",
+  "moves": [
+   "sq_jump"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.03,
+   0.8
+  ],
+  "bytes": 944
+ },
+ "kbBridge": {
+  "hash": "1cracwy63ra",
+  "inputs": "vx9nmvzfhq",
+  "form": "kbBridge",
+  "moves": [
+   "gl_kbbridge"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   0.9
+  ],
+  "bytes": 304
+ },
+ "kbBridge@db": {
+  "hash": "1jy0tan8jvc",
+  "inputs": "1zbljut6cxs",
+  "form": "kbBridge",
+  "moves": [
+   "gl_kbbridge@db"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   1.2
+  ],
+  "bytes": 296
+ },
+ "kbCrunch": {
+  "hash": "279vliho9lu",
+  "inputs": "2awllb6gexi",
+  "form": "kbCrunch",
+  "moves": [
+   "abl_kb",
+   "abl_kb_slow"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 288
+ },
+ "kbCrunch@ball": {
+  "hash": "267is66vlrc",
+  "inputs": "1yglo16e615",
+  "form": "kbCrunch",
+  "moves": [
+   "abl_kb@ball",
+   "abl_kb_slow@ball"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   1
+  ],
+  "bytes": 288
+ },
+ "kbCrunch@db": {
+  "hash": "15u0x5pju4t",
+  "inputs": "jpyra8yk4g",
+  "form": "kbCrunch",
+  "moves": [
+   "abl_kb@db",
+   "abl_kb_slow@db"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   1
+  ],
+  "bytes": 304
+ },
+ "kbCrunchArms": {
+  "hash": "10c8p4g6afs",
+  "inputs": "1r3wga2guwp",
+  "form": "kbCrunchArms",
+  "moves": [
+   "abl_kb_arms"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 304
+ },
+ "kbCrunchArms@ball": {
+  "hash": "22gy45i16mg",
+  "inputs": "1j3uf9em2uz",
+  "form": "kbCrunchArms",
+  "moves": [
+   "abl_kb_arms@ball"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 304
+ },
+ "kbCrunchArms@db": {
+  "hash": "e6otva35qh",
+  "inputs": "j2q2it9dsu",
+  "form": "kbCrunchArms",
+  "moves": [
+   "abl_kb_arms@db"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 304
+ },
+ "kbDeadlift": {
+  "hash": "4spfkwrymb",
+  "inputs": "21dkv69iidk",
+  "form": "kbDeadlift",
+  "moves": [
+   "hg_deadlift"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.41,
+   1
+  ],
+  "bytes": 844
+ },
+ "kbDeadlift@db": {
+  "hash": "j11hhlrc75",
+  "inputs": "ygzn7kxih4",
+  "form": "kbDeadlift",
+  "moves": [
+   "hg_deadlift@db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.49,
+   1.1
+  ],
+  "bytes": 476
+ },
+ "kbHighPull": {
+  "hash": "27243wms178",
+  "inputs": "1bz78ixhoz",
+  "form": "kbHighPull",
+  "moves": [
+   "rear_high_pull"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.43,
+   2.9
+  ],
+  "bytes": 1144
+ },
+ "kbHighPull@db": {
+  "hash": "23btgnd4ju2",
+  "inputs": "1ulbbeghg1z",
+  "form": "kbHighPull",
+  "moves": [
+   "rear_high_pull@db"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.36,
+   1.6
+  ],
+  "bytes": 1120
+ },
+ "kneePush": {
+  "hash": "1jyfqlu22r7",
+  "inputs": "s3xwq6kdlr",
+  "form": "kneePush",
+  "moves": [
+   "tri_close_knee",
+   "push_knee"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.18,
+   0.8
+  ],
+  "bytes": 512
+ },
+ "kneelChop": {
+  "hash": "25s59t4bge6",
+  "inputs": "1r7hzttvm2b",
+  "form": "kneelChop",
+  "moves": [
+   "rot_kneel_chop"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.05,
+   0.8
+  ],
+  "bytes": 784
+ },
+ "latRaise": {
+  "hash": "upt1kzsg8x",
+  "inputs": "28mkcc2vagl",
+  "form": "latRaise",
+  "moves": [
+   "raise",
+   "raise_slow",
+   "raise_half",
+   "raise_pause"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "latRaise1": {
+  "hash": "2edt6bjr2o1",
+  "inputs": "22opigvc7fk",
+  "form": "latRaise1",
+  "moves": [
+   "raise_lean"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.06,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "latRaise:raise_band": {
+  "hash": "1qns9hh7q1h",
+  "inputs": "1ga9xht4e0t",
+  "form": "latRaise",
+  "moves": [
+   "raise_band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "latRaise:raise_bw": {
+  "hash": "23lwxynmvi4",
+  "inputs": "1ml0wd8g135",
+  "form": "latRaise",
+  "moves": [
+   "raise_bw"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "legCurl": {
+  "hash": "282zu6hwx9d",
+  "inputs": "aoo0r9emqc",
+  "form": "legCurl",
+  "moves": [
+   "leg_curl"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.4
+  ],
+  "bytes": 248
+ },
+ "legCurlDB": {
+  "hash": "27f38a7vk8w",
+  "inputs": "9p83uwigpl",
+  "form": "legCurlDB",
+  "moves": [
+   "leg_curl_db"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 312
+ },
+ "legExt": {
+  "hash": "hhqweb90jm",
+  "inputs": "svl869qsa7",
+  "form": "legExt",
+  "moves": [
+   "leg_ext"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.3
+  ],
+  "bytes": 216
+ },
+ "legPress": {
+  "hash": "oyqm8e56sa",
+  "inputs": "1inerpm62k2",
+  "form": "legPress",
+  "moves": [
+   "leg_press",
+   "leg_press_power"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.4
+  ],
+  "bytes": 248
+ },
+ "legRaise": {
+  "hash": "22dxi2ad92m",
+  "inputs": "1ja8xbhxr37",
+  "form": "legRaise",
+  "moves": [
+   "ab_legraise"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 316
+ },
+ "legSwing": {
+  "hash": "1jkhx44cjzs",
+  "inputs": "eoei66vsj8",
+  "form": "legSwing",
+  "moves": [
+   "wu_legswing"
+  ],
+  "keys": "#0:2 #1:2 #2:2 #3:2",
+  "off": [
+   0.09,
+   1
+  ],
+  "bytes": 760
+ },
+ "lunge": {
+  "hash": "23hhrba6va8",
+  "inputs": "1uhsf9viaws",
+  "form": "lunge",
+  "moves": [
+   "sq_lunge"
+  ],
+  "keys": "a>step:6 step>b:3",
+  "off": [
+   0.19,
+   1.2
+  ],
+  "bytes": 860
+ },
+ "lungeDB": {
+  "hash": "l36foty9dq",
+  "inputs": "ajuycs79zj",
+  "form": "lungeDB",
+  "moves": [
+   "lunge_db"
+  ],
+  "keys": "a>step:6 step>b:3",
+  "off": [
+   0.19,
+   1.2
+  ],
+  "bytes": 988
+ },
+ "machinePress": {
+  "hash": "19765crjixb",
+  "inputs": "1fn3yvtdcu2",
+  "form": "machinePress",
+  "moves": [
+   "press_machine"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 348
+ },
+ "machineShoulder": {
+  "hash": "940ws1wbnx",
+  "inputs": "us60vwjvlq",
+  "form": "machineShoulder",
+  "moves": [
+   "press_shoulder_machine"
+  ],
+  "keys": "a>m:3 m>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 488
+ },
+ "march": {
+  "hash": "7xky614kq1",
+  "inputs": "c4axrh8ghk",
+  "form": "march",
+  "moves": [
+   "imp_stamp",
+   "imp_jog"
+  ],
+  "keys": "a>b:4 a>c:4",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 752
+ },
+ "march:side_march": {
+  "hash": "dpkcchz4m6",
+  "inputs": "1badiynkn9a",
+  "form": "march",
+  "moves": [
+   "side_march"
+  ],
+  "keys": "a>b:4 a>c:4",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 696
+ },
+ "march@db": {
+  "hash": "6z8x3zji8r",
+  "inputs": "2216a1ph6wo",
+  "form": "march",
+  "moves": [
+   "side_march@db"
+  ],
+  "keys": "a>b:4 a>c:4",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 696
+ },
+ "marchEasy": {
+  "hash": "ao46rqmwg0",
+  "inputs": "1brfu23ayh2",
+  "form": "marchEasy",
+  "moves": [
+   "fin_march_easy",
+   "wu_march"
+  ],
+  "keys": "#0:7 #1:4 #2:4 #3:7 #4:6 #5:4 #6:4 #7:6",
+  "off": [
+   0.36,
+   1.7
+  ],
+  "bytes": 4308
+ },
+ "negative": {
+  "hash": "m0y6gu2uud",
+  "inputs": "rxoonm03sm",
+  "form": "negative",
+  "moves": [
+   "pull_neg"
+  ],
+  "keys": "b>a:5",
+  "off": [
+   0.03,
+   0.9
+  ],
+  "bytes": 712
+ },
+ "nordic": {
+  "hash": "8ciid2afz9",
+  "inputs": "1mswb53d1va",
+  "form": "nordic",
+  "moves": [
+   "ham_nordic"
+  ],
+  "keys": "#0:5 #1:3 #2:7",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 1576
+ },
+ "ohCable": {
+  "hash": "1d2e7iy2tnl",
+  "inputs": "uneccjhghh",
+  "form": "ohCable",
+  "moves": [
+   "oh_ext_cable"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0,
+   0.5
+  ],
+  "bytes": 396
+ },
+ "ohExt": {
+  "hash": "17icbrzeruw",
+  "inputs": "28wwlsqbz0g",
+  "form": "ohExt",
+  "moves": [
+   "tri_oh",
+   "tri_oh_slow"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.4
+  ],
+  "bytes": 316
+ },
+ "ohExt1": {
+  "hash": "1t99j3y60v1",
+  "inputs": "16a0dijx7dm",
+  "form": "ohExt1",
+  "moves": [
+   "tri_oh1",
+   "tri_oh_one"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "ohExt@db": {
+  "hash": "vs5q4blbev",
+  "inputs": "fb4wzlwnk2",
+  "form": "ohExt",
+  "moves": [
+   "tri_oh@db",
+   "tri_oh_slow@db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.2
+  ],
+  "bytes": 316
+ },
+ "ohPress": {
+  "hash": "s7smr9hwrs",
+  "inputs": "dpoa4xluwq",
+  "form": "ohPress",
+  "moves": [
+   "press_db",
+   "press_db_slow"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.06,
+   0.5
+  ],
+  "bytes": 616
+ },
+ "ohPress1": {
+  "hash": "yxszudkqz9",
+  "inputs": "254h3rzilx3",
+  "form": "ohPress1",
+  "moves": [
+   "press_1arm"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.04,
+   0.8
+  ],
+  "bytes": 400
+ },
+ "ohPress1@db": {
+  "hash": "ez3rj6n4uh",
+  "inputs": "3tb2k3nnhh",
+  "form": "ohPress1",
+  "moves": [
+   "press_1arm@db"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.04,
+   0.8
+  ],
+  "bytes": 400
+ },
+ "ohPress:press_reach": {
+  "hash": "esi0xdxhvj",
+  "inputs": "1888f8jk9kb",
+  "form": "ohPress",
+  "moves": [
+   "press_reach"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.06,
+   0.7
+  ],
+  "bytes": 600
+ },
+ "ohpBB": {
+  "hash": "2esvnnr7bfg",
+  "inputs": "1mdgu1l2tnx",
+  "form": "ohpBB",
+  "moves": [
+   "ohp_bb"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.43,
+   0.7
+  ],
+  "bytes": 720
+ },
+ "oneLeg": {
+  "hash": "1w4b8oth3m9",
+  "inputs": "8v1zmavggv",
+  "form": "oneLeg",
+  "moves": [
+   "bal_one"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.07,
+   0.8
+  ],
+  "bytes": 304
+ },
+ "oneLegWall": {
+  "hash": "1f7l1zaxywd",
+  "inputs": "pkuczm14yh",
+  "form": "oneLegWall",
+  "moves": [
+   "bal_one_wall"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.04,
+   0.8
+  ],
+  "bytes": 360
+ },
+ "openBook": {
+  "hash": "1ylzld4zf88",
+  "inputs": "efshiyonm",
+  "form": "openBook",
+  "moves": [
+   "mob_openbook"
+  ],
+  "keys": "#0:5 #1:5 #2:5 #3:5",
+  "off": [
+   0.33,
+   1.8
+  ],
+  "bytes": 2408
+ },
+ "pallof": {
+  "hash": "237oscbczp4",
+  "inputs": "ikjyd4sxec",
+  "form": "pallof",
+  "moves": [
+   "pallof"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 248
+ },
+ "pallof@band": {
+  "hash": "n594skluxs",
+  "inputs": "1rknassketu",
+  "form": "pallof",
+  "moves": [
+   "pallof@band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 248
+ },
+ "pecFly": {
+  "hash": "2s0mn1t6cy",
+  "inputs": "s611jnb0p4",
+  "form": "pecFly",
+  "moves": [
+   "fly_pec"
+  ],
+  "keys": "#0:3 #1:3 #2:3 #3:3",
+  "off": [
+   0.03,
+   0.6
+  ],
+  "bytes": 1068
+ },
+ "pelvicTilt": {
+  "hash": "t5ssih7qlk",
+  "inputs": "cym1mb13lr",
+  "form": "pelvicTilt",
+  "moves": [
+   "co_pelvic"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 304
+ },
+ "pike": {
+  "hash": "r44ns4r5a4",
+  "inputs": "osuparwd78",
+  "form": "pike",
+  "moves": [
+   "press_pike"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.22,
+   0.8
+  ],
+  "bytes": 992
+ },
+ "pikeDecline": {
+  "hash": "1baq5ku19np",
+  "inputs": "1j0jdybhkth",
+  "form": "pikeDecline",
+  "moves": [
+   "press_pike_decline"
+  ],
+  "keys": "a>b:11",
+  "off": [
+   0.16,
+   0.8
+  ],
+  "bytes": 1560
+ },
+ "pikeIncline": {
+  "hash": "v9qjkd4r5y",
+  "inputs": "1yxfuu912to",
+  "form": "pikeIncline",
+  "moves": [
+   "press_pike_incline"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.2,
+   0.7
+  ],
+  "bytes": 836
+ },
+ "pistol": {
+  "hash": "1widgyy2w2s",
+  "inputs": "8rslmai0gr",
+  "form": "pistol",
+  "moves": [
+   "sq_pistol"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.34,
+   1
+  ],
+  "bytes": 764
+ },
+ "proneLift": {
+  "hash": "5924n4tq9i",
+  "inputs": "1sbxlpkwjuj",
+  "form": "proneLift",
+  "moves": [
+   "co_prone_lift"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.26,
+   0.7
+  ],
+  "bytes": 356
+ },
+ "proneW": {
+  "hash": "19kkuind8az",
+  "inputs": "q43ewi0z1g",
+  "form": "proneW",
+  "moves": [
+   "row_prone_w"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   1
+  ],
+  "bytes": 260
+ },
+ "proneY": {
+  "hash": "1f1n1yn56mk",
+  "inputs": "uekvvpwqej",
+  "form": "proneY",
+  "moves": [
+   "raise_prone_y"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 424
+ },
+ "pullApart": {
+  "hash": "5mzlpmca9k",
+  "inputs": "15xahada774",
+  "form": "pullApart",
+  "moves": [
+   "rear_band",
+   "wu_pullapart"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 400
+ },
+ "pulldown": {
+  "hash": "23p61534ubh",
+  "inputs": "1lbndrczooi",
+  "form": "pulldown",
+  "moves": [
+   "pulldown"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 460
+ },
+ "pulse": {
+  "hash": "1j9plptl5b5",
+  "inputs": "21j0q25ps68",
+  "form": "pulse",
+  "moves": [
+   "fin_pulse"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.1,
+   0.8
+  ],
+  "bytes": 344
+ },
+ "pushdown": {
+  "hash": "2d30ajbmns5",
+  "inputs": "1hoz2zeoz6o",
+  "form": "pushdown",
+  "moves": [
+   "tri_band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "pushdownCable": {
+  "hash": "1k7orfcnz2k",
+  "inputs": "yqae39qhvi",
+  "form": "pushdownCable",
+  "moves": [
+   "pushdown_cable"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.04,
+   0.9
+  ],
+  "bytes": 380
+ },
+ "pushup": {
+  "hash": "28yx6vgw9ul",
+  "inputs": "1hjndzpimew",
+  "form": "pushup",
+  "moves": [
+   "push_std",
+   "push_slow",
+   "push_pause"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.29,
+   2
+  ],
+  "bytes": 672
+ },
+ "quadStretchWall": {
+  "hash": "1fk6hmrwcqt",
+  "inputs": "1nj20a6a8fv",
+  "form": "quadStretchWall",
+  "moves": [
+   "mob_quad"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.06,
+   0.8
+  ],
+  "bytes": 288
+ },
+ "rdlBB": {
+  "hash": "2e9lbf4s6lh",
+  "inputs": "4mdsnh0ef6",
+  "form": "rdlBB",
+  "moves": [
+   "rdl_bb"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.33,
+   2.2
+  ],
+  "bytes": 476
+ },
+ "rdlDB": {
+  "hash": "10v94551vqs",
+  "inputs": "1c7vy01gae8",
+  "form": "rdlDB",
+  "moves": [
+   "rdl_db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.33,
+   2.2
+  ],
+  "bytes": 476
+ },
+ "revCrunch": {
+  "hash": "1c8pskerwlo",
+  "inputs": "27x6li4ouil",
+  "form": "revCrunch",
+  "moves": [
+   "ab_revcrunch"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 280
+ },
+ "revFly": {
+  "hash": "d8nmt4ovsy",
+  "inputs": "18kjhqseumd",
+  "form": "revFly",
+  "moves": [
+   "rear_fly",
+   "rear_fly_slow",
+   "rear_fly_pause"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.03,
+   0.7
+  ],
+  "bytes": 312
+ },
+ "revFlyMachine": {
+  "hash": "15hw43aeqxb",
+  "inputs": "1wunfr3ak7f",
+  "form": "revFlyMachine",
+  "moves": [
+   "rev_fly_machine"
+  ],
+  "keys": "#0:3 #1:3 #2:3 #3:3",
+  "off": [
+   0.03,
+   0.8
+  ],
+  "bytes": 1052
+ },
+ "row": {
+  "hash": "2fakcy25ozb",
+  "inputs": "1w9vy1rw8xd",
+  "form": "row",
+  "moves": [
+   "row_db",
+   "row_slow",
+   "row_pause",
+   "row_half"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   1
+  ],
+  "bytes": 312
+ },
+ "row1": {
+  "hash": "20lfg35csik",
+  "inputs": "2613steomfz",
+  "form": "row1",
+  "moves": [
+   "row_chair",
+   "row_chair_half"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   0.6
+  ],
+  "bytes": 280
+ },
+ "row1@kb": {
+  "hash": "d25xdfclk4",
+  "inputs": "hjy1w17lyn",
+  "form": "row1",
+  "moves": [
+   "row_chair@kb",
+   "row_chair_half@kb"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "row@kb": {
+  "hash": "lp3stlbkrw",
+  "inputs": "bfrew0peux",
+  "form": "row",
+  "moves": [
+   "row_db@kb",
+   "row_slow@kb",
+   "row_pause@kb",
+   "row_half@kb"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 312
+ },
+ "rowBB": {
+  "hash": "vjqp5dpg8x",
+  "inputs": "171194ynap4",
+  "form": "rowBB",
+  "moves": [
+   "row_bb"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.03,
+   0.4
+  ],
+  "bytes": 372
+ },
+ "rowCable": {
+  "hash": "axh4vfqml8",
+  "inputs": "28ac07kmvbn",
+  "form": "rowCable",
+  "moves": [
+   "row_cable"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 256
+ },
+ "rower": {
+  "hash": "r30k1cpt8c",
+  "inputs": "i14719hp9p",
+  "form": "rower",
+  "moves": [
+   "rower_int"
+  ],
+  "keys": "c>d:3 d>f:3 f>r:3 r>c:3",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 1396
+ },
+ "russian": {
+  "hash": "1g94jj1sonr",
+  "inputs": "2gc0qh5sfdb",
+  "form": "russian",
+  "moves": [
+   "rot_russian"
+  ],
+  "keys": "m>l:5 m>r:5",
+  "off": [
+   0.47,
+   1
+  ],
+  "bytes": 1264
+ },
+ "russianUp": {
+  "hash": "1lznh1tmtnc",
+  "inputs": "1p58k9yhkfw",
+  "form": "russianUp",
+  "moves": [
+   "rot_russian_up"
+  ],
+  "keys": "m>l:3 m>r:3",
+  "off": [
+   0.03,
+   0.9
+  ],
+  "bytes": 752
+ },
+ "scapPull": {
+  "hash": "1zfisotrit1",
+  "inputs": "2b3pokfym99",
+  "form": "scapPull",
+  "moves": [
+   "pull_scap"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.37,
+   0.8
+  ],
+  "bytes": 736
+ },
+ "scapPush": {
+  "hash": "1vb9lh94qj",
+  "inputs": "21g2zucwtsj",
+  "form": "scapPush",
+  "moves": [
+   "wu_scap"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.09,
+   0.7
+  ],
+  "bytes": 320
+ },
+ "seatArmRaise": {
+  "hash": "23kvzmnqg4n",
+  "inputs": "2d3mta2zvul",
+  "form": "seatArmRaise",
+  "moves": [
+   "sh_seat_arm"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 264
+ },
+ "seatArmsOut": {
+  "hash": "zzp0zvw31a",
+  "inputs": "142iqecwzgg",
+  "form": "seatArmsOut",
+  "moves": [
+   "sh_seat_hold"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 264
+ },
+ "seatBandCurl": {
+  "hash": "1cgenvp3hel",
+  "inputs": "162ziwxvvi3",
+  "form": "seatBandCurl",
+  "moves": [
+   "cu_seat_band"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 280
+ },
+ "seatBandPress": {
+  "hash": "1fo9r5xyof7",
+  "inputs": "2f0aq07tbj6",
+  "form": "seatBandPress",
+  "moves": [
+   "ch_seat_band",
+   "ch_seat_band_slow"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "seatBentRow": {
+  "hash": "c5z6ro4fei",
+  "inputs": "i0j9nc17st",
+  "form": "seatBentRow",
+  "moves": [
+   "bk_seat_db_row"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 312
+ },
+ "seatBoxing": {
+  "hash": "1of4oekt348",
+  "inputs": "ckywq5lve0",
+  "form": "seatBoxing",
+  "moves": [
+   "fin_seat_box"
+  ],
+  "keys": "b>a:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "seatBrace": {
+  "hash": "14xs34fs9yr",
+  "inputs": "2mmuyzl1f9",
+  "form": "seatBrace",
+  "moves": [
+   "co_seat_brace"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "seatChestOpen": {
+  "hash": "1zljvszfgmm",
+  "inputs": "hpz5a2j1l",
+  "form": "seatChestOpen",
+  "moves": [
+   "mob_seat_chest"
+  ],
+  "keys": "a>a2:3",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 300
+ },
+ "seatCircles": {
+  "hash": "eifpo093yk",
+  "inputs": "to3re6e4uo",
+  "form": "seatCircles",
+  "moves": [
+   "wu_seat_circles"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 248
+ },
+ "seatCurl": {
+  "hash": "i6xjg373z7",
+  "inputs": "2a1iv5q2cag",
+  "form": "seatCurl",
+  "moves": [
+   "cu_seat",
+   "cu_seat_slow"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "seatHamStretch": {
+  "hash": "25y3e4vaze8",
+  "inputs": "juwk2rlqgj",
+  "form": "seatHamStretch",
+  "moves": [
+   "mob_seat_ham"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "seatHammer": {
+  "hash": "kxrik3dj5n",
+  "inputs": "4amy9etbu",
+  "form": "seatHammer",
+  "moves": [
+   "cu_seat_hammer"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "seatHeel": {
+  "hash": "fb3zo7utr9",
+  "inputs": "6vaoepvx68",
+  "form": "seatHeel",
+  "moves": [
+   "ls_heel"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 312
+ },
+ "seatHinge": {
+  "hash": "19b7gxtjlmt",
+  "inputs": "mrjexpx4fc",
+  "form": "seatHinge",
+  "moves": [
+   "hp_seat_hinge"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.04,
+   0.7
+  ],
+  "bytes": 280
+ },
+ "seatKickback": {
+  "hash": "2cfgm0yf1h7",
+  "inputs": "lkchdruqjf",
+  "form": "seatKickback",
+  "moves": [
+   "tr_seat_kick"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 312
+ },
+ "seatKneeExt": {
+  "hash": "1pie14q6kd5",
+  "inputs": "1c5ri8iajx9",
+  "form": "seatKneeExt",
+  "moves": [
+   "ls_ext"
+  ],
+  "keys": "#0:2 #1:2 #2:2 #3:2",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 1040
+ },
+ "seatKneeExt:ls_ext_hold": {
+  "hash": "9igxd9n3lr",
+  "inputs": "115qkk1fqcm",
+  "form": "seatKneeExt",
+  "moves": [
+   "ls_ext_hold"
+  ],
+  "keys": "#0:2 #1:2 #2:2 #3:2",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 1040
+ },
+ "seatLean": {
+  "hash": "29c0ub006yn",
+  "inputs": "19irs0tvod0",
+  "form": "seatLean",
+  "moves": [
+   "co_seat_lean"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.09,
+   0.9
+  ],
+  "bytes": 272
+ },
+ "seatLegLift": {
+  "hash": "f040ltxh1q",
+  "inputs": "8zphr75lv6",
+  "form": "seatLegLift",
+  "moves": [
+   "ls_lift"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 272
+ },
+ "seatLegPress": {
+  "hash": "7dnknlo3t2",
+  "inputs": "ldxnsu1o9m",
+  "form": "seatLegPress",
+  "moves": [
+   "ls_press"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.5
+  ],
+  "bytes": 256
+ },
+ "seatMarch": {
+  "hash": "xh3zm7d945",
+  "inputs": "t8mzkf05h8",
+  "form": "seatMarch",
+  "moves": [
+   "ls_march",
+   "fin_seat_march",
+   "wu_seat_march"
+  ],
+  "keys": "a>l:2 a>r:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 408
+ },
+ "seatOhExt": {
+  "hash": "1hzuet597zw",
+  "inputs": "1xt2tis6ry1",
+  "form": "seatOhExt",
+  "moves": [
+   "tr_seat_oh",
+   "tr_seat_oh_slow"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 348
+ },
+ "seatPallof": {
+  "hash": "1z9mlttn6iz",
+  "inputs": "r31pux1spo",
+  "form": "seatPallof",
+  "moves": [
+   "co_seat_pallof"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 284
+ },
+ "seatPress": {
+  "hash": "em1e8au9ja",
+  "inputs": "9fgkpx6w08",
+  "form": "seatPress",
+  "moves": [
+   "sh_seat_press"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.01,
+   1
+  ],
+  "bytes": 488
+ },
+ "seatPullApart": {
+  "hash": "euexz0kmob",
+  "inputs": "191f1dpe7rt",
+  "form": "seatPullApart",
+  "moves": [
+   "bk_seat_apart"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 352
+ },
+ "seatPulldown": {
+  "hash": "1h86mccxwz5",
+  "inputs": "1xuzg7kxus6",
+  "form": "seatPulldown",
+  "moves": [
+   "bk_seat_pulldown"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 396
+ },
+ "seatRaiseF": {
+  "hash": "1ycf4z9n341",
+  "inputs": "ojfesaai01",
+  "form": "seatRaiseF",
+  "moves": [
+   "sh_seat_raise"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 264
+ },
+ "seatReach": {
+  "hash": "1pzvf518jxa",
+  "inputs": "2gnhfnzs354",
+  "form": "seatReach",
+  "moves": [
+   "bal_seat_reach"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 320
+ },
+ "seatRow": {
+  "hash": "1o1ecypubct",
+  "inputs": "rvmbki6ib9",
+  "form": "seatRow",
+  "moves": [
+   "bk_seat_row"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 304
+ },
+ "seatSelfCurl": {
+  "hash": "1w4eiyuq1cc",
+  "inputs": "iay0yru66g",
+  "form": "seatSelfCurl",
+  "moves": [
+   "cu_self"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.13,
+   0.8
+  ],
+  "bytes": 248
+ },
+ "seatSelfPress": {
+  "hash": "25ea33m54et",
+  "inputs": "1bb8ora0fph",
+  "form": "seatSelfPress",
+  "moves": [
+   "tr_self"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 248
+ },
+ "seatSqueeze": {
+  "hash": "1xk61idwwr8",
+  "inputs": "34a9kmt9s6",
+  "form": "seatSqueeze",
+  "moves": [
+   "ch_seat_squeeze"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 264
+ },
+ "seatTwist": {
+  "hash": "25u4gqxt048",
+  "inputs": "1kbqp9he842",
+  "form": "seatTwist",
+  "moves": [
+   "mob_seat_twist"
+  ],
+  "keys": "m>l:5 m>r:5",
+  "off": [
+   0.04,
+   0.8
+  ],
+  "bytes": 1208
+ },
+ "seatedPressDB": {
+  "hash": "2c52gctwq6t",
+  "inputs": "1zoixtt97ng",
+  "form": "seatedPressDB",
+  "moves": [
+   "ohp_db"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.01,
+   1
+  ],
+  "bytes": 680
+ },
+ "sideLyingLift": {
+  "hash": "1x3jdpa5bdb",
+  "inputs": "26cmzmgchv8",
+  "form": "sideLyingLift",
+  "moves": [
+   "hp_side_lift"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.05,
+   0.8
+  ],
+  "bytes": 304
+ },
+ "sidePlank": {
+  "hash": "svzzh59yyy",
+  "inputs": "1v65mvjm6r",
+  "form": "sidePlank",
+  "moves": [
+   "side_plank"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.05,
+   0.8
+  ],
+  "bytes": 312
+ },
+ "sidePlankKnee": {
+  "hash": "4bj0thd0l5",
+  "inputs": "24870k5lg5x",
+  "form": "sidePlankKnee",
+  "moves": [
+   "side_knee"
+  ],
+  "keys": "a>a2:3",
+  "off": [
+   0.03,
+   1
+  ],
+  "bytes": 356
+ },
+ "sitStand": {
+  "hash": "10eovapvhe1",
+  "inputs": "10dt1l4lgg3",
+  "form": "sitStand",
+  "moves": [
+   "sq_sts",
+   "sq_sts_slow",
+   "sq_sts_power"
+  ],
+  "keys": "a>b:2 b>c:3",
+  "off": [
+   0.12,
+   0.8
+  ],
+  "bytes": 696
+ },
+ "sitStandHands": {
+  "hash": "1s2huee492l",
+  "inputs": "1ve875sylj4",
+  "form": "sitStandHands",
+  "moves": [
+   "sq_sts_hands"
+  ],
+  "keys": "#0:3 #1:8 #2:6 #3:5 #4:3",
+  "off": [
+   0.5,
+   2.8
+  ],
+  "bytes": 3392
+ },
+ "sitStandHands:sq_sts_hands_power": {
+  "hash": "1fnvn8yuxo0",
+  "inputs": "y6f4toeqpr",
+  "form": "sitStandHands",
+  "moves": [
+   "sq_sts_hands_power"
+  ],
+  "keys": "#0:3 #1:8 #2:6 #3:5 #4:3",
+  "off": [
+   0.49,
+   2.8
+  ],
+  "bytes": 3448
+ },
+ "situp": {
+  "hash": "1tgq1bilg38",
+  "inputs": "8omjjv57pq",
+  "form": "situp",
+  "moves": [
+   "abl_situp"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 224
+ },
+ "situp@ball": {
+  "hash": "tu2t6ym547",
+  "inputs": "pevdzozbyd",
+  "form": "situp",
+  "moves": [
+   "abl_situp@ball"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 432
+ },
+ "situp@db": {
+  "hash": "1djgns68zks",
+  "inputs": "1t5ooccmpgd",
+  "form": "situp",
+  "moves": [
+   "abl_situp@db"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.9
+  ],
+  "bytes": 272
+ },
+ "skull": {
+  "hash": "u0e0glx09e",
+  "inputs": "kzdueujxg5",
+  "form": "skull",
+  "moves": [
+   "tri_skull"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 300
+ },
+ "skullEZ": {
+  "hash": "3w1fbr0z46",
+  "inputs": "164goxok3r4",
+  "form": "skullEZ",
+  "moves": [
+   "skull_ez"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 296
+ },
+ "skullEZ@bb": {
+  "hash": "2dnkgfa8z2y",
+  "inputs": "1yil1euqzqf",
+  "form": "skullEZ",
+  "moves": [
+   "skull_ez@bb"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0.6
+  ],
+  "bytes": 296
+ },
+ "slam": {
+  "hash": "1gl8bx679lj",
+  "inputs": "1asxvmu5ueu",
+  "form": "slam",
+  "moves": [
+   "rot_slam",
+   "fin_slam"
+  ],
+  "keys": "a>r:6 r>b:3 b>a:7",
+  "off": [
+   0.39,
+   1
+  ],
+  "bytes": 2072
+ },
+ "sldl": {
+  "hash": "if4ns3df4h",
+  "inputs": "25e65cs18d",
+  "form": "sldl",
+  "moves": [
+   "hg_sldl",
+   "hg_sldl_slow"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.22,
+   0.6
+  ],
+  "bytes": 804
+ },
+ "sldl@db": {
+  "hash": "do0b0og4a6",
+  "inputs": "170ckbu7709",
+  "form": "sldl",
+  "moves": [
+   "hg_sldl@db",
+   "hg_sldl_slow@db"
+  ],
+  "keys": "a>b:6",
+  "off": [
+   0.22,
+   0.7
+  ],
+  "bytes": 812
+ },
+ "split": {
+  "hash": "1js45g0vns",
+  "inputs": "1dr951416ss",
+  "form": "split",
+  "moves": [
+   "sq_split",
+   "sq_split_slow"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.11,
+   0.7
+  ],
+  "bytes": 364
+ },
+ "splitDB": {
+  "hash": "271wcfk00mu",
+  "inputs": "11jey1mid5p",
+  "form": "splitDB",
+  "moves": [
+   "split_db"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.11,
+   0.7
+  ],
+  "bytes": 396
+ },
+ "squatBB": {
+  "hash": "ogwh9hv9fc",
+  "inputs": "1qqrflcd6mm",
+  "form": "squatBB",
+  "moves": [
+   "squat_bb"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.21,
+   1.5
+  ],
+  "bytes": 520
+ },
+ "squatBW": {
+  "hash": "2fb3tv9236l",
+  "inputs": "11v5ih0h7vx",
+  "form": "squatBW",
+  "moves": [
+   "sq_bw",
+   "wu_squat",
+   "sq_bw_power"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.44,
+   1
+  ],
+  "bytes": 460
+ },
+ "squatSmith": {
+  "hash": "1tbnfonfyio",
+  "inputs": "1csfk5ziny9",
+  "form": "squatSmith",
+  "moves": [
+   "squat_smith"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.4,
+   1
+  ],
+  "bytes": 444
+ },
+ "squatThrust": {
+  "hash": "1zuwjnm7kva",
+  "inputs": "e2t6t0cgz3",
+  "form": "squatThrust",
+  "moves": [
+   "fin_squat_thrust"
+  ],
+  "keys": "#0:8 #1:6 #2:7 #3:4 #4:5 #5:3 #6:3 #7:5 #8:4 #9:7 #10:5 #11:4 #12:2",
+  "off": [
+   0.46,
+   2.2
+  ],
+  "bytes": 8172
+ },
+ "staggerRdl": {
+  "hash": "1pmnhd7x84j",
+  "inputs": "yd2lu9uw82",
+  "form": "staggerRdl",
+  "moves": [
+   "hg_rdl"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.49,
+   0.8
+  ],
+  "bytes": 576
+ },
+ "staggerRdl@db": {
+  "hash": "trp2bdf7af",
+  "inputs": "873h2qnjbb",
+  "form": "staggerRdl",
+  "moves": [
+   "hg_rdl@db"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.18,
+   2.6
+  ],
+  "bytes": 1032
+ },
+ "standBladeSqueeze": {
+  "hash": "2bds5qwvuk",
+  "inputs": "ha13354gyw",
+  "form": "standBladeSqueeze",
+  "moves": [
+   "bk_stand_squeeze"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.12,
+   0.9
+  ],
+  "bytes": 312
+ },
+ "standKneeCrunch": {
+  "hash": "1vqnl65dyom",
+  "inputs": "1cijnfraaar",
+  "form": "standKneeCrunch",
+  "moves": [
+   "ab_stand_crunch"
+  ],
+  "keys": "#0:7 #1:3 #2:3 #3:7 #4:5 #5:3 #6:3 #7:5",
+  "off": [
+   0.27,
+   2.5
+  ],
+  "bytes": 3380
+ },
+ "standPalmPress": {
+  "hash": "23yehisesse",
+  "inputs": "l8hem36k2z",
+  "form": "standPalmPress",
+  "moves": [
+   "chest_palm"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.7
+  ],
+  "bytes": 296
+ },
+ "standSelfCurl": {
+  "hash": "18yrxiivvpn",
+  "inputs": "q8rn1sps6t",
+  "form": "standSelfCurl",
+  "moves": [
+   "curl_self"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.13,
+   0.8
+  ],
+  "bytes": 272
+ },
+ "standSelfPress": {
+  "hash": "1v57dd2rv45",
+  "inputs": "1vb2ihb7j8q",
+  "form": "standSelfPress",
+  "moves": [
+   "tri_self"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 280
+ },
+ "standSideBend": {
+  "hash": "12onx5ti9lc",
+  "inputs": "wjdkgwtacv",
+  "form": "standSideBend",
+  "moves": [
+   "side_stand"
+  ],
+  "keys": "m>l:2 m>r:2",
+  "off": [
+   0.34,
+   1
+  ],
+  "bytes": 704
+ },
+ "starPlank": {
+  "hash": "jdw6mx718d",
+  "inputs": "jtmuh3sm82",
+  "form": "starPlank",
+  "moves": [
+   "side_star"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.05,
+   0.9
+  ],
+  "bytes": 320
+ },
+ "stepJack": {
+  "hash": "16yd3bvpmyt",
+  "inputs": "101rot9jd1u",
+  "form": "stepJack",
+  "moves": [
+   "fin_step_jacks"
+  ],
+  "keys": "#0:6 #1:6 #2:7 #3:6 #4:6 #5:6 #6:7 #7:6",
+  "off": [
+   0.4,
+   0.9
+  ],
+  "bytes": 4968
+ },
+ "stepOver": {
+  "hash": "7hyye5vcdq",
+  "inputs": "1vbhjkbyjfh",
+  "form": "stepOver",
+  "moves": [
+   "bal_step"
+  ],
+  "keys": "#0:9 #1:4 #2:4 #3:3 #4:3 #5:4 #6:4 #7:9",
+  "off": [
+   0.55,
+   0.9
+  ],
+  "bytes": 4192
+ },
+ "stepTouch": {
+  "hash": "1sb726qj7ki",
+  "inputs": "17ow53wgf32",
+  "form": "stepTouch",
+  "moves": [
+   "fin_step"
+  ],
+  "keys": "a>b:2 b>c:2 a>d:2 d>e:2",
+  "off": [
+   0.04,
+   0.6
+  ],
+  "bytes": 848
+ },
+ "stepUp": {
+  "hash": "a20z8vggpj",
+  "inputs": "16x012oj4jt",
+  "form": "stepUp",
+  "moves": [
+   "sq_stepup",
+   "sq_stepup_power"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.14,
+   0.7
+  ],
+  "bytes": 648
+ },
+ "superman": {
+  "hash": "85m2aalhl9",
+  "inputs": "o96m4q0y1a",
+  "form": "superman",
+  "moves": [
+   "back_superman"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.05,
+   0.7
+  ],
+  "bytes": 240
+ },
+ "supermanPull": {
+  "hash": "q65ncj5esb",
+  "inputs": "2bwldwm7pws",
+  "form": "supermanPull",
+  "moves": [
+   "row_superman"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.02,
+   0.6
+  ],
+  "bytes": 392
+ },
+ "swing": {
+  "hash": "2fhev40x2r2",
+  "inputs": "yogr89w1my",
+  "form": "swing",
+  "moves": [
+   "hg_swing",
+   "fin_swing"
+  ],
+  "keys": "a>b:9",
+  "off": [
+   0.2,
+   1
+  ],
+  "bytes": 1276
+ },
+ "swing1": {
+  "hash": "1uesyou0ipr",
+  "inputs": "28g8ycen1a7",
+  "form": "swing1",
+  "moves": [
+   "hg_swing1",
+   "fin_swing1"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.23,
+   1.9
+  ],
+  "bytes": 1128
+ },
+ "swing1@db": {
+  "hash": "1ivtyku83s7",
+  "inputs": "1tj76copa5i",
+  "form": "swing1",
+  "moves": [
+   "hg_swing1@db",
+   "fin_swing1@db"
+  ],
+  "keys": "a>b:8",
+  "off": [
+   0.23,
+   1.9
+  ],
+  "bytes": 1128
+ },
+ "swing@db": {
+  "hash": "16nzt28952w",
+  "inputs": "o2cqanauwb",
+  "form": "swing",
+  "moves": [
+   "hg_swing@db",
+   "fin_swing@db"
+  ],
+  "keys": "a>b:7",
+  "off": [
+   0.36,
+   2.1
+  ],
+  "bytes": 1008
+ },
+ "tableRow": {
+  "hash": "5ni22zhzjf",
+  "inputs": "g06a0qshr6",
+  "form": "tableRow",
+  "moves": [
+   "row_table"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.46,
+   2.2
+  ],
+  "bytes": 344
+ },
+ "tallKneel": {
+  "hash": "yb8ljj72a4",
+  "inputs": "1ac77a89pa1",
+  "form": "tallKneel",
+  "moves": [
+   "get_kneel"
+  ],
+  "keys": "a>s:3 s>b:3 b>s2:6 s2>c:2",
+  "off": [
+   0.3,
+   1.1
+  ],
+  "bytes": 1520
+ },
+ "tandem": {
+  "hash": "1r37pjqu81p",
+  "inputs": "1ymil48ym5h",
+  "form": "tandem",
+  "moves": [
+   "bal_tandem"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 328
+ },
+ "tandemWall": {
+  "hash": "2cz3g85qhnr",
+  "inputs": "1iyv19foe7f",
+  "form": "tandemWall",
+  "moves": [
+   "bal_tandem_wall"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.02,
+   0.7
+  ],
+  "bytes": 376
+ },
+ "thrust": {
+  "hash": "vz8udy512d",
+  "inputs": "19s3fh5fe13",
+  "form": "thrust",
+  "moves": [
+   "gl_thrust",
+   "gl_thrust_pause"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.46,
+   1
+  ],
+  "bytes": 528
+ },
+ "thrust1": {
+  "hash": "3jz2zjxlv",
+  "inputs": "u1ezq4tlcr",
+  "form": "thrust1",
+  "moves": [
+   "gl_thrust1"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.05,
+   1
+  ],
+  "bytes": 356
+ },
+ "thrustBB": {
+  "hash": "21zq1crx411",
+  "inputs": "svh83qgqpa",
+  "form": "thrustBB",
+  "moves": [
+   "thrust_bb"
+  ],
+  "keys": "a>b:4",
+  "off": [
+   0.38,
+   0.6
+  ],
+  "bytes": 496
+ },
+ "toss": {
+  "hash": "mrmt8rszya",
+  "inputs": "8cinhg4q0q",
+  "form": "toss",
+  "moves": [
+   "rot_toss",
+   "fin_toss"
+  ],
+  "keys": "a>b:7 b>c:2",
+  "off": [
+   0.65,
+   0.9
+  ],
+  "bytes": 1012
+ },
+ "towelApart": {
+  "hash": "1gj485ytfj5",
+  "inputs": "8in2c61ae1",
+  "form": "towelApart",
+  "moves": [
+   "rear_towel"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.06,
+   0.6
+  ],
+  "bytes": 248
+ },
+ "towelCurl": {
+  "hash": "16tj2fwykgl",
+  "inputs": "1viz4c2fb9d",
+  "form": "towelCurl",
+  "moves": [
+   "curl_towel"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 280
+ },
+ "towelRow": {
+  "hash": "hb138qrqa3",
+  "inputs": "qxnyvqdd4l",
+  "form": "towelRow",
+  "moves": [
+   "row_towel"
+  ],
+  "keys": "a>b:12",
+  "off": [
+   0.48,
+   0.8
+  ],
+  "bytes": 1644
+ },
+ "vup": {
+  "hash": "2bikoro4muv",
+  "inputs": "50jab9r6zh",
+  "form": "vup",
+  "moves": [
+   "ab_vup"
+  ],
+  "keys": "a>b:3",
+  "off": [
+   0.05,
+   0.8
+  ],
+  "bytes": 380
+ },
+ "walk": {
+  "hash": "wx2c1a1rv6",
+  "inputs": "2c757hkaogp",
+  "form": "walk",
+  "moves": [
+   "walk"
+  ],
+  "keys": "a>b:6 b>c:8 c>d:8 d>a:8",
+  "off": [
+   0.12,
+   0.9
+  ],
+  "bytes": 2684
+ },
+ "wallAngel": {
+  "hash": "xcg1053mus",
+  "inputs": "gy2ld9g9u5",
+  "form": "wallAngel",
+  "moves": [
+   "wu_angels"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.02,
+   0.8
+  ],
+  "bytes": 280
+ },
+ "wallCalf": {
+  "hash": "140za9atjmg",
+  "inputs": "1hbmkkga1m0",
+  "form": "wallCalf",
+  "moves": [
+   "mob_calf"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.08,
+   0.4
+  ],
+  "bytes": 384
+ },
+ "wallPlank": {
+  "hash": "v4cqcxz1fe",
+  "inputs": "ksnpd4xul7",
+  "form": "wallPlank",
+  "moves": [
+   "co_wall_plank"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.41,
+   0.6
+  ],
+  "bytes": 384
+ },
+ "wallPush": {
+  "hash": "1tskztvevdd",
+  "inputs": "236surmf6x1",
+  "form": "wallPush",
+  "moves": [
+   "push_wall"
+  ],
+  "keys": "a>b:13",
+  "off": [
+   0.49,
+   0.7
+  ],
+  "bytes": 1624
+ },
+ "wallRaiseIso": {
+  "hash": "y7g7s76j55",
+  "inputs": "2e2k8g7fm9a",
+  "form": "wallRaiseIso",
+  "moves": [
+   "raise_wall_iso"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.08,
+   0.7
+  ],
+  "bytes": 288
+ },
+ "wallSit": {
+  "hash": "1uatog69700",
+  "inputs": "9mj07rb6xk",
+  "form": "wallSit",
+  "moves": [
+   "sq_wallsit"
+  ],
+  "keys": "a>a2:2",
+  "off": [
+   0.01,
+   0.9
+  ],
+  "bytes": 288
+ },
+ "wgs": {
+  "hash": "1jwv299vgzy",
+  "inputs": "2cfnu1yg7rm",
+  "form": "wgs",
+  "moves": [
+   "mob_wgs"
+  ],
+  "keys": "a>b:5",
+  "off": [
+   0.24,
+   1
+  ],
+  "bytes": 736
+ },
+ "wristCircles": {
+  "hash": "f536kbm2hw",
+  "inputs": "7ksyzsvjwa",
+  "form": "wristCircles",
+  "moves": [
+   "mob_wrist"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.01,
+   0
+  ],
+  "bytes": 248
+ },
+ "ytw": {
+  "hash": "2du3rrc105",
+  "inputs": "6dbuwbnod6",
+  "form": "ytw",
+  "moves": [
+   "rear_ytw",
+   "rear_ytw_hold"
+  ],
+  "keys": "w>y:2 y>t:2 t>w:2",
+  "off": [
+   0.01,
+   0.8
+  ],
+  "bytes": 444
+ }
+}
