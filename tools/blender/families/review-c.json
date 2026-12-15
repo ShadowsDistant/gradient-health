@@ -1,0 +1,280 @@
+{
+  "$about": "Third review of 1.16.0: balance, stretches, seated warm-ups and gym moves. Sources: Otago Exercise Programme (balance retraining); ACE Exercise Library (acefitness.org); NSCA, Essentials of Strength Training and Conditioning (4th ed.), ch. 14 and 15; NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACSM's Guidelines for Exercise Testing and Prescription (11th ed.).",
+  "tandemWall": {
+    "source": "Otago Exercise Programme (balance retraining exercises): tandem stance with support (stand with one foot directly in front of the other, heel touching toes, holding a firm support, stand tall and look ahead; hold, then swap feet); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: neuromotor exercise (static balance with a narrowed base)",
+    "rules": [
+      {
+        "say": "Heel to toe: the front heel meets the back toes on one line",
+        "m": "feetApart",
+        "lo": 25,
+        "hi": 27.5
+      },
+      {
+        "say": "Both feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Both feet flat on the floor",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Front heel down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Back heel down",
+        "m": "heelLift.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Stand tall: knees nearly straight, front",
+        "m": "kneeFlex.N",
+        "lo": 2,
+        "hi": 12
+      },
+      {
+        "say": "and back, soft but not locked",
+        "m": "kneeFlex.F",
+        "lo": 2,
+        "hi": 12
+      },
+      {
+        "say": "The trunk stays upright",
+        "m": "trunkTilt",
+        "hi": 4
+      },
+      {
+        "say": "The weight sits over the middle of the two feet",
+        "m": "hipBehindHeels",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Head up, looking ahead",
+        "m": "headTilt",
+        "hi": 8
+      },
+      {
+        "say": "The fingertips stay on the wall",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "feet",
+          "width": 1,
+          "toes": 3
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
+    "notes": "Heel to toe on one line: the ankles 26 cm apart and 2 cm across (were 20 apart and 6 across, the feet overlapping side by side), toes straight ahead; the hips raised half a centimetre so the knees are soft at 6 to 12 degrees (were bent 19). Hands stay on the wall; the small sway of the hold is kept."
+  },
+  "wallCalf": {
+    "source": "ACE Exercise Library: Standing calf stretch (facing a wall, hands on it at shoulder height; one foot stepped back, its knee straight and heel on the floor, toes forward; lean in, bending the front knee, until the calf stretches, without forcing); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: static stretching to the point of mild tightness",
+    "rules": [
+      {
+        "say": "Back knee straight",
+        "m": "kneeFlex.N",
+        "hi": 8
+      },
+      {
+        "say": "Back heel down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The back foot flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The back knee in line with its toes",
+        "m": "kneeOffToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Front knee bent",
+        "m": "kneeFlex.F",
+        "lo": 30
+      },
+      {
+        "say": "A straight line from the head to the back heel: the hips don't pike or sag",
+        "m": "hipFlex.N",
+        "lo": -6,
+        "hi": 8
+      },
+      {
+        "say": "The calf stretches in an easy range, not forced",
+        "m": "ankleBend.N",
+        "lo": 18,
+        "hi": 31
+      },
+      {
+        "say": "Hands on the wall at about shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "lo": -12,
+        "hi": 10
+      },
+      {
+        "say": "Lean in a little, then ease off",
+        "m": "ankleBend.N",
+        "when": "range",
+        "lo": 1,
+        "hi": 5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
+    "notes": "The body now makes one line from the head to the back heel (trunk leaned 22 to 24 degrees, was 12 with the hips bent back 14), and the back ankle bends 27 to 29 degrees instead of 33, at the edge of its range: the back foot steps in 6 cm and the hips rise 3. Back knee straight, heel down, front knee bent 40 to 45."
+  },
+  "seatCircles": {
+    "source": "ACE Exercise Library: Arm circles (arms straight out to the sides at shoulder height, the hands drawing small circles, the trunk still), done seated; NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic warm-up; ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: sitting tall, feet flat, for seated exercise",
+    "rules": [
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 8
+      },
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.F",
+        "hi": 8
+      },
+      {
+        "say": "Arms out to the sides at shoulder height",
+        "m": "upperArmLift.N",
+        "lo": 78,
+        "hi": 100
+      },
+      {
+        "say": "The hands draw circles: up and down",
+        "m": "upperArmLift.N",
+        "when": "range",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "and forward and back",
+        "m": "upperArmFwd.N",
+        "when": "range",
+        "lo": 4,
+        "hi": 20
+      },
+      {
+        "say": "Sit tall and still",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 3,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
+    "notes": "Real small circles (forward, up, back, down; four poses on a flowing path, as the standing arm circles) instead of an up-and-down wave, arms straight (were bent 20 and 9 degrees behind the shoulders). Seated properly: thighs along the seat and shins upright with the feet flat under the knees (the shins sloped 58 degrees back under the chair, the ankles 21 past their range)."
+  },
+  "seatChestOpen": {
+    "source": "ACE Exercise Library: Chest stretch with the hands behind the head (sitting tall, fingertips behind the head, the elbows drawn open and back until the chest stretches, without forcing); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: static stretching to mild tightness, seated exercise with the feet flat",
+    "rules": [
+      {
+        "say": "Fingertips behind the head: the hands up by it",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "lo": 8
+      },
+      {
+        "say": "and close together behind it",
+        "m": "handsApart",
+        "hi": 32
+      },
+      {
+        "say": "Elbows up, level with the head",
+        "m": "upperArmLift.N",
+        "lo": 115,
+        "hi": 145
+      },
+      {
+        "say": "Open: the elbows wide, in line with the shoulders",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "lo": -10,
+        "hi": 5
+      },
+      {
+        "say": "Ease off a little: the elbows come forward",
+        "m": "upperArmFwd.N",
+        "when": "a2",
+        "lo": 12,
+        "hi": 32
+      },
+      {
+        "say": "Sit tall: the trunk doesn't lean",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "The head stays up, not pulled forward",
+        "m": "headTilt",
+        "hi": 8
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet flat under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
+    "notes": "Seated properly: thighs along the seat and shins upright with the feet flat under the knees (the shins sloped 58 degrees back under the chair, the ankles 21 past their range). The ease-off brings the elbows 24 degrees forward instead of 42, as the cue's \"a little\" says; open, they're in line with the shoulders."
+  }
+}

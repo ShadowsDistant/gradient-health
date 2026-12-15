@@ -363,10 +363,17 @@
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['rearDelts', 'upperBack'],
   };
+  // Arms straight out at shoulder height, the hands drawing small circles (forward, up, back, down;
+  // depth + toward the viewer), as the standing arm circles.
   F.seatCircles = {
-    view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F],
-    poses: { a: sitF({ aN: { s: 84, e: 0 } }), b: sitF({ aN: { s: 94, e: 0 } }) },
-    rep: cyc(['b', 'a'], 350, 0), muscles: ['sideDelts'],
+    view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F], flow: true,
+    poses: {
+      a: sitF({ aN: { s: 84, e: 0 }, depth: { elN: 0, wrN: 0, elF: 0, wrF: 0 } }),
+      f: sitF({ aN: { s: 89, e: 0 }, depth: { elN: 5, wrN: 10, elF: 5, wrF: 10 } }),
+      b: sitF({ aN: { s: 94, e: 0 }, depth: { elN: 0, wrN: 0, elF: 0, wrF: 0 } }),
+      k: sitF({ aN: { s: 89, e: 0 }, depth: { elN: -5, wrN: -10, elF: -5, wrF: -10 } }),
+    },
+    rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   // Arms crossed, hands on the opposite shoulders, turning from the ribs. Each hand rests on the
   // front of the other shoulder (12 out from the middle, 13 in front of the chest's centre, at
@@ -392,7 +399,7 @@
     view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F],
     poses: {
       a: sitF({ aN: { s: 132, e: 150 }, sc: { uaN: 1, uaF: 1 } }),
-      a2: sitF({ aN: { s: 138, e: 150 }, sc: { uaN: 0.75, uaF: 0.75 } }),
+      a2: sitF({ aN: { s: 138, e: 150 }, sc: { uaN: 0.92, uaF: 0.92 } }),
     },
     rep: iso('a', 'a2', 2400), muscles: ['chest', 'frontDelts'],
   };
@@ -550,8 +557,9 @@
   F.tandemWall = {
     view: 'side', pin: TANDEM_HIP, key: 'a', props: [WALL_AHEAD],
     poses: {
-      a: tandemPose([0, -91], 2, { ik: { anN: [10, -8], anF: [-10, -8], hdN: ON_WALL } }),
-      a2: tandemPose([-1, -91], -1, { ik: { anN: [10, -8], anF: [-10, -8], hdN: ON_WALL } }),
+      // Heel to toe on one line: the ankles 26 apart, so the front heel meets the back toes.
+      a: tandemPose([0, -91.5], 2, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
+      a2: tandemPose([-1, -91.5], -1, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves', 'glutes'], uni: true, leadLimbs: ['lN'],
   };

@@ -1054,8 +1054,9 @@
   F.wallCalf = {
     view: 'side', pin: { joint: 'hip' }, key: 'a', props: [{ type: 'wall', x: 66, side: 1 }],
     poses: {
-      a: { at: [2, -82], t: 12, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-39.5, -8], anF: [22, -8], hdN: [63, -135] } },
-      a2: { at: [4, -81.5], t: 14, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-39.5, -8], anF: [22, -8], hdN: [63, -135] } },
+      // A straight line from the head to the back heel, the back ankle bent about 25 degrees.
+      a: { at: [2, -85.4], t: 22, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-33, -8], anF: [22, -8], hdN: [63, -135] } },
+      a2: { at: [4, -84.5], t: 24, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-33, -8], anF: [22, -8], hdN: [63, -135] } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };

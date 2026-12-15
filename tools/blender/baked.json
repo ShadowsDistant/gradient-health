@@ -2648,8 +2648,8 @@
   "bytes": 192
  },
  "seatChestOpen": {
-  "hash": "1zljvszfgmm",
-  "inputs": "9k954wt6oh",
+  "hash": "2b6zj4ixt4j",
+  "inputs": "m5lenck71l",
   "form": "seatChestOpen",
   "moves": [
    "mob_seat_chest"
@@ -2657,23 +2657,23 @@
   "keys": "a>a2:3",
   "off": [
    0.01,
-   0.6
+   0.7
   ],
-  "bytes": 203
+  "bytes": 205
  },
  "seatCircles": {
-  "hash": "eifpo093yk",
-  "inputs": "wpbwhr109s",
+  "hash": "kx05lo4pct",
+  "inputs": "nhpruwiwhi",
   "form": "seatCircles",
   "moves": [
    "wu_seat_circles"
   ],
-  "keys": "a>b:2",
+  "keys": "#0:2 #1:2 #2:2 #3:2",
   "off": [
-   0.01,
-   0.8
+   0.37,
+   0.7
   ],
-  "bytes": 172
+  "bytes": 400
  },
  "seatCurl": {
   "hash": "i6xjg373z7",
@@ -3645,15 +3645,15 @@
   "bytes": 218
  },
  "tandemWall": {
-  "hash": "2cz3g85qhnr",
-  "inputs": "95yp7n5535",
+  "hash": "1evw20ac86b",
+  "inputs": "zfie6uugdd",
   "form": "tandemWall",
   "moves": [
    "bal_tandem_wall"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.03,
+   0.06,
    0.7
   ],
   "bytes": 268
@@ -3801,18 +3801,18 @@
   "bytes": 182
  },
  "wallCalf": {
-  "hash": "140za9atjmg",
-  "inputs": "1lsw9dkqvbv",
+  "hash": "2dup471apj9",
+  "inputs": "1ewcyhpcnf2",
   "form": "wallCalf",
   "moves": [
    "mob_calf"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.08,
+   0.06,
    0.4
   ],
-  "bytes": 263
+  "bytes": 259
  },
  "wallPlank": {
   "hash": "v4cqcxz1fe",

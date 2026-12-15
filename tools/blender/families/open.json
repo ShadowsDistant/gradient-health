@@ -221,16 +221,6 @@
       "ankle": "the ankle goes past its range: anN 58°@4233ms (21.1 past)"
     }
   },
-  "seatChestOpen": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@967ms (21.1 past)"
-    }
-  },
-  "seatCircles": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
-    }
-  },
   "seatPallof": {
     "open": {
       "ankle": "the ankle goes past its range: anN 58°@3333ms (21.1 past)"
