@@ -290,10 +290,17 @@
     poses: { a: sit({ n: -8, ik: { anN: FOOT, hdN: ON_THIGH } }), b: sit({ t: -3, n: 12, ik: { anN: FOOT, hdN: ON_THIGH } }) },
     rep: ce('a', 'b', { holdB: 1500, con: 900, ecc: 900 }), muscles: ['upperBack'],
   };
+  // Forearms out in front, palms down: the hands circle down, in, up and out from the wrists (the
+  // 3D figure turns the palms down and the hands in and out; the flat one shows down and up).
   F.wristCircles = {
-    view: 'side', pin: SIT, key: 'a', props: [CHAIR],
-    poses: { a: sit({ aN: { s: 12, e: 78, w: -38 } }), b: sit({ aN: { s: 12, e: 78, w: 36 } }) },
-    rep: cyc(['b', 'a'], 900, 150), muscles: ['forearms'],
+    view: 'side', pin: SIT, key: 'a', props: [CHAIR], flow: true,
+    poses: {
+      a: sit({ aN: { s: 12, e: 78, w: -38 } }),
+      c: sit({ aN: { s: 12, e: 78, w: 0 } }),
+      b: sit({ aN: { s: 12, e: 78, w: 36 } }),
+      d: sit({ aN: { s: 12, e: 78, w: 0 } }),
+    },
+    rep: cyc(['c', 'b', 'd', 'a'], 500, 0), muscles: ['forearms'],
   };
   // The toes draw a circle: up toward the shin (u), out (o), pointed down (d), in (i), one way
   // round and then the other. The side view shows up and down; the 3D figure turns the foot out
@@ -369,10 +376,17 @@
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['rearDelts', 'upperBack'],
   };
+  // Arms straight out at shoulder height, the hands drawing small circles (forward, up, back, down;
+  // depth + toward the viewer), as the standing arm circles.
   F.seatCircles = {
-    view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F],
-    poses: { a: sitF({ aN: { s: 84, e: 0 } }), b: sitF({ aN: { s: 94, e: 0 } }) },
-    rep: cyc(['b', 'a'], 350, 0), muscles: ['sideDelts'],
+    view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F], flow: true,
+    poses: {
+      a: sitF({ aN: { s: 84, e: 0 }, depth: { elN: 0, wrN: 0, elF: 0, wrF: 0 } }),
+      f: sitF({ aN: { s: 89, e: 0 }, depth: { elN: 5, wrN: 10, elF: 5, wrF: 10 } }),
+      b: sitF({ aN: { s: 94, e: 0 }, depth: { elN: 0, wrN: 0, elF: 0, wrF: 0 } }),
+      k: sitF({ aN: { s: 89, e: 0 }, depth: { elN: -5, wrN: -10, elF: -5, wrF: -10 } }),
+    },
+    rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   // Arms crossed, hands on the opposite shoulders, turning from the ribs. Each hand rests on the
   // front of the other shoulder (12 out from the middle, 13 in front of the chest's centre, at
@@ -398,7 +412,7 @@
     view: 'front', pin: SIT_F, key: 'a', armLayer: 'front', legLayer: 'front', props: [CHAIR_F],
     poses: {
       a: sitF({ aN: { s: 132, e: 150 }, sc: { uaN: 1, uaF: 1 } }),
-      a2: sitF({ aN: { s: 138, e: 150 }, sc: { uaN: 0.75, uaF: 0.75 } }),
+      a2: sitF({ aN: { s: 138, e: 150 }, sc: { uaN: 0.92, uaF: 0.92 } }),
     },
     rep: iso('a', 'a2', 2400), muscles: ['chest', 'frontDelts'],
   };
@@ -543,8 +557,9 @@
   F.quadStretchWall = {
     view: 'side', pin: FLOOR, key: 'a', props: [WALL_AHEAD],
     poses: {
-      a: { t: 4, aF: { s: -34, e: 30 }, lN: { h: 4, k: 2 }, lF: { h: -14, k: 150, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
-      a2: { t: 3, aF: { s: -36, e: 30 }, lN: { h: 3, k: 2 }, lF: { h: -16, k: 152, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
+      // The held knee points down beside the standing one; the stretch deepens as the hip eases back.
+      a: { t: 4, aF: { s: -34, e: 30 }, lN: { h: 4, k: 2 }, lF: { h: -8, k: 150, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
+      a2: { t: 3, aF: { s: -36, e: 30 }, lN: { h: 3, k: 2 }, lF: { h: -11, k: 152, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['quads', 'hipFlexors'], uni: true, leadLimbs: ['lF'],
   };
@@ -556,8 +571,9 @@
   F.tandemWall = {
     view: 'side', pin: TANDEM_HIP, key: 'a', props: [WALL_AHEAD],
     poses: {
-      a: tandemPose([0, -91], 2, { ik: { anN: [10, -8], anF: [-10, -8], hdN: ON_WALL } }),
-      a2: tandemPose([-1, -91], -1, { ik: { anN: [10, -8], anF: [-10, -8], hdN: ON_WALL } }),
+      // Heel to toe on one line: the ankles 26 apart, so the front heel meets the back toes.
+      a: tandemPose([0, -91.5], 2, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
+      a2: tandemPose([-1, -91.5], -1, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
@@ -698,7 +714,8 @@
   const UP = -38;
   const standF = (o) => merge({ aN: { s: 10, e: 10 }, lN: { h: 3, k: 0 } }, o || {});
   const standUp = (form, poses) => { const f = merge(form, {}); delete f.legLayer; return Object.assign(f, { pin: STAND_HIP, props: [], poses }); };
-  F.standSelfCurl = standUp(F.seatSelfCurl, { a: standF(selfPose(UP, [17.5, -80.5, 25])), a2: standF(selfPose(UP - 1.5, [17.5, -80.5, 25])) });
+  // (Standing tall: the hips 0.8 higher than STAND_HIP, so the knees are straight over the feet.)
+  F.standSelfCurl = standUp(F.seatSelfCurl, { a: standF(merge(selfPose(UP, [17.5, -80.5, 25]), { at: [0, -92.8] })), a2: standF(merge(selfPose(UP - 1.5, [17.5, -80.5, 25]), { at: [0, -92.8] })) });
   F.standSelfPress = standUp(F.seatSelfPress, { a: standF(selfPose(UP, [17.5, -71, 24.5])), a2: standF(selfPose(UP + 1.5, [17.5, -71, 24.5])) });
   // Palms pressed together in front of the chest, elbows out to the sides: each hand pushes into
   // the other. The hands reach targets in depth (21 in front of the chest), like the squeeze.
@@ -965,7 +982,7 @@
   const BAL = { group: 'balance', load: null, req: [], pos: 'stand', timed: true, joints: ['ankle'], mistake: 'Locking your standing knee.', breathe: 'Breathe slowly, eyes on a fixed point ahead.' };
   const NEAR = 'Stand close to a wall or counter, just in case.';
   move('bal_tandem_wall', 'tandemWall', { ...BAL, name: 'Heel-to-toe stand at a wall', req: ['wall'], support: true, range: [10, 45], start: 15, uni: true,
-    cues: ['Fingertips on the wall.', 'One foot right in front of the other, heel to toe.', 'Stand tall and hold still.'] });
+    cues: ['Hands on the wall.', 'One foot right in front of the other, heel to toe.', 'Stand tall and hold still.'] });
   move('bal_tandem', 'tandem', { ...BAL, name: 'Heel-to-toe stand', oneLeg: true, range: [10, 45], start: 15, uni: true,
     cues: [NEAR, 'One foot right in front of the other, heel to toe.', 'Arms relaxed, hold still.'] });
   move('bal_one_wall', 'oneLegWall', { ...BAL, name: 'One-leg stand at a wall', req: ['wall'], support: true, range: [10, 45], start: 10, uni: true,

@@ -118,11 +118,6 @@
       "jumps": "a joint jumps between two frames: hip 10.1 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
     }
   },
-  "ankleRock": {
-    "open": {
-      "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
-    }
-  },
   "benchFly": {
     "open": {
       "elbow": "an elbow reads as bent the wrong way: elF -5°@667ms (5.1 past)"
@@ -175,11 +170,6 @@
       "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
     }
   },
-  "pikeIncline": {
-    "open": {
-      "slide": "a planted point moves: hdF@67ms (0.7 past)"
-    }
-  },
   "pistol": {
     "open": {
       "ankle": "the ankle goes past its range: anN 38°@2000ms (0.8 past)"
@@ -195,24 +185,9 @@
       "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
     }
   },
-  "row": {
-    "open": {
-      "body": "a limb goes into the trunk: forearmN in the trunk@1000ms (3.2 past) in row@kb"
-    }
-  },
   "seatArmsOut": {
     "open": {
       "ankle": "the ankle goes past its range: anN 58°@4233ms (21.1 past)"
-    }
-  },
-  "seatChestOpen": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@967ms (21.1 past)"
-    }
-  },
-  "seatCircles": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
     }
   },
   "seatPallof": {

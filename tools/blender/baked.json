@@ -326,18 +326,18 @@
   "bytes": 4508
  },
  "cableCrunch": {
-  "hash": "1ck8w320so5",
-  "inputs": "f50bq0a2w5",
+  "hash": "14rumjcxqvl",
+  "inputs": "26nj91wku8q",
   "form": "cableCrunch",
   "moves": [
    "cable_crunch"
   ],
   "keys": "a>b:2",
   "off": [
-   0.06,
+   0.03,
    0.9
   ],
-  "bytes": 214
+  "bytes": 201
  },
  "cableFly": {
   "hash": "1xo6a280z32",
@@ -354,8 +354,8 @@
   "bytes": 521
  },
  "cableRaise": {
-  "hash": "1e9wa3j699e",
-  "inputs": "2bi89fqs8t5",
+  "hash": "1pnu3jpa7m8",
+  "inputs": "26frvk5739w",
   "form": "cableRaise",
   "moves": [
    "raise_cable"
@@ -396,18 +396,18 @@
   "bytes": 329
  },
  "calfDB": {
-  "hash": "249gmlum8jv",
-  "inputs": "2e570alp3zy",
+  "hash": "1b16lhw8we3",
+  "inputs": "brlj0k8a8j",
   "form": "calfDB",
   "moves": [
    "calf_db"
   ],
-  "keys": "a>b:9",
+  "keys": "a>b:3",
   "off": [
-   0.05,
-   0.6
+   0.15,
+   0.9
   ],
-  "bytes": 392
+  "bytes": 286
  },
  "calfLoad": {
   "hash": "ca05rmtyod",
@@ -892,7 +892,7 @@
  },
  "facePull": {
   "hash": "1jxp570pyb3",
-  "inputs": "1lqnwcdw6q6",
+  "inputs": "4zpsvp125f",
   "form": "facePull",
   "moves": [
    "face_pull"
@@ -900,9 +900,9 @@
   "keys": "a>b:4",
   "off": [
    0.03,
-   0.9
+   0.8
   ],
-  "bytes": 316
+  "bytes": 314
  },
  "floorFly": {
   "hash": "rol7c78wfu",
@@ -1023,8 +1023,8 @@
   "bytes": 937
  },
  "halo": {
-  "hash": "wbbhpgmneb",
-  "inputs": "oaqj569hdn",
+  "hash": "2bgeitx3udp",
+  "inputs": "1p3k7jl4vgv",
   "form": "halo",
   "moves": [
    "wu_halo"
@@ -1034,7 +1034,7 @@
    0.45,
    1.2
   ],
-  "bytes": 975
+  "bytes": 953
  },
  "hamFloss": {
   "hash": "15zecikbuui",
@@ -1278,7 +1278,7 @@
  },
  "inclineCurl": {
   "hash": "xrqx9btiii",
-  "inputs": "7x8gu1h6si",
+  "inputs": "2fw8jdmxpqg",
   "form": "inclineCurl",
   "moves": [
    "curl_incline"
@@ -1286,23 +1286,23 @@
   "keys": "a>b:2",
   "off": [
    0.04,
-   1
+   0.8
   ],
   "bytes": 204
  },
  "inclineDB": {
-  "hash": "1c2wok8awdg",
-  "inputs": "1v5xvelsket",
+  "hash": "euwydwpnzh",
+  "inputs": "1pm4ocrm1cm",
   "form": "inclineDB",
   "moves": [
    "incline_db"
   ],
-  "keys": "a>b:4",
+  "keys": "#0:4 #1:3 #2:3 #3:4",
   "off": [
    0.04,
-   0.1
+   0.6
   ],
-  "bytes": 274
+  "bytes": 696
  },
  "inclinePush": {
   "hash": "201g9vzw434",
@@ -2301,8 +2301,8 @@
   "bytes": 445
  },
  "quadStretchWall": {
-  "hash": "1fk6hmrwcqt",
-  "inputs": "1uyulfdfj1h",
+  "hash": "28kxtn6t8t5",
+  "inputs": "sp5mvavdul",
   "form": "quadStretchWall",
   "moves": [
    "mob_quad"
@@ -2312,7 +2312,7 @@
    0.13,
    0.8
   ],
-  "bytes": 207
+  "bytes": 210
  },
  "rdlBB": {
   "hash": "2e9lbf4s6lh",
@@ -2388,7 +2388,7 @@
  },
  "row": {
   "hash": "2fakcy25ozb",
-  "inputs": "1hchuk1xmwm",
+  "inputs": "1gemyzfdsra",
   "form": "row",
   "moves": [
    "row_db",
@@ -2399,9 +2399,9 @@
   "keys": "a>b:2",
   "off": [
    0.04,
-   1
+   0.9
   ],
-  "bytes": 206
+  "bytes": 200
  },
  "row1": {
   "hash": "20lfg35csik",
@@ -2435,7 +2435,7 @@
  },
  "row@kb": {
   "hash": "lp3stlbkrw",
-  "inputs": "hsw8m2qlwu",
+  "inputs": "d8embax02m",
   "form": "row",
   "moves": [
    "row_db@kb",
@@ -2446,9 +2446,9 @@
   "keys": "a>b:2",
   "off": [
    0.04,
-   0.9
+   1
   ],
-  "bytes": 208
+  "bytes": 206
  },
  "rowBB": {
   "hash": "vjqp5dpg8x",
@@ -2465,18 +2465,18 @@
   "bytes": 262
  },
  "rowCable": {
-  "hash": "axh4vfqml8",
-  "inputs": "1i5si7jslxg",
+  "hash": "1ec929ohvu",
+  "inputs": "2dvuq3v1a9x",
   "form": "rowCable",
   "moves": [
    "row_cable"
   ],
-  "keys": "a>b:2",
+  "keys": "a>b:3",
   "off": [
    0.04,
-   0.9
+   0.8
   ],
-  "bytes": 186
+  "bytes": 252
  },
  "rower": {
   "hash": "r30k1cpt8c",
@@ -2621,7 +2621,7 @@
  },
  "seatBoxing": {
   "hash": "1of4oekt348",
-  "inputs": "4e70cnc5o8",
+  "inputs": "1f8niw3b5jb",
   "form": "seatBoxing",
   "moves": [
    "fin_seat_box"
@@ -2629,9 +2629,9 @@
   "keys": "b>a:2",
   "off": [
    0.02,
-   0.7
+   0.8
   ],
-  "bytes": 201
+  "bytes": 203
  },
  "seatBrace": {
   "hash": "14xs34fs9yr",
@@ -2648,8 +2648,8 @@
   "bytes": 192
  },
  "seatChestOpen": {
-  "hash": "1zljvszfgmm",
-  "inputs": "9k954wt6oh",
+  "hash": "2b6zj4ixt4j",
+  "inputs": "m5lenck71l",
   "form": "seatChestOpen",
   "moves": [
    "mob_seat_chest"
@@ -2657,23 +2657,23 @@
   "keys": "a>a2:3",
   "off": [
    0.01,
-   0.6
+   0.7
   ],
-  "bytes": 203
+  "bytes": 205
  },
  "seatCircles": {
-  "hash": "eifpo093yk",
-  "inputs": "wpbwhr109s",
+  "hash": "kx05lo4pct",
+  "inputs": "nhpruwiwhi",
   "form": "seatCircles",
   "moves": [
    "wu_seat_circles"
   ],
-  "keys": "a>b:2",
+  "keys": "#0:2 #1:2 #2:2 #3:2",
   "off": [
-   0.01,
-   0.8
+   0.37,
+   0.7
   ],
-  "bytes": 172
+  "bytes": 400
  },
  "seatCurl": {
   "hash": "i6xjg373z7",
@@ -3016,18 +3016,18 @@
   "bytes": 696
  },
  "seatedPressDB": {
-  "hash": "2c52gctwq6t",
-  "inputs": "1lo9e83000f",
+  "hash": "21kzhuohnao",
+  "inputs": "f077dd0ijz",
   "form": "seatedPressDB",
   "moves": [
    "ohp_db"
   ],
-  "keys": "a>b:5",
+  "keys": "#0:3 #1:2 #2:2 #3:3",
   "off": [
-   0.01,
-   0.9
+   0.03,
+   1
   ],
-  "bytes": 309
+  "bytes": 542
  },
  "sideLyingLift": {
   "hash": "1x3jdpa5bdb",
@@ -3402,18 +3402,18 @@
   "bytes": 174
  },
  "standSelfCurl": {
-  "hash": "18yrxiivvpn",
-  "inputs": "ajzxqixkdq",
+  "hash": "1bo8tto1836",
+  "inputs": "38yt1zjxgx",
   "form": "standSelfCurl",
   "moves": [
    "curl_self"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.01,
-   0.8
+   0.07,
+   0.7
   ],
-  "bytes": 172
+  "bytes": 164
  },
  "standSelfPress": {
   "hash": "1v57dd2rv45",
@@ -3645,15 +3645,15 @@
   "bytes": 218
  },
  "tandemWall": {
-  "hash": "2cz3g85qhnr",
-  "inputs": "95yp7n5535",
+  "hash": "1evw20ac86b",
+  "inputs": "zfie6uugdd",
   "form": "tandemWall",
   "moves": [
    "bal_tandem_wall"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.03,
+   0.06,
    0.7
   ],
   "bytes": 268
@@ -3801,18 +3801,18 @@
   "bytes": 182
  },
  "wallCalf": {
-  "hash": "140za9atjmg",
-  "inputs": "1lsw9dkqvbv",
+  "hash": "2dup471apj9",
+  "inputs": "1ewcyhpcnf2",
   "form": "wallCalf",
   "moves": [
    "mob_calf"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.08,
+   0.06,
    0.4
   ],
-  "bytes": 263
+  "bytes": 259
  },
  "wallPlank": {
   "hash": "v4cqcxz1fe",
@@ -3885,18 +3885,18 @@
   "bytes": 363
  },
  "wristCircles": {
-  "hash": "f536kbm2hw",
-  "inputs": "oi48t7udxw",
+  "hash": "la9x8lu7b2",
+  "inputs": "ryyvhxgvg9",
   "form": "wristCircles",
   "moves": [
    "mob_wrist"
   ],
-  "keys": "a>b:2",
+  "keys": "#0:2 #1:2 #2:2 #3:3",
   "off": [
    0.02,
-   0
+   2.8
   ],
-  "bytes": 184
+  "bytes": 403
  },
  "ytw": {
   "hash": "2du3rrc105",

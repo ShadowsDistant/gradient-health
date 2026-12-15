@@ -952,8 +952,8 @@
     // The handle turns with the bell, but only half as far as the circle (the wrists can't twist a
     // full turn): across the body in front and behind, at an angle at the sides.
     const psi = (-Math.PI / 4) * s;
-    // The head nods a little as the bell passes behind it.
-    const nod = 0.03 + 0.3 * Math.max(0, -c) ** 1.5;
+    // The head stays nearly still, nodding a touch as the bell passes behind it.
+    const nod = 0.03 + 0.14 * Math.max(0, -c) ** 1.5;
     const pose = { lN: { h: 5 }, ns: Math.round(Math.cos(nod) * 100) / 100, ik: {}, pole: {} };
     for (const [side, sg] of [['N', 1], ['F', -1]]) {
       pose.ik['hd' + side] = [r1(mid[0] + sg * 6.3 * Math.cos(psi)), r1(mid[1]), r1(mid[2] + sg * 6.3 * Math.sin(psi))];
@@ -1059,8 +1059,9 @@
   F.wallCalf = {
     view: 'side', pin: { joint: 'hip' }, key: 'a', props: [{ type: 'wall', x: 66, side: 1 }],
     poses: {
-      a: { at: [2, -82], t: 12, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-39.5, -8], anF: [22, -8], hdN: [63, -135] } },
-      a2: { at: [4, -81.5], t: 14, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-39.5, -8], anF: [22, -8], hdN: [63, -135] } },
+      // A straight line from the head to the back heel, the back ankle bent about 25 degrees.
+      a: { at: [2, -85.4], t: 22, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-33, -8], anF: [22, -8], hdN: [63, -135] } },
+      a2: { at: [4, -84.5], t: 24, n: -4, lN: { flat: true }, lF: { flat: true }, ik: { anN: [-33, -8], anF: [22, -8], hdN: [63, -135] } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
@@ -1157,10 +1158,14 @@
   const INCLINE = { type: 'bench', x: -87.4, w: 116, h: BENCH_H, incline: 40, back: -1, seat: 36 };
   const ON_INCLINE = { joint: 'hip', at: [0, -54] };
   const inc = (hand, ua) => ({ t: -50, n: -6, lN: { flat: true }, sc: { uaN: ua, uaF: ua }, ik: { anN: [58, -8], hdN: hand } });
+  // The upper arms drawn as short as they look from the side once the elbows are out (b, and
+  // halfway at m), so the weights travel straight down and up over the elbows.
   F.inclineDB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: DB2, props: [INCLINE],
-    poses: { a: inc([-37, -143.5], 1), b: inc([-26, -94], 0.72) },
-    rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
+    poses: { a: inc([-37, -143.5], 1), m: inc([-29.3, -128.6], 0.56), b: inc([-31.8, -103.8], 0.45) },
+    rep: [{ to: 'm', ms: 1000, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 1000, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 500, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 500, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'frontDelts', 'triceps'],
   };
   F.inclineBB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'rack', x: -52, h: 138, d: 0, top: 160 }],
@@ -1310,9 +1315,16 @@
   const STEP = { type: 'box', x: 10, w: 30, h: 10 };
   const ON_STEP = { joint: 'toN', at: [18, -13.5] };
   const calf = (fd) => ({ t: 0, lN: { h: 0, k: 0, fd }, aN: { s: 4, e: 6 } });
+  // The front of each foot stays on the step's back edge (the toes 1 in from it), the heels off it:
+  // level with the step at the bottom, high at the top. The ankles swing about the toes (the
+  // figure's foot doesn't bend, so it turns about its front), and the body leans just enough to keep
+  // the weight over them.
   F.calfDB = {
-    view: 'side', pin: ON_STEP, key: 'b', props: [STEP], equip: DB2S,
-    poses: { a: calf(112), b: calf(58) },
+    view: 'side', pin: { joint: 'anN', at: [-5.5, -17.6] }, key: 'b', props: [STEP], equip: DB2S,
+    poses: {
+      a: { at: [-5.5, -17.6], t: 11, lN: { h: 0, k: 2, fd: 90 }, aN: { s: -7, e: 6 } },
+      b: { at: [3.25, -26.4], t: 5.2, lN: { h: 0, k: 2, fd: 50 }, aN: { s: -1.2, e: 6 } },
+    },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
   };
   F.calfSmith = {
@@ -1352,8 +1364,9 @@
     view: 'side', pin: { joint: 'hip', at: [0, -51] }, key: 'b', equip: [{ type: 'handle', hands: 'both', shared: true }],
     props: [{ type: 'machine', kind: 'rowSeat', x: 15, h: 42, w: 60, foot: [81.9, -30.6], angle: 70 }, { type: 'cable', x: 104, y: -34, to: 'both' }],
     poses: {
-      a: { t: 18, n: -6, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [50, -79] } },
-      b: { t: -6, n: 0, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [21, -75] } }, // handle to the belly, not into it
+      // Arms long at the reach, the trunk tipped only a little; upright at the pull, the elbows back.
+      a: { t: 8, n: -4, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [60, -80] } },
+      b: { t: -2, n: 0, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [22, -76] } }, // handle to the belly, not into it
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['lats', 'upperBack', 'rearDelts', 'biceps'],
   };
@@ -1390,11 +1403,15 @@
   const UPRIGHT = { type: 'bench', x: -90.75, w: 116, h: BENCH_H, incline: 85, back: -1, seat: 36 };
   F.seatedPressDB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: DB2, props: [UPRIGHT],
+    // Halfway (m), the elbows are out to the sides under the wrists: the weights go straight up.
     poses: {
-      a: { t: -5, lN: { flat: true }, sc: { uaN: 0.69, uaF: 0.69 }, ik: { anN: [46, -8], hdN: [0, -113] } },
+      a: { t: -5, lN: { flat: true }, sc: { uaN: 0.5, uaF: 0.5 }, ik: { anN: [46, -8], hdN: [0, -118] } },
+      m: { t: -5, lN: { flat: true }, sc: { uaN: 0.35, uaF: 0.35 }, ik: { anN: [46, -8], hdN: [-1, -137] } },
       b: { t: -5, lN: { flat: true }, sc: { uaN: 1, uaF: 1 }, ik: { anN: [46, -8], hdN: [-2, -160] } },
     },
-    rep: ce('a', 'b'), muscles: ['frontDelts', 'sideDelts', 'triceps'],
+    rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 500, hold: 250, ph: 'con' },
+      { to: 'm', ms: 1000, hold: 0, ph: 'ecc', through: true }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
+    muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
   F.ohpBB = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: BB(17), props: [{ type: 'rack', x: 42, h: 133 }],
@@ -1416,13 +1433,14 @@
     rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con' }, { to: 'b', ms: 500, hold: 250, ph: 'con' }, { to: 'm', ms: 1000, hold: 0, ph: 'ecc' }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
     muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
-  // Working arm by angles so it sweeps out in an arc; the other hand holds the tower.
+  // Working arm by angles so it sweeps out in an arc; the other hand rests on the hip (the tower is
+  // out of its reach).
   F.cableRaise = {
     view: 'front', pin: FRONT_CENTER, key: 'b', armLayer: 'front', equip: [{ type: 'handle', hands: 'N' }],
     props: [{ type: 'cable', x: -64, y: -16, to: 'hdN', layer: 'front' }],
     poses: {
-      a: { lN: { h: 5 }, aN: { s: -16, e: 8 }, depth: { elN: 9, wrN: 16 }, ik: { hdF: [-56, -116] } }, // in front of the body, across to the other hip
-      b: { lN: { h: 5 }, aN: { s: 86, e: 12 }, depth: { elN: 3, wrN: 6 }, ik: { hdF: [-56, -116] } },
+      a: { lN: { h: 5 }, aN: { s: -16, e: 8 }, depth: { elN: 9, wrN: 16 }, ik: { hdF: [-26, -101, -1] }, pole: { hdF: [1, 0.2, -0.4] } }, // in front of the body, across to the other hip
+      b: { lN: { h: 5 }, aN: { s: 86, e: 12 }, depth: { elN: 3, wrN: 6 }, ik: { hdF: [-26, -101, -1] }, pole: { hdF: [1, 0.2, -0.4] } },
     },
     rep: ce('a', 'b'), muscles: ['sideDelts'], uni: true, leadLimbs: ['aN'],
   };
@@ -1475,7 +1493,9 @@
     props: [{ type: 'cable', x: 64, y: -196, to: 'both' }],
     poses: {
       a: { t: 28, n: 6, aN: { s: 45, e: 150 }, lN: { h: 28, k: 90, flat: false, a: 90 } },
-      b: { t: 72, ts: 0.9, n: 24, aN: { s: 45, e: 150 }, lN: { h: 62, k: 90, flat: false, a: 90 } },
+      // The thighs stay upright and the shins on the floor: only the trunk curls down (leg angles
+      // are taken from the trunk's line, so h follows t).
+      b: { t: 72, ts: 0.9, n: 24, aN: { s: 45, e: 150 }, lN: { h: 72, k: 90, flat: false, a: 90 } },
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['abs'],
   };
@@ -2053,7 +2073,7 @@
   move('press_shoulder_machine', 'machineShoulder', { ...G_OHP, name: 'Machine shoulder press', req: ['shoulderPress'], load: 'machine', ratio: 0.25,
     cues: ['Seat set so the handles start at shoulder height.', 'Press up until your arms are straight.', 'Lower slowly back to your shoulders.'] });
   move('raise_cable', 'cableRaise', { ...GYM, group: 'shoulders', joints: ['shoulder'], name: 'Cable lateral raise', req: ['cable'], load: 'cable', ratio: 0.04, range: [10, 20], start: 12, uni: true,
-    cues: ['Pulley low, the cable crossing in front of you.', 'Raise your arm out to shoulder height.', 'Lower slowly, keep tension at the bottom.'], mistake: 'Swinging your body to lift the weight.', breathe: 'Breathe out as you raise.' });
+    cues: ['Pulley low, cable across you, free hand on your hip.', 'Raise your arm out to shoulder height.', 'Lower slowly, keep tension at the bottom.'], mistake: 'Swinging your body to lift the weight.', breathe: 'Breathe out as you raise.' });
 
   const G_CURL = { ...GYM, group: 'biceps', joints: ['elbow', 'wrist'], mistake: 'Swinging the weight up with your back.', breathe: 'Breathe out as you curl.' };
   move('curl_bb', 'curlBar', { ...G_CURL, name: 'Barbell curl', req: ['ez|bb'], load: 'ez|bb', ratio: 0.2, range: [8, 15], start: 10,
