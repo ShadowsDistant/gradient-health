@@ -204,7 +204,11 @@ section('Settings: Notifications');
   check('workout reminders off: none in the schedule', !(await schedules(ev)).pop().items.some((x) => x.kind === 'workout'));
   await ev(() => document.querySelector('#screen [data-on="notifyKind"][data-k="workout"]').click());
   await settle(900);
-  // The reminder time, set by hand.
+  // The reminder time, set by hand. (Since 1.16's Progress photos row its control sits low enough
+  // for the "Notifications are on" toast to cover it, so it's scrolled into sight first, as a
+  // person would.)
+  await ev(() => document.querySelector('#screen [data-on="notifyTimeMode"]').scrollIntoView({ block: 'center' }));
+  await settle(300);
   await page.click('#screen [data-on="notifyTimeMode"] input[value="set"]', { force: true });
   await settle(900);
   const t0 = await ev(() => ({ time: window.GH.ui.S.profile.prefs.notify.time, label: (document.querySelector('#screen [data-nf-time]') || {}).textContent }));
