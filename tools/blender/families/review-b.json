@@ -766,5 +766,122 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, with the EZ bar and the straight bar",
     "notes": "The upper arms swung 10° forward as the bar came up (the elbows 8 cm off the ribs), the arms stayed bent 20° at the bottom, and the hands were 31 cm apart on the EZ bar but 48 on the straight one. Now the upper arms hang still at the sides, the forearms curl in parallel planes so the hands stay 42 cm apart, shoulder width, on either bar, the arms straighten at the bottom and the bar comes up to the front of the shoulders."
+  },
+  "benchBB": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Flat barbell bench press (head, shoulders and hips on the bench and both feet flat on the floor; a closed grip slightly wider than shoulder width; the bar lowered to touch the chest at about nipple level with the forearms perpendicular to the floor and parallel to each other; pressed up until the elbows are fully extended, the bar over the shoulders); ACE Exercise Library: Barbell bench press",
+    "rules": [
+      {
+        "say": "Feet planted flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Head, back and hips stay on the bench",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "The head rests in line",
+        "m": "headTilt",
+        "hi": 8
+      },
+      {
+        "say": "Grip a bit wider than the shoulders",
+        "m": "handsApart",
+        "lo": 46,
+        "hi": 66
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Pressed up until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 10
+      },
+      {
+        "say": "At the top the bar is over the shoulders",
+        "m": "wristOverShoulder.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Lowered to touch the lower chest",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "lo": 0,
+        "hi": 8
+      },
+      {
+        "say": "At the bottom the forearms are upright",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Elbows about 45° from the body, not flared straight out",
+        "m": "elbowFlare.N",
+        "when": "b",
+        "lo": 30,
+        "hi": 65
+      },
+      {
+        "say": "Wrists straight over the elbows",
+        "m": "wristBend.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.975,
+            -0.06,
+            0.2
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.717,
+            -0.497,
+            0.483
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.992,
+            0.016,
+            -0.14
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and six frames from the feet",
+    "notes": "At the bottom the bar stopped 8 cm above the chest with the forearms slanting 27° toward the head and the elbows tucked 35° to the body; at the top the elbows stayed bent 17°. Now the arms lock out with the bar over the shoulders, and the bar comes down in a straight line to touch the lower chest, the forearms upright and the elbows 44° from the body; the hands stay 55 to 57 cm apart. Halfway down the elbows still run closer to the body (about 25°) with the forearms leaning toward the head, as the bar travels from over the shoulders to the chest."
   }
 }

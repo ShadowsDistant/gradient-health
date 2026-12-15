@@ -170,7 +170,7 @@
  },
  "benchBB": {
   "hash": "200hs94ijd0",
-  "inputs": "6ctuic51w1",
+  "inputs": "1fpwe48oug0",
   "form": "benchBB",
   "moves": [
    "bench_bb"
@@ -180,7 +180,7 @@
    0.03,
    0.7
   ],
-  "bytes": 266
+  "bytes": 270
  },
  "benchDB": {
   "hash": "cww5uraiqg",
