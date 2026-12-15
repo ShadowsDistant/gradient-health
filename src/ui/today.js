@@ -33,7 +33,7 @@
     for (const t of s.tests || []) rows.push(`<li class="ex is-lead"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
     for (const it of s.items) {
       const pair = U.pairLabel(s, it);
-      rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.esc(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);
+      rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.nw(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);
       for (const x of s.extras || []) if (x.fam === it.fam) rows.push(`<li class="ex is-lead"><span class="ex-tag">+1</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${x.moveId}">${U.esc(x.name)}</button><span class="ex-meta rf-num">${U.side(x.leadOnly || lead).toLowerCase()} only · ${U.esc(U.target(x))}</span></li>`);
     }
     for (const x of s.extras || []) if (!s.items.some((it) => it.fam === x.fam)) rows.push(`<li class="ex is-lead"><span class="ex-tag">+1</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${x.moveId}">${U.esc(x.name)}</button><span class="ex-meta rf-num">${U.side(x.leadOnly || lead).toLowerCase()} only · ${U.esc(U.target(x))}</span></li>`);
@@ -196,7 +196,7 @@
         ${U.ring(steps != null ? steps / goal : 0, 'Steps today', `<span class="fd-ring-n rf-num">${steps != null ? U.roll(U.num(steps)) : '–'}</span><span class="t-caption rf-muted">steps</span>`, 'md', steps != null && steps >= goal ? 'positive' : 'accent')}
         <div class="day-lines">
           <p class="t-headline">Goal ${U.num(goal)} steps</p>
-          ${lines.map((l) => `<p class="t-footnote rf-muted">${U.esc(l).replace(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g, '<span class="gh-nw">$&</span>')}</p>`).join('')}
+          ${lines.map((l) => `<p class="t-footnote rf-muted">${U.nw(l)}</p>`).join('')}
         </div>
       </div>
       ${sl ? '' : '<div class="btn-row"><button type="button" class="rf-btn" data-size="sm" data-act="logSleep">Log sleep</button></div>'}

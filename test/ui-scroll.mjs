@@ -70,9 +70,10 @@ const OPEN_LIST = "(() => { const d = document.querySelector('#screen .session .
 async function show(page, id) {
   await page.evaluate(async (id) => {
     const U = window.GH.ui;
-    if (['today', 'plan', 'health', 'progress', 'you'].includes(id)) U.go(id);
-    if (id === 'today') { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; }
-    else if (id === 'badges' || id === 'badges-next') U.open('badges');
+    if (['today', 'plan', 'health', 'progress', 'you'].includes(id)) {
+      U.go(id);
+      if (id === 'today') { const d = document.querySelector('#screen .session .gh-more'); if (d) d.open = true; }
+    } else if (id === 'badges' || id === 'badges-next') U.open('badges');
     else if (id === 'coach') U.open('coach');
     else if (id === 'settings') U.open('settings', 'all'); // every page of Settings on one: its switches, segments and lists
     // Set-up's Your plan screen, one of its long ones, with its cards and lists (its first, About
@@ -219,7 +220,7 @@ async function scroll(page, cdp) {
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) F.loaf.push(e.blockingDuration || 0); }).observe({ type: 'long-animation-frame' }); } catch (e) { /* not supported */ }
     // How far the scroller went: a scroll that moved nothing measures nothing.
     const sc = document.querySelector('.onboard:not([hidden]) .ob-scroll') || document.getElementById('screen');
-    F.start = sc.scrollTop; F.max = 0;
+    F.start = sc.scrollTop; F.max = 0; F.range = sc.scrollHeight - sc.clientHeight;
     sc.addEventListener('scroll', () => { F.max = Math.max(F.max, Math.abs(sc.scrollTop - F.start)); }, { passive: true });
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
@@ -251,7 +252,7 @@ async function scroll(page, cdp) {
     if (e.ph === 'b') open.set(key, e.ts);
     else if (e.ph === 'e' && open.has(key)) { draws.push((e.ts - open.get(key)) / 1000); open.delete(key); }
   }
-  const page2 = await page.evaluate(() => ({ moved: window.__scroll.max, blocking: window.__scroll.loaf.reduce((s, x) => s + x, 0) }));
+  const page2 = await page.evaluate(() => ({ moved: window.__scroll.max, range: window.__scroll.range, blocking: window.__scroll.loaf.reduce((s, x) => s + x, 0) }));
   const per = (k) => ((c1[k] || 0) - (c0[k] || 0)) / secs;
   return { presented, dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((s, x) => s + x, 0) / Math.max(1, draws.length), gpu: per('gpu-process'), renderer: per('renderer'), ...page2 };
 }
@@ -309,7 +310,9 @@ if (builds.length > 1) {
 
 if (!measureOnly) {
   for (const [id, v] of Object.entries(results[0])) {
-    check(`${id}: the scroll moved the page`, v.moved > 300, `${Math.round(v.moved)} px`);
+    // 300 px, or to the end of a page that's shorter than that (You is about one screen since 1.16),
+    // and never less than 100 px.
+    check(`${id}: the scroll moved the page`, v.moved > 300 || (v.moved > 100 && v.moved >= v.range - 2), `${Math.round(v.moved)} of ${Math.round(v.range)} px`);
     check(`${id}: ${BUDGET.droppedPct}% of frames or fewer dropped while scrolling`, v.droppedPct <= BUDGET.droppedPct, `${r1(v.droppedPct)}%`);
     const draw = BUDGET.drawP95Ms[id];
     check(`${id}: a frame draws in ${draw} ms or less (p95)`, v.drawP95 <= draw, `${r1(v.drawP95)} ms`);

@@ -115,7 +115,7 @@
   }
   function exRow(o) {
     const inner = `${o.move ? thumb(o.move) : o.art ? `<span class="pw-thumb is-icon is-art" data-art="${o.art}" aria-hidden="true">${U.art(o.art)}</span>` : `<span class="pw-thumb is-icon" aria-hidden="true">${U.icon(o.icon || 'sun')}</span>`}
-      <span class="pw-ex-text"><span class="pw-ex-name">${U.esc(o.name)}</span>${o.meta ? `<span class="pw-ex-meta">${o.meta}${o.tag ? ` <span class="pw-ss">${U.esc(o.tag)}</span>` : ''}</span>` : ''}</span>
+      <span class="pw-ex-text"><span class="pw-ex-name">${U.nw(o.name)}</span>${o.meta ? `<span class="pw-ex-meta">${o.meta}${o.tag ? ` <span class="pw-ss">${U.esc(o.tag)}</span>` : ''}</span>` : ''}</span>
       ${o.badge || ''}${o.move ? `<span class="pw-ex-go">${U.icon('chevron-right')}</span>` : ''}`;
     return `<li class="pw-ex${o.cls ? ' ' + o.cls : ''}${o.art ? ' has-art' : ''}" data-key="x-${U.esc(o.key)}">${o.move
       ? `<button type="button" class="pw-ex-row" data-act="planMoveInfo" data-arg="${U.esc(o.move)}">${inner}</button>`

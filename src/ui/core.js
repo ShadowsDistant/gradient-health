@@ -236,6 +236,9 @@
   // What a card or a list keeps a tap away: a line that opens what's under it (a dropdown, which grows
   // open and folds shut: src/styles/dropdown.css). It starts shut each time its page is drawn.
   U.more = (label, body, key) => `<details class="gh-drop gh-more" data-key="${key || 'more'}"><summary><span>${label}</span>${U.icon('chevron-down', 'sm')}</summary><div class="gh-more-in">${body}</div></details>`;
+  // Escaped text with each hyphenated word kept on one line ("3-sec lowering", "7-day"), so a line
+  // never ends on "3-".
+  U.nw = (text) => U.esc(text).replace(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+/g, '<span class="gh-nw">$&</span>');
   // The Refract mark (the design system the app is built with, credited in Settings, About): drawn by
   // Refract's style sheet, in the ink of the text around it. `once`: its halves come apart once as it
   // shows (it holds still under reduced motion).

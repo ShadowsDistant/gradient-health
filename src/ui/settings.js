@@ -570,7 +570,8 @@
 
   // Each answer opens on its own screen with Save, so nothing else has to be gone through again.
   const STEP_ICON = { about: ['person', 'sky'], conditions: ['heart', 'rose'], goals: ['flag', 'green'], experience: ['chart', 'indigo'], schedule: ['calendar', 'teal'], equipment: ['bag', 'amber'], body: ['shuffle', 'coral'], nutrition: ['food', 'green'], food: ['food', 'green'] };
-  // One row per set-up screen, with its current answer: on You, and in this sheet from Settings.
+  // One row per set-up screen, with its current answer, in this sheet (from You's Your answers row
+  // and from Settings, Workouts).
   U.answerRows = (p) => U.editableSteps().map((st) => { const [ic, tone] = STEP_ICON[st.id] || ['pencil', 'sky']; return U.row({ key: `ans-${st.id}`, icon: ic, tone, title: U.esc(st.title), sub: U.esc(U.answerSummary(st.id, p)), act: 'editStep', arg: st.id, chevron: true }); }).join('');
   U.act.editAnswers = () => {
     U.sheet({ title: 'Your answers', size: 'auto', body: `<p class="t-footnote rf-muted sheet-lead">Your plan updates when you save a change.</p>

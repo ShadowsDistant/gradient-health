@@ -521,11 +521,15 @@ its feature already lives, not on Today.
 whose line is in the accent with a chevron that turns, and which grows open (Dropdowns, below). It
 starts shut each time its page is drawn, and a re-render leaves it as the person left it. What's in
 a shut one has no box on screen but still answers `getBoundingClientRect`, so a check that measures
-what's drawn skips `details:not([open])` content.
+what's drawn skips `details:not([open])` content: `test/sweep.mjs` leaves it out of its "bottom cut
+off" check, and `test/sweep.d/dropdowns.mjs` checks Today, Progress and Coach notes again with every
+dropdown open. `ui-scroll` and `ui-perf` scroll and tap Today with its exercises opened, and a page
+shorter than the scroll (You) counts as moved once it reaches its end.
 
 Plain words on the surface: two moves done back to back are a "pair" (`U.pairLabel`, `U.PAIR_NOTE`;
 "Pair 1", "Pair 2" when a session has two), a usual week names no phase, and Settings' switch is
-Pair up exercises (the search still finds it by "supersets").
+Pair up exercises (the search still finds it by "supersets"). An exercise's name goes through
+`U.nw(text)` (escaped, each hyphenated word kept whole), so "3-sec lowering" never breaks after "3-".
 
 ## Refract, the design system
 

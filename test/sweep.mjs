@@ -129,7 +129,11 @@ function problems() {
     }
     const fl = document.getElementById('float');
     if (fl && !fl.hidden) for (const c of fl.children) cover = Math.min(cover, c.getBoundingClientRect().top);
-    const clipped = (e, r) => { for (let p = e.parentElement; p && p !== scr; p = p.parentElement) { const st = getComputedStyle(p); if (st.overflowY !== 'visible' && r.bottom > p.getBoundingClientRect().bottom + 1) return true; } return false; };
+    // What's in a shut dropdown (a <details> without open, but not its summary) is clipped by its
+    // ::details-content, which has no element of its own to find below: it isn't on screen. (Each
+    // page's dropdowns are opened in a screen of their own, test/sweep.d/dropdowns.mjs.)
+    const shut = (e) => { for (let d = e.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) { const s = e.closest('summary'); if (!s || s.parentElement !== d) return true; } return false; };
+    const clipped = (e, r) => { if (shut(e)) return true; for (let p = e.parentElement; p && p !== scr; p = p.parentElement) { const st = getComputedStyle(p); if (st.overflowY !== 'visible' && r.bottom > p.getBoundingClientRect().bottom + 1) return true; } return false; };
     let low = 0, who = null;
     for (const e of scr.querySelectorAll('*')) {
       if (e.closest('svg') || !visible(e)) continue;

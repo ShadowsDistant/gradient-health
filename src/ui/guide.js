@@ -1,6 +1,7 @@
-/* Help for the first days: a checklist on Today for the first two weeks (one line until it's opened), Health Connect offered after
- * the first workout, a short tour once that workout's checked in (never before it), one tip per tab
- * on the first visits, and What's new after an update. What someone has already seen lives in S.seen.
+/* Help for the first days: a checklist on Today for the first two weeks (one line until it's opened),
+ * Health Connect offered after the first workout, a short tour once that workout's checked in (never
+ * before it), one tip per tab on the first visits, and What's new after an update. What someone has
+ * already seen lives in S.seen.
  */
 (function (G) {
   'use strict';
