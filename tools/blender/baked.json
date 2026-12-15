@@ -2272,7 +2272,7 @@
  },
  "pushdownCable": {
   "hash": "1k7orfcnz2k",
-  "inputs": "uhww05eut6",
+  "inputs": "1r6u8ce84xf",
   "form": "pushdownCable",
   "moves": [
    "pushdown_cable"
@@ -2282,7 +2282,7 @@
    0.1,
    1
   ],
-  "bytes": 238
+  "bytes": 224
  },
  "pushup": {
   "hash": "28yx6vgw9ul",

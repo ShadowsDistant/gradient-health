@@ -313,5 +313,108 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the feet close up",
     "notes": "The ankles were 20 cm apart (as the flat picture's shorter foot needs), so the back shoe ran 5.6 cm into the front heel. They are now 25.8 cm apart, heel just touching toe, in one line (4 cm apart side to side). The knees were bent 19°; now soft at 6 to 11°. The arms hung relaxed instead of held out with the elbows bent 55°."
+  },
+  "pushdownCable": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Triceps pushdown (machine), the upper arms against the sides of the trunk, the elbows extended fully and let rise until the forearms are just above parallel to the floor; ACE Exercise Library: Rope triceps pushdown (the rope's ends pulled apart beside the thighs at the bottom)",
+    "rules": [
+      {
+        "say": "Elbows pinned to the sides",
+        "m": "elbowOff.N",
+        "hi": 5
+      },
+      {
+        "say": "The upper arms stay still: they don't drift forward or flare",
+        "m": "upperArmTilt.N",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "Down until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Up until the forearms are just past parallel",
+        "m": "forearmTilt.N",
+        "when": "a",
+        "lo": 70,
+        "hi": 90
+      },
+      {
+        "say": "Spread the rope beside the thighs at the bottom",
+        "m": "handsApart",
+        "when": "b",
+        "lo": 35
+      },
+      {
+        "say": "The rope's ends close together at the top",
+        "m": "handsApart",
+        "when": "a",
+        "hi": 28
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 10
+      },
+      {
+        "say": "A slight forward lean, held still",
+        "m": "trunkLean",
+        "lo": 3,
+        "hi": 12
+      },
+      {
+        "say": "The shoulders don't rise to help",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "hi": 20
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.06,
+            -1,
+            0.06
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 105,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.1,
+            -1,
+            0.14
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four three-quarter frames",
+    "notes": "The upper arms sat 11 to 16° in front of the trunk and swung 5° forward on the way down (the elbows 8 cm off the ribs), the arms stopped 13° short of straight and the rope's ends never spread (18 cm apart at the top and the bottom). The upper arms are now held along the trunk, still all through the rep, the arms straighten fully and the hands spread to 46 cm, beside the thighs, at the bottom; the forearms start 10° above level."
   }
 }
