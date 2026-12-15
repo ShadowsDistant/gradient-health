@@ -2293,6 +2293,9 @@
       else if (bmi != null && bmi >= 25) add('abs', ['goals', 'heightCm', 'weightKg'], `${how} Abs show as body fat comes down, and that comes off the whole body over months, not from the belly first. ${joinList(helps)[0].toUpperCase()}${joinList(helps).slice(1)} help with that.`);
       else add('abs', ['goals'], `${how} Ab exercises build the muscle. They don't take fat off the belly: that comes off the whole body.`);
     }
+    // 1.16: the week's other kinds of session and the answer behind each (src/kindswhy.js, which
+    // loads with Why this plan, set-up and the coaches' facts; without it, these lines wait).
+    if (GH.kindsWhy) for (const f of GH.kindsWhy.facts(S, day)) out.push(f);
     return out;
   }
   // (Copies keep plans of their own: what's tried on one never takes the place of the state's.)

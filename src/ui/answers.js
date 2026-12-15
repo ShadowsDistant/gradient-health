@@ -23,6 +23,7 @@
     { id: 'goals', title: 'Goals', section: 'Training', workout: true },
     { id: 'experience', title: 'Experience', section: 'Training', workout: true },
     { id: 'schedule', title: 'Schedule', section: 'Training', workout: true },
+    { id: 'train', title: 'How you like to train', section: 'Training', workout: true },
     { id: 'equipment', title: 'Equipment', section: 'Training', workout: true },
     { id: 'body', title: 'Joints and sides', section: 'Training', workout: true },
     { id: 'nutrition', title: 'Weight and protein', section: 'Food', when: (p) => foodMode(p) !== 'full' },
@@ -37,7 +38,15 @@
     const w = (v) => (EATS.find((x) => x[0] === v) || [])[1];
     return [w(e.protein) ? `Protein ${w(e.protein).toLowerCase()}` : null, w(e.produce) ? `${w(e.protein) ? 'fruit' : 'Fruit'} and vegetables ${w(e.produce).toLowerCase()}` : null].filter(Boolean).join(' · ');
   };
-  U.answers = { GOALS, JOINTS, STEPS, foodMode, EATS, eatsWords };
+  // 1.16: "How you like to train", the four one-tap questions of its research (B4, R15), word for
+  // word. Each has a default and can be skipped; src/kinds.js plans from them.
+  const TRAIN = [
+    { key: 'likes', q: 'Which of these would you look forward to?', multi: true, def: 'auto', opts: [['strength', 'Strength workouts'], ['circuits', 'Fast circuits that get you sweating'], ['walks', 'Walks'], ['flows', 'Stretching and yoga-style flows'], ['bursts', 'Short bursts through the day, 1 to 5 minutes'], ['auto', 'You choose for me']] },
+    { key: 'breath', q: 'How do you feel about getting out of breath?', def: 'bursts', opts: [['hard', 'I like pushing hard'], ['bursts', 'Fine in short bursts'], ['easy', 'I\'d rather keep it comfortable']] },
+    { key: 'blocker', q: 'What usually gets in the way?', def: 'new', opts: [['time', 'Not enough time'], ['bored', 'I get bored'], ['hard', 'It feels too hard, or I get too sore'], ['restart', 'I stop after a break and don\'t restart'], ['new', 'Nothing yet, I\'m new to this']] },
+    { key: 'sure', q: 'How sure are you that you\'ll do two workouts next week?', def: 'fairly', opts: [['very', 'Very sure'], ['fairly', 'Fairly sure'], ['not', 'Not sure']] },
+  ];
+  U.answers = { GOALS, JOINTS, STEPS, foodMode, EATS, eatsWords, TRAIN };
 
   // The screens You and Settings list under "Your answers" for this person.
   U.editableSteps = () => {
@@ -70,6 +79,14 @@
       case 'goals': return listed((p.goals || []).map((g) => names[g] || g)) || 'Consistency';
       case 'experience': return EXP[p.experience] || 'How long you\'ve trained';
       case 'schedule': return `${p.days} days a week · ${p.minutes} min`;
+      case 'train': {
+        // "Walks, flows · fine in short bursts", or what the questions are when none is answered.
+        const q = GH.kinds ? GH.kinds.answers(p) : null;
+        if (!q || !q.asked) return 'What you like, and what gets in the way';
+        const w = (k, v) => ((TRAIN.find((x) => x.key === k).opts.find((o) => o[0] === v) || [])[1] || '');
+        const likes = q.likes[0] === 'auto' ? 'You choose for me' : listed(q.likes.map((v) => w('likes', v).replace(/ that .*|, 1 to 5.*| workouts$/, '')));
+        return `${likes} · ${w('breath', q.breath).toLowerCase()}`;
+      }
       case 'equipment': return U.equipSummary(p);
       case 'body': return (p.careful || []).length ? `Careful with ${(p.careful || []).map((j) => (JOINTS.find((x) => x[0] === j) || [j, j])[1].toLowerCase()).join(', ')}` : 'Injuries, stronger side, jumping';
       case 'nutrition': return `${p.weightGoal === 'lose' ? 'Lose' : p.weightGoal === 'gain' ? 'Gain' : 'Maintain'} weight · ${pr.track === false ? 'protein goal off' : proteinWords(p)}`;

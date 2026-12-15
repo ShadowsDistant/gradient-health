@@ -15,10 +15,11 @@
  *   review(S, day)       the first weeks' re-plan (R19): what was done changes what comes next, as
  *                        events the person is told about (S.kindNotes), never silently
  *
- * It starts with S.kindsFrom, as 1.15's personal plans start with S.personalFrom: a state saved
- * before 1.16 gets the week after it's first loaded (the migration at the end), a new state its
- * first week; earlier weeks replay as they were planned. A plan of the person's own keeps its
- * sessions exactly: its off days can hold the light kinds, nothing more.
+ * It starts with S.kindsFrom, as 1.15's personal plans start with S.personalFrom: a new state has
+ * the kinds from its first week; a state saved before 1.16 plans as 1.15 did until its person
+ * answers the four questions, and then from the Monday after (optIn, at the end). Earlier weeks
+ * replay as they were planned. A plan of the person's own keeps its sessions exactly: its off days
+ * can hold the light kinds, nothing more.
  * The words for all of this (why a week is as it is, set-up's screen) are in src/kindswhy.js, which
  * loads with set-up, the review and the plan builder, not with the page.
  */
@@ -147,8 +148,9 @@
       for (const kind of second === 'fat' || second === 'fitter' ? ['I', 'W'] : second === 'mobility' ? ['F'] : second === 'muscle' || second === 'strength' ? ['S'] : []) if (!cands.includes(kind)) cands.push(kind);
     }
     // (Abs among the goals: core and back before a flow. Core work grows the abs like any muscle,
-    // A4; the report's "else F" otherwise.)
-    if (!cands.length) cands.push((p.goals || []).includes('abs') ? 'C' : 'F');
+    // A4; the report's "else F" otherwise.
+    // With type 2 diabetes a walk comes first: aerobic work on more days is what its guidance asks.)
+    if (!cands.length) cands.push(cond.has('diabetes') ? 'W' : (p.goals || []).includes('abs') ? 'C' : 'F');
     // P9. Bored: the optional slots turn through the allowed kinds week by week (the strength
     // sessions' movement patterns stay as they are).
     if (q.blocker === 'bored') { for (const k of ['F', 'W', 'I']) if (!cands.includes(k)) cands.push(k); rule('P9'); }
@@ -161,6 +163,8 @@
     if (likes.includes('circuits')) {
       rule('P4');
       if (row === 'muscle' || row === 'strength') dense = true;
+      // (Not in a week under 45 minutes: time comes before what you like, B6.)
+      else if (tiny) dense = true;
       else if (!pat.some((k) => k === 'I' || k === 'J')) { const i = pat.findIndex((k) => k === 'F' || k === 'W' || k === 'b'); if (i >= 0) pat[i] = 'I'; else dense = true; }
     }
     // P5. Walks liked: light days lead with the walk, and a fat-loss or fitter row may trade one
@@ -205,10 +209,38 @@
     const isS = (k) => 'SsmJ'.includes(k);
     for (let guard = 0; pat.filter(isS).length < 2 && guard < 6; guard++) { const i = pat.findIndex((k) => !isS(k)); if (i < 0) break; pat[i] = 'S'; rule('floor'); }
 
+    // O4. Type 2 diabetes: strength on 3 days at most, none back to back where the days allow (as
+    // 1.15 has it, src/access.js strengthDays; sessions under 15 minutes keep every day); a day it
+    // gives up is a walk. No more than 2 days then pass without a session: light days count, and
+    // their walk comes after the main meal.
+    if (cond.has('diabetes')) {
+      rule('O4');
+      const lifts = pat.filter((k) => 'Ssm'.includes(k));
+      const keep = Math.min(3, lifts.length);
+      if (Mn >= 15 && keep >= 2 && pat.length > keep) {
+        const at = spread(wds, keep);
+        const rest = pat.filter((k) => !'Ssm'.includes(k)).concat(lifts.slice(keep).map(() => 'W'));
+        const ls = lifts.slice(0, keep);
+        pat = wds.map((d) => (at.includes(d) ? ls.shift() : rest.shift()));
+      }
+    }
+
+    // F5, R3. Two interval sessions a week; a third only for the fitter goal with 4 days or more.
+    // One past that is a walk.
+    const isI = (k) => k === 'I' || k === 'J';
+    const iMax = row === 'fitter' && D >= 4 ? 3 : 2;
+    let iSeen = 0;
+    pat = pat.map((k) => (isI(k) && ++iSeen > iMax && k !== 'J' ? (rule('F5'), 'W') : k));
+    // Variety, last (B6): two interval days don't sit on days next to each other while another
+    // kind's day could stand between them.
+    for (let i = 1; i < pat.length; i++) {
+      if (!isI(pat[i]) || !isI(pat[i - 1]) || wds[i] - wds[i - 1] !== 1) continue;
+      const j = pat.findIndex((k, n) => n > i && !isI(k) && !isS(k));
+      if (j > 0) { const k = pat[i]; pat[i] = pat[j]; pat[j] = k; }
+    }
+
     /* -------- the gates and the breath answer decide each interval slot (step 1, and P1 to P3) */
     const I = gate ? gate.intervals : { max: 'I-2', effort: 'hard', top: 2 };
-    // F5, R3. Two interval sessions a week; a third only for the fitter goal with 4 days or more.
-    const iMax = row === 'fitter' && D >= 4 ? 3 : 2;
     let iN = 0;
     const slots = [];
     const mkS = (k) => ({ kind: 'S', fin: k === 's' ? true : null, dense, addon: k === 'm' ? { t: 'M-2', min: 8 } : null });
@@ -257,11 +289,9 @@
       rule('O5');
       let w = (lightOn ? 7 - slots.length : 0) + slots.filter((s) => s.kind === 'W').length;
       for (const s of slots) { if (w >= 3) break; if (s.kind === 'F' || s.kind === 'C' || (s.kind === 'I' && !s.lift)) { s.kind = 'W'; s.tier = 'W-1'; delete s.lift; w++; } }
-      for (const s of slots) { if (w >= 3) break; if (s.kind === 'S' && !s.addon && Mn >= 20) { s.addon = { t: 'W-1', min: 10 }; w++; } }
+      // (Not in a week under 45 minutes, nor from sessions under 30: time comes before this, B6.)
+      for (const s of slots) { if (w >= 3 || tiny || Mn < 30) break; if (s.kind === 'S' && !s.addon) { s.addon = { t: 'W-1', min: 10 }; w++; } }
     }
-    // O4. Type 2 diabetes: no more than 2 days in a row without a session (light days count, and
-    // their walk comes after the main meal); with walk-and-stretch days off, the plan says so.
-    if (cond.has('diabetes')) rule('O4');
 
     /* -------- step 6: each slot's minutes, and what else its day holds */
     const walkCap = gate && gate.walk.cap ? gate.walk.cap : 60;
@@ -273,9 +303,10 @@
         s.id = null; // (a strength day keeps the engine's own template number)
         if (noFin) s.fin = false;
         else if (tiny && s.fin !== true) s.fin = false;
-        // P8, lite: a short strength part (10 minutes), then the kind you like.
-        if (lite && Mn >= 20 && !s.addon) s.addon = lite === 'N' ? null : { t: lite === 'F' ? 'Y-1' : 'W-1', min: Mn - 10 };
-        if (lite && Mn >= 20) { s.budget = 10; return; }
+        // P8, lite: a shorter strength part, then the kind you like for up to 20 minutes. (The
+        // report says 10 minutes of strength; 15 or more here, the least that holds two main
+        // exercises: the floor is what P8 keeps.)
+        if (lite && lite !== 'N' && Mn >= 20 && !s.addon) { s.addon = { t: lite === 'F' ? 'Y-1' : 'W-1', min: clamp(Mn - 15, 5, 20), lite: true }; s.budget = Mn - s.addon.min; return; }
         // Z4. 45 or 60 minutes: strength to 10 minutes short of it, then a 10-minute block of another
         // kind by goal (F6: session length, not intensity, predicted drop-out in interval programmes,
         // Reljic et al. 2019; extrapolated, Low). Mobility for muscle and strength goals, where
@@ -294,7 +325,21 @@
     if (senior) {
       let b = slots.filter((s) => s.kind === 'B').length;
       if (lightOn) for (const d of lightWds) { if (b >= 3) break; (by[d] = by[d] || {}).flow = 'B-1'; b++; }
-      for (const s of slots) { if (b >= 3) break; if (s.kind === 'S' && !s.addon && s.min >= 20) { s.addon = { t: 'B-1', min: 5, first: true }; s.budget = s.min - s.addon.min; b++; } }
+      // (Then a walk's, a flow's or an interval day's first block.)
+      for (const s of slots) { if (b >= 3) break; if (s.kind !== 'S' && s.kind !== 'B' && s.min >= 15) { s.bal = true; s.blocks = blocksFor(s, s.min, { gate, row, age, cond, lvl, q, tiny }); b++; } }
+      // (Not for a seated plan: its sessions open with seated balance practice already.)
+      if (!(gate && gate.flow.seated)) for (const s of slots) { if (b >= 3) break; if (s.kind === 'S' && !s.addon && s.min >= 20) { s.addon = { t: 'B-1', min: 5, first: true }; s.budget = s.min - s.addon.min; b++; } }
+      // (Still short, the sessions too short to hold a block too: the last walks or interval days
+      // become the balance session, B-1 being 10 minutes. Balance on 3 days is the stronger evidence
+      // of the two, Sherrington et al. 2019.)
+      for (let i = slots.length - 1; i >= 0 && b < 3; i--) {
+        const s = slots[i];
+        if (s.kind === 'S' || s.kind === 'B' || s.bal || s.lift) continue;
+        const nb = { kind: 'B', wd: s.wd, id: `k:b:${i}`, min: s.min };
+        nb.blocks = blocksFor(nb, s.min, { gate, row, age, cond, lvl, q, tiny });
+        slots[i] = nb;
+        b++;
+      }
     }
     // O2. From 50 to 64: one balance block a week, inside a flow session (the engine's own balance
     // practice at the start of two strength sessions covers the warm-up reading).
@@ -371,26 +416,30 @@
     let left = Mn;
     const add = (t, min, extra) => { const m = Math.min(min, left); if (m < 4) return false; out.push(Object.assign({ t, min: m }, extra || null)); left -= m; return true; };
     const walk = (most) => { const m = Math.min(left, most, walkG.cap || 60); if (m < 10) return; if (walkG.seated) add('W-3', Math.min(m, 20), { seated: true }); else add('W-1', m, { own: !!s.own || !!walkG.own }); };
+    // The fitter goal's two-day week: one hard set each of a push, a pull and a leg move, so the
+    // session is a strength exposure too (R2). The sets come first, the intervals after (F1), and
+    // they stay when the intervals become a walk (a gate, a lighter week, "keep it comfortable").
+    if (s.lift) add('S-3', Mn >= 20 ? 6 : 5, { pull: true });
+    // A balance block first where the week asks one of this day (from 65 with fewer than 3 balance
+    // days, O1; from 50 to 64 inside one flow, O2).
+    if (s.bal && Mn >= 15 && s.kind !== 'B') { const two = balG.tiers.includes('B-2') && !(o.age >= 65) && !o.cond.has('balance'); add(two ? 'B-2' : 'B-1', Mn >= 30 ? 10 : 6); }
     if (s.kind === 'I') {
       const size = s.tier === 'I-2' ? (Mn >= 20 ? 20 : Mn >= 15 ? 15 : 12) : Mn >= 20 ? 20 : Mn >= 15 ? 15 : 10;
-      // (The fitter goal's two-day week: one hard set each of a push, a pull and a leg move after
-      // the intervals, so the session is a strength exposure too.)
-      if (s.lift) { add(s.tier, Mn >= 30 ? 20 : Mn >= 20 ? 15 : Mn >= 15 ? 10 : 5); add('S-3', Mn >= 20 ? 6 : 5, { pull: true }); }
+      if (s.lift) add(s.tier, Mn >= 30 ? 20 : Mn >= 20 ? 14 : Mn >= 15 ? 10 : 5);
       else { add(s.tier, Math.min(size, Mn)); if (Mn >= 45) add('S-3', 6); }
       if (Mn >= 45) add(stretchT(12), 12);
       if (left >= 5) add(coreT(Math.min(10, left)), 10);
       walk(30);
     } else if (s.kind === 'W') {
       const cap = walkG.cap || 60;
-      if (walkG.seated) add('W-3', Math.min(Mn, 20), { seated: true });
-      else if (s.tier === 'W-2') { add('W-2', clamp(Mn, 12, Math.min(30, cap)), { own: !!s.own, brisk: !!(g.intervals && g.intervals.effort === 'brisk') }); if (left >= 10 && !walkG.cap) add(stretchT(left), 12); }
-      else add('W-1', clamp(Mn, 10, cap), { own: !!s.own || !!walkG.own });
+      if (walkG.seated) add('W-3', Math.min(left, 20), { seated: true });
+      else if (s.tier === 'W-2') { add('W-2', clamp(left, 12, Math.min(30, cap)), { own: !!s.own, brisk: !!(g.intervals && g.intervals.effort === 'brisk') }); if (left >= 10 && !walkG.cap) add(stretchT(left), 12); }
+      else { add('W-1', clamp(left, 10, cap), { own: !!s.own || !!walkG.own }); if (left >= 8) add(stretchT(left), 15); }
     } else if (s.kind === 'F') {
       // A flow session: hips and back or a floor flow by its minutes, the standing flow or the
       // seated stretches where the gate says, the Pilates-style mat with low back pain (R9). From
       // 50 to 64 one session a week opens with a balance block (O2); with osteoporosis it holds
       // the tall-posture block (O6).
-      if (s.bal && Mn >= 15) add(balG.tiers.includes('B-2') ? 'B-2' : 'B-1', Mn >= 30 ? 10 : 6);
       if (o.cond.has('osteo') && left >= 20) add('B-3', 6);
       if (flowG.seated) add('M-3', 10);
       else if (standing) add('Y-1', 20);
@@ -468,26 +517,39 @@
   // F2 (R13): with a muscle or strength goal, no interval session on the day before the day with
   // the most leg sets; it's the interval walk there instead. The strength days come from the base
   // prediction (which this never changes), so the engine's week plan can be asked for its leg day.
+  // The leg day is the one in the week's plan as the calendar has it (its phase: an on-ramp week
+  // plans other sets than a full one): the calendar's replay passes the phase; asked without one,
+  // this asks the calendar, whose replay comes back here with it.
   const legMemo = new WeakMap();
-  function week(S, ws, set) {
+  let asking = false;
+  function week(S, ws, set, phase) {
     const wk = base(S, ws, set);
     if (!(wk.row === 'muscle' || wk.row === 'strength') || !wk.slots.some((s) => s.kind === 'I') || !GH.optimizer) return wk;
     let m = legMemo.get(wk);
     if (m) return m;
+    if (!phase && !asking && !set) {
+      asking = true;
+      try { const c = B().calendar(S, ws + 6); phase = c && c.weeks[ws] ? c.weeks[ws].phase : null; } catch (e) { phase = null; } finally { asking = false; }
+      m = legMemo.get(wk);
+      if (m) return m;
+    }
     legMemo.set(wk, wk); // (asking the engine's week plan comes back here for the strength days)
-    const leg = legDay(S, ws);
+    const leg = legDay(S, ws, phase);
     m = wk;
     if (leg != null && wk.slots.some((s) => s.kind === 'I' && ((s.wd + 1) % 7) === leg)) {
-      m = Object.assign({}, wk, { slots: wk.slots.map((s) => (s.kind === 'I' && ((s.wd + 1) % 7) === leg ? Object.assign({}, s, { kind: 'W', tier: 'W-2', id: s.id.replace(':i:', ':w:'), blocks: [{ t: 'W-2', min: clamp(s.min, 12, 30) }] }) : s)), rules: wk.rules.concat('F2') });
+      const o = optsOf(S, wk);
+      m = Object.assign({}, wk, { slots: wk.slots.map((s) => { if (!(s.kind === 'I' && ((s.wd + 1) % 7) === leg)) return s; const w = Object.assign({}, s, { kind: 'W', tier: 'W-2', id: s.id.replace(':i:', ':w:') }); w.blocks = blocksFor(w, s.min, o); return w; }), rules: wk.rules.concat('F2') });
     }
     legMemo.set(wk, m);
     return m;
   }
+  // What blocksFor reads of a person, for a week already predicted.
+  const optsOf = (S, wk) => ({ gate: wk.gate, row: wk.row, age: A() ? A().ageOf(S.profile) : null, cond: new Set(A() ? A().conditions(S.profile) : []), lvl: LEVEL[S.profile.experience] || 0, q: answers(S.profile), tiny: wk.tiny });
   // The weekday that carries the most leg sets in the engine's plan for the week (null: none).
-  function legDay(S, ws) {
+  function legDay(S, ws, phase) {
     const O = GH.optimizer;
     let wp = null;
-    try { wp = O.weekPlan(S, ws, { phase: { mult: 1, onramp: false, deload: false, idle: false } }); } catch (e) { wp = null; }
+    try { wp = O.weekPlan(S, ws, { phase: phase || { mult: 1, onramp: false, deload: false, idle: false } }); } catch (e) { wp = null; }
     if (!wp || !wp.days) return null;
     let best = null, top = 0;
     for (const d of wp.days) { const n = (d.groupSets && d.groupSets.legs) || 0; if (n > top) { top = n; best = d.offset; } }
@@ -500,11 +562,18 @@
     const all = B().weekdaysFor({ days: wk.days, weekdays: wk.weekdays });
     const minutes = Math.min(...k.slots.filter((s) => s.kind === 'S').map((s) => s.budget || k.M), 60);
     if (k.strength.length === all.length && k.strength.every((d, i) => d === all[i])) return { days: wk.days, weekdays: wk.weekdays, minutes };
-    return { days: k.strength.length, weekdays: k.strength.slice(), minutes };
+    // (The engine splits a week over two days or more. A week with one strength day, the fitter
+    // goal's two-day row, has its second exposure in the interval session: the engine is told of
+    // that day too, and the calendar gives the day to the kinds' session, src/brain.js replay.)
+    const days = k.strength.slice();
+    for (const s of k.slots) { if (days.length >= 2) break; if (s.kind !== 'S' && s.lift) days.push(s.wd); }
+    for (const s of k.slots) { if (days.length >= 2) break; if (!days.includes(s.wd)) days.push(s.wd); }
+    days.sort((x, y) => x - y);
+    return { days: days.length, weekdays: days, minutes };
   }
   // The week's sessions of other kinds, as template entries beside the engine's own.
-  function slotsOf(S, ws, set) {
-    return week(S, ws, set).slots.filter((s) => s.kind !== 'S').map((s) => ({ idx: s.id, units: [], offset: s.wd, title: titleOf(s), kind: s.kind }));
+  function slotsOf(S, ws, set, phase) {
+    return week(S, ws, set, phase).slots.filter((s) => s.kind !== 'S').map((s) => ({ idx: s.id, units: [], offset: s.wd, title: titleOf(s), kind: s.kind }));
   }
   const slotOn = (S, day) => { const wk = week(S, B().weekStart(day)); const wd = B().weekday(day); return wk.slots.find((s) => s.wd === wd) || null; };
   // A strength day's minutes for its sets (its add-on block takes the rest), or null for the usual.
@@ -512,7 +581,17 @@
     const wk = base(S, B().weekStart(day));
     const s = wk.slots.find((x) => x.wd === B().weekday(day));
     const m = dayMinutes(S, day, wk);
+    if (s && s.kind === 'S' && s.addon && !addOnFits(S, day, s, wk)) return wk.shrunk || s.budget !== s.min - s.addon.min ? m : null;
     return s && s.kind === 'S' ? Math.max(10, m - (s.min - s.budget)) : wk.shrunk ? m : null;
+  }
+  // Whether a strength day's block has anything to add for this person: balance practice needs a
+  // rung or two beyond the one the session opens with already. (No minutes are kept for a block
+  // that would stay empty.)
+  function addOnFits(S, day, slot, wk) {
+    if (slot.addon.t !== 'B-1') return true;
+    const b = B();
+    const f = b.filtersFor(S, day);
+    return b.rungs(S, 'balance', day).filter((id) => canDo(S, id, day, f, wk.gate, {})).length >= 3;
   }
   // A day's minutes: the time set as it stands that day (a change made mid-week counts from its
   // day), a step less while the plan is at its smaller start (Z1).
@@ -535,8 +614,10 @@
     const slot = base(S, b.weekStart(day)).slots.find((x) => x.wd === b.weekday(day));
     const a = slot && slot.kind === 'S' ? slot.addon : null;
     if (!a || s.custom) return;
-    s.budget = slot.min; // (the day's minutes, sets and block together)
     const wk = base(S, b.weekStart(day));
+    if (!addOnFits(S, day, slot, wk)) return;
+    s.setBudget = s.budget != null ? s.budget : slot.budget; // (the minutes the sets were fitted to)
+    s.budget = slot.min; // (the day's minutes, sets and block together)
     const f = b.filtersFor(S, day);
     if (a.t === 'W-1' || a.t === 'W-3') {
       // (The easy cardio the fit may have added grows to the block's minutes; else the block is it.)
@@ -557,19 +638,32 @@
       const extra = pick.map((id) => { const m = M().MOVES[id]; return { kind: 'move', fam: 'balance', moveId: id, name: m.name, group: 'balance', sets: 2, target: m.start, timed: !!m.timed, uni: !!m.uni, rest: 30, load: b.loadInfo(S, m, day), swappedFrom: null, superset: null, skill: true }; });
       const first = s.items.filter((it) => it.skill), rest = s.items.filter((it) => !it.skill);
       s.items = first.concat(extra, rest);
+      // (Inside the day's minutes: the practice gives up a set, then a move, before the sets do.)
+      for (let k = extra.length - 1; k >= 0 && b.estimate(S, s) > slot.min + 0.4; k--) { if (extra[k].sets > 1) { extra[k].sets = 1; k++; continue; } s.items.splice(s.items.indexOf(extra[k]), 1); extra.pop(); }
+      if (!extra.length) return;
       s.addon = a.t;
       (s.notes = s.notes || []).unshift({ kind: 'support', text: 'Balance first: stand within reach of a counter or sturdy chair.' });
     } else {
       // (The block takes the minutes the sets left of the day's, up to 15: the fit fills a session
       // to about 92% of the time its sets have.)
-      const keep = (s.mobility || []).filter((m) => m.cardio);
-      const room = Math.floor(slot.min - b.estimate(S, Object.assign({}, s, { mobility: keep })));
-      if (room < 4) return;
-      const r = block(S, day, { t: a.t, min: clamp(room - 1, 4, 15) }, f, wk.gate, { hard: 0, aerobic: 0, balance: 0, row: wk.row });
-      if (r.items.length < 2) return;
-      // A one-sided stretch is held on each side: the player's cool-down runs one hold a step.
+      // The session's own stretches for the day's muscles stay; the block follows them. Where this
+      // body can do too little of it to fill its minutes, the next flow the gate allows adds on.
+      const keep = s.mobility || [];
+      const fl = wk.gate ? wk.gate.flow : {};
       const holds = [];
-      for (const [it, , side] of r.order) holds.push({ kind: 'mobility', moveId: it.moveId, name: side ? `${it.name}, ${side === 'L' ? 'one side' : 'other side'}` : it.name, timed: true, target: it.target, uni: false });
+      for (const t of [a.t].concat((fl.seated ? ['M-3'] : fl.standing ? ['Y-1', 'M-3'] : ['M-2', 'Y-1', 'M-1']).filter((x) => x !== a.t))) {
+        const room = Math.floor(slot.min - b.estimate(S, Object.assign({}, s, { mobility: keep.concat(holds) })));
+        if (room < 4) break;
+        // (Sized from the stretches the cool-down doesn't hold already.)
+        const f2 = Object.assign({}, f, { skip: b.tweaksOf(S).avoid.concat(keep.concat(holds).map((m) => m.moveId)) });
+        const r = block(S, day, { t, min: clamp(room - 1, 4, Math.max(15, a.min)) }, f2, wk.gate, { hard: 0, aerobic: 0, balance: 0, row: wk.row });
+        // A one-sided stretch is held on each side: the player's cool-down runs one hold a step.
+        for (const [it, , side] of r.order) { if (keep.some((m) => m.moveId === it.moveId)) continue; holds.push({ kind: 'mobility', moveId: it.moveId, name: side ? `${it.name}, ${side === 'L' ? 'one side' : 'other side'}` : it.name, timed: true, target: it.target, uni: false, addon: true }); }
+      }
+      // (Inside the day's minutes: the block gives up its last holds.)
+      const over = () => b.estimate(S, Object.assign({}, s, { mobility: keep.concat(holds) })) > slot.min + 0.4;
+      while (holds.length > 2 && over()) holds.pop();
+      if (holds.length < 2 || over()) return;
       s.mobility = keep.concat(holds);
       s.keepMobility = true;
       s.addon = a.t;
@@ -619,7 +713,7 @@
     'B-1': 'Steady ten', 'B-2': 'Move and balance', 'B-3': 'Tall posture', 'S-1': 'Stairs or fast march', 'S-2': 'Sit-to-stand minute', 'S-3': 'Strength snack', 'S-4': 'Sitting break', 'E-2': 'Reset',
   };
   const KIND_OF = { I: 'intervals', W: 'walk', F: 'flow', C: 'core', B: 'balance', N: 'snack', S: 'strength' };
-  const titleOf = (s) => (s.kind === 'W' ? (s.tier === 'W-2' ? 'Interval walk' : s.blocks && s.blocks[0] && s.blocks[0].t === 'W-3' ? 'Steady cardio' : 'Walk') : s.kind === 'F' && s.blocks && s.blocks[0] && s.blocks[0].t === 'P-1' ? 'Core and back' : TITLES[s.kind] || 'Workout');
+  const titleOf = (s) => { const t = ((s.blocks || []).find((x) => x.t !== 'S-3') || {}).t; return s.kind === 'W' ? (t === 'W-3' ? 'Steady cardio' : s.tier === 'W-2' ? 'Interval walk' : 'Walk') : s.kind === 'F' && t === 'P-1' ? 'Core and back' : TITLES[s.kind] || 'Workout'; };
 
   // Whether a person can do a move today: their kit, a hidden move, a joint on a break or marked
   // careful, no jumping, and the body's rules (GH.access.why); plus what the kind's gate adds.
@@ -712,9 +806,7 @@
       ctx.effort = I.effort;
       ctx.intervals = { work, easy, bouts, step, std };
     } else if (t === 'W-1' || t === 'W-4' || t === 'W-2' || t === 'I-3') {
-      const walk = M().MOVES.walk;
       const mk = (name, secs, sets) => item(S, 'walk', day, 'conditioning', secs, sets, 0, 'Walk', { name, cardio: true });
-      void walk;
       if (t === 'W-2' || t === 'I-3') {
         // The interval walk (Nemoto et al. 2007): 3 minutes easy then 3 fast, 3 to 5 rounds; the
         // starter is 2 fast and 3 easy. Fast is "can talk in short sentences, can't sing".
@@ -839,7 +931,7 @@
     const slot = wk.slots.find((s) => s.id === tpl) || fallbackSlot(tpl, wk);
     // (Short on time: the kind's 10-minute size. Minutes changed mid-week: the day's own.)
     const m = o.short ? 10 : dayMinutes(S, day, wk);
-    const blocks = m === slot.min ? slot.blocks : blocksFor(o.short ? Object.assign({}, slot, { lift: false }) : slot, m, { gate: wk.gate, row: wk.row, age: A() ? A().ageOf(S.profile) : null, cond: new Set(A() ? A().conditions(S.profile) : []), lvl: LEVEL[S.profile.experience] || 0, q: answers(S.profile), tiny: wk.tiny });
+    const blocks = m === slot.min ? slot.blocks : blocksFor(o.short ? Object.assign({}, slot, { lift: false, bal: false }) : slot, m, optsOf(S, wk));
     return compose(S, day, blocks, { kind: KIND_OF[slot.kind] || 'flow', title: titleOf(slot), tier: (blocks[0] || {}).t, tpl, wk, short: !!o.short, cal: o.cal, budget: m });
   }
   function fallbackSlot(tpl, wk) {
@@ -857,6 +949,14 @@
     const ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row };
     const items = [], order = [];
     const done = [];
+    // With osteoporosis and no break the impact block for bones opens the session, as it opens a
+    // strength session and leads a light day's flow (src/access.js impactOn): most days means
+    // these days too. It's on its own ladder, a set like any other.
+    const ac0 = A();
+    if (ac0 && ac0.impactOn(S.profile) && ac0.newRules(S, day) && meta.budget >= 15 && !meta.short && (blocks || []).length) {
+      const it = b.itemFor(S, { fam: 'impact', sets: 1, group: 'impact' }, day);
+      if (it && M().MOVES[it.moveId].family === 'impact') { it.bone = true; it.skill = true; it.play = 'set'; it.rest = 30; it.label = 'For your bones'; items.push(it); order.push([0, 0, null, 30, -1]); }
+    }
     for (const blk of blocks || []) {
       const r = block(S, day, blk, f, gate, ctx);
       if (!r.items.length) continue;
@@ -864,6 +964,24 @@
       items.push(...r.items);
       for (const [it, set, side, rest] of r.order) order.push([at + r.items.indexOf(it), set, side, rest, done.length]);
       done.push(blk.t);
+    }
+    // Well short of its minutes (a block had nothing this body can do, or a walk is capped): a
+    // block or two of easy mobility or core fills in, whichever the gate allows and the session
+    // doesn't hold yet.
+    const room = () => meta.budget - minutesOfSession({ warmup: [], order, items }) - (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0);
+    if (items.length && !meta.short && meta.budget >= 20) {
+      const fl = gate ? gate.flow : {};
+      const fill = fl.seated ? ['M-3', 'C-3'] : fl.standing ? ['Y-1', 'C-3', 'M-3'] : ['M-2', 'C-1', 'Y-1', 'M-1'];
+      for (const t of fill) {
+        if (room() < 0.2 * meta.budget || room() < 5) break;
+        if (done.includes(t)) continue;
+        const r = block(S, day, { t, min: Math.min(12, Math.floor(room())) }, f, gate, ctx);
+        if (r.items.length < 2) continue;
+        const at = items.length;
+        items.push(...r.items);
+        for (const [it, set, side, rest] of r.order) order.push([at + r.items.indexOf(it), set, side, rest, done.length]);
+        done.push(t);
+      }
     }
     // Over its minutes: the last block gives up its last rounds first (stretches, then the add-on),
     // an interval block last and never under two rounds (the research's trim order, B5 step 6).
@@ -875,6 +993,12 @@
       if (isI && order.filter((x) => x[4] === blk).reduce((a, x) => Math.max(a, x[1]), 0) < 2) break;
       if (order.filter((x) => x[4] === blk).length <= 2 && blk === 0) break;
       order.pop();
+    }
+    // (Still over: a walk gives up minutes, down to 5.)
+    if (over()) {
+      const w = items.filter((it) => it.cardio).sort((x, y) => y.target - x.target)[0];
+      const extra = Math.ceil((minutesOfSession({ warmup: [], order, items }) - meta.budget + (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0) - 0.3) * 60);
+      if (w && extra > 0) w.target = Math.max(300, w.target - extra);
     }
     // Each move's sets are the rounds it has left; one with none goes.
     const used = items.map((it, i) => new Set(order.filter((x) => x[0] === i).map((x) => x[1])).size);
@@ -904,8 +1028,10 @@
     }
     const cal = meta.cal || null;
     const week = cal && cal.weeks ? cal.weeks[b.weekStart(day)] : null;
+    // (A balance day with no balance move this body can do today is the flow or the walk it has.)
+    if (meta.kind === 'balance' && !done.some((t) => t === 'B-1' || t === 'B-2')) { const fl = done.some((t) => /^[MY]-|^P-|^B-3/.test(t)); meta.kind = fl ? 'flow' : 'walk'; meta.title = fl ? 'Mobility flow' : 'Walk'; }
     const s = {
-      day, tpl: meta.tpl, kind: meta.kind, tier: done[0] || meta.tier || null, tiers: done, units: [], title: meta.title, short: !!meta.short,
+      day, tpl: meta.tpl, kind: meta.kind, tier: done.find((t) => t !== 'S-3') || done[0] || meta.tier || null, tiers: done, units: [], title: meta.title, short: !!meta.short,
       phase: (week && week.phase) || { mult: 1, onramp: false, deload: false }, readiness: { minus: 0, legsMinus: 0, reasons: [] },
       warmup, tests: [], items, extras: [], finisher: null, notes: notesFor(S, wk, done, ctx), mobility, place: b.placeOf(S, day), comeback: null,
       order, budget: meta.budget, hard: Math.round(ctx.hard * 10) / 10, aerobic: Math.round(ctx.aerobic), balanceMin: Math.round(ctx.balance), lift: !!ctx.lift,
@@ -925,7 +1051,7 @@
   function minutesOfSession(s) {
     let sec = 10;
     for (const w of s.warmup) sec += (w.timed ? w.target : w.target * 3) + 8;
-    for (const [i, , , rest] of s.order) { const it = s.items[i]; sec += (it.play === 'set' && !it.timed ? it.target * 3 + 8 : it.target + 3) + (rest || 0); }
+    for (const [i, , , rest] of s.order) { const it = s.items[i]; if (!it) continue; sec += (it.play === 'set' && !it.timed ? it.target * 3 + 8 : it.target + 3) + (rest || 0); }
     for (const mb of s.mobility || []) sec += mb.target + 5;
     return sec / 60;
   }
@@ -1015,7 +1141,7 @@
       else if (st.bad >= 2) {
         st.bad = 0;
         if (st.step > 0) { st.step--; lines.push({ text: `Intervals: back to ${LADDER[st.step][0]} s on, ${LADDER[st.step][1]} s easy`, why: !full ? 'two sessions cut short' : 'two sessions felt very hard' }); }
-        else addEvent(S, Act.day, { back: 1 }, tiers.includes('I-2') ? 'Your intervals step back to the low-impact circuit: the last two felt very hard or were cut short.' : 'Your interval sessions become interval walks for now: the last two felt very hard or were cut short.', lines, 'T2');
+        else addEvent(S, Act.day, { back: tiers.includes('I-2') ? 1 : 2 }, tiers.includes('I-2') ? 'Your intervals step back to the low-impact circuit: the last two felt very hard or were cut short.' : 'Your interval sessions become interval walks for now: the last two felt very hard or were cut short.', lines, 'T2');
       }
     }
     if (tiers.some((t) => /^W-|^I-3/.test(t))) { const w = p.w = p.w || { n: 0 }; if (share >= 0.5) w.n++; }
@@ -1231,21 +1357,31 @@
   const notes = (S) => (S.kindNotes || []).filter((n) => n && !n.seen);
 
   /* ================================================================== the epoch */
-  // A state saved before 1.16 keeps its weeks as 1.15 planned them to the end of the week it's first
-  // loaded in; the kinds plan from the week after. A new state has them from its first week
-  // (src/brain.js newState). Safe on every load: it sets S.kindsFrom once.
+  // A state saved before 1.16 keeps planning exactly as 1.15 did until its person answers "How you
+  // like to train" (set-up's screen, its quiet card on Today, or Your answers): S.kindsFrom stays
+  // null till then, and optIn() starts the kinds the Monday after, so the week under way keeps its
+  // plan. A new state has them from its first week (src/brain.js newState). Safe on every load.
   (GH.migrations = GH.migrations || []).push(function kindsEpoch(S) {
-    const b = B();
-    if (!S || typeof S !== 'object' || S.kindsFrom != null || !S.profile || !b) return;
-    const prefs = S.profile.prefs || {};
-    S.kindsFrom = b.weekStart(b.dayOf(Date.now(), prefs.rollHour != null ? prefs.rollHour : 4)) + 7;
+    if (!S || typeof S !== 'object' || S.kindsFrom !== undefined || !S.profile) return;
+    S.kindsFrom = null;
   });
+  // The four answers given (or changed): the kinds start next Monday for a state from before 1.16
+  // that had none; for one that has them, what the re-plan swapped is forgotten from this week.
+  // Returns the day the kinds plan from.
+  function optIn(S, day) {
+    const b = B();
+    if (S.kindsFrom == null) { S.kindsFrom = b.weekStart(day) + 7; return S.kindsFrom; }
+    answered(S, day);
+    return Math.max(b.weekStart(day), S.kindsFrom);
+  }
+  // Whether to offer the screen on Today: a state from before 1.16 whose person hasn't answered.
+  const offer = (S) => !!S && !!S.profile && S.kindsFrom == null && !answers(S.profile).asked && S.profile.workouts !== false;
 
   GH.kinds = {
     LIKES, BREATH, BLOCKER, SURE, DEFAULTS, ROWS, T, TIER_NAME, TITLES, LADDER, SUPPORT, KIND_OF,
     answers, on, owns, predict, goalRows, week, base, strengthDays, slotsOf, slotOn, budget, finisher, addOn, legDay,
     buildSession, compose, steps, minutes, finish, logWalk, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
-    review, restoreSize, answered, notes, ctxOf, blocksFor, canDo, titleOf,
+    review, restoreSize, answered, optIn, offer, notes, ctxOf, blocksFor, canDo, titleOf,
   };
   // Every template names moves the library has (a typo fails at load, in the tests too).
   // (Where the library is loaded whole: a script that loads only part of it has no kinds to plan.)

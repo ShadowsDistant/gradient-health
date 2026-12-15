@@ -85,7 +85,7 @@ const hint = (page) => page.locator('.ob-actions .ob-hint').innerText().catch(()
 const seen = [];
 const dashes = (t) => /[–—]/.test(t);
 
-section('The first run: six screens, one decision each');
+section('The first run: seven screens, one decision each');
 {
   const { ctx, page } = await fresh('app');
   const words = [];
@@ -96,7 +96,7 @@ section('The first run: six screens, one decision each');
   await shot(page, '01-welcome');
   await next(page);
 
-  check('What do you want most?, 1 of 5', (await look()) === 'What do you want most?' && /1 of 5/.test(await page.locator('.ob-count').innerText()));
+  check('What do you want most?, 1 of 6', (await look()) === 'What do you want most?' && /1 of 6/.test(await page.locator('.ob-count').innerText()));
   check('six goals to pick from, none picked yet', await page.locator('.onboard .ob-opt[aria-pressed]').count() === 6 && await page.locator('.onboard .ob-opt[aria-pressed="true"]').count() === 0);
   await tap(page, '.ob-opt[data-arg="muscle"]', 400);
   check('Build muscle opens its body areas, all over to start', await page.locator('.onboard .ob-areas .rf-chip').count() === 7 && await page.locator('.onboard .ob-areas [data-v="all"][aria-pressed="true"]').count() === 1);
@@ -112,7 +112,7 @@ section('The first run: six screens, one decision each');
   await shot(page, '02-want');
   await next(page);
 
-  check('How much time do you have?, 2 of 5', (await look()) === 'How much time do you have?' && /2 of 5/.test(await page.locator('.ob-count').innerText()));
+  check('How much time do you have?, 2 of 6', (await look()) === 'How much time do you have?' && /2 of 6/.test(await page.locator('.ob-count').innerText()));
   check('three 30-minute workouts to start', await page.locator('.onboard input[name="obDaysN"][value="3"]').isChecked() && await page.locator('.onboard input[name="obMins"][value="30"]').isChecked());
   check('today (a Sunday) is a workout day', await page.locator('.onboard .ob-wd.is-today.is-on').count() === 1 && /first workout is today/.test(await hint(page)), await hint(page));
   const sundays = [];
@@ -131,7 +131,24 @@ section('The first run: six screens, one decision each');
   await shot(page, '03-time');
   await next(page);
 
-  check('Where do you train?, 3 of 5', (await look()) === 'Where do you train?' && /3 of 5/.test(await page.locator('.ob-count').innerText()));
+  // 1.16: How you like to train, the four one-tap questions of its research (B4) word for word, each
+  // with its default and the screen skippable.
+  check('How you like to train, 3 of 6', (await look()) === 'How you like to train' && /3 of 6/.test(await page.locator('.ob-count').innerText()));
+  const qs = await page.evaluate(() => [...document.querySelectorAll('.onboard .ob-group')].map((g) => ({ q: (g.querySelector('.rf-list-header') || {}).textContent, opts: [...g.querySelectorAll('.rf-chip')].map((c) => c.textContent.trim()), on: [...g.querySelectorAll('.rf-chip[aria-pressed="true"]')].map((c) => c.textContent.trim()) })));
+  check('the four questions in the research\'s words', qs.map((x) => x.q).join(' | ') === 'Which of these would you look forward to? | How do you feel about getting out of breath? | What usually gets in the way? | How sure are you that you\'ll do two workouts next week?', qs.map((x) => x.q));
+  check('their answers in its words', qs[0].opts.join(' | ') === 'Strength workouts | Fast circuits that get you sweating | Walks | Stretching and yoga-style flows | Short bursts through the day, 1 to 5 minutes | You choose for me' && qs[1].opts.join(' | ') === 'I like pushing hard | Fine in short bursts | I\'d rather keep it comfortable' && qs[2].opts.join(' | ') === 'Not enough time | I get bored | It feels too hard, or I get too sore | I stop after a break and don\'t restart | Nothing yet, I\'m new to this' && qs[3].opts.join(' | ') === 'Very sure | Fairly sure | Not sure', qs);
+  check('each with its default: You choose for me, Fine in short bursts, Nothing yet, Fairly sure', JSON.stringify(qs.map((x) => x.on)) === JSON.stringify([['You choose for me'], ['Fine in short bursts'], ['Nothing yet, I\'m new to this'], ['Fairly sure']]), qs.map((x) => x.on));
+  check('the screen can be skipped, and says the answers can change later', await page.locator('.ob-actions [data-act="obTrainSkip"]').count() === 1 && /Your answers/.test(await hint(page)));
+  check('and the pregnancy notice is on it', /isn't built for pregnancy/.test(await text(page)));
+  await tap(page, '.rf-chip[data-k="likes"][data-v="walks"]', 250);
+  await tap(page, '.rf-chip[data-k="likes"][data-v="strength"]', 250);
+  check('picking a kind takes You choose for me off', await page.locator('.onboard .rf-chip[data-k="likes"][data-v="auto"][aria-pressed="true"]').count() === 0 && await page.locator('.onboard .rf-chip[data-k="likes"][aria-pressed="true"]').count() === 2);
+  await tap(page, '.rf-chip[data-k="breath"][data-v="easy"]', 250);
+  check('one tap picks a single answer', await page.locator('.onboard .rf-chip[data-k="breath"][aria-pressed="true"]').count() === 1 && await page.locator('.onboard .rf-chip[data-k="breath"][data-v="easy"][aria-pressed="true"]').count() === 1);
+  await shot(page, '03b-train');
+  await next(page);
+
+  check('Where do you train?, 4 of 6', (await look()) === 'Where do you train?' && /4 of 6/.test(await page.locator('.ob-count').innerText()));
   check('home with just your body to start', await page.locator('.onboard .ob-tile[data-arg="home"][aria-checked="true"]').count() === 1 && await page.locator('.onboard .ob-kit [data-v="none"][aria-pressed="true"]').count() === 1);
   await tap(page, '.ob-kit [data-v="db"]', 300);
   check('dumbbells come with a common set of weights, folded away', /Dumbbells: 10, 15, 20 lb/.test(await page.locator('.onboard details[data-more="weights"] summary').innerText()) && !(await page.locator('.onboard details[data-more="weights"]').evaluate((d) => d.open)));
@@ -141,7 +158,7 @@ section('The first run: six screens, one decision each');
   await shot(page, '04-where');
   await next(page);
 
-  check('A little about you, 4 of 5', (await look()) === 'A little about you' && /4 of 5/.test(await page.locator('.ob-count').innerText()));
+  check('A little about you, 5 of 6', (await look()) === 'A little about you' && /5 of 6/.test(await page.locator('.ob-count').innerText()));
   check('optional fields say so', /Age \(optional\)/.test(await text(page)) && /Weight and height \(optional\)/.test(await text(page)));
   check('new or coming back to start', await page.locator('.onboard .ob-opt[data-arg="onoff"][aria-checked="true"]').count() === 1);
   await fill(page, 'age', 150);
@@ -188,13 +205,13 @@ section('The first run: six screens, one decision each');
   await page.clock.runFor(1400);
   await page.waitForSelector('.onboard .ob-reveal[data-ready]', { timeout: 8000 });
   await page.waitForTimeout(600);
-  check('then Your plan, 5 of 5', (await look()) === 'Your plan' && /5 of 5/.test(await page.locator('.ob-count').innerText()));
+  check('then Your plan, 6 of 6', (await look()) === 'Your plan' && /6 of 6/.test(await page.locator('.ob-count').innerText()));
   const plan = await page.evaluate(() => {
     const r = document.querySelector('.onboard .ob-reveal');
     return {
       head: r.querySelector('.rv-head').textContent, days: r.querySelectorAll('.rv-day').length, todayWork: !!r.querySelector('.rv-day.is-today.is-work'), first: (r.querySelector('.rv-day') || {}).classList.contains('is-today'),
       tag: r.querySelector('.rv-first .rv-tag').textContent.trim(), moves: r.querySelectorAll('.rv-first .rv-move').length, thumbs: r.querySelectorAll('.rv-first .ob-thumb > svg, .rv-first .ob-thumb > img').length,
-      n: Number((r.querySelector('.rv-n') || { textContent: '0' }).textContent.replace(/\D/g, '')), reasons: r.querySelectorAll('.rv-reasons li').length, why: r.querySelector('.rv-why').textContent,
+      n: Number((r.querySelector('.rv-n') || { textContent: '0' }).textContent.replace(/\D/g, '')), reasons: r.querySelector('.rv-why').querySelectorAll('.rv-reasons li').length, why: r.querySelector('.rv-why').textContent, kinds: [...r.querySelectorAll('.rv-kinds li')].map((li) => li.textContent),
       around: !!r.querySelector('.rv-around'), title: r.querySelector('.rv-first-title').textContent,
     };
   });
@@ -212,10 +229,12 @@ section('The first run: six screens, one decision each');
   check('why this plan: the weekly plans compared and two or three reasons', plan.n > 100 && plan.reasons >= 2 && plan.reasons <= 3 && /weekly plans compared/.test(plan.why), plan);
   check('in words that read well ("12 sets for arms", "minutes of sets")', !/\b(?:[a-z]+ \d+ and [a-z]+ \d+ sets|about \d+ of sets)\b/.test(plan.why) && (!/most work/.test(plan.why) || /\d+ sets for /.test(plan.why)), plan.why);
   check('nothing "built around you" for an age and a sore knee that change nothing there', !plan.around);
+  // 1.16: the week the answers predict, each choice with the answer behind it (src/kindswhy.js).
+  check('your week from your answers: walks on the days between because you picked walks, at your own pace', plan.kinds.some((t) => /light days start with a walk, because you'd look forward to walks/.test(t)), plan.kinds);
   check('Start my first workout, or Look around first', (await page.locator('.ob-actions [data-variant="tinted"]').innerText()).trim() === 'Start my first workout' && await page.locator('.ob-actions [data-act="obLook"]').count() === 1);
   check('over them, reminders come on: workout days and a walk now and then, one a day at most', /^A reminder on workout days, and a walk now and then\. One a day at most, never at night\.$/.test((await hint(page)).trim()), await hint(page));
   check('nothing asked of Android about notifications yet', await page.evaluate(() => window.__notify.asked) === 0);
-  check('six screens from the welcome to the plan', seen.join(' > ') === ['Gradient Health', 'What do you want most?', 'How much time do you have?', 'Where do you train?', 'A little about you', 'Your plan'].join(' > '), seen.join(' > '));
+  check('seven screens from the welcome to the plan', seen.join(' > ') === ['Gradient Health', 'What do you want most?', 'How much time do you have?', 'How you like to train', 'Where do you train?', 'A little about you', 'Your plan'].join(' > '), seen.join(' > '));
   check('still no Health Connect request', await page.evaluate(() => window.__hcAsks) === 0);
   words.push(await text(page));
   check('plain words: no dashes on any screen', !words.some(dashes), words.find(dashes));
@@ -237,9 +256,10 @@ section('The first run: six screens, one decision each');
   await page.waitForTimeout(700);
   const st = await page.evaluate(() => {
     const U = window.GH.ui, S = U.S, p = S.profile;
-    return { onboarded: p.onboarded, active: !!S.active, day: S.active && S.active.day, today: U.today(), title: S.active && S.active.session.title, goals: p.goals.join(), days: p.days, minutes: p.minutes, weekdays: p.weekdays, where: p.where, db: p.equipment.db.join(), pain: Object.keys(S.pain).join(), careful: p.careful.join(), age: p.age, exp: p.experience, recent: p.recentActivity, kg: Math.round(p.weightKg * 10) / 10, eats: JSON.stringify(p.eats), setupHidden: document.getElementById('onboard').hidden, tour: !!document.querySelector('dialog.tour-sheet[open]') };
+    return { onboarded: p.onboarded, active: !!S.active, day: S.active && S.active.day, today: U.today(), title: S.active && S.active.session.title, goals: p.goals.join(), days: p.days, minutes: p.minutes, weekdays: p.weekdays, where: p.where, db: p.equipment.db.join(), pain: Object.keys(S.pain).join(), careful: p.careful.join(), age: p.age, exp: p.experience, recent: p.recentActivity, kg: Math.round(p.weightKg * 10) / 10, eats: JSON.stringify(p.eats), train: JSON.stringify([p.likes, p.breath, p.blocker, p.sure, p.wants]), kindsFrom: S.kindsFrom, ws: window.GH.brain.weekStart(U.today()), setupHidden: document.getElementById('onboard').hidden, tour: !!document.querySelector('dialog.tour-sheet[open]') };
   });
   check('how you eat saved, the one left unanswered as none', st.eats === '{"protein":"low","produce":null}', st.eats);
+  check('how you like to train saved, the two left alone at their defaults, and the kinds from this week', st.train === '[["walks","strength"],"easy","new","fairly",["muscle","fat","strength"]]' && st.kindsFrom === st.ws, [st.train, st.kindsFrom, st.ws]);
   check('Start my first workout opens the player on today\'s workout', st.active && st.day === st.today && st.title === firstTitle, st);
   check('with set-up done and gone', st.onboarded && st.setupHidden, st);
   check('the answers saved as the plan reads them', st.goals === 'legs,arms,fat,strength' && st.days === 3 && st.minutes === 30 && st.where === 'home' && st.db === '10,15,20' && st.pain === 'knee' && st.careful === 'shoulder' && st.age === 34 && st.exp === '1to3' && st.recent === 'some' && st.kg === 74.8, st);
@@ -263,7 +283,7 @@ section('The first run: six screens, one decision each');
 section('Reminders: a no at the end of set-up leaves them off, and nothing asks again');
 {
   const { ctx, page } = await fresh('app', SUNDAY, { answer: 'denied' });
-  for (let i = 0; i < 4; i++) await next(page);
+  for (let i = 0; i < 5; i++) await next(page); // (1.16: How you like to train is one more)
   await toPlan(page);
   check('the plan says reminders come on', /A reminder on workout days/.test(await hint(page)), await hint(page));
   await page.click('.ob-actions [data-act="obLook"]');
@@ -287,7 +307,7 @@ section('Reminders: a no at the end of set-up leaves them off, and nothing asks 
 section('Reminders: Android already allows them');
 {
   const { ctx, page } = await fresh('app', SUNDAY, { permission: 'granted' });
-  for (let i = 0; i < 4; i++) await next(page);
+  for (let i = 0; i < 5; i++) await next(page); // (1.16: How you like to train is one more)
   await toPlan(page);
   await page.click('.ob-actions [data-act="obLook"]');
   await page.waitForSelector('#screen[data-view="today"] .session', { timeout: 5000 });
@@ -317,7 +337,7 @@ section('Today is a workout day, every weekday');
   // Monday is in every usual spread: those days are kept as they are (nothing stored).
   await page.clock.setSystemTime(new Date('2026-09-28T09:00:00'));
   await page.click('.onboard input[name="obDaysN"][value="3"]', { force: true }); await settle(page, 200);
-  await next(page); await next(page);
+  await next(page); await next(page); await next(page); // (with How you like to train)
   await toPlan(page);
   check('in a browser, the plan says nothing about reminders (there\'s nothing to post them with)', !(await hint(page)));
   await page.click('.ob-actions [data-act="obLook"]');
@@ -336,7 +356,7 @@ section('Ask the coach to check it, when there\'s a coach');
   const { ctx, page } = await fresh('web');
   // As if an on-device model or Claude were ready (src/planreview.js says, as the plan is built).
   await page.evaluate(() => { window.GH.planReview.available = () => true; });
-  for (let i = 0; i < 4; i++) await next(page);
+  for (let i = 0; i < 5; i++) await next(page); // (1.16: How you like to train is one more)
   await toPlan(page);
   check('the plan offers the coach\'s review', await page.locator('.onboard [data-act="obReview"]').count() === 1);
   await page.click('.onboard [data-act="obReview"]');
@@ -474,7 +494,7 @@ for (const bridge of ['unsupported', 'web']) {
 section('Planned around: the sheet and what it changes');
 {
   const { ctx, page } = await fresh('web');
-  await next(page); await next(page); await next(page); await next(page);
+  await next(page); await next(page); await next(page); await next(page); await next(page); // (with How you like to train)
   await fill(page, 'age', 72);
   check('the age says what changes from 65', /From 65: balance practice every session/.test(await text(page)));
   await tap(page, '[data-act="obAround"]', 100); await page.clock.runFor(400); await page.waitForTimeout(600);
@@ -542,7 +562,7 @@ section('Planned around: the sheet and what it changes');
 section('Osteoporosis and type 2 diabetes ask one more question each');
 {
   const { ctx, page } = await fresh('web');
-  await next(page); await next(page); await next(page); await next(page);
+  await next(page); await next(page); await next(page); await next(page); await next(page); // (with How you like to train)
   await fill(page, 'age', 66);
   await tap(page, '[data-act="obAround"]', 100); await page.clock.runFor(400); await page.waitForTimeout(600);
   const seg = (id) => `dialog[open] .rf-segmented[data-follow="${id}"]`;
@@ -598,7 +618,7 @@ section('Osteoporosis and type 2 diabetes ask one more question each');
 section('After the first workout: Health Connect, then the tour');
 {
   const { ctx, page } = await fresh('app', '2026-09-28T08:00:00');
-  await next(page); await next(page); await next(page); await next(page);
+  await next(page); await next(page); await next(page); await next(page); await next(page); // (with How you like to train)
   await toPlan(page);
   await page.click('.ob-actions [data-act="obLook"]');
   await page.waitForSelector('#screen[data-view="today"] .session', { timeout: 5000 });

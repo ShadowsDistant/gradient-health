@@ -15,7 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { load, check, section, done } from './lib.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
-const B = GH.brain, M = GH.moves, AC = GH.access, CP = GH.customPlan;
+const B = GH.brain, M = GH.moves, AC = GH.access, CP = GH.customPlan, K = GH.kinds;
 const args = process.argv.slice(2);
 const FULL = args.includes('--full');
 const SEED = Number((args.find((a) => a.startsWith('--seed=')) || '--seed=16').split('=')[1]);
@@ -98,6 +98,16 @@ const FACTORS = [
   ['rest', ['auto', 60, 90]],
   ['complexity', [0, 1, 2]],
   ['units', ['lb', 'kg']],
+];
+// 1.16: set-up's "How you like to train" (src/kinds.js; unset: someone who hasn't been asked). They
+// are dealt to every profile from a stream of their own, so the profiles stay the ones each earlier
+// release was checked against; the end of this file checks that every answer met every goal, number
+// of days, minutes, age and set of conditions. (test/kinds.mjs crosses them all for the week itself.)
+const ANSWERS = [
+  ['likes', [['auto'], 'unset', ['strength'], ['circuits'], ['walks'], ['flows'], ['bursts'], ['circuits', 'walks'], ['flows', 'bursts'], ['strength', 'circuits', 'walks', 'flows', 'bursts']]],
+  ['breath', ['bursts', 'hard', 'easy']],
+  ['blocker', ['new', 'time', 'bored', 'hard', 'restart']],
+  ['sure', ['fairly', 'very', 'not']],
 ];
 const NAMES = FACTORS.map(([n]) => n);
 const LEVELS = FACTORS.map(([, v]) => v.length);
@@ -185,6 +195,7 @@ function person(spec, n) {
     lead: { arm: spec.lead === 'arm' || spec.lead === 'both' ? 'L' : null, leg: spec.lead === 'leg' || spec.lead === 'both' ? 'R' : null },
     prefs: { supersets: spec.supersets, rest: spec.rest },
   };
+  if (spec.likes && spec.likes !== 'unset') Object.assign(p, { likes: spec.likes.slice(), breath: spec.breath, blocker: spec.blocker, sure: spec.sure });
   if (spec.conditions.includes('back')) p.conditionsSince = { back: D0 - 100 };
   const S = B.newState(p, null, D0);
   S.complexity = spec.complexity;
@@ -270,17 +281,127 @@ function build(S, day, tpl, o) {
   return s;
 }
 
+/* ------------------------------------------------------------------ 1.16: the other kinds */
+// The checks for a session of another kind (src/kinds.js): it has work, fits its minutes, holds
+// only moves this body is allowed, and keeps every "gentler version or none" gate of the research's
+// table A10 (GH.access.kindGate; test/kinds.mjs has a test for each row of it).
+const kindSeen = { n: 0, byKind: {} };
+const kindFills = [];
+const trainedWeeks = (S, day) => new Set((S.log || []).filter((l) => l.type === 'workout' && l.day < B.weekStart(day)).map((l) => B.weekStart(l.day))).size;
+function checkKind(S, s, label, o) {
+  kindSeen.n++;
+  kindSeen.byKind[s.kind] = (kindSeen.byKind[s.kind] || 0) + 1;
+  const p = S.profile;
+  const day = s.day;
+  const budget = budgetOf(S, s, o);
+  const est = B.estimate(S, s);
+  const say = (name, detail) => bad(`kinds: ${name}`, `${label}: ${detail == null ? s.title : detail}`);
+  if (s.light) { if (s.items.length) say('a session turned into a light day is empty'); return; }
+  if (!s.items.length) say('every session has work (or is turned into a light day)');
+  if (est > budget + 0.5 + 1e-6) say('no session runs over its time by more than 30 s', `${est.toFixed(1)} of ${budget} min (${(s.tiers || []).join('+')})`);
+  if (!o.malformed && !o.short) kindFills.push({ budget, ratio: est / budget, label, tiers: (s.tiers || []).join('+') });
+  if ((s.order || []).some((x) => !s.items[x[0]]) || s.items.some((it) => !(it.sets >= 1))) say('the running order names the session\'s own moves, each with a round or more');
+  const steps = B.steps(S, s);
+  if (!steps.length || steps.some((st) => !['warmup', 'interval', 'set', 'cooldown'].includes(st.kind))) say('its steps are of the kinds the player plays', steps.map((st) => st.kind).filter((k, i, a) => a.indexOf(k) === i));
+  if (steps.filter((st) => st.kind === 'interval' || st.kind === 'set').length !== (s.order || []).length) say('a step for every round');
+  for (const it of s.items) { const m = M.MOVES[it.moveId]; const why = notAllowed(S, m, day, s.place, m && m.group === 'mobility' ? 'other' : 'work'); if (why) bad(`only allowed moves (${why.split(':')[0]})`, `${label}: ${s.kind} ${it.moveId} ${why}`); }
+  for (const it of (s.warmup || []).concat(s.mobility || [])) { const why = notAllowed(S, M.MOVES[it.moveId], day, s.place, 'other'); if (why) bad(`only allowed moves (${why.split(':')[0]})`, `${label}: ${it.kind} ${it.moveId} ${why}`); }
+  // The gates.
+  const g = AC.kindGate(p, { weeks: trainedWeeks(S, day), day });
+  const tiers = s.tiers || [];
+  const circuit = tiers.some((t) => t === 'I-1' || t === 'I-2');
+  if (tiers.includes('I-2') && g.intervals.max !== 'I-2') say('gates: standard intervals only where nothing asks for gentler', `${g.rows}`);
+  if (circuit && (g.intervals.max == null || g.intervals.max === 'I-3')) say('gates: no interval circuit where the gate allows a walk only', `${g.rows}`);
+  if (s.hard > 10 + 1e-6) say('hard interval work is 10 minutes a session or under', s.hard);
+  if (K.answers(p).breath === 'easy' && circuit) say('"keep it comfortable" has no interval circuit');
+  const moves = s.items.map((it) => M.MOVES[it.moveId]);
+  if (!tiers.includes('I-2') && moves.some((m, i) => m.impact && !s.items[i].bone)) say('no jumping outside standard intervals', moves.filter((m) => m.impact).map((m) => m.id));
+  if (g.flow.seated && moves.some((m) => m.pos !== 'seat')) say('gates: a seated plan is seated', moves.filter((m) => m.pos !== 'seat').map((m) => m.id));
+  if ((g.flow.standing || g.flow.seated) && s.items.some((it, i) => it.group === 'mobility' && ['floor', 'kneel'].includes(moves[i].pos))) say('gates: the standing flow stays off the floor', moves.filter((m) => ['floor', 'kneel'].includes(m.pos)).map((m) => m.id));
+  // (A strength snack's moves are their ladders' own, as a strength session's are.)
+  if (g.flow.noKneel && moves.some((m, i) => m.pos === 'kneel' && s.items[i].kind === 'kind')) say('gates: no kneeling with sore knees', moves.filter((m) => m.pos === 'kneel').map((m) => m.id));
+  if (circuit && g.intervals.noLunge && s.items.some((it, i) => it.group === 'conditioning' && moves[i].deep)) say('gates: no lunges in the circuit with sore knees');
+  if (g.balance.support && moves.some((m) => m.group === 'balance' && !m.support && m.pos !== 'seat')) say('gates: balance at a support', moves.filter((m) => m.group === 'balance' && !m.support).map((m) => m.id));
+  if (g.core.hold < 60 && s.items.some((it) => it.group === 'abs' && it.kind === 'kind' && it.target > g.core.hold)) say('gates: short holds', s.items.filter((it) => it.group === 'abs').map((it) => it.target));
+  if (g.walk.cap && s.items.some((it) => it.moveId === 'walk' && it.target > g.walk.cap * 60)) say('gates: a walk of about 20 minutes at most');
+  // Impact for bones, as in a strength session.
+  const bone = s.items.filter((it) => it.bone);
+  if (bone.length && !AC.impactOn(p)) bad('impact for bones only with osteoporosis and no break', `${label}: ${bone.map((it) => it.moveId)}`);
+  for (const it of bone) if (AC.impactCount(M.MOVES[it.moveId], it.target) < 50) bad('an impact block holds 50 landings or more', `${label}: ${it.moveId} ${it.target} s`);
+  const canLand = () => B.rungs(S, 'impact', day).some((id) => !(M.MOVES[id].joints || []).some((j) => painAt(S, day).includes(j)));
+  if (!bone.length && !o.short && budget >= 15 && AC.impactOn(p) && AC.newRules(S, day) && canLand()) bad('osteoporosis with no break: an impact block in every session', `${label}: ${s.kind} ${s.items.map((it) => it.moveId)}`);
+}
+// The checks for a week planned with the kinds: the strength floor, the days, the spacing.
+function checkKindWeek(S, ws, label, live, built, kinds, week) {
+  if (!B.kindsOn(S, ws)) { if (kinds.length) bad('kinds: only in the weeks they plan', label); return; }
+  const p = S.profile;
+  const wk = K.week(S, ws);
+  const say = (name, detail) => bad(`kinds: ${name}`, `${label}: ${detail == null ? wk.rules.join(' ') : detail}`);
+  const set = B.weekSettings(S, ws);
+  const q = K.answers(p);
+  const strength = live.filter((x) => !K.owns(x.tpl));
+  // R2: two strength exposures a week or more, whatever the answers.
+  if (strength.length + kinds.filter((s) => s.lift).length < 2) say('two strength exposures a week or more (R2)', `${strength.length} sessions, ${kinds.filter((s) => s.lift).length} with sets (${wk.rules.join(' ')})`);
+  // The size: the days set (one fewer while "not sure", never under 2), on the weekdays set.
+  const days = Math.max(2, Math.min(6, Math.round(Number(set.days)) || 3));
+  const want = wk.shrunk ? Math.max(2, days - 1) : days;
+  if (live.length !== want) say('a session on each day set (one fewer at the "not sure" size)', `${live.length} of ${want}`);
+  const allowed = B.weekdaysFor({ days, weekdays: set.weekdays });
+  if (live.some((x) => !allowed.includes(B.weekday(x.day)))) say('no session on a day that isn\'t set', `${live.map((x) => B.weekday(x.day))} of ${allowed}`);
+  if (q.sure === 'not' && !wk.shrunk && (days > 2 || K.answers(p) && (set.minutes || p.minutes) > 10) && !(S.events || []).some((e) => e.type === 'kinds' && e.size === 'full')) say('"not sure" starts a size smaller (Z1)');
+  // Under 45 minutes a week: strength and walks only (Z3).
+  const senior = p.age >= 65 || (p.conditions || []).includes('balance');
+  if (wk.tiny && kinds.some((s) => s.kind !== 'walk' && !(senior && (s.kind === 'balance' || s.kind === 'flow')))) say('under 45 minutes a week: strength and walks only, and balance from 65 (Z3)', kinds.map((s) => s.kind));
+  // R3, R13, F5: two interval sessions a week (a third for the fitter goal with 4 days or more),
+  // 30 hard minutes a week at most, and with a muscle or strength goal none on the day before the
+  // main leg day.
+  const circuits = kinds.filter((s) => (s.tiers || []).some((t) => t === 'I-1' || t === 'I-2'));
+  if (circuits.length > (wk.row === 'fitter' && wk.D >= 4 ? 3 : 2)) say('two interval sessions a week (three for the fitter goal from 4 days)', circuits.length);
+  const hard = kinds.reduce((a, s) => a + (s.hard || 0), 0) + built.reduce((a, s) => a + (s.finisher ? (s.finisher.rounds * s.finisher.work) / 60 : 0), 0);
+  if (hard > 30 + 1e-6) say('30 hard minutes a week at most (F5)', hard.toFixed(1));
+  if ((wk.row === 'muscle' || wk.row === 'strength') && circuits.length && GH.optimizer) {
+    const wp = GH.optimizer.weekPlan(S, ws, { phase: week.phase });
+    let leg = null, top = 0;
+    for (const d of wp.days) { const n = (d.groupSets && d.groupSets.legs) || 0; if (n > top) { top = n; leg = d.offset; } }
+    if (leg != null && circuits.some((s) => (B.weekday(s.day) + 1) % 7 === leg)) say('muscle and strength goals: no intervals the day before the main leg day (R13)', `leg day ${leg}`);
+  }
+  const wd = (s) => B.weekday(s.day);
+  if (circuits.some((a) => circuits.some((b2) => wd(b2) - wd(a) === 1)) && kinds.some((s) => !circuits.includes(s))) say('interval days apart while another kind\'s day could stand between', kinds.map((s) => `${wd(s)}:${s.kind}`));
+  // O1, O3: from 65 or with balance problems, strength on 3 days at most and balance on 3 days
+  // (sessions, light days or the start of strength days), where the body has balance moves to do.
+  if (senior && strength.length > 3) say('from 65: strength on 3 days at most (O1)', strength.length);
+  const f0 = B.filtersFor(S, ws);
+  if (senior && wk.gate && !wk.gate.flow.seated && ['bal_narrow', 'bal_tandem_wall', 'bal_one_wall'].filter((id) => K.canDo(S, id, ws, Object.assign({}, f0, { eq: B.eqAt(S, 'home') }), wk.gate, {})).length >= 2) {
+    const lightB = p.lightDays !== false ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !live.some((x) => B.weekday(x.day) === d) && (K.light(S, ws + d) || {}).flow === 'B-1').length : 0;
+    const n = kinds.filter((s) => (s.tiers || []).some((t) => t === 'B-1' || t === 'B-2')).length + built.filter((s) => s.items.some((it) => it.group === 'balance')).length + lightB;
+    if (n < Math.min(3, live.length + (p.lightDays !== false ? 7 - live.length : 0))) say('from 65: balance on 3 days (O1)', n);
+  }
+  // O4: with type 2 diabetes strength days aren't back to back where the days set allow it.
+  if ((p.conditions || []).includes('diabetes') && wk.M >= 15 && strength.length >= 2) {
+    const sd = strength.map((x) => B.weekday(x.day)).sort((a, b2) => a - b2);
+    const pairs = (list) => list.filter((d, i) => list.includes(d + 1) || (d === 6 && list.includes(0))).length;
+    const planned = live.map((x) => B.weekday(x.day)).sort((a, b2) => a - b2);
+    const best = Math.min(...combos(planned, sd.length).map(pairs));
+    if (pairs(sd) > best) say('type 2 diabetes: strength days apart where the week\'s days allow (O4)', `${sd} of ${planned}`);
+  }
+}
+function combos(list, k) { const out = []; const rec = (i, acc) => { if (acc.length === k) { out.push(acc.slice()); return; } for (let j = i; j < list.length; j++) { acc.push(list[j]); rec(j + 1, acc); acc.pop(); } }; rec(0, []); return out; }
+
 // The checks for one built session.
 function checkSession(S, s, label, o) {
+  if (s.kind) return checkKind(S, s, label, o);
   sessionsSeen.n++;
   const p = S.profile;
   const prog = B.programFor(p);
   const budget = budgetOf(S, s, o);
   const est = B.estimate(S, s);
   const main = s.items.filter((it) => !it.skill);
+  // (1.16: a strength day that ends with a block of another kind fits its sets to the minutes they
+  // have, s.setBudget; the day's minutes hold both.)
+  const sets = s.setBudget != null ? s.setBudget : budget;
   if (!s.flare) {
     if (!s.items.length && !s.light) { sessionsSeen.empty++; bad('every session has work (or is turned into a light day)', label); }
-    if (!s.light && main.length < (budget >= 15 && !o.short ? 2 : 1)) { sessionsSeen.mainShort++; bad('at least 2 main exercises from 15 min (1 at 10 min)', `${label}: ${main.map((x) => x.moveId)}`); }
+    if (!s.light && main.length < (sets >= 15 && !o.short ? 2 : 1)) { sessionsSeen.mainShort++; bad('at least 2 main exercises from 15 min (1 at 10 min)', `${label}: ${main.map((x) => x.moveId)}`); }
   }
   if (est > budget + 0.5 + 1e-6) { sessionsSeen.over++; sessionsSeen.maxOver = Math.max(sessionsSeen.maxOver, est - budget); bad('no session runs over its time by more than 30 s', `${label}: ${est.toFixed(1)} of ${budget} min`); }
   if (!s.flare && !s.light && !o.malformed) fills.push({ budget, ratio: est / budget, phase: o.phase || 'full', short: !!o.short, label });
@@ -303,7 +424,7 @@ function checkSession(S, s, label, o) {
     // at most 4 sets of an exercise (past that a second exercise does more than a fifth set);
     for (const it of s.items) if (it.sets > 4) bad('1.15: at most 4 sets an exercise', `${label}: ${it.moveId}×${it.sets}`);
     // no more exercises than the minutes hold (optimizer.js exCap), balance practice aside;
-    if (!s.flare && !s.light && main.length > GH.optimizer.exCap(budget, p)) bad('1.15: no more exercises than the minutes hold', `${label}: ${main.length} > ${GH.optimizer.exCap(budget, p)} at ${budget} min (${main.map((x) => `${x.moveId}×${x.sets}`)})`);
+    if (!s.flare && !s.light && main.length > GH.optimizer.exCap(sets, p)) bad('1.15: no more exercises than the minutes hold', `${label}: ${main.length} > ${GH.optimizer.exCap(sets, p)} at ${sets} min (${main.map((x) => `${x.moveId}×${x.sets}`)})`);
     // and no set on a weight too light to count (under about 30% of the move's one-rep max for
     // this person, brain.js weightFit) while the group has an exercise that isn't.
     for (const it of main) {
@@ -376,12 +497,15 @@ function checkWeek(S, ws, label, o) {
   if (new Set(days).size !== days.length) bad('never two workouts on one day', `${label}: ${days}`);
   // Type 2 diabetes: strength on 3 days a week at most, unless sessions are under 15 minutes
   // (src/access.js strengthDays).
-  if ((S.profile.conditions || []).includes('diabetes') && AC.newRules(S, ws) && live.length > 3 && !(B.settingsAt(S, Math.max(ws, S.profile.startDay || ws)).minutes < 15)) bad('type 2 diabetes: strength on 3 days a week at most (sessions of 15 minutes or more)', `${label}: ${days.map((d) => B.dayStr(d))}`);
-  const built = [];
+  if ((S.profile.conditions || []).includes('diabetes') && AC.newRules(S, ws) && live.filter((x) => !K.owns(x.tpl)).length > 3 && !((B.kindsOn(S, ws) ? K.week(S, ws).M : B.settingsAt(S, Math.max(ws, S.profile.startDay || ws)).minutes) < 15)) bad('type 2 diabetes: strength on 3 days a week at most (sessions of 15 minutes or more)', `${label}: ${days.map((d) => B.dayStr(d))}`);
+  // (1.16: a week's sessions of other kinds have their own checks; the checks below, of sets and
+  // muscle groups, are for its strength sessions.)
+  const built = [], kinds = [];
   for (const x of live) {
     let s;
     try { s = build(S, x.day, x.tpl, { cal, noReadiness: true }); } catch (e) { bad('no crash', `${label} ${x.tpl}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); continue; }
     checkSession(S, s, `${label} ${B.dayStr(x.day)}`, { phase: o.phase });
+    if (s.kind) { kinds.push(s); continue; }
     if (TRACE) console.log(`  ${label} ${B.dayStr(x.day)} ${s.title} ${B.estimate(S, s).toFixed(1)}/${budgetOf(S, s, {})} min: ${s.items.map((it) => `${it.moveId}×${it.sets}${it.superset ? `/${it.superset}` : ''}`).join(' ')}${s.finisher ? ` fin ${s.finisher.moveId}×${s.finisher.rounds}` : ''}${(s.mobility || []).length ? ` cool ${s.mobility.map((m) => `${m.moveId}:${m.target}`).join(',')}` : ''}`);
     built.push(s);
   }
@@ -390,7 +514,13 @@ function checkWeek(S, ws, label, o) {
     for (const d of wp.days) console.log(`    plan ${d.tpl} ${d.units.join('+')} ${JSON.stringify(d.groupSets)} ${d.planned}/${d.budget} min, fixed ${d.fixed}, a set ${JSON.stringify(d.per)}`);
     console.log(`    plan ${wp.split.label}${wp.parity ? ' (taking turns)' : ''}: ${Object.entries(wp.perGroup).filter(([, v]) => v.trainable).map(([g, v]) => `${g} ${v.aim}/${v.target} floor ${v.floor} eff ${v.effective}`).join(', ')}`);
   }
+  try { checkKindWeek(S, ws, label, live, built, kinds, week); } catch (e) { bad('no crash', `${label} kinds: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
   if (!built.length) return null;
+  // (The fitter goal's two-day week has one strength session and its second exposure as one hard
+  // set each of a push, a pull and a leg move inside the interval session, src/kinds.js ROWS: one
+  // session can't hold a week's sets for every group, so the checks of the week's sets pass it by.
+  // The floor of two exposures is checked above.)
+  if (kinds.some((x) => x.lift) && built.length < 2) return null;
   weeks.n++;
   const prog = B.programFor(S.profile);
   const items = built.flatMap((s) => s.items.concat(s.extras || []));
@@ -433,9 +563,14 @@ function checkWeek(S, ws, label, o) {
   // the body that day, brain.js lightInstead) has no time for sets, and isn't a session left short.
   const cond = prog.finisherPerWeek >= 7;
   const work = built.filter((s) => !s.light);
-  const setTimes = work.map((s) => budgetOf(S, s, {}) - B.estimate(S, Object.assign({}, s, {
+  // (1.16: a strength day that ends with a block of another kind, src/kinds.js addOn, gives its sets
+  // the minutes it fitted them to, s.setBudget; the block's minutes, its stretches or its walk, are
+  // the block's. Z4 and P8 of the 1.16 research take them from the sets on purpose.)
+  const setBud = (s) => (s.setBudget != null ? s.setBudget : budgetOf(S, s, {}));
+  const noBlock = (s) => (s.setBudget != null ? Object.assign({}, s, { mobility: (s.mobility || []).filter((m) => !m.addon && !(s.addon === 'W-1' || s.addon === 'W-3' ? m.cardio : false)) }) : s);
+  const setTimes = work.map((s) => setBud(s) - B.estimate(S, Object.assign({}, noBlock(s), {
     items: s.items.filter((it) => it.skill), finisher: cond ? s.finisher : null,
-    mobility: s.keepMobility || prog.mobilityPlus ? (s.mobility || []).filter((m) => !m.cardio) : [],
+    mobility: s.keepMobility || prog.mobilityPlus ? (noBlock(s).mobility || []).filter((m) => !m.cardio) : [],
   })));
   const setTime = setTimes.reduce((a, t) => a + t, 0);
   const setsIn = built.reduce((a, s) => a + s.items.filter((it) => !it.skill).reduce((n, it) => n + it.sets, 0), 0);
@@ -446,7 +581,7 @@ function checkWeek(S, ws, label, o) {
   const setsMin = built.reduce((a, s) => a + B.estimate(S, asPlanned(s)) - B.estimate(S, Object.assign({}, s, { items: s.items.filter((it) => it.skill) })), 0);
   const perSet = setsIn ? setsMin / setsIn : 2;
   // Full: every session at 85% of its time or more, or with less time left than a set takes.
-  const full = work.every((s) => { const est = B.estimate(S, s), bud = budgetOf(S, s, {}); return est >= 0.85 * bud || bud - est < perSet; });
+  const full = work.every((s) => { const est = B.estimate(S, noBlock(s)), bud = setBud(s); return est >= 0.85 * bud || bud - est < perSet; });
   const wholeSets = setTimes.reduce((a, t) => a + Math.max(0, Math.floor(t / perSet + 1e-9)), 0);
   const gTime = {}, gSets = {};
   for (const s of built) {
@@ -612,7 +747,8 @@ const EDGES = [
 ];
 const RANDOM = 2000;
 const randRows = Array.from({ length: RANDOM }, () => LEVELS.map((l) => Math.floor(rand() * l)));
-const all = specs.concat(EDGES, randRows.map(specOf));
+const randA = rng(SEED + 1601);
+const all = specs.concat(EDGES, randRows.map(specOf)).map((spec) => { const o = Object.assign({}, spec); for (const [n, v] of ANSWERS) o[n] = v[Math.floor(randA() * v.length)]; return o; });
 
 /* ------------------------------------------------------------------ run */
 section(`${all.length} profiles: ${specs.length} from a ${t}-wise covering array (${caMs} ms), ${EDGES.length} edge, ${RANDOM} random`);
@@ -719,6 +855,17 @@ for (const name of NAMED.concat(allowedNames.length ? allowedNames : ['only allo
 }
 for (const name of Object.keys(viol)) if (!NAMED.includes(name) && !allowedNames.includes(name)) check(`${name} (${viol[name].n})`, false, viol[name].ex);
 check(`at least 90% of sessions with 20 min or more reach 0.8 of their time (${(reach * 100).toFixed(1)}%)`, reach >= 0.9);
+{
+  let pairs = 0;
+  const missing = [];
+  for (const [an, av] of ANSWERS) for (const a of av) for (const fn of ['goals', 'days', 'minutes', 'age', 'conditions']) for (const fv of FACTORS.find(([n]) => n === fn)[1]) { pairs++; if (!all.some((x) => x[an] === a && x[fn] === fv)) missing.push(`${an} ${a} with ${fn} ${fv}`); }
+  check(`1.16: every answer met every goal, number of days, minutes, age and set of conditions (${pairs} pairs)`, !missing.length, missing.slice(0, 4));
+  const kf = kindFills.filter((f) => f.budget >= 20);
+  const kreach = kf.filter((f) => f.ratio >= 0.7).length / Math.max(1, kf.length);
+  console.log(`  sessions of other kinds: ${kindSeen.n} (${Object.entries(kindSeen.byKind).map(([k, n]) => `${k} ${n}`).join(', ')}); of ${kf.length} with 20 min or more, ${(kreach * 100).toFixed(1)}% reach 0.7 of their time, median ${q(kf.map((f) => f.ratio), 0.5).toFixed(2)}`);
+  check(`1.16: sessions of other kinds were built and checked (${kindSeen.n})`, ONLY.length > 0 || kindSeen.n > 2000);
+  check(`1.16: at least 90% of them with 20 min or more reach 0.7 of their time (${(kreach * 100).toFixed(1)}%)`, ONLY.length > 0 || kreach >= 0.9, kf.filter((f) => f.ratio < 0.7).slice(0, 4).map((f) => `${f.label} ${f.tiers} ${f.ratio.toFixed(2)}`));
+}
 check(`buildSession p95 is 3 ms or less (${p95.toFixed(2)} ms)`, p95 <= 3);
 check(`a new week's plan p95 is 50 ms or less (${wp95.toFixed(2)} ms)`, wp95 <= 50);
 console.log(`\n  ran in ${((Date.now() - T0) / 1000).toFixed(1)} s`);

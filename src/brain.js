@@ -839,14 +839,20 @@
       // [kinds] 1.16, P10 of its research: "it feels too hard, or I get too sore" eases in for 4
       // weeks at 0.7 instead of 2, in the weeks planned with the kinds (src/kinds.js).
       const ramp = kindsOn(S, ws) && p.blocker === 'hard' && prog.onramp.weeks < 4 ? { weeks: 4, mult: Math.min(0.7, prog.onramp.mult) } : prog.onramp;
-      const onramp = !deload && (trainingWeeks < ramp.weeks || idle);
-      const mult = deload ? 0.6 : onramp ? (idle && trainingWeeks >= ramp.weeks ? 0.7 : ramp.mult) : 1;
+      // [kinds] Z1: "not sure" starts smaller, in sets as in days and minutes, until two kept weeks
+      // (or a tap) bring back the size chosen: a week at that size eases in as the on-ramp does.
+      const small = kindsOn(S, ws) && GH.kinds.base(S, ws, set).shrunk;
+      const onramp = !deload && (trainingWeeks < ramp.weeks || idle || small);
+      const mult = deload ? 0.6 : onramp ? ((idle || small) && trainingWeeks >= ramp.weeks ? 0.7 : ramp.mult) : 1;
       // Sessions for the week.
       // [custom plans] Days a custom plan runs take their sessions from it (src/customplan.js).
       // [kinds] 1.16: the week's sessions of other kinds (intervals, a walk, a flow, core, balance)
       // beside the strength days (src/kinds.js). A plan of the person's own keeps its days as they
       // are: only the coach's days of a week it shares hold them.
-      const all = kindsOn(S, ws) ? tpl.concat(GH.kinds.slotsOf(S, ws, set)) : tpl;
+      // (The engine plans two strength days or more: where a week has one, with its second
+      // strength exposure inside an interval session, that session's day is the kinds' alone.)
+      const ks = kindsOn(S, ws) ? GH.kinds.slotsOf(S, ws, set, { deload, onramp, mult, idle }) : null;
+      const all = ks ? tpl.filter((t) => !ks.some((k) => k.offset === t.offset)).concat(ks) : tpl;
       const custom = GH.customPlan ? GH.customPlan.weekSessions(S, ws, all) : null;
       let sessions = (custom || all.map((t) => (t.title ? { tpl: t.idx, units: t.units, title: t.title, day: ws + t.offset, planned: ws + t.offset } : { tpl: t.idx, units: t.units, day: ws + t.offset, planned: ws + t.offset })))
         .filter((s) => s.day >= start);
@@ -1147,7 +1153,10 @@
   // The week's sessions as templates: the strength days, then the other kinds' in that week.
   function weekTemplate(S, ws, set) {
     const tpl = templateOf(S, ws, set);
-    return kindsOn(S, ws) ? tpl.concat(GH.kinds.slotsOf(S, ws, set)) : tpl;
+    if (!kindsOn(S, ws)) return tpl;
+    // (As the calendar has it: a day the kinds hold is theirs alone.)
+    const ks = GH.kinds.slotsOf(S, ws, set);
+    return tpl.filter((t) => !ks.some((k) => k.offset === t.offset)).concat(ks).sort((a, b) => a.offset - b.offset);
   }
   // The minutes a day's session has: the time set, or what the kinds leave a strength day's sets
   // (a block of another kind after them, or the smaller start for someone not sure yet).
@@ -1950,7 +1959,13 @@
     // [kinds] A light day that holds something else than the daily five (a balance session, a
     // standing flow, hips and back: src/kinds.js) has that for its flow.
     const own = kindsOn(S, d) ? GH.kinds.lightFlow(S, d) : null;
-    if (own) return own;
+    if (own) {
+      // (The impact block for bones still leads it, as it leads any light day's flow: src/access.js.)
+      const lead = A ? A.mobilityIds(S, own.map((x) => x.moveId), d)[0] : null;
+      const m = lead && M().MOVES[lead];
+      if (m && m.family === 'impact' && !own.some((x) => x.moveId === lead)) own.unshift({ kind: 'mobility', moveId: lead, name: m.name, timed: true, target: extra ? m.range[1] : m.start, uni: !!m.uni });
+      return own;
+    }
     const ids = mobilityIds(S, d, eqAt(S, 'home')).filter((id) => !A || A.moveOk(S.profile, id, d));
     const recent = workoutLogs(S).filter(isDone).sort((a, b) => b.day - a.day).slice(0, 3);
     const w = {};
