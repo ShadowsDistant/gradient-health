@@ -474,8 +474,8 @@
   F.sitStandHands = {
     view: 'side', pin: { joint: 'hip' }, key: 'c', props: [STS_CHAIR],
     poses: {
-      a: sts([-24, -54], 4, { ik: { anN: STS_FEET, hdN: [-14, -47] } }),
-      b: sts([-20, -54], 34, { n: -12, ik: { anN: STS_FEET, hdN: [-10, -47] } }),
+      a: sts([-20, -54], 4, { ik: { anN: STS_FEET, hdN: [-6, -47] } }),
+      b: sts([-20, -54], 34, { n: -12, ik: { anN: STS_FEET, hdN: [-6, -47] } }),
       r: sts([-12, -63], 32, { n: -12, ik: { anN: STS_FEET, hdN: [-9.5, -54] } }),
       c: sts([8, -91], 2, { ik: { anN: STS_FEET, hdN: [12, -88] } }),
     },

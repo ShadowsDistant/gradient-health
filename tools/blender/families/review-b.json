@@ -996,5 +996,88 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and six frames from the feet",
     "notes": "The hands stayed 40 cm apart all the way, so it was a close-grip press: at the bottom the dumbbells met over the middle of the chest, the elbows folded to their limit (150°) and tucked 16° to the ribs, the forearms slanting 46°. Now the dumbbells nearly touch over the shoulders at the top with the arms straight, and come down to the sides of the chest (57 cm apart) with the forearms upright and the elbows 44° from the body."
+  },
+  "sitStandHands": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: 30-second chair stand (feet flat, standing fully and sitting back down); ACE Exercise Library: Sit to stand (sitting near the front of the seat, leaning forward so the nose comes over the toes, pushing through the hands on the seat and the feet; lowering slowly back to the seat)",
+    "rules": [
+      {
+        "say": "Feet flat on the floor all the way",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Hands on the seat while you sit",
+        "m": "wristHeight.N",
+        "when": "a",
+        "hi": 49
+      },
+      {
+        "say": "Hands still on the seat as you lean forward to push",
+        "m": "wristHeight.N",
+        "when": "b",
+        "hi": 49
+      },
+      {
+        "say": "Lean forward to bring the weight over the feet before rising",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 25
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "trunkLean",
+        "when": "c",
+        "hi": 5
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 12
+      },
+      {
+        "say": "Knees over the feet, not falling in",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      },
+      {
+        "say": "Reach back for the seat while the hips are still above it",
+        "m": "wristHeight.N",
+        "when": "r",
+        "hi": 62
+      },
+      {
+        "say": "Reach back for the seat while the hips are still above it",
+        "m": "hipHeight",
+        "when": "r",
+        "lo": 58
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            1.6,
+            0
+          ],
+          "pose": "c"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 15,
+          "pose": "c"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the rep, and six larger side frames, for the plain and the fast move",
+    "notes": "The hips and the hands slid 4 cm forward along the seat as the trunk leaned in, and the figure never stood all the way up (the knees still bent 23°, the elbows 47° with the hands held in front). Now the figure sits near the front from the start with the hands on the seat's front edge beside the thighs, held there while it leans (the wrists bent 89° at most), stands tall with straight knees and the arms hanging, and reaches back for the seat before sitting."
   }
 }

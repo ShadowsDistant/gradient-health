@@ -3088,32 +3088,32 @@
   "bytes": 484
  },
  "sitStandHands": {
-  "hash": "1s2huee492l",
-  "inputs": "7hqzeiyz6r",
+  "hash": "4zc8onpmj9",
+  "inputs": "655rg7vrlk",
   "form": "sitStandHands",
   "moves": [
    "sq_sts_hands"
   ],
-  "keys": "#0:3 #1:8 #2:6 #3:4 #4:3",
+  "keys": "#0:2 #1:9 #2:6 #3:4 #4:2",
   "off": [
-   0.49,
-   1.5
+   0.32,
+   1.4
   ],
-  "bytes": 2096
+  "bytes": 2030
  },
  "sitStandHands:sq_sts_hands_power": {
-  "hash": "1fnvn8yuxo0",
-  "inputs": "1grkvlcn9db",
+  "hash": "1qwr6o66p5u",
+  "inputs": "1tb81h0vhwe",
   "form": "sitStandHands",
   "moves": [
    "sq_sts_hands_power"
   ],
-  "keys": "#0:3 #1:8 #2:6 #3:4 #4:3",
+  "keys": "#0:2 #1:9 #2:6 #3:4 #4:2",
   "off": [
-   0.49,
-   1.5
+   0.32,
+   1.4
   ],
-  "bytes": 2108
+  "bytes": 2033
  },
  "situp": {
   "hash": "1tgq1bilg38",
