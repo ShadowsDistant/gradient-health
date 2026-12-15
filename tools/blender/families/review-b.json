@@ -65,5 +65,89 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and the feet close up",
     "notes": "The feet turned about the tip of the shoe, so at the top no part of the sole touched the floor (1.5 cm up) and the knees bent 14°. The toes are now held on the floor (the pose's toe is raised with the heel, as the calf raise has it) and the hips rise 1.5 cm more at the top, so the knees stay straight: up 8 cm onto the front of the foot, all the way down, the hands still on the wall."
+  },
+  "inclineWalk": {
+    "source": "ACE Exercise Library and ACE treadmill guidance: Incline walking (stand tall with a slight lean forward from the ankles into the hill, hands off the handrails, arms swinging naturally, heel then toe); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: brisk walking is about 100 or more steps a minute",
+    "rules": [
+      {
+        "say": "Stand tall, leaning only a little into the hill",
+        "m": "trunkLean",
+        "lo": 3,
+        "hi": 12
+      },
+      {
+        "say": "Head up, eyes ahead",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands off the rails: the arms swing",
+        "m": "upperArmFwd.N",
+        "when": "range",
+        "lo": 30
+      },
+      {
+        "say": "Each arm swings back as its own leg lands in front",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "hi": -15
+      },
+      {
+        "say": "and forward as that leg pushes off behind",
+        "m": "upperArmFwd.N",
+        "when": "c",
+        "lo": 15
+      },
+      {
+        "say": "The front foot lands heel first, toes up",
+        "m": "ankleBend.N",
+        "when": "a",
+        "lo": 10
+      },
+      {
+        "say": "The standing knee stays soft, not sunk",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 30
+      },
+      {
+        "say": "The swinging knee bends so the foot clears the belt",
+        "m": "kneeFlex.N",
+        "when": "max",
+        "lo": 55
+      },
+      {
+        "say": "Elbows soft, not pumping",
+        "m": "elbowFlex.N",
+        "hi": 40
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            2.6,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "ankle",
+          "side": "F",
+          "deg": -2,
+          "pose": "a"
+        },
+        {
+          "op": "ankle",
+          "side": "N",
+          "deg": -2,
+          "pose": "c"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the stride, six side frames and the feet close up on the belt",
+    "notes": "The standing foot sank 2.5 to 3.5 cm into the belt all through its stance, and the back foot's toes hung 1.7 cm over the belt as the front heel landed. The figure is raised 2.6 cm onto the belt and the back foot points a little more at push-off, so the heel lands on the belt, the whole foot rides it back and the toes push off from it (between keys the rolling toe still dips up to 1.5 cm into it). The stride took 1.76 s (68 steps a minute, a slow stroll); it now takes 1.08 s, 111 steps a minute, a brisk walk as the cues ask."
   }
 }

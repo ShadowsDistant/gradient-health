@@ -1348,7 +1348,7 @@
  },
  "inclineWalk": {
   "hash": "1wuprqo8ox0",
-  "inputs": "1xotfpx9q4o",
+  "inputs": "217kmxkfdc",
   "form": "inclineWalk",
   "moves": [
    "incline_walk"
@@ -1358,7 +1358,7 @@
    0.04,
    0.7
   ],
-  "bytes": 398
+  "bytes": 400
  },
  "jacks": {
   "hash": "1p3w7ps11i8",

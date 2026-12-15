@@ -1536,7 +1536,7 @@
       c: walkUp(TOEOFF, 60, STRIKE, 110, 24),
       d: walkUp(SWING, 92, MIDSTANCE, 98, 0),
     },
-    rep: cyc(['b', 'c', 'd', 'a'], 440, 0), muscles: ['glutes', 'calves', 'hamstrings'],
+    rep: cyc(['b', 'c', 'd', 'a'], 270, 0), muscles: ['glutes', 'calves', 'hamstrings'],
   };
 
   /* ------------------------------------------------------------------ moves */
