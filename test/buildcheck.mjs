@@ -56,8 +56,8 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // walk, via steps for the heel digs, the march and the seated jacks, a true clam) add 2,204 bytes,
 // and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
 // launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
-// bytes: 2,236,785, within the budget.
-const BUDGET = 2236800;
+// bytes, and the glass speed test's wait for a fling to stop 126 more: it ships at 2,236,911.
+const BUDGET = 2237500;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
