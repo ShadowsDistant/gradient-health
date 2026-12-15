@@ -10,8 +10,9 @@
 :root[data-theme$="contrast"] { --pw-sheen: 0; }
 
 /* ---------------------------------------------------------------- navigation bar, summary */
-.pw-sched { gap: 6px; padding-inline: var(--space-3) var(--space-4); }
-.pw-sched > .rf-icon { --rf-icon-size: 18px; }
+/* A tab's own button at the top right, with its name: Plan's Schedule, You's Settings. */
+.bar-pill { gap: 6px; padding-inline: var(--space-3) var(--space-4); }
+.bar-pill > .rf-icon { --rf-icon-size: 18px; }
 .pw-sub { margin-bottom: var(--space-3); }
 .pw-info { appearance: none; border: 0; display: inline-grid; place-items: center; width: 34px; height: 34px; margin: -8px -6px -8px 0; padding: 0; vertical-align: middle; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; --rf-icon-size: 18px; transition: scale var(--duration-spring-snappy) var(--spring-snappy); }
 .pw-info:active { scale: .88; transition-duration: var(--duration-instant); }
@@ -154,31 +155,6 @@ button.pw-ex-row:focus-visible { outline: 2px solid var(--focus-ring); outline-o
 .pw-mob .pw-thumb { width: 44px; height: 44px; border-radius: 12px; }
 .pw-mob .pw-thumb > svg { width: 38px; height: 38px; }
 
-/* ---------------------------------------------------------------- sets by muscle */
-.pw-mus-card { gap: var(--space-3); }
-.pw-mus { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(48px, 1fr) max-content; align-items: center; gap: 12px var(--space-3); }
-.pw-mu { display: contents; }
-.pw-mu-n { color: var(--label-secondary); text-align: end; white-space: nowrap; }
-.pw-mu-n b { color: var(--label); font-weight: 650; }
-.pw-bar { position: relative; height: 10px; border-radius: var(--radius-full); background: var(--fill-3); }
-.pw-bar-plan, .pw-bar-done { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: inherit; transform-origin: 0 50%; animation: pw-grow 600ms var(--ease-out-soft) both; }
-.pw-bar-plan { background: color-mix(in oklab, var(--c) 30%, transparent); }
-.pw-bar-done { background: color-mix(in oklab, var(--c), #fff var(--pw-lift)); animation-delay: 80ms; }
-.pw-bar-target { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-inline-start: -1px; border-radius: 1px; background: var(--label); opacity: .7; }
-.pw-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; }
-.pw-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.pw-sw { display: inline-block; width: 14px; height: 8px; border-radius: 4px; }
-.pw-sw.is-done { background: var(--label-secondary); }
-.pw-sw.is-plan { background: color-mix(in oklab, var(--label-secondary) 32%, transparent); }
-.pw-sw.is-target { width: 2px; height: 12px; border-radius: 1px; background: var(--label); opacity: .7; }
-
-/* ---------------------------------------------------------------- coming up */
-.pw-cu-row { min-block-size: 58px; }
-.pw-cu-date { flex: none; width: 40px; display: grid; justify-items: center; line-height: 1.1; }
-.pw-cu-date > span { font-size: .6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
-.pw-cu-date > b { font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
-.pw-cu > li:not(:last-child)::after { inset-inline-start: calc(var(--space-4) + 40px + var(--space-3)); }
-
 /* ---------------------------------------------------------------- what the week means (sheet) */
 .pw-sheet { gap: var(--space-3); padding-bottom: var(--space-4); }
 .pw-sheet > p { margin: 0; }
@@ -190,16 +166,15 @@ button.pw-ex-row:focus-visible { outline: 2px solid var(--focus-ring); outline-o
 .pw-why > .rf-btn:not(.rf-glass) { color: var(--accent); }
 
 /* ---------------------------------------------------------------- motion */
-/* After Plan's first show the week comes in with the page change alone: no marks popping or bars
-   growing on every visit (a mark that becomes done still pops). */
-#app[data-plan-seen] :is(.pw-mark, .pw-bar-plan, .pw-bar-done, .pw-thumb > svg.fig) { animation: none; }
+/* After Plan's first show the week comes in with the page change alone: no marks popping
+   on every visit (a mark that becomes done still pops). */
+#app[data-plan-seen] :is(.pw-mark, .pw-thumb > svg.fig) { animation: none; }
 @keyframes pw-pop { from { opacity: 0; scale: .45; } to { opacity: 1; scale: 1; } }
 @keyframes pw-rise { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes pw-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pw-grow { from { transform: scaleX(0); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .pw-page, .pw-sel, .pw-pill, .pw-info, .pw-mob-btn { transition: none; }
-  .pw-mark, .pw-move, .pw-bar-plan, .pw-bar-done, .pw-check.is-done .pw-check-mark, .pw-thumb > svg.fig, .pw-thumb > img.is-new { animation: none; }
+  .pw-mark, .pw-move, .pw-check.is-done .pw-check-mark, .pw-thumb > svg.fig, .pw-thumb > img.is-new { animation: none; }
 }
 :root[data-rf-motion="reduced"] :is(.pw-page, .pw-sel, .pw-pill, .pw-info, .pw-mob-btn) { transition: none; }
-:root[data-rf-motion="reduced"] :is(.pw-mark, .pw-move, .pw-bar-plan, .pw-bar-done, .pw-check.is-done .pw-check-mark, .pw-thumb > svg.fig, .pw-thumb > img.is-new) { animation: none; }
+:root[data-rf-motion="reduced"] :is(.pw-mark, .pw-move, .pw-check.is-done .pw-check-mark, .pw-thumb > svg.fig, .pw-thumb > img.is-new) { animation: none; }

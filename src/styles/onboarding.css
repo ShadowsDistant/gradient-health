@@ -304,8 +304,17 @@
 .ob-hero-num { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
 
 /* ================================================================== the checklist and Health Connect */
-.checklist { gap: var(--space-2); overflow: hidden; }
-.check-items { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 2px; }
+/* The checklist is one line and its bar until it's opened (a dropdown): the summary is the card's
+   face, and the steps and Hide this are under it. */
+.checklist { display: block; padding: 0; overflow: hidden; }
+.checklist > summary { list-style: none; display: grid; gap: var(--space-2); padding: var(--space-4); cursor: pointer; transition: opacity var(--duration-fast); }
+.checklist > summary::-webkit-details-marker { display: none; }
+.checklist > summary:active { opacity: .55; transition-duration: 0ms; }
+.checklist > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--radius-lg); }
+.ck-count { display: inline-flex; align-items: center; gap: 4px; }
+.ck-count > svg { color: var(--label-tertiary); transition: rotate var(--duration-spring-snappy) var(--spring-snappy); }
+.checklist[open] .ck-count > svg { rotate: 180deg; }
+.check-items { list-style: none; margin: calc(-1 * var(--space-2)) 0 0; padding: 0 var(--space-4); display: grid; gap: 2px; }
 .ck { appearance: none; border: 0; background: none; color: inherit; font: inherit; width: 100%; text-align: start; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-radius: var(--radius-md); cursor: pointer; transition: background-color var(--duration-fast); }
 button.ck:active { background: var(--fill-selected); transition-duration: 0ms; }
 .ck-mark { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); color: var(--label-secondary); --rf-icon-size: 16px; transition: background-color var(--duration-base), color var(--duration-base), scale var(--duration-spring-bouncy) var(--spring-bouncy); }
@@ -314,7 +323,7 @@ button.ck:active { background: var(--fill-selected); transition-duration: 0ms; }
 @keyframes ck-pop { from { scale: .6; } to { scale: 1; } }
 .ck-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .ck-go { color: var(--label-tertiary); flex: none; }
-.ck-hide { justify-self: start; margin-inline-start: calc(-1 * var(--space-3)); } /* (its words on the card's inset, under the marks) */
+.ck-hide { margin: 0 var(--space-1) var(--space-2); } /* (its words on the card's inset, under the marks) */
 /* After the first workout (the player's Next screen). */
 .hc-invite { margin: 0 var(--space-4) var(--space-3); display: grid; gap: var(--space-3); }
 .hc-invite-row { display: flex; gap: var(--space-3); align-items: flex-start; }

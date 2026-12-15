@@ -1,4 +1,4 @@
-/* Help for the first days: a checklist on Today for the first two weeks, Health Connect offered after
+/* Help for the first days: a checklist on Today for the first two weeks (one line until it's opened), Health Connect offered after
  * the first workout, a short tour once that workout's checked in (never before it), one tip per tab
  * on the first visits, and What's new after an update. What someone has already seen lives in S.seen.
  */
@@ -34,12 +34,12 @@
   // One per tab (and Plan's Moves), shown until Got it. Today's waits while the Getting started
   // checklist is up (src/ui/today.js), so a new person sees one thing at a time.
   const TIPS = {
-    today: ['home', 'accent', 'Tap the streak for your progress, or the sparkle at the top left to ask the coach.'],
+    today: ['home', 'accent', 'Your streak is by the date: tap it for your progress. The sparkle at the top left asks the coach.'],
     plan: ['calendar', 'sky', 'Tap a day to see or move it, and swipe for next week. Miss one and the week shifts forward instead of doubling up. Moves, at the top, has every exercise.'],
     moves: ['library', 'violet', 'Every exercise, in ladders from easiest to hardest. You move up once you have 3 or more reps left at the top of the range. Tap one to see how it\'s done.'],
     health: ['heart', 'rose', 'Numbers from Health Connect and your own logs. Tap one for its history, or to add or fix it. Pull down to sync.'],
     progress: ['chart', 'green', 'The body map shows what you\'ve trained and where you\'ve got stronger. Tap a muscle for its story.'],
-    you: ['person', 'indigo', 'Settings is at the top right. Help and What\'s new are at the bottom.'],
+    you: ['person', 'indigo', 'Your badges and your answers are here. Settings, at the top right, has everything about the app.'],
   };
   // Health's, with calorie tracking on: where the food is.
   const HEALTH_FOOD = 'Your food is at the top: tap it for the day\'s meals, or use + to add food. Below are your numbers from Health Connect and your own logs. Tap one for its history.';
@@ -96,15 +96,15 @@
     const items = checkItems(S, day);
     const n = items.filter((x) => x.done).length;
     if (n === items.length) return '';
-    return `<div class="card checklist" data-key="checklist">
-      <div class="row-between"><span class="t-headline">Getting started</span><span class="t-footnote rf-muted"><span class="rf-num">${n}</span> of ${items.length}</span></div>
-      ${U.progress(n / items.length, 'Getting started', 'positive')}
+    // One line and its bar until it's opened (a dropdown): the workout's card says what's first.
+    return `<details class="card checklist gh-drop" data-key="checklist">
+      <summary><span class="row-between"><span class="t-headline">Getting started</span><span class="t-footnote rf-muted ck-count"><span class="rf-num">${n}</span> of ${items.length}${U.icon('chevron-down', 'sm')}</span></span>${U.progress(n / items.length, 'Getting started', 'positive')}</summary>
       <ul class="check-items">${items.map((x) => `<li data-key="ck-${x.id}"><${x.act && !x.done ? `button type="button" data-act="${x.act}"` : 'div'} class="ck${x.done ? ' is-done' : ''}">
         <span class="ck-mark" aria-hidden="true">${x.done ? U.icon('check') : U.icon(x.icon)}</span>
         <span class="ck-text"><span class="t-subhead">${U.esc(x.title)}</span>${x.done ? '' : `<span class="t-footnote rf-muted">${U.esc(x.sub)}</span>`}</span>
         ${x.act && !x.done ? U.icon('chevron-right', null, 'ck-go') : ''}</${x.act && !x.done ? 'button' : 'div'}></li>`).join('')}</ul>
       <button type="button" class="rf-btn ck-hide" data-variant="plain" data-size="sm" data-act="ckHide">Hide this</button>
-    </div>`;
+    </details>`;
   };
   U.act.ckHide = (el) => { U.haptic('dismiss'); collapse(el.closest('.checklist')).then(() => { U.markSeen('checklistHidden'); U.render(); }); };
   // The level check is Settings' sheet; saving it ticks the item off.
@@ -169,7 +169,7 @@
   const TAB_WORDS = {
     health: 'Health has your sleep, steps and heart rate.',
     progress: 'Progress shows your levels, streaks and records.',
-    you: 'You has your badges, plans and Settings.',
+    you: 'You has your badges, your answers and Settings.',
   };
   function tourPages() {
     const tabs = U.tabList().map((t) => t[0]);

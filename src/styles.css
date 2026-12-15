@@ -237,8 +237,8 @@ html, body { touch-action: pan-x pan-y; }
 .ptr.spinning svg { animation: gh-spin 800ms linear infinite; }
 
 /* Press feedback for the app's own tappable surfaces (Refract handles its controls). */
-button.stat, .insight-line, .pl-fig-card, .tap-card { transition: scale var(--duration-spring-snappy) var(--spring-snappy), background-color var(--duration-fast); }
-button.stat:active, .insight-line:active, .pl-fig-card:active, .tap-card:active { scale: .975; transition-duration: var(--duration-instant); }
+button.stat, .pl-fig-card, .tap-card { transition: scale var(--duration-spring-snappy) var(--spring-snappy), background-color var(--duration-fast); }
+button.stat:active, .pl-fig-card:active, .tap-card:active { scale: .975; transition-duration: var(--duration-instant); }
 /* A move's row on Today opens its sheet from anywhere on it (its name alone was a 24 px target), and
    the whole row dims while it's pressed. */
 .ex-name, .ex-tag, .ex-meta { transition: opacity var(--duration-fast); }
@@ -335,6 +335,14 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .rf-tabbar-accessory.is-tight .acc-text .t-caption { display: none; }
 
 /* ---------------------------------------------------------------- today */
+/* The date's line: the date, and the streak's chip at its end (under it on a narrow phone with large
+   text). The chip is words with a flame, quiet beside the day's card; a tap opens Progress. */
+.td-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px var(--space-3); }
+.td-streak { appearance: none; border: 0; background: none; padding: 0; margin: 0; position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--label); font-weight: 600; white-space: nowrap; cursor: pointer; transition: opacity var(--duration-fast); }
+.td-streak > svg:first-child { color: var(--hue-coral); }
+.td-streak > svg:last-child { color: var(--label-tertiary); --rf-icon-size: 14px; }
+.td-streak:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-sm); }
+/* The streak's card (Progress): the count, a tally mark for each day, and what keeps it going. */
 .streak-main { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .streak-n { display: grid; flex: none; }
 .streak-n .t-large-title { line-height: 1; }
@@ -344,12 +352,31 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .streak-tally { display: flex; align-items: center; gap: var(--space-2); overflow: hidden; min-width: 0; }
 .tally { flex: 0 1 auto; min-width: 0; max-width: 100%; height: auto; color: var(--label); }
 .tally path { fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+/* The day's card: what it is, how long, and what's a tap away. */
 .session-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .session-badges { display: flex; gap: var(--space-1); flex-wrap: wrap; }
-.session-groups { margin-top: calc(-1 * var(--space-1)); }
+.session-meta { display: flex; align-items: flex-start; gap: 6px; }
+.session-meta > svg { flex: none; margin-top: 3px; }
 .session.done .done-eyebrow { display: inline-flex; gap: 6px; align-items: center; color: var(--positive); }
-.done-next { margin-top: var(--space-2); }
-.ex-list { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; }
+.td-opts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+/* An unfinished workout's count, with Cancel at the row's end (its words on the card's inset). */
+.td-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); }
+.td-active > .rf-btn { margin-inline-end: calc(-1 * var(--space-3)); }
+/* A line that opens what a card keeps a tap away (U.more, a dropdown): its words in the accent, a
+   chevron that turns, a hairline above. Last in a card, it sits in the card's bottom inset. */
+.gh-more { border-top: 1px solid var(--separator); margin-top: var(--space-1); min-width: 0; }
+.gh-more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; font-size: .9375rem; font-weight: 600; color: var(--accent); cursor: pointer; transition: opacity var(--duration-fast); }
+.gh-more > summary::-webkit-details-marker { display: none; }
+.gh-more > summary:active { opacity: .55; transition-duration: 0ms; }
+.gh-more > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.gh-more > summary > svg { flex: none; color: var(--label-tertiary); transition: rotate var(--duration-spring-snappy) var(--spring-snappy); }
+.gh-more[open] > summary > svg { rotate: 180deg; }
+.gh-more-in { display: grid; gap: var(--space-2); padding-bottom: var(--space-2); min-width: 0; }
+.card > .gh-more:last-child { margin-bottom: calc(-1 * var(--space-2)); }
+/* Under a list on a page (Progress's levels and moments): no hairline, its words on the list's inset. */
+.section > .gh-more { border-top: 0; margin-top: calc(-1 * var(--space-2)); }
+.section > .gh-more > summary { padding-inline: var(--space-4); }
+.ex-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .ex { display: grid; grid-template-columns: 28px 1fr; column-gap: var(--space-2); padding: 9px 0; border-top: 1px solid var(--separator); align-items: baseline; }
 .ex:first-child { border-top: 0; }
 .ex-tag { grid-row: span 2; font-size: .75rem; font-weight: 600; color: var(--label-secondary); align-self: center; display: inline-flex; }
@@ -360,31 +387,23 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .check-list { background: var(--fill-3); }
 .check-done { color: var(--positive); display: inline-flex; }
 .light-train { justify-self: start; text-align: start; height: auto; min-block-size: var(--hit-min); white-space: normal; margin-inline-start: calc(-1 * var(--space-4)); } /* (its words on the card's inset) */
+/* How you feel: a row of its own until it's opened, then its questions in a card. */
+.td-feel { min-width: 0; }
 .feel-row { display: grid; gap: var(--space-1); }
 .feel-flare { margin-top: var(--space-1); }
-.feel-done.has-flare { display: grid; gap: var(--space-2); }
-/* (The row spans the card, so Change sits at its right edge, its words on the card's inset.) */
-.feel-done-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: 1; min-width: 0; }
-.feel-done-row > .rf-btn[data-variant="plain"] { margin-inline-end: calc(-1 * var(--space-3)); }
-/* "Planned around ..." on the workout card: taps through to what's built around you. */
-.around-line { appearance: none; border: 0; background: none; padding: 0; margin: 0; display: flex; align-items: center; gap: 6px; color: var(--label-secondary); font: inherit; text-align: start; cursor: pointer; min-height: 32px; }
-.around-line > svg:first-child { color: var(--hue-rose, var(--accent)); flex: none; }
-.around-line > span { flex: 1; min-width: 0; }
-.around-line > svg:last-child { flex: none; opacity: .6; }
-/* Text that's a button dims while it's pressed (as a move's row does). */
-.around-line, .sci-key, .rf-search-clear { transition: opacity var(--duration-fast); }
-:is(.around-line, .sci-key, .rf-search-clear):active { opacity: .55; transition-duration: 0ms; }
 .session-note { margin: 0; color: var(--label-secondary); }
 .around-list { margin: 0 0 var(--space-2); }
 .feel-row .rf-segmented { width: 100%; }
 /* Nothing picked yet (the reps-left question): no thumb, instead of Refract's default on the first option. */
 .rf-segmented:not(:has(input:checked)) .rf-segmented-thumb { opacity: 0; }
-.feel-done { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-block: var(--space-2); }
-.insight-line { appearance: none; border: 0; display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--bg-raised); box-shadow: var(--shadow-card); color: var(--label); text-align: start; cursor: pointer; min-height: 56px; }
-.insight-text { display: grid; flex: 1; min-width: 0; }
-/* Its chevron is a list row's, small and quiet (it drew at 20 px in the label's ink, heavier than
-   the Food card's just above it). */
-.insight-line > svg:last-child { flex: none; color: var(--label-tertiary); --rf-icon-size: 16px; --rf-icon-stroke: 2.25; }
+/* Protein's row opens Add protein; the usual amount is a button of its own at the row's end. */
+.td-prot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.td-prot .rf-progress { margin-top: 6px; }
+.td-quick { margin-inline-end: var(--space-4); }
+.td-undo { justify-self: center; }
+/* Text that's a button dims while it's pressed (as a move's row does). */
+.sci-key, .rf-search-clear { transition: opacity var(--duration-fast); }
+:is(.td-streak, .sci-key, .rf-search-clear):active { opacity: .55; transition-duration: 0ms; }
 
 /* ---------------------------------------------------------------- plan */
 
@@ -751,11 +770,7 @@ button.pl-next-row:active { scale: .98; transition-duration: var(--duration-inst
 .load-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
 .load-label { margin: var(--space-4) 0 0; }
 
-/* Coach: the Today card and the Coach page. */
-.co-card { gap: var(--space-3); cursor: pointer; }
-.co-head { display: flex; align-items: center; gap: var(--space-2); }
-.co-head > svg:first-child { color: var(--accent); }
-.co-more { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-weight: 600; flex: none; white-space: nowrap; } /* ("See all" stays whole beside a title on two lines) */
+/* Coach notes (Today's way in is a plain row). */
 .co-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .co-dec { display: grid; grid-template-columns: 30px 1fr auto; gap: var(--space-3); align-items: start; }
 .co-dec .co-ico { width: 30px; height: 30px; }
@@ -773,10 +788,6 @@ button.pl-next-row:active { scale: .98; transition-duration: var(--duration-inst
 .co-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-fill); transform: translateY(-1px); }
 .co-dot[data-tone="positive"] { background: var(--positive); }
 .co-dot[data-tone="caution"] { background: var(--caution); }
-.co-targets { list-style: none; margin: var(--space-1) 0; padding: 0; display: grid; gap: var(--space-2); }
-.co-t { display: grid; grid-template-columns: 7.5em 1fr auto; gap: var(--space-3); align-items: center; }
-.co-t-name { font-size: .9375rem; font-weight: 550; white-space: nowrap; }
-.co-goal { font-size: .6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-inline-start: 4px; }
 .co-time { gap: var(--space-3); }
 .co-day-label { margin: 0 0 var(--space-1); font-weight: 600; }
 .co-chat { width: 100%; }

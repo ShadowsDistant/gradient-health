@@ -233,6 +233,9 @@
     const attrs = o.act ? ` type="button" data-act="${U.esc(o.act)}"${o.arg != null ? ` data-arg="${U.esc(o.arg)}"` : ''}` : '';
     return `<li${o.key ? ` data-key="${U.esc(o.key)}"` : ''}><${tag} class="rf-list-row${o.cls ? ' ' + o.cls : ''}"${attrs}>${o.lead ? `<span class="rf-list-lead">${o.lead}</span>` : o.art ? `<span class="rf-list-icon is-art">${U.art(o.art)}</span>` : o.icon ? `<span class="rf-list-icon" data-tone="${o.tone || 'sky'}">${U.icon(o.icon)}</span>` : ''}<span class="rf-list-text"><span class="rf-list-title">${o.title}</span>${o.sub ? `<span class="rf-list-sub">${o.sub}</span>` : ''}</span>${o.detail != null ? `<span class="rf-list-detail">${o.detail}</span>` : ''}${o.chevron ? `<span class="rf-list-chevron">${U.icon('chevron-right')}</span>` : ''}</${tag}></li>`;
   };
+  // What a card or a list keeps a tap away: a line that opens what's under it (a dropdown, which grows
+  // open and folds shut: src/styles/dropdown.css). It starts shut each time its page is drawn.
+  U.more = (label, body, key) => `<details class="gh-drop gh-more" data-key="${key || 'more'}"><summary><span>${label}</span>${U.icon('chevron-down', 'sm')}</summary><div class="gh-more-in">${body}</div></details>`;
   // The Refract mark (the design system the app is built with, credited in Settings, About): drawn by
   // Refract's style sheet, in the ink of the text around it. `once`: its halves come apart once as it
   // shows (it holds still under reduced motion).
