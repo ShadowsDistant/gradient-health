@@ -367,8 +367,10 @@
     L.push('Order each day: the muscles they want most first, big moves before small ones, abs and core last.');
     // 1.16: a plan of their own is its strength days. The walks, intervals, flows, core, balance and
     // snacks the app predicts from how they like to train (src/kinds.js) fill the other days by its
-    // own rules and gates: they aren't the model's to add, size or take away.
-    L.push('Every day here is a strength day. Don\'t add walking, interval, stretching or balance days: the app plans those on the other days from their answers and their body\'s rules.');
+    // own rules and gates: they aren't the model's to add, size or take away. (For Claude: the
+    // on-device model's grammar holds it to the draft's strength moves already, and its short memory
+    // has no room for the line.)
+    if (o && o.to === 'claude') L.push('Every day here is a strength day. Don\'t add walking, interval, stretching or balance days: the app plans those on the other days from their answers and their body\'s rules.');
     return L.concat(P ? P.advice(S, day, o) : [], P ? [P.guard(S, day, o)].filter(Boolean) : []);
   }
 
