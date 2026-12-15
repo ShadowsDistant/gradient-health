@@ -289,10 +289,17 @@
     poses: { a: sit({ n: -8, ik: { anN: FOOT, hdN: ON_THIGH } }), b: sit({ t: -3, n: 12, ik: { anN: FOOT, hdN: ON_THIGH } }) },
     rep: ce('a', 'b', { holdB: 1500, con: 900, ecc: 900 }), muscles: ['upperBack'],
   };
+  // Forearms out in front, palms down: the hands circle down, in, up and out from the wrists (the
+  // 3D figure turns the palms down and the hands in and out; the flat one shows down and up).
   F.wristCircles = {
-    view: 'side', pin: SIT, key: 'a', props: [CHAIR],
-    poses: { a: sit({ aN: { s: 12, e: 78, w: -38 } }), b: sit({ aN: { s: 12, e: 78, w: 36 } }) },
-    rep: cyc(['b', 'a'], 900, 150), muscles: ['forearms'],
+    view: 'side', pin: SIT, key: 'a', props: [CHAIR], flow: true,
+    poses: {
+      a: sit({ aN: { s: 12, e: 78, w: -38 } }),
+      c: sit({ aN: { s: 12, e: 78, w: 0 } }),
+      b: sit({ aN: { s: 12, e: 78, w: 36 } }),
+      d: sit({ aN: { s: 12, e: 78, w: 0 } }),
+    },
+    rep: cyc(['c', 'b', 'd', 'a'], 500, 0), muscles: ['forearms'],
   };
   F.ankleCircles = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],

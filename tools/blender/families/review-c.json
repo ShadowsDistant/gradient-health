@@ -530,5 +530,185 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "The guard fist is up by the chin, in front of the face (it was 11 cm lower, at chest height, out by the shoulder), so each punch starts and ends at the chin; the punch stays straight out at shoulder height with a soft elbow (20 degrees), and the fists pass 22 cm apart."
+  },
+  "rowCable": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Seated row (cable): sitting erect, knees slightly bent, feet on the foot plate; pull the handle to the abdomen with the elbows close to the body, the torso erect and still, then return until the arms are straight; ACE Exercise Library: Seated cable row",
+    "rules": [
+      {
+        "say": "Arms long at the reach",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 25
+      },
+      {
+        "say": "The handle comes to the belly",
+        "m": "wristHeight.N-hipHeight",
+        "when": "b",
+        "lo": 15,
+        "hi": 32
+      },
+      {
+        "say": "Elbows close to the sides",
+        "m": "elbowOff.N",
+        "when": "b",
+        "hi": 6
+      },
+      {
+        "say": "Elbows drawn back to the trunk",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": 3
+      },
+      {
+        "say": "The trunk stays nearly still: no rocking",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 10
+      },
+      {
+        "say": "Sitting tall: barely forward at the reach, not leaning back at the pull",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 10
+      },
+      {
+        "say": "Knees soft",
+        "m": "kneeFlex.N",
+        "lo": 10,
+        "hi": 40
+      },
+      {
+        "say": "The shoulders don't shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The head stays in line",
+        "m": "headTilt",
+        "hi": 8
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms now long at the reach (they stayed bent 86 degrees) and the trunk rocks 10 degrees instead of 24 (from 8 forward to 2 back, was 18 forward to 6 back): the handle reaches 10 cm further out and comes to the belly with the elbows at the sides. The handle stays a hand's width off the belly so the forearms clear the flanks."
+  },
+  "wristCircles": {
+    "source": "Wrist range-of-motion exercise as taught in physiotherapy (wrist circles: the forearms still, the hand circling through flexion, deviation to the thumb side, extension and deviation to the little-finger side, within comfort); normal ranges after AAOS (flexion 80, extension 70, radial deviation 20, ulnar deviation 30 degrees); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: range-of-motion exercise",
+    "rules": [
+      {
+        "say": "Forearms out in front, level",
+        "m": "forearmTilt.N",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "The forearms stay still: only the hands move",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "and the elbows don't move",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The hand circles down",
+        "m": "wristBend.N",
+        "when": "a",
+        "lo": 25,
+        "hi": 45
+      },
+      {
+        "say": "in toward the thumb",
+        "m": "wristBend.N",
+        "when": "c",
+        "lo": 8,
+        "hi": 22
+      },
+      {
+        "say": "up",
+        "m": "wristBend.N",
+        "when": "b",
+        "lo": 25,
+        "hi": 45
+      },
+      {
+        "say": "and out toward the little finger, in an easy range",
+        "m": "wristBend.N",
+        "when": "d",
+        "lo": 10,
+        "hi": 30
+      },
+      {
+        "say": "Both hands circle together",
+        "m": "wristBend.F",
+        "when": "d",
+        "lo": 10,
+        "hi": 30
+      },
+      {
+        "say": "Sit tall",
+        "m": "trunkTilt",
+        "hi": 4
+      },
+      {
+        "say": "Thighs along the seat, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -90,
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 90,
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "deg": -38,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "deg": 36,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "c,d"
+        },
+        {
+          "op": "turn",
+          "part": "hd*",
+          "about": "up",
+          "deg": -15,
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "hd*",
+          "about": "up",
+          "deg": 20,
+          "pose": "d"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
+    "notes": "Real circles: four poses on a flowing path, down, in, up and out (it only bent up and down), with the palms turned down (they faced each other, so the up-and-down was a 37 degree side bend of the wrist, past its 20 to 30 degree range); the side bends now stay at 15 and 20 degrees. One circle every 2 seconds."
   }
 }

@@ -1348,8 +1348,9 @@
     view: 'side', pin: { joint: 'hip', at: [0, -51] }, key: 'b', equip: [{ type: 'handle', hands: 'both', shared: true }],
     props: [{ type: 'machine', kind: 'rowSeat', x: 15, h: 42, w: 60, foot: [81.9, -30.6], angle: 70 }, { type: 'cable', x: 104, y: -34, to: 'both' }],
     poses: {
-      a: { t: 18, n: -6, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [50, -79] } },
-      b: { t: -6, n: 0, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [21, -75] } }, // handle to the belly, not into it
+      // Arms long at the reach, the trunk tipped only a little; upright at the pull, the elbows back.
+      a: { t: 8, n: -4, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [60, -80] } },
+      b: { t: -2, n: 0, lN: { fd: 160, flat: false }, sc: ARMS(0.95, 1), ik: { anN: [77, -26], hdN: [22, -76] } }, // handle to the belly, not into it
     },
     rep: ce('a', 'b', { holdB: 400 }), muscles: ['lats', 'upperBack', 'rearDelts', 'biceps'],
   };
