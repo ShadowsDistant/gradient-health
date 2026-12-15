@@ -92,12 +92,14 @@
   };
   F.hammer = merge(F.curl, { equip: DB2S });
   F.bandCurl = merge(F.curl, { equip: [{ type: 'band', hands: 'both', from: 'toN' }] });
+  // Seated, both feet flat, standing on the towel; the hands pull its ends up with the elbows at the
+  // sides, bent to a right angle, against the foot holding it down.
   F.towelCurl = {
     view: 'side', pin: { joint: 'hip', at: [0, -54] }, key: 'a', props: [{ type: 'chair', x: -28, w: 40, h: 45, back: -1 }],
     equip: [{ type: 'towel', hands: 'both', from: 'toN' }],
     poses: {
-      a: { t: 8, aN: { s: 22, e: 92 }, lN: { h: 98, k: 30, flat: false, a: 10 }, lF: { h: 98, k: 90 } },
-      a2: { t: 9, aN: { s: 20, e: 96 }, lN: { h: 100, k: 30, flat: false, a: 10 }, lF: { h: 98, k: 90 } },
+      a: { t: 4, aN: { s: 2, e: 90 }, lN: { flat: true }, ik: { anN: [42, -8] } },
+      a2: { t: 4, aN: { s: 2, e: 93 }, lN: { flat: true }, ik: { anN: [42, -8] } },
     },
     rep: iso('a', 'a2'), muscles: ['biceps', 'forearms'], leadLimbs: ['aN'],
   };
@@ -1014,16 +1016,19 @@
   };
   // Open book (front view): lying on the left side, knees bent toward you (thighs drawn short), the
   // bottom arm out in front; the top arm sweeps from in front of the chest up over the body to
-  // behind it as the chest turns open (seen from the front the arm only ever points up, so it
-  // lengthens then shortens; its depth says where it is). The head rests low.
+  // behind it as the chest turns open toward the ceiling (seen from the front the arm only ever
+  // points up, so it lengthens then shortens; its depth says where it is: f and k are on the way).
+  // The trunk rises a little toward the shoulders, which are wider than the hips. The head rests
+  // low and turns with the chest.
   const book = (sc, z, tw) => ({
-    t: 90, n: 25, tw, lN: { h: 0, k: 0 }, aN: { s: 0, e: 0 }, aF: { s: 90, e: 12 },
+    t: 84, n: 25, tw, lN: { h: 0, k: 0 }, aN: { s: 0, e: 0 }, aF: { s: 90, e: 12 },
     sc: { thN: 0.25, thF: 0.25, uaN: 0.15, faN: 0.15, uaF: sc, faF: sc }, depth: { elN: 12, wrN: 40, elF: r1(z * 0.45), wrF: z },
   });
+  const sweep = (to, hold) => ({ to, ms: 650, hold: hold || 0, ph: 'iso', through: !hold });
   F.openBook = {
     view: 'front', pin: { joint: 'hip', at: [0, -19] }, key: 'b', armLayer: 'front', legLayer: 'back',
-    poses: { a: book(0.12, 48, 0), m: book(1, 0, 15), b: book(0.12, -48, 30) },
-    rep: [{ to: 'm', ms: 1300, hold: 0, ph: 'iso', through: true }, { to: 'b', ms: 1300, hold: 900, ph: 'iso' }, { to: 'm', ms: 1300, hold: 0, ph: 'iso', through: true }, { to: 'a', ms: 1300, hold: 500, ph: 'iso' }],
+    poses: { a: book(0.12, 48, 0), f: book(0.71, 34, -16), m: book(1, 0, -32), k: book(0.71, -34, -48), b: book(0.12, -48, -62) },
+    rep: [sweep('f'), sweep('m'), sweep('k'), sweep('b', 900), sweep('k'), sweep('m'), sweep('f'), sweep('a', 500)],
     muscles: ['upperBack', 'chest', 'obliques'], uni: true, leadLimbs: ['aF'],
   };
   // 90/90 switches (front view): sitting tall, hands on the floor behind, feet planted wide; both

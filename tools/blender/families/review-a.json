@@ -1,0 +1,789 @@
+{
+  "$about": "Twenty more families reviewed for 1.16.0 (list a): seated and standing gentle moves, mobility, the Pallof press, floor press, Smith squat, hanging knee raise and suitcase carry. Sources: ACE Exercise Library (acefitness.org); NSCA, Essentials of Strength Training and Conditioning (4th ed., Haff & Triplett), ch. 14 and 15; NSCA Exercise Technique Manual for Resistance Training (4th ed.); ACSM's Guidelines for Exercise Testing and Prescription (11th ed.); Kisner & Colby, Therapeutic Exercise (7th ed.).",
+  "marchEasy": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic warm-up (the march: tall posture, one knee driven up in front, the opposite arm swinging, the foot set back down under the hip); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: light aerobic warm-up (marching in place at an easy pace)",
+    "rules": [
+      {
+        "say": "Stand tall: no leaning back to lift the knee",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      },
+      {
+        "say": "The knee comes up in front",
+        "m": "hipFlex.N",
+        "when": "a",
+        "lo": 45
+      },
+      {
+        "say": "The knee comes up in front",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": 45
+      },
+      {
+        "say": "The foot clears the floor",
+        "m": "footHeight.N",
+        "when": "a",
+        "lo": 8
+      },
+      {
+        "say": "The standing leg stays tall",
+        "m": "kneeFlex.F",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "heelLift.F",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "The opposite arm swings forward",
+        "m": "upperArmFwd.F",
+        "when": "a",
+        "lo": 15
+      },
+      {
+        "say": "and the arm on the lifting side swings back",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "hi": -10
+      },
+      {
+        "say": "The foot comes back down beside the other",
+        "m": "feetApart",
+        "when": "m",
+        "hi": 26
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Knee up in front to about 50 degrees, the opposite arm swinging forward, the standing leg tall on a flat foot. Both feet now stay down together for a moment between lifts (40 ms taken from the top of each lift): the landing foot used to stop dead as the other heel peeled, so the knee jumped 2.5 cm in its last frame."
+  },
+  "seatMarch": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: seated aerobic exercise for older adults (sitting tall, the back off the backrest); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: the march (one knee up at a time, the opposite arm swinging)",
+    "rules": [
+      {
+        "say": "Sit tall: no leaning back to lift the leg",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 3
+      },
+      {
+        "say": "The knee lifts well off the seat",
+        "m": "thighDrop.N",
+        "when": "l",
+        "hi": -15
+      },
+      {
+        "say": "The knee lifts well off the seat",
+        "m": "thighDrop.F",
+        "when": "r",
+        "hi": -15
+      },
+      {
+        "say": "The other foot stays flat on the floor",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "Both feet back down between lifts",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 0.5
+      },
+      {
+        "say": "The opposite arm swings forward",
+        "m": "upperArmFwd.F",
+        "when": "l",
+        "lo": 20
+      },
+      {
+        "say": "and the arm on the lifting side swings back",
+        "m": "upperArmFwd.N",
+        "when": "l",
+        "hi": -5
+      },
+      {
+        "say": "Elbows bent about a right angle",
+        "m": "elbowFlex.N",
+        "lo": 75,
+        "hi": 100
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Thigh lifts 30 degrees above the seat with the opposite arm forward, the other foot flat, sitting tall off the backrest; no change needed after the general pass."
+  },
+  "seatReach": {
+    "source": "Duncan et al., Functional reach: a new clinical measure of balance (J Gerontol 1990), as used seated in ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: arms out in front at shoulder height, reaching forward as far as possible along a level line, tipping from the hips, feet flat",
+    "rules": [
+      {
+        "say": "Start sitting tall",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "Tip forward from the hips to reach",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 20
+      },
+      {
+        "say": "The arms stay level at shoulder height",
+        "m": "upperArmTilt.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The arms stay level at shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "lo": -8,
+        "hi": 8
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Hands about shoulder-width apart",
+        "m": "handsApart",
+        "lo": 30,
+        "hi": 48
+      },
+      {
+        "say": "Feet flat: no holding the chair",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            1,
+            -0.035,
+            0.03
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.9,
+            0.438,
+            0.03
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The arms now stay level at shoulder height as the trunk tips forward (they dropped 24 cm, pointing at the floor at the reach), parallel and long (the elbows were bent 20 degrees and the hands 53 cm apart)."
+  },
+  "seatSelfCurl": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric exercise with self-resistance (elbow flexion at 90 degrees, the elbow at the side, the other hand on the wrist giving the resistance, a steady effort with no movement)",
+    "rules": [
+      {
+        "say": "The working elbow at the side",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "Upper arm upright",
+        "m": "upperArmTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "Bent to a right angle",
+        "m": "elbowFlex.N",
+        "lo": 82,
+        "hi": 100
+      },
+      {
+        "say": "The forearm level, in front",
+        "m": "forearmTilt.N",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "The other hand stays on the wrist",
+        "m": "handsApart",
+        "hi": 15
+      },
+      {
+        "say": "Held: the forearm barely moves",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Feet flat, shins upright",
+        "m": "shinTilt.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The legs now sit properly (thighs along the seat, shins upright, feet flat): the front-view seated figure had its knees below the seat and its shins tucked back under it on pointed feet, past the ankle's range. The arms were right."
+  },
+  "towelCurl": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric (static) resistance exercise (the joint held still at the angle trained, the effort built up and held for about 6 seconds, breathing throughout); ACE Exercise Library: Biceps curl (elbows at the sides, bent toward the shoulders)",
+    "rules": [
+      {
+        "say": "Elbows bent to a right angle and still",
+        "m": "elbowFlex.N",
+        "lo": 82,
+        "hi": 100
+      },
+      {
+        "say": "Elbows bent to a right angle and still",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Elbows by the sides",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "Upper arms upright",
+        "m": "upperArmTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 8
+      },
+      {
+        "say": "Both feet flat, one standing on the towel",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Both feet flat, one standing on the towel",
+        "m": "footHeight.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Reposed: the foot now stands on the towel flat on the floor (cue: step on the towel) and the hands pull up with the elbows at the sides bent to 90. Before, the near leg was held out straight in front with the foot off the floor, the trunk leaning forward and the upper arms 30 degrees forward of the body."
+  },
+  "seatHamStretch": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: flexibility (a static stretch to the point of mild tightness); Kisner & Colby, Therapeutic Exercise 7th ed.: seated hamstring stretch (one knee straight, the heel on the floor, hinging forward at the hips with the back kept straight)",
+    "rules": [
+      {
+        "say": "The stretching leg stays straight",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Its heel stays on the floor",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Start sitting tall",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "Tip forward from the hips",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 22
+      },
+      {
+        "say": "The hip folds over the straight leg",
+        "m": "hipFlex.N",
+        "when": "b",
+        "lo": 85
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Straight leg with its heel down, the other foot flat, the trunk tipping 32 degrees from the hips with the head in line; no change needed after the general pass."
+  },
+  "ankleCircles": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: active range of motion of the ankle (circles: up toward the shin, out, pointed down, in, both directions, the leg still); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: range-of-motion exercise for older adults",
+    "rules": [
+      {
+        "say": "The leg stays straight out in front",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Only the foot moves: the leg stays still",
+        "m": "hipFlex.N",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The foot stays off the floor",
+        "m": "footHeight.N",
+        "lo": 15
+      },
+      {
+        "say": "Toes pulled up toward the shin",
+        "m": "ankleBend.N",
+        "when": "u",
+        "lo": 18
+      },
+      {
+        "say": "then pointed away",
+        "m": "ankleBend.N",
+        "when": "d",
+        "hi": -30
+      },
+      {
+        "say": "The other foot stays flat",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 3
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "z",
+          "deg": -30,
+          "pose": "o"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "z",
+          "deg": 30,
+          "pose": "i"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Now a real circle, one way round then the other: up, out, pointed, in (new poses u, o, d, i; the out and in turns are this family's edits, checked on the front and three-quarter sheets: form.mjs has no measure for a foot turning out or in). Before, the foot only pointed and flexed."
+  },
+  "seatSqueeze": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric exercise (horizontal adduction: the forearms pressed together in front, held, breathing throughout)",
+    "rules": [
+      {
+        "say": "Upper arms forward at about chest height",
+        "m": "upperArmTilt.N",
+        "lo": 65,
+        "hi": 90
+      },
+      {
+        "say": "Forearms upright in front of the face",
+        "m": "forearmTilt.N",
+        "hi": 15
+      },
+      {
+        "say": "Forearms pressed together",
+        "m": "handsApart",
+        "hi": 9
+      },
+      {
+        "say": "Elbows bent about a right angle",
+        "m": "elbowFlex.N",
+        "lo": 85,
+        "hi": 115
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Feet flat, shins upright",
+        "m": "shinTilt.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The legs now sit properly, as in seatSelfCurl (they were tucked under the seat on pointed feet). The arms were right."
+  },
+  "bladeSqueeze": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: scapular retraction (sitting tall, the elbows bent at the sides drawn back, the shoulder blades squeezed together and down, held, no shrug)",
+    "rules": [
+      {
+        "say": "The elbows draw back behind the body",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": -20
+      },
+      {
+        "say": "The elbows stay bent",
+        "m": "elbowFlex.N",
+        "lo": 80,
+        "hi": 125
+      },
+      {
+        "say": "The forearms stay level",
+        "m": "forearmTilt.N",
+        "lo": 70,
+        "hi": 105
+      },
+      {
+        "say": "Elbows by the sides, not flaring out",
+        "m": "upperArmOut.N",
+        "hi": 15
+      },
+      {
+        "say": "No shrugging",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall: the trunk stays upright",
+        "m": "trunkLean",
+        "lo": -6,
+        "hi": 2
+      },
+      {
+        "say": "Feet flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "cam": [
+      -52,
+      14
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "Elbows draw back 28 degrees behind the body with the forearms level and no shrug; the motion was right. The camera now looks from behind the near shoulder, where the shoulder blades and the elbow drawing back show (it looked at the chest)."
+  },
+  "openBook": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: side-lying thoracic rotation, the open book (hips and knees bent and stacked to hold the pelvis, both arms out in front; the top arm sweeps up and over as the chest turns open as far as is comfortable, the eyes following the hand, then back)",
+    "rules": [
+      {
+        "say": "The knees stay bent and stacked",
+        "m": "kneeFlex.N",
+        "lo": 60
+      },
+      {
+        "say": "The knees stay bent and stacked",
+        "m": "hipFlex.N",
+        "lo": 60
+      },
+      {
+        "say": "The knees stay bent and stacked",
+        "m": "kneesApart",
+        "hi": 22
+      },
+      {
+        "say": "The hips stay still: only the chest turns",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Start with the top arm out in front",
+        "m": "upperArmFwd.F",
+        "when": "a",
+        "lo": 45
+      },
+      {
+        "say": "It reaches straight up on the way",
+        "m": "upperArmTilt.F",
+        "when": "m",
+        "lo": 165
+      },
+      {
+        "say": "and opens out behind",
+        "m": "upperArmFwd.F",
+        "when": "b",
+        "hi": -15
+      },
+      {
+        "say": "The chest turns open",
+        "m": "twist",
+        "when": "b",
+        "hi": -35
+      },
+      {
+        "say": "The top arm stays long",
+        "m": "elbowFlex.F",
+        "hi": 25
+      },
+      {
+        "say": "The bottom arm rests long on the floor",
+        "m": "elbowFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The bottom arm rests long on the floor",
+        "m": "wristHeight.N",
+        "hi": 6
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0.83,
+            0,
+            -0.55
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0,
+            0.71,
+            0.71
+          ],
+          "space": "world",
+          "pose": "f"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0,
+            1,
+            0
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0,
+            0.5,
+            -0.87
+          ],
+          "space": "world",
+          "pose": "k"
+        },
+        {
+          "op": "aim",
+          "part": "armF",
+          "dir": [
+            0,
+            0.14,
+            -0.99
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "elF",
+          "deg": 6,
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "F",
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0,
+            -0.07,
+            1
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0,
+            -0.083,
+            1
+          ],
+          "space": "world",
+          "pose": "f"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0,
+            -0.12,
+            1
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0,
+            -0.18,
+            1
+          ],
+          "space": "world",
+          "pose": "k"
+        },
+        {
+          "op": "aim",
+          "part": "armN",
+          "dir": [
+            0,
+            -0.255,
+            1
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "elN",
+          "deg": 6,
+          "pose": "*"
+        },
+        {
+          "op": "wrist",
+          "side": "N",
+          "pose": "*"
+        }
+      ],
+      "free": [
+        "hdN"
+      ]
+    },
+    "cam": [
+      62,
+      26
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The chest turned the wrong way (shut, toward the floor, while the arm went behind: 73 degrees past the shoulder's range), so it now turns open 40 degrees, and the top arm sweeps on a clean arc in front, straight up, then out behind (new poses f and k on the way; it used to bend 118 degrees in the middle). The bottom arm lies long on the floor (it was bent 80 degrees with the elbow in the floor), the trunk rises a little toward the shoulders. Camera from above the head, where the arc shows. The rig's chest turns about its own middle, so the bottom shoulder rolls 10 cm up and forward and the free bottom hand slides 15 cm along the floor with it."
+  },
+  "seatArmRaise": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Lateral shoulder raise (seated: elbows slightly bent, raised out to the sides to shoulder height, the trunk still, no shrug)",
+    "rules": [
+      {
+        "say": "Start with the arms down by the sides",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "hi": 25
+      },
+      {
+        "say": "Up to shoulder height, no higher",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Out to the sides, not forward",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 65
+      },
+      {
+        "say": "Elbows slightly bent and kept so",
+        "m": "elbowFlex.N",
+        "lo": 5,
+        "hi": 30
+      },
+      {
+        "say": "The trunk stays still: no swinging",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Feet flat, shins upright",
+        "m": "shinTilt.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
+    "notes": "The legs now sit properly, as in seatSelfCurl (they were tucked under the seat on pointed feet). Arms out to the sides to shoulder height with soft elbows; they were right."
+  }
+}
