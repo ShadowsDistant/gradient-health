@@ -81,11 +81,17 @@
   }
   // An <img> for a photo: its address when it's known already, else filled in by fill().
   const img = (m, thumb, cls, alt) => { const u = urlNow(m.id, thumb); return `<img class="${cls}" alt="${U.esc(alt || '')}" data-ph="${m.id}"${thumb ? ' data-ph-thumb' : ''} draggable="false"${u ? ` src="${u}"` : ''}>`; };
-  function fill(root) {
+  // One after another, a few at a time: in the app each picture is read from its file as it's asked
+  // for, and a long timeline read in one go would hold the page.
+  async function fill(root) {
     if (!root) return;
+    let n = 0;
     for (const el of root.querySelectorAll('img[data-ph]:not([src])')) {
+      if (!el.isConnected) continue;
       const id = el.getAttribute('data-ph');
-      url(id, el.hasAttribute('data-ph-thumb')).then((u) => { if (u && el.isConnected && el.getAttribute('data-ph') === id) el.src = u; });
+      const u = await url(id, el.hasAttribute('data-ph-thumb'));
+      if (u && el.isConnected && el.getAttribute('data-ph') === id && !el.getAttribute('src')) el.src = u;
+      if (++n % 6 === 0) await new Promise((r) => setTimeout(r, 0));
     }
   }
   const loadImage = (src) => new Promise((ok, no) => { const i = new G.Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -420,7 +426,7 @@
   function setPhase(c, phase) {
     c.phase = phase;
     const view = q(c, '.ph-view');
-    view.dataset.phase = phase;
+    view.dataset.phase = q(c, '.ph-cam').dataset.phase = phase;
     q(c, '.ph-live').hidden = phase === 'review';
     q(c, '.ph-review').hidden = phase !== 'review';
     q(c, '.ph-shot').hidden = phase !== 'review';
@@ -619,14 +625,24 @@
         ${rows.length ? `<table class="ph-table" data-key="facts"><thead><tr><th scope="col"><span class="rf-visually-hidden">What</span></th><th scope="col" class="t-caption rf-muted">Before</th><th scope="col" class="t-caption rf-muted">After</th><th scope="col" class="t-caption rf-muted">Change</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row" class="t-subhead">${U.esc(r[0])}</th><td class="rf-num">${U.nb(r[1])}</td><td class="rf-num">${U.nb(r[2])}</td><td class="rf-num t-headline">${U.nb(r[3])}</td></tr>`).join('')}</tbody></table>` : ''}
         <div class="ph-pick" data-key="pick-a"><span class="t-footnote rf-muted">Before</span>${U.choice('phCmpA', dates, cmp.a, 'Before', ' data-on="phCmpA" data-hscroll')}</div>
         <div class="ph-pick" data-key="pick-b"><span class="t-footnote rf-muted">After</span>${U.choice('phCmpB', dates, cmp.b, 'After', ' data-on="phCmpB" data-hscroll')}</div>
-        ${U.postCompose ? `<div class="ph-one-acts"><button type="button" class="rf-btn" data-variant="soft" data-size="lg" data-act="phPost">${U.icon('share')}Make a before and after post</button></div>` : ''}
+        ${U.postCompose ? `<div class="ph-one-acts"><button type="button" class="rf-btn" data-variant="soft" data-size="lg" data-act="phPost">${U.icon('share')}Make a post</button></div>` : ''}
       </div>`;
+  }
+  // A row of dates that scrolls sideways shows the one picked.
+  function showPicked(root) {
+    root.querySelectorAll('.gh-chipseg[data-hscroll] > [aria-checked="true"]').forEach((chip) => {
+      const rail = chip.parentElement, pad = 16;
+      const from = chip.offsetLeft - pad, to = chip.offsetLeft + chip.offsetWidth + pad - rail.clientWidth;
+      if (rail.scrollLeft > from) rail.scrollLeft = Math.max(0, from);
+      else if (rail.scrollLeft < to) rail.scrollLeft = to;
+    });
   }
   function cmpDraw() {
     if (!cmp || cmp.sheet.closed) return;
     U.morph(cmp.sheet.body, cmpBody(U.S));
     fill(cmp.sheet.el);
     bindSlide();
+    showPicked(cmp.sheet.el);
   }
   // The slider: a finger anywhere on the picture moves the line; arrow keys too.
   function bindSlide() {
@@ -658,7 +674,7 @@
     if (top && top.el.classList.contains('ph-sheet')) top.close('ok');
     cmp = { pose, a: a.id, b: b.id, mode: 'side', cut: 50, sheet: null };
     const c = cmp;
-    c.sheet = U.sheet({ title: `Compare · ${PH().poseName(pose)}`, size: 'full', cls: 'ph-cmp-sheet', body: cmpBody(U.S), after: (ctl) => fill(ctl.el), onClose: () => { if (cmp === c) cmp = null; } });
+    c.sheet = U.sheet({ title: `Compare · ${PH().poseName(pose)}`, size: 'full', cls: 'ph-cmp-sheet', body: cmpBody(U.S), after: (ctl) => { fill(ctl.el); showPicked(ctl.el); }, onClose: () => { if (cmp === c) cmp = null; } });
     return c.sheet;
   }
   U.act.phCompare = (el) => { openCompare(el && el.dataset ? el.dataset.arg : null); };

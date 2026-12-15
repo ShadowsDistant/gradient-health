@@ -308,7 +308,8 @@ Progress photos (`src/photos.js`, `src/ui/photos.js`) are a part too, and the re
 when other screens share its classes; one that nothing else uses can come with the part instead
 (`styles` on its `APP_CHUNKS` entry, files in `src/styles/parts/`, which the page doesn't inline):
 the chunk puts it in a `<style data-gh-part>` before its scripts run, so the launch never parses
-it. The photos' and the posts' sheets do.
+it. The photos' and the posts' sheets do, and `test/buildcheck.mjs` checks that each such chunk
+carries its whole sheet and the page none of it.
 `src/ui/lazy.js` puts small stand-ins in their place: an action loads its part and then runs the
 real one, a screen draws its bar and title until its part is in, and `GH.planReview.available`
 answers at once. A couple of seconds after launch the likely parts load while the phone is idle,
@@ -1725,7 +1726,10 @@ down to size on a canvas, with the day it's from to change.
 and measurements nearest its day (`GH.photos.facts`: a weigh-in within 3 days, each measurement
 within a week), Compare, Save a copy and Delete. Compare is two dates of a pose side by side or
 one over the other under a slider (a finger anywhere on it, or the arrow keys), with what changed
-between the numbers as they're shown.
+between the numbers as they're shown, and Make a post under them. Its Before and After dates are
+two rows of chips (`data-hscroll`) that run to the sheet's edges and scroll sideways when there are
+more than fit, so the sheet itself never does; each re-render scrolls the picked date into sight
+(`showPicked`). The composer's row of layouts does the same on a small phone.
 
 **Posts.** `GH.posts` makes each post's model from the state: a workout (its name, minutes, sets,
 each exercise with its sets and reps, a streak line), a week (workouts done of those planned, a
@@ -1751,8 +1755,13 @@ told), `test/posts.mjs` (what each post holds, the defaults, the caps), `test/no
 reminder) and `test/ui-posts.mjs`, on Chromium's fake camera (`--use-fake-device-for-media-stream`):
 take, line up, gallery, compare, delete, the reminder, the composer from each way in, and every
 layout drawn plain, with everything on and stretched (long names, twenty exercises, numbers in the
-millions), checking each picture's size and that no word leaves its box or lands on another.
-`--shots=<dir>` saves them all to look at. None of the Android side runs here: compile the Java as
+millions), checking each picture's size and that no word leaves its box or lands on another. At
+360 px with the text at 130%, the composer and a compare with seven dates scroll only in their rows
+of chips. `--shots=<dir>` saves them all to look at. `test/sweep.d/posts.mjs` adds the Photos page
+(empty and with a timeline), a photo's sheet, compare (both ways), the camera's sheet with no
+camera, and the composer on a before and after and on the week to `node test/sweep.mjs`; its
+photos are in the browser's database, which outlives the sweep's reloads, so each screen clears
+them first. None of the Android side runs here: compile the Java as
 `build-apk.sh` does, and on a phone check the camera permission, the gallery picker, that photos
 are still there after an update, Save to the gallery and the reminder.
 

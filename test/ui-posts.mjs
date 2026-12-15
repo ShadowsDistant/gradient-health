@@ -383,7 +383,8 @@ section('Compare: side by side, and with a slider');
   const end = await slide();
   check('and the arrow keys move it too, to either end', key.now === mid.now + 10 && end.now === 100, [mid.now, key.now, end.now]);
   await shot('compare-slider');
-  check('a button there makes a before and after post', await S(() => { const b = document.querySelector('dialog.ph-cmp-sheet [data-act="phPost"]'); return !!b && /before and after post/.test(b.textContent); }));
+  // Short, so it fits a small phone with large text (the composer it opens says "Before and after").
+  check('a button there makes a post of the two', await S(() => { const b = document.querySelector('dialog.ph-cmp-sheet [data-act="phPost"]'); return !!b && b.textContent.trim() === 'Make a post'; }));
   await closeAll();
 }
 
@@ -639,6 +640,50 @@ section('A before and after, from compare');
   check('and from Progress, with photos on the phone, a before and after is offered last', (await composer()).layouts.join() === 'week,workout,milestone,photos');
   await T(() => window.GH.ui.closeSheets());
   await wait2(800);
+  // A small phone with the text turned up: four layouts and a row of dates are wider than the
+  // sheet. Their rows scroll sideways by themselves, the sheet never does, and the one picked shows.
+  await p2.setViewportSize({ width: 360, height: 740 });
+  const bigText = () => { for (const e of document.querySelectorAll('dialog[open] *')) { if (e.closest('svg')) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f) e.dataset.f = f; } for (const e of document.querySelectorAll('dialog[open] [data-f]')) e.style.setProperty('font-size', `${e.dataset.f * 1.3}px`, 'important'); window.dispatchEvent(new Event('resize')); };
+  const rails = (sel) => T((q) => {
+    const d = document.querySelector(q), body = d.querySelector('.rf-sheet-body');
+    return { body: [body.scrollWidth, body.clientWidth], rails: [...d.querySelectorAll('.gh-chipseg[data-hscroll]')].map((r) => { const b = r.getBoundingClientRect(), c = r.querySelector('[aria-checked="true"]').getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), wide: r.scrollWidth > r.clientWidth + 1, ox: getComputedStyle(r).overflowX, seen: c.left >= b.left - 1 && c.right <= b.right + 1 }; }) };
+  }, sel);
+  await T(() => window.GH.ui.postCompose({ from: 'progress', layout: 'photos' }));
+  await drawn('photos');
+  await wait2(600);
+  const n1 = await rails('dialog.po-sheet');
+  await T(bigText);
+  await wait2(300);
+  const n2 = await rails('dialog.po-sheet');
+  check('on a small phone the composer doesn\'t scroll sideways: the layouts\' row does, with the one picked in sight', n1.body[0] <= n1.body[1] + 1 && n1.rails.length === 1 && n1.rails[0].wide && n1.rails[0].ox === 'auto' && n1.rails[0].left >= 0 && n1.rails[0].right <= 360 && n1.rails[0].seen, n1);
+  check('nor with the text turned up to 130%', n2.body[0] <= n2.body[1] + 1 && n2.rails[0].wide && n2.rails[0].left >= 0 && n2.rails[0].right <= 360, n2);
+  await T(() => window.GH.ui.closeSheets());
+  await wait2(800);
+  // Seven back photos, ten days apart: more dates than fit across.
+  const extra = await T(async (t) => {
+    const P = window.GH.photos, ids = [];
+    const blob = (cv, w, h) => new Promise((ok) => { const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(cv, 0, 0, w, h); o.toBlob(ok, 'image/jpeg', 0.8); });
+    for (let i = 0; i < 7; i++) { const cv = window.__person('front', i / 6); const m = await P.add({ day: t - 60 + i * 10, pose: 'back', full: await blob(cv, 540, 720), thumb: await blob(cv, 240, 320), at: (t - 60 + i * 10) * 86400000 + 9 * 3600000 + i }); ids.push(m.id); }
+    window.GH.ui.photoReset();
+    window.GH.ui.open('photos');
+    return ids;
+  }, today);
+  // Compare opens once the page has read the new photos (until then it opens nothing).
+  await until2((id) => !!document.querySelector('dialog.ph-cmp-sheet[open]') || !!window.GH.ui.photoCompare(id), 80, extra[6]);
+  await until2(() => document.querySelectorAll('dialog.ph-cmp-sheet[open] .ph-pick [role="radio"]').length === 14);
+  await wait2(600);
+  const n3 = await rails('dialog.ph-cmp-sheet');
+  await T(bigText);
+  await wait2(300);
+  const n4 = await rails('dialog.ph-cmp-sheet');
+  check('nor does compare: its Before and After dates each scroll in their own row, the first and the last picked in sight', [n3, n4].every((n) => n.body[0] <= n.body[1] + 1 && n.rails.length === 2 && n.rails.every((r) => r.wide && r.ox === 'auto' && r.left >= 0 && r.right <= 360)) && n3.rails.every((r) => r.seen), [n3, n4]);
+  await shot2('compare-narrow');
+  await T(() => window.GH.ui.closeSheets());
+  await wait2(800);
+  await T(async (ids) => { for (const id of ids) await window.GH.photos.remove(id); window.GH.ui.photoReset(); window.GH.ui.open('photos'); }, extra);
+  await p2.setViewportSize({ width: 390, height: 844 });
+  await until2(() => document.querySelectorAll('#screen .ph-cell').length === 3);
+  check('and the photos are as they were', (await T(() => window.__photoFiles.size)) === 12);
 }
 
 section('From a badge: its card, in three shapes');

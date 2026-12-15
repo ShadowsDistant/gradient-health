@@ -15,18 +15,18 @@ img[data-ph]:not([src]) { visibility: hidden; }
 .ph-none { text-align: center; padding-block: var(--space-6); }
 
 /* ---------------------------------------------------------------- a photo */
-.ph-one { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-5); }
+.ph-one { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-5); }
 .ph-one-pic { display: grid; place-items: center; border-radius: var(--radius-lg); overflow: hidden; background: var(--fill-3); min-height: 200px; }
 .ph-one-img { display: block; max-width: 100%; max-height: min(62vh, 640px); width: auto; height: auto; }
 .ph-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
 .ph-facts > div { display: grid; gap: 2px; }
 .ph-facts dd { margin: 0; }
 .ph-facts-note { margin: 0; }
-.ph-one-acts { display: grid; gap: var(--space-2); }
+.ph-one-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .ph-one-acts > .rf-btn { width: 100%; }
 
 /* ---------------------------------------------------------------- the camera */
-.ph-cam { display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-4); justify-items: center; }
+.ph-cam { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-4); justify-items: center; }
 .ph-cam > * { width: 100%; min-width: 0; }
 /* As wide as the sheet, or as the height left over allows: always 3:4, the shape of the photo it takes. */
 .ph-cam > .ph-view { position: relative; width: min(100%, (100dvh - 318px) * .75); min-width: 210px; aspect-ratio: 3 / 4; border-radius: var(--radius-lg); overflow: hidden; background: #000; touch-action: manipulation; }
@@ -72,12 +72,12 @@ img[data-ph]:not([src]) { visibility: hidden; }
 .ph-shutter:disabled { opacity: var(--opacity-disabled); }
 .ph-shutter:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 /* While it counts, the button is what stops it. */
-.ph-cam:has(.ph-view[data-phase="count"]) .ph-shutter > i { border-radius: 10px; transform: scale(.52); background: var(--critical); }
+.ph-cam[data-phase="count"] .ph-shutter > i { border-radius: 10px; transform: scale(.52); background: var(--critical); }
 .ph-review { display: grid; gap: var(--space-3); }
 .ph-review-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-2); }
 
 /* ---------------------------------------------------------------- compare */
-.ph-cmp { display: grid; gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-5); }
+.ph-cmp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-5); }
 .ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .ph-fig { position: relative; margin: 0; aspect-ratio: 3 / 4; border-radius: var(--radius-md); overflow: hidden; background: var(--fill-3); }
 .ph-pair-img, .ph-slide-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -96,3 +96,6 @@ img[data-ph]:not([src]) { visibility: hidden; }
 .ph-table tbody tr { border-top: var(--hairline) solid var(--separator); }
 .ph-pick { display: grid; gap: var(--space-1); min-width: 0; }
 .ph-pick > .gh-chipseg, .ph-pick > .rf-segmented { min-width: 0; }
+/* Many dates: the row runs to the sheet's edges and scrolls sideways, the sheet doesn't. */
+.ph-pick > .gh-chipseg[data-hscroll] { overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-4)); padding: 2px var(--space-4); }
+.ph-pick > .gh-chipseg[data-hscroll]::-webkit-scrollbar { display: none; }

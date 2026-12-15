@@ -149,6 +149,20 @@ for (const c of APP_CHUNKS) {
   const kept = bodies.filter((b) => html.includes(b.slice(0, 2000)));
   check(`and none of its code is in the page`, bodies.length === c.scripts.length && kept.length === 0, `${kept.length} of ${bodies.length} still inline`);
 }
+// A part's own style sheet (styles on its APP_CHUNKS entry: files in src/styles/parts/, for classes
+// nothing else uses) ships at the head of its chunk, which puts it in the page as it loads; the page
+// itself doesn't carry it, so the launch never parses it.
+for (const c of APP_CHUNKS.filter((x) => x.styles)) {
+  const f = join(root, 'dist/lazy', `${c.name}.js`);
+  const text = existsSync(f) ? readFileSync(f, 'utf8') : '';
+  const sheet = (/^\(function \(d\) \{ var s = d\.createElement\('style'\); s\.setAttribute\('data-gh-part', "[\w-]+"\); s\.textContent = ("(?:[^"\\]|\\.)*"); d\.head\.appendChild\(s\); \}\)\(document\);\n/.exec(text) || [])[1];
+  const css = sheet ? JSON.parse(sheet) : '';
+  const classes = [...new Set(c.styles.flatMap((p) => [...readFileSync(join(root, p), 'utf8').matchAll(/^\.([a-z][\w-]*)/gm)].map((m) => m[1])))];
+  let parses = !!css;
+  try { if (css) parses = (await transform(css, { loader: 'css', logLevel: 'silent' })).warnings.length === 0; } catch (e) { parses = false; }
+  check(`the ${c.name} part brings its own style sheet (${c.styles.join(', ')}), which parses`, parses && classes.length > 2 && classes.every((k) => css.includes(`.${k}`)), { sheet: !!sheet, classes: classes.filter((k) => !css.includes(`.${k}`)) });
+  check('and the page doesn\'t carry it', !!css && !html.includes(css.slice(0, 300)) && c.styles.every((p) => p.startsWith('src/styles/parts/')), c.styles);
+}
 check('the stand-ins for them are in the page (src/ui/lazy.js)', scripts.some((s) => s.startsWith('/* src/ui/lazy.js */')));
 // Every action a button in the page's own code names (data-act, or a row's act) is there at launch:
 // defined by inline code, or stood in for by src/ui/lazy.js until its part loads. An action that

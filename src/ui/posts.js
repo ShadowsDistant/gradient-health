@@ -462,8 +462,17 @@
       }).catch((e) => { if (G.console) G.console.error(e); });
       return drawing;
     };
-    const render = () => { if (!ctl || ctl.closed) return; U.morph(ctl.body, body()); redraw(); };
-    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), after: () => setTimeout(redraw, 0) });
+    // The layouts' row scrolls sideways on a small phone: the one picked stays in sight.
+    const showPicked = () => {
+      const chip = ctl && ctl.el.querySelector('.gh-chipseg[data-hscroll] > [aria-checked="true"]');
+      if (!chip) return;
+      const rail = chip.parentElement, pad = 16;
+      const from = chip.offsetLeft - pad, to = chip.offsetLeft + chip.offsetWidth + pad - rail.clientWidth;
+      if (rail.scrollLeft > from) rail.scrollLeft = Math.max(0, from);
+      else if (rail.scrollLeft < to) rail.scrollLeft = to;
+    };
+    const render = () => { if (!ctl || ctl.closed) return; U.morph(ctl.body, body()); redraw(); showPicked(); };
+    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), after: () => setTimeout(() => { redraw(); showPicked(); }, 0) });
     // Two photos of one pose make a before and after: looked for once the sheet is up (the photos'
     // part may still be loading), or the two that compare was showing.
     (async () => {
