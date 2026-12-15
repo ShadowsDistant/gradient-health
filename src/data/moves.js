@@ -1563,8 +1563,8 @@
     const ecc = rep.find((s) => s.ph === 'ecc');
     if (!con || !ecc) return rep;
     const conFirst = rep[0].ph === 'con';
-    const lo = conFirst ? ecc.to : con.to; // pose at the stretched end
-    const hi = conFirst ? con.to : ecc.to; // pose at the contracted end
+    const lo = ecc.to; // pose at the stretched end (where the lowering ends)
+    const hi = con.to; // pose at the contracted end (where the lift ends)
     const mid = conFirst ? `${lo}~${hi}~0.5` : `${hi}~${lo}~0.5`;
     return conFirst
       ? [{ to: mid, ms: 600, hold: 0, ph: 'con' }, { to: lo, ms: 900, hold: 0, ph: 'ecc' }, { to: hi, ms: con.ms, hold: con.hold, ph: 'con' }, { to: lo, ms: ecc.ms, hold: ecc.hold, ph: 'ecc' }]
@@ -1889,7 +1889,7 @@
   const SIDE = { group: 'abs', joints: ['shoulder'], load: null, req: [], mistake: 'Letting your hips sag.', breathe: 'Slow breaths, don\'t hold it.' };
   move('side_knee', 'sidePlankKnee', { ...SIDE, name: 'Side plank on knees', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Knees bent, hips lifted.', 'Straight line from knees to head.'] });
   move('side_carry', 'carry', { ...SIDE, name: 'Suitcase carry', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back'],
-    cues: ['Weight in one hand at your side.', 'Walk tall, shoulders level.', 'Short, steady steps.'], mistake: 'Leaning toward the weight.' });
+    cues: ['Weight in one hand at your side.', 'Walk tall, shoulders level, or step on the spot.', 'Short, steady steps.'], mistake: 'Leaning toward the weight.' });
   move('side_plank', 'sidePlank', { ...SIDE, name: 'Side plank', timed: true, range: [15, 45], start: 20, uni: true, cues: ['Elbow under your shoulder.', 'Feet stacked, hips high.', 'Straight line from feet to head.'] });
   move('side_march', 'march', { ...SIDE, name: 'Suitcase march', req: ['kb|db'], load: 'kb|db', timed: true, range: [20, 60], start: 30, uni: true, joints: ['back', 'hip'],
     cues: ['Weight in one hand at your side.', 'Drive each knee to hip height.', 'Stay tall, no lean.'], mistake: 'Leaning toward the weight.' });

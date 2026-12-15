@@ -441,6 +441,22 @@ check('leg curl and extension: knees on the machine pivot', !gp.pivot.length, gp
 check('chest and shoulder press levers keep their length', !gp.lever.length, gp.lever);
 check('cables run from a pulley to the hands', !gp.cable.length, gp.cable.slice(0, 6));
 
+section('One and a half reps');
+{
+  // Down all the way, half way up, down again, then all the way up, whichever way the rep starts.
+  const MV = GH.moves.MOVES, F = GH.moves.FORMS;
+  const halves = Object.keys(MV).filter((id) => MV[id].rep && MV[id].rep.some((x) => /~0\.5$/.test(String(x.to))));
+  const right = (id) => {
+    const r = MV[id].rep, base = F[MV[id].form].rep;
+    const lo = base.find((x) => x.ph === 'ecc').to, hi = base.find((x) => x.ph === 'con').to;
+    const half = r.find((x) => /~0\.5$/.test(String(x.to)));
+    const ends = r.filter((x) => x !== half).map((x) => [x.to, x.ph].join());
+    return r.length === 4 && half.ph === 'con' && ends.filter((e) => e === `${lo},ecc`).length === 2 && ends.includes(`${hi},con`) && r[r.indexOf(half) + 1].to === lo;
+  };
+  check('every one-and-a-half move lowers fully, comes half up, lowers again, then lifts all the way', halves.length >= 5 && halves.every(right), halves.filter((id) => !right(id)));
+  check('a press that starts at the top lowers first', MV.chest_press_half.rep[0].ph === 'ecc' && MV.chest_press_half.rep[3].ph === 'con', MV.chest_press_half.rep);
+}
+
 section('Shared data');
 check('drawing every move leaves the library as it was (moves share their forms\' poses and steps)', libraryJson() === libraryBefore);
 

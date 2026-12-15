@@ -982,7 +982,7 @@
   /* ------------------------------------------------------------------ getting down and up */
   const GET = { group: 'balance', load: null, req: ['chair'], pos: 'kneel', support: true, joints: ['knee', 'hip'], mistake: 'Rushing the way down.', breathe: 'Breathe out as you rise.' };
   move('get_halfkneel', 'halfKneel', { ...GET, name: 'Half-kneel with a chair', range: [3, 8], start: 3, uni: true,
-    cues: ['One hand on a sturdy chair\'s backrest in front of you.', 'Step back and lower one knee to a cushion.', 'Push through your front foot to stand.'] });
+    cues: ['One hand on a sturdy chair\'s backrest in front of you.', 'Step back and lower one knee to the floor or a cushion.', 'Push through your front foot to stand.'] });
   move('get_kneel', 'tallKneel', { ...GET, name: 'Down to both knees and up', range: [2, 6], start: 2,
     cues: ['One hand on a sturdy chair, a cushion by your knees.', 'Lower one knee, then the other.', 'Come back up one leg at a time.'] });
 
