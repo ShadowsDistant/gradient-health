@@ -416,5 +416,62 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four three-quarter frames",
     "notes": "The upper arms sat 11 to 16° in front of the trunk and swung 5° forward on the way down (the elbows 8 cm off the ribs), the arms stopped 13° short of straight and the rope's ends never spread (18 cm apart at the top and the bottom). The upper arms are now held along the trunk, still all through the rep, the arms straighten fully and the hands spread to 46 cm, beside the thighs, at the bottom; the forearms start 10° above level."
+  },
+  "wallPlank": {
+    "source": "ACE Exercise Library: Front plank (forearms down, elbows under the shoulders, a straight line from head to heels, the belly braced) and its wall progression (the same plank standing, forearms on a wall, feet stepped back)",
+    "rules": [
+      {
+        "say": "Body in one straight line, head to heels",
+        "m": "lineBody",
+        "hi": 5
+      },
+      {
+        "say": "The hips neither sag nor stick out",
+        "m": "hipSag",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Forearms up the wall",
+        "m": "forearmTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "Elbows level with the shoulders: the upper arms square to the body",
+        "m": "upperArmLift.N",
+        "lo": 75,
+        "hi": 100
+      },
+      {
+        "say": "Forearms shoulder-width apart",
+        "m": "handsApart",
+        "lo": 30,
+        "hi": 50
+      },
+      {
+        "say": "Feet back a little: the body leans into the wall",
+        "m": "trunkLean",
+        "lo": 12,
+        "hi": 30
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The head in line with the body",
+        "m": "headTilt",
+        "hi": 12
+      },
+      {
+        "say": "A hold: nothing moves",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and larger side and three-quarter frames",
+    "notes": "Forearms upright on the wall at shoulder width, elbows just below the shoulders (the upper arms square to the body), a straight line from head to heels leaning 18° in, heels down, the head in line 27 cm from the wall; no change needed after the general pass."
   }
 }
