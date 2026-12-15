@@ -131,7 +131,9 @@ section('Off: nothing loads, nothing is sent');
   check('a workout with the voice coach and the lock-screen controls off: the part isn\'t loaded', await ev(() => !window.GH.live && !window.GH.ui.liveEvent) && !!st, st);
   check('and Android hears nothing: no line, no notification, no voice started', lv.said.length === 0 && lv.cards.length === 0 && lv.voice.length === 0 && lv.wakes.length === 0, lv);
   check('the player still keeps the workout and step for a part turned on later', await ev(() => { const k = window.GH.ui.live.last; return !!(k && k.start && k.start.title && k.step && k.step.name); }));
-  check('and it takes its command all the same', await ev(() => typeof window.GH.ui.player.command === 'function' && window.GH.ui.player.command('pause') === false));
+  // (1.16's player can pause a running clock: a pause it can do is undone by a resume; one it can't
+  // do, on a step with no clock, answers false.)
+  check('and it takes its command all the same', await ev(() => { const c = window.GH.ui.player.command; if (typeof c !== 'function') return false; const p = c('pause'); return p === false || (p === true && c('resume') === true); }));
   await ctx.close();
 }
 

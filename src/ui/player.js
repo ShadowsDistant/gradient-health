@@ -1393,7 +1393,7 @@
       st.kind === 'set' ? { act: 'plSkipItem', icon: 'skip-forward', label: 'Skip remaining sets' } : false,
     ] : [];
     // (Rows other parts add, U.playerMenu: the voice coach's on and off, say.)
-    for (const f of U.playerMenu) { try { const x = f(st); if (x) items.push(x); } catch (e) { /* their row, their trouble */ } }
+    for (const f of U.playerMenu) { try { const x = f(st); if (Array.isArray(x)) items.push(...x.filter(Boolean)); else if (x) items.push(x); } catch (e) { /* their row, their trouble */ } }
     if (items.length) items.push(null);
     items.push({ act: 'plFinishNow', icon: 'flag', label: 'Finish now and check in' }, { act: 'plCancel', icon: 'close', label: 'Cancel workout', tone: 'critical' });
     U.menu(el && el.closest ? el : document.querySelector('.player [data-act="plMenu"]'), items, { label: 'Workout options' });

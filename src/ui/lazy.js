@@ -106,6 +106,8 @@
     const row = (arg, icon, name, on) => ({ act: 'liveToggle', arg, icon, label: `Turn ${name} ${on === true ? 'off' : 'on'}` });
     return [row('voice', 'volume', 'voice coach', p.voice)].concat(b && b.liveCard ? row('lock', 'lock', 'lock-screen controls', p.lock) : []);
   };
+  // (In the workout player's menu, as rows other parts add: U.playerMenu.)
+  (U.playerMenu = U.playerMenu || []).push(() => U.liveMenu());
 
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
