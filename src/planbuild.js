@@ -298,7 +298,7 @@
   // [label, value, 'device' when it stays on the phone].
   function knows(S, day, o) {
     const P = GH.person;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     return P ? P.shown(S, d, Object.assign({ to: 'device' }, o)) : [];
   }
 
@@ -536,7 +536,7 @@
   const DEVICE_SHORT = ['body', 'goal', 'time', 'kit', 'load', 'joints', 'pain', 'health', 'floor', 'eats', 'does'];
   function planMessages(S, w, draft, ids, day, o) {
     const P = GH.person;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     const R = rules(S, d, w, draft);
     const list = ids.slice(0, DEVICE_MOVES);
     const reasons = ownWhy(S, d, w, draft, R);
@@ -641,7 +641,7 @@
   const CLAUDE_CHARS = 9000;
   function claudePrompt(S, w, draft, ids, day) {
     const A = GH.ai;
-    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
     const R = rules(S, d, w, draft);
     const facts = claudeFacts(S, d);
     const picked = pickedLine(w);
