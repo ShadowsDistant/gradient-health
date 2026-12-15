@@ -308,7 +308,7 @@
     const before = { profile: copy(Object.fromEntries(KEEP.map((k) => [k, k === 'focus' ? S.profile.focus || [] : S.profile[k]]))), excluded: (S.excluded || []).slice(), vol: Object.assign({}, S.vol) };
     if (Object.keys(patch).length) b.reprogram(S, patch, day);
     // (A kind asked for: the kinds start the Monday after for a plan from before 1.16.)
-    if ((patch.likes || patch.breath) && GH.kinds) GH.kinds.optIn(S, day);
+    if ((patch.likes || patch.breath) && GH.kinds) GH.kinds.optIn(S, day, before.profile);
     if (t.avoid_moves.length) S.excluded = [...new Set((S.excluded || []).concat(t.avoid_moves))];
     // A joint that hurts gets the same two-week break as one ticked after a workout: every move
     // that loads it is swapped out (careful alone only drops the hard and jumping versions).

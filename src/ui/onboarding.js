@@ -1798,8 +1798,9 @@
     // the Monday after (the week under way keeps its plan); what the re-plan swapped is forgotten.
     const trained = GH.kinds && U.answers.TRAIN.some((t) => JSON.stringify(p[t.key]) !== JSON.stringify(S.profile[t.key]));
     const wasOff = S.kindsFrom == null;
+    const prev = Object.assign({}, S.profile);
     B().reprogram(S, patch, day);
-    const kindsFrom = trained ? GH.kinds.optIn(S, day) : null;
+    const kindsFrom = trained ? GH.kinds.optIn(S, day, prev) : null;
     if (kindsFrom != null && wasOff) lines.push({ text: kindsFrom > day ? `Your new week starts ${U.fmtDay(kindsFrom)}` : 'Your new week starts now' });
     if (changedW && p.weightKg) B().addWeight(S, day, p.weightKg, 'manual');
     for (const kind of ['arm', 'leg']) {

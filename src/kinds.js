@@ -510,7 +510,7 @@
     let m = memo.get(S);
     if (m && m.has(key)) return m.get(key);
     const x = ctxOf(S, ws);
-    const out = predict(S.profile, st, x);
+    const out = predict(Object.assign({}, S.profile, answersAt(S, ws)), st, x);
     out.ws = ws; out.x = { weeks: x.weeks, kweeks: x.kweeks, wk: x.wk };
     if (!m) memo.set(S, (m = new Map()));
     if (m.size > 12) m.delete(m.keys().next().value);
@@ -1357,7 +1357,25 @@
   // The size you chose, back now (Z1's one tap), and answers changed: what the re-plan swapped is
   // forgotten, since you've chosen again.
   function restoreSize(S, day) { S.events.push({ type: 'kinds', day: B().weekStart(day), at: day, size: 'full' }); }
-  function answered(S, day) { if (on(S, day) || S.kindsFrom != null) S.events.push({ type: 'kinds', day: Math.max(B().weekStart(day), S.kindsFrom || 0), at: day, reset: true }); }
+  // (The answers given and the ones before, so the weeks before keep the plan they had.)
+  const KEYS = ['likes', 'breath', 'blocker', 'sure'];
+  const pick = (p) => Object.fromEntries(KEYS.map((k) => [k, p && p[k] != null ? p[k] : null]));
+  function answered(S, day, prev) { if (on(S, day) || S.kindsFrom != null) S.events.push({ type: 'kinds', day: Math.max(B().weekStart(day), S.kindsFrom || 0), at: day, reset: true, answers: pick(S.profile), was: prev ? pick(prev) : null }); }
+  // The four answers a week was planned with: the ones given by then (answered above); before the
+  // first change, what was there before it; with none, the profile's. Fields left null are unset.
+  function answersAt(S, ws) {
+    let at = null, first = null;
+    for (const e of S.events || []) {
+      if (!e || e.type !== 'kinds' || !e.answers) continue;
+      if (!first || e.day < first.day) first = e;
+      if (e.day <= ws && (!at || e.day >= at.day)) at = e;
+    }
+    const a = at ? at.answers : first && first.was ? first.was : null;
+    if (!a) return {};
+    const out = {};
+    for (const k of KEYS) out[k] = a[k] == null ? undefined : a[k];
+    return out;
+  }
   // Notes not read yet (Today's card shows the newest and marks it read).
   const notes = (S) => (S.kindNotes || []).filter((n) => n && !n.seen);
 
@@ -1373,10 +1391,10 @@
   // The four answers given (or changed): the kinds start next Monday for a state from before 1.16
   // that had none; for one that has them, what the re-plan swapped is forgotten from this week.
   // Returns the day the kinds plan from.
-  function optIn(S, day) {
+  function optIn(S, day, prev) {
     const b = B();
     if (S.kindsFrom == null) { S.kindsFrom = b.weekStart(day) + 7; return S.kindsFrom; }
-    answered(S, day);
+    answered(S, day, prev);
     return Math.max(b.weekStart(day), S.kindsFrom);
   }
   // Whether to offer the screen on Today: a state from before 1.16 whose person hasn't answered.
@@ -1386,7 +1404,7 @@
     LIKES, BREATH, BLOCKER, SURE, DEFAULTS, ROWS, T, TIER_NAME, TITLES, LADDER, SUPPORT, KIND_OF,
     answers, on, owns, predict, goalRows, week, base, strengthDays, slotsOf, slotOn, budget, finisher, addOn, legDay,
     buildSession, compose, steps, minutes, finish, logWalk, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
-    review, restoreSize, answered, optIn, offer, notes, ctxOf, blocksFor, canDo, titleOf,
+    review, restoreSize, answered, answersAt, optIn, offer, notes, ctxOf, blocksFor, canDo, titleOf,
   };
   // Every template names moves the library has (a typo fails at load, in the tests too).
   // (Where the library is loaded whole: a script that loads only part of it has no kinds to plan.)

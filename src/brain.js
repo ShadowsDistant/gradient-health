@@ -838,7 +838,8 @@
       else if (sinceDeload >= 4 && trainingWeeks >= 4 && !(prog.level === 0 && trainingWeeks < 12 && personal(S, ws))) deload = true;
       // [kinds] 1.16, P10 of its research: "it feels too hard, or I get too sore" eases in for 4
       // weeks at 0.7 instead of 2, in the weeks planned with the kinds (src/kinds.js).
-      const ramp = kindsOn(S, ws) && p.blocker === 'hard' && prog.onramp.weeks < 4 ? { weeks: 4, mult: Math.min(0.7, prog.onramp.mult) } : prog.onramp;
+      const ka = kindsOn(S, ws) ? GH.kinds.answersAt(S, ws) : null;
+      const ramp = ka && ('blocker' in ka ? ka.blocker : p.blocker) === 'hard' && prog.onramp.weeks < 4 ? { weeks: 4, mult: Math.min(0.7, prog.onramp.mult) } : prog.onramp;
       // [kinds] Z1: "not sure" starts smaller, in sets as in days and minutes, until two kept weeks
       // (or a tap) bring back the size chosen: a week at that size eases in as the on-ramp does.
       // (Not with sessions under 20 minutes: they hold about a set a group a week already, and fewer

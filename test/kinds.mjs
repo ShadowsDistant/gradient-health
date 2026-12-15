@@ -272,6 +272,16 @@ section('People\'s plans don\'t change under them (S.kindsFrom), against what 1.
     K.optIn(S0, D0 + 9);
     check('answering again (Your answers) changes nothing about when they started', S0.kindsFrom === D0 + 7 && S0.events.length === n + 1 && S0.events[n].reset);
   }
+  {
+    // Answers changed later: the weeks before keep the plan they had (each week's answers are kept).
+    const S = B.newState(P({ goals: ['fat'], days: 3, minutes: 20, experience: '1to3', recentActivity: 'some' }), null, D0);
+    const before = B.calendar(S, D0).weeks[D0].sessions.map((x) => x.tpl).join();
+    const prev = Object.assign({}, S.profile);
+    S.profile.breath = 'easy';
+    K.optIn(S, D0 + 9, prev);
+    const cal = B.calendar(S, D0 + 9);
+    check('answers changed in the second week: the first week keeps its intervals, the second has walks', cal.weeks[D0].sessions.map((x) => x.tpl).join() === before && /k:i:/.test(before) && cal.weeks[D0 + 7].sessions.some((x) => /^k:w:/.test(x.tpl)) && !cal.weeks[D0 + 7].sessions.some((x) => /^k:i:/.test(x.tpl)), [before, cal.weeks[D0 + 7].sessions.map((x) => x.tpl).join()]);
+  }
   for (const name of Object.keys(PEOPLE)) {
     // Played as 1.15 played it (no S.kindsFrom; 1.16 arrived on the first day): every week, the
     // light days' walks and flows, the streak and the week's sets, as 1.15.0 planned them.
