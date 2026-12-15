@@ -41,7 +41,8 @@ npm run build && npm test                                    # test/form.mjs is 
    moves. Writes `build/blender/out/`. `--blend=<dir>` also saves each entry's `.blend` to open
    in Blender and look at.
 3. `pack.mjs`: the app's data. Keys each path's poses as joint turns against their parents,
-   quantised to 16 bits, plus whatever more of the 17 solved poses it takes for playback to stay
+   quantised (1/16 cm, 0.03°) and stored as each key's change from the one before in a character or
+   two, plus whatever more of the 17 solved poses it takes for playback to stay
    within 0.5 cm and 3°, into `src/engine/motion-data.js`, and what each bake was made from into
    `tools/blender/baked.json`.
 

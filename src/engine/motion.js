@@ -35,10 +35,14 @@ export const LIMBS = ['hdN', 'hdF', 'anN', 'anF'];
 export const LEN = { ua: 29, fa: 25, th: 43, sn: 42, hipW: 8.5 };
 export const STEPS = 16; // a path's keys sit on sixteenths of the way
 
-// Quantised as 16-bit integers: lengths to 1/32 cm, turns as rotation vectors (axis × angle) to
-// 1/10000 rad, a hand's curl to 1/1000.
-const SCALE = { p: 32, a: 10000, c: 1000 };
+// Quantised as integers: lengths to 1/16 cm, turns as rotation vectors (axis × angle) to 1/2000
+// rad (0.03°), a hand's curl to 1/100.
+const SCALE = { p: 16, a: 2000, c: 100 };
 const QN = 3; // a turn is stored as three numbers
+// Where each group's stored numbers sit in a pose's row of them.
+const SOFF = {};
+let ssize = 0;
+for (const [k, n, kind] of GROUPS) { SOFF[k] = ssize; ssize += kind === 'q' ? QN : n; }
 
 /* ---------------------------------------------------------------- small maths on arrays */
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -119,49 +123,42 @@ export const hashOf = (m) => hash(sourceOf(m));
 
 /* ---------------------------------------------------------------- the data: encode and decode */
 const b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-function toBase64(i16) {
-  const u8 = new Uint8Array(i16.buffer, i16.byteOffset, i16.byteLength);
-  let out = '';
-  for (let i = 0; i < u8.length; i += 3) {
-    const a = u8[i], b = u8[i + 1], c = u8[i + 2];
-    out += b64[a >> 2] + b64[((a & 3) << 4) | ((b || 0) >> 4)] + (i + 1 < u8.length ? b64[((b & 15) << 2) | ((c || 0) >> 6)] : '=') + (i + 2 < u8.length ? b64[c & 63] : '=');
+// Whole numbers as text, a few characters each: zigzagged (0, -1, 1, -2 … as 0, 1, 2, 3 …), then five
+// bits per base-64 character, low bits first, the sixth bit saying another character follows.
+function putVar(out, v) {
+  let z = v < 0 ? -2 * v - 1 : 2 * v;
+  do { const c = z & 31; z = Math.floor(z / 32); out.push(b64[c | (z ? 32 : 0)]); } while (z);
+}
+let lut = null;
+function reader(s) {
+  if (!lut) { lut = new Uint8Array(128); for (let i = 0; i < 64; i++) lut[b64.charCodeAt(i)] = i; }
+  let at = 0;
+  return () => {
+    let z = 0, mul = 1, c;
+    do { c = lut[s.charCodeAt(at++)]; z += (c & 31) * mul; mul *= 32; } while (c & 32);
+    return z & 1 ? -(z + 1) / 2 : z / 2;
+  };
+}
+const qint = (v, k) => Math.round(v * k);
+// A pose's stored numbers: every group's, a turn as its rotation vector.
+function stored(pose) {
+  const out = new Array(ssize);
+  for (const [k, n, kind] of GROUPS) {
+    const o = OFF[k], so = SOFF[k];
+    if (kind === 'q') { const v = toRotVec([pose[o], pose[o + 1], pose[o + 2], pose[o + 3]]); for (let i = 0; i < QN; i++) out[so + i] = qint(v[i], SCALE.a); } else for (let i = 0; i < n; i++) out[so + i] = qint(pose[o + i], SCALE[kind]);
   }
   return out;
 }
-let lut = null;
-function fromBase64(s) {
-  if (!lut) { lut = new Uint8Array(128); for (let i = 0; i < 64; i++) lut[b64.charCodeAt(i)] = i; }
-  let n = s.length;
-  while (n && s[n - 1] === '=') n--;
-  const bytes = (n * 3) >> 2;
-  const u8 = new Uint8Array(bytes + (bytes & 1));
-  for (let i = 0, o = 0; i < n; i += 4) {
-    const a = lut[s.charCodeAt(i)], b = lut[s.charCodeAt(i + 1)], c = i + 2 < n ? lut[s.charCodeAt(i + 2)] : 0, d = i + 3 < n ? lut[s.charCodeAt(i + 3)] : 0;
-    u8[o++] = (a << 2) | (b >> 4);
-    if (o < bytes) u8[o++] = ((b & 15) << 4) | (c >> 2);
-    if (o < bytes) u8[o++] = ((c & 3) << 6) | d;
-  }
-  return new Int16Array(u8.buffer, 0, bytes >> 1);
+// One group of a pose from its stored numbers.
+function groupFrom(row, gi, pose) {
+  const [k, n, kind] = GROUPS[gi], o = OFF[k], so = SOFF[k];
+  if (kind === 'q') { const q = fromRotVec([row[so] / SCALE.a, row[so + 1] / SCALE.a, row[so + 2] / SCALE.a]); pose[o] = q[0]; pose[o + 1] = q[1]; pose[o + 2] = q[2]; pose[o + 3] = q[3]; } else for (let i = 0; i < n; i++) pose[o + i] = row[so + i] / SCALE[kind];
 }
-const q16 = (v, k) => clamp(Math.round(v * k), -32767, 32767);
-// The stored numbers of one group of a pose (a turn becomes its rotation vector).
-function groupOut(pose, gi, out) {
-  const [k, n, kind] = GROUPS[gi], o = OFF[k];
-  if (kind === 'q') { const v = toRotVec([pose[o], pose[o + 1], pose[o + 2], pose[o + 3]]); for (let i = 0; i < QN; i++) out.push(q16(v[i], SCALE.a)); } else for (let i = 0; i < n; i++) out.push(q16(pose[o + i], SCALE[kind]));
-}
-function groupIn(d, at, gi, pose) {
-  const [k, n, kind] = GROUPS[gi], o = OFF[k];
-  if (kind === 'q') { const q = fromRotVec([d[at] / SCALE.a, d[at + 1] / SCALE.a, d[at + 2] / SCALE.a]); pose[o] = q[0]; pose[o + 1] = q[1]; pose[o + 2] = q[2]; pose[o + 3] = q[3]; return at + QN; }
-  for (let i = 0; i < n; i++) pose[o + i] = d[at + i] / SCALE[kind];
-  return at + n;
-}
+const groupSize = (gi) => (GROUPS[gi][2] === 'q' ? QN : GROUPS[gi][1]);
 // A pose as it comes back out of the data (what the figure will really show).
 export function quantised(pose) {
-  const out = [];
-  for (let gi = 0; gi < GROUPS.length; gi++) groupOut(pose, gi, out);
-  const back = new Float64Array(SIZE);
-  let at = 0;
-  for (let gi = 0; gi < GROUPS.length; gi++) at = groupIn(out, at, gi, back);
+  const row = stored(pose), back = new Float64Array(SIZE);
+  for (let gi = 0; gi < GROUPS.length; gi++) groupFrom(row, gi, back);
   return back;
 }
 
@@ -171,18 +168,11 @@ export function quantised(pose) {
 //   at    where each keyed pose sits, in sixteenths of the way (0 … 16)
 //   plant { limb: { at: [x, y, z], local: [x, y, z], q } }: the point `local` of the hand or foot
 //         (in its own axes) stays on `at`; with q, the hand or foot is turned so (a flat sole)
-// Stored as 16-bit numbers: each pose as two numbers saying which groups it changes from the pose
-// stored before it (a group that stays put to under half a millimetre or a tenth of a degree is left
-// out), then those groups; after a path's poses, its planted points.
-function moved(pose, last, gi) {
-  const [k, n, kind] = GROUPS[gi], o = OFF[k];
-  if (kind === 'q') return Math.abs(pose[o] * last[o] + pose[o + 1] * last[o + 1] + pose[o + 2] * last[o + 2] + pose[o + 3] * last[o + 3]) < 0.9999996;
-  const tol = kind === 'p' ? 0.045 : kind === 'a' ? 0.002 : 0.02;
-  for (let i = 0; i < n; i++) if (Math.abs(pose[o + i] - last[o + i]) > tol) return true;
-  return false;
-}
+// Stored as text: each pose as a number saying which groups it changes from the pose stored before
+// it, then those groups' numbers as their change from it (small numbers: a character or two each);
+// after a path's poses, its planted points.
 export function encode(track) {
-  const nums = [], desc = [];
+  const out = [], desc = [];
   let last = null;
   for (const key of Object.keys(track.paths)) {
     const p = track.paths[key];
@@ -193,51 +183,58 @@ export function encode(track) {
     for (const i of p.at) where |= 1 << i;
     desc.push([key, where, plant]);
     for (const pose of p.poses) {
+      const row = stored(pose);
       let mask = 0;
-      for (let gi = 0; gi < GROUPS.length; gi++) if (!last || moved(pose, last, gi)) mask |= 1 << gi;
-      nums.push(mask & 0x7fff, mask >> 15);
-      const part = [];
-      for (let gi = 0; gi < GROUPS.length; gi++) if (mask & (1 << gi)) groupOut(pose, gi, part);
-      // What the reader will hold after this pose: the next one is compared with that.
-      const now = last ? Float64Array.from(last) : new Float64Array(SIZE);
-      let at = 0;
-      for (let gi = 0; gi < GROUPS.length; gi++) if (mask & (1 << gi)) at = groupIn(part, at, gi, now);
-      last = now;
-      for (const v of part) nums.push(v);
+      for (let gi = 0; gi < GROUPS.length; gi++) {
+        const so = SOFF[GROUPS[gi][0]];
+        for (let i = 0; i < groupSize(gi); i++) if (!last || row[so + i] !== last[so + i]) { mask |= 1 << gi; break; }
+      }
+      putVar(out, mask);
+      for (let gi = 0; gi < GROUPS.length; gi++) {
+        if (!(mask & (1 << gi))) continue;
+        const so = SOFF[GROUPS[gi][0]];
+        for (let i = 0; i < groupSize(gi); i++) putVar(out, row[so + i] - (last ? last[so + i] : 0));
+      }
+      last = last ? last.map((v, i) => v) : new Array(ssize).fill(0);
+      for (let gi = 0; gi < GROUPS.length; gi++) if (mask & (1 << gi)) { const so = SOFF[GROUPS[gi][0]]; for (let i = 0; i < groupSize(gi); i++) last[so + i] = row[so + i]; }
     }
     LIMBS.forEach((l) => {
       const pl = p.plant && p.plant[l];
       if (!pl) return;
-      for (const v of pl.at.concat(pl.local)) nums.push(q16(v, SCALE.p));
-      if (pl.q) for (const v of toRotVec(pl.q)) nums.push(q16(v, SCALE.a));
+      for (const v of pl.at.concat(pl.local)) putVar(out, qint(v, SCALE.p));
+      if (pl.q) for (const v of toRotVec(pl.q)) putVar(out, qint(v, SCALE.a));
     });
   }
-  const e = { p: desc, d: toBase64(Int16Array.from(nums)) };
+  const e = { p: desc, d: out.join('') };
   if (track.cam) e.c = track.cam;
   return e;
 }
 export function decode(e) {
-  const d = fromBase64(e.d);
+  const next = reader(e.d);
+  const row = new Array(ssize).fill(0);
   let last = new Float64Array(SIZE);
-  let at = 0;
   const paths = {};
   for (const [key, where, plantBits] of e.p) {
     const poses = [], ats = [];
     for (let i = 0; i <= STEPS; i++) {
       if (!(where & (1 << i))) continue;
       const pose = Float64Array.from(last);
-      const mask = d[at] | (d[at + 1] << 15);
-      at += 2;
-      for (let gi = 0; gi < GROUPS.length; gi++) if (mask & (1 << gi)) at = groupIn(d, at, gi, pose);
+      const mask = next();
+      for (let gi = 0; gi < GROUPS.length; gi++) {
+        if (!(mask & (1 << gi))) continue;
+        const so = SOFF[GROUPS[gi][0]];
+        for (let k = 0; k < groupSize(gi); k++) row[so + k] += next();
+        groupFrom(row, gi, pose);
+      }
       poses.push(pose); ats.push(i);
       last = pose;
     }
     const plant = {};
     LIMBS.forEach((l, i) => {
       if (!(plantBits & (1 << i))) return;
-      const v = []; for (let k = 0; k < 6; k++) v.push(d[at++] / SCALE.p);
+      const v = []; for (let k = 0; k < 6; k++) v.push(next() / SCALE.p);
       plant[l] = { at: v.slice(0, 3), local: v.slice(3), q: null };
-      if (plantBits & (16 << i)) { plant[l].q = fromRotVec([d[at] / SCALE.a, d[at + 1] / SCALE.a, d[at + 2] / SCALE.a]); at += 3; }
+      if (plantBits & (16 << i)) plant[l].q = fromRotVec([next() / SCALE.a, next() / SCALE.a, next() / SCALE.a]);
     });
     paths[key] = finish({ at: ats, poses, plant });
   }

@@ -642,7 +642,7 @@ Refract's `.rf-mark`), and the open-source licenses sheet opens with it.
 
 ## 3D exercise figure
 
-`src/engine/figure3d.js` is in the lazy chunk `dist/lazy/figure3d.js` (three.js, about 710 KB
+`src/engine/figure3d.js` is in the lazy chunk `dist/lazy/figure3d.js` (three.js, about 840 KB
 minified, with the badges' 3D medals: its entry is `src/engine/chunk3d.js`), which
 `GH.lazy('figure3d')` loads when it's needed. It sets `GH.figure3d`:
 
@@ -673,7 +673,7 @@ minified, with the badges' 3D medals: its entry is `src/engine/chunk3d.js`), whi
 (`tools/blender/`, see its README): a rig with the app figure's own joints and segment lengths
 solves every move's paths in real 3D (planted hands and feet that never slide, joint ranges,
 symmetry, balance, smooth turns, each family's own corrections) and the result is committed as
-compact keyframes in `src/engine/motion-data.js` (about 210 KB, inside the lazy 3D chunk, never
+compact keyframes in `src/engine/motion-data.js` (about 130 KB, inside the lazy 3D chunk, never
 the main page). `src/engine/motion.js` finds a move's bake by a hash of what its motion is drawn
 from (`sourceOf`: its view, pin, poses, kit, props and, for a flowing rep, its timing), blends its
 keys as Blender does, holds what's planted on its point and hands figure3d the joints and each

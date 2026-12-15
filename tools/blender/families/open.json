@@ -24,8 +24,8 @@
       ]
     },
     "open": {
-      "ankle": "the ankle goes past its range: anN 48°@433ms (10.9 past)",
-      "jumps": "a joint jumps between two frames: elN 2.2 cm in a frame@500ms (2.0 past)"
+      "ankle": "the ankle goes past its range: anF 48°@433ms (10.9 past)",
+      "jumps": "a joint jumps between two frames: elN 2.2 cm in a frame@500ms (1.8 past)"
     }
   },
   "deadliftBB": {
@@ -48,7 +48,7 @@
       ]
     },
     "open": {
-      "jumps": "a joint jumps between two frames: elN 12.8 cm in a frame@833ms (7.5 past) in situp@ball"
+      "jumps": "a joint jumps between two frames: elF 12.8 cm in a frame@833ms (7.5 past) in situp@ball"
     }
   },
   "squatThrust": {
@@ -75,7 +75,7 @@
       ]
     },
     "open": {
-      "ankle": "the ankle goes past its range: anN 48°@2833ms (10.9 past)"
+      "ankle": "the ankle goes past its range: anF 48°@2833ms (10.9 past)"
     }
   },
   "staggerRdl": {
@@ -115,7 +115,7 @@
     },
     "open": {
       "balance": "the weight is not over the feet: centre of mass@1733ms (13.0 past) in staggerRdl@db",
-      "jumps": "a joint jumps between two frames: hip 10.0 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
+      "jumps": "a joint jumps between two frames: hip 10.1 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
     }
   },
   "ankleRock": {
@@ -125,12 +125,7 @@
   },
   "benchFly": {
     "open": {
-      "elbow": "an elbow reads as bent the wrong way: elN -5°@667ms (5.1 past)"
-    }
-  },
-  "birdDog": {
-    "open": {
-      "ankle": "the ankle goes past its range: anF -68°@3333ms (1.1 past)"
+      "elbow": "an elbow reads as bent the wrong way: elF -5°@667ms (5.1 past)"
     }
   },
   "bulgarian": {
@@ -140,29 +135,29 @@
   },
   "chestRow": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 66°@67ms (28.8 past)"
+      "ankle": "the ankle goes past its range: anF 66°@133ms (28.8 past)"
     }
   },
   "declinePush": {
     "open": {
-      "wrist": "the wrist bends past 95°: wrF@433ms (97.0 past)"
+      "wrist": "the wrist bends past 95°: wrN@400ms (96.8 past)"
     }
   },
   "dipBent": {
     "open": {
       "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
-      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shF 64° behind@2000ms (2.0 past)"
+      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 64° behind@2000ms (2.0 past)"
     }
   },
   "dipStraight": {
     "open": {
-      "wrist": "the wrist bends past 95°: wrF@0ms (105.2 past)",
-      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shF 63° behind@2000ms (0.6 past)"
+      "wrist": "the wrist bends past 95°: wrF@0ms (105.1 past)",
+      "shoulder": "the upper arm goes further behind the body than a shoulder allows: shN 63° behind@2000ms (0.5 past)"
     }
   },
   "hamWalk": {
     "open": {
-      "ankle": "the ankle goes past its range: anF -69°@2380ms (2.3 past)"
+      "ankle": "the ankle goes past its range: anN -69°@1260ms (2.3 past)"
     }
   },
   "hipFlexor": {
@@ -172,12 +167,12 @@
   },
   "hips9090": {
     "open": {
-      "ankle": "the ankle goes past its range: anF 41°@0ms (3.6 past)"
+      "ankle": "the ankle goes past its range: anF 41°@0ms (3.5 past)"
     }
   },
   "marchEasy": {
     "open": {
-      "jumps": "a joint jumps between two frames: knN 2.4 cm in a frame@650ms (1.9 past)"
+      "jumps": "a joint jumps between two frames: knN 2.5 cm in a frame@650ms (2.0 past)"
     }
   },
   "openBook": {
@@ -203,7 +198,7 @@
   },
   "proneLift": {
     "open": {
-      "ankle": "the ankle goes past its range: anF 89°@1100ms (52.1 past)"
+      "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
     }
   },
   "revFlyMachine": {
@@ -218,17 +213,17 @@
   },
   "seatArmRaise": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
     }
   },
   "seatArmsOut": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@4233ms (21.1 past)"
     }
   },
   "seatChestOpen": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@967ms (21.1 past)"
     }
   },
   "seatCircles": {
@@ -238,32 +233,32 @@
   },
   "seatPallof": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@3333ms (21.1 past)"
     }
   },
   "seatPullApart": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@3300ms (21.1 past)"
     }
   },
   "seatRaiseF": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
     }
   },
   "seatSelfCurl": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
     }
   },
   "seatSelfPress": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
     }
   },
   "seatSqueeze": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 58°@0ms (21.1 past)"
+      "ankle": "the ankle goes past its range: anN 58°@33ms (21.1 past)"
     }
   },
   "seatTwist": {
@@ -274,17 +269,17 @@
   },
   "sideLyingLift": {
     "open": {
-      "floor": "a part dips below the floor: elN@3000ms (4.7 past)"
+      "floor": "a part dips below the floor: elN@3033ms (4.7 past)"
     }
   },
   "sidePlankKnee": {
     "open": {
-      "ankle": "the ankle goes past its range: anF 74°@2200ms (37.3 past)"
+      "ankle": "the ankle goes past its range: anF 74°@2200ms (37.2 past)"
     }
   },
   "slam": {
     "open": {
-      "ankle": "the ankle goes past its range: anN 55°@420ms (18.5 past)"
+      "ankle": "the ankle goes past its range: anF 55°@420ms (18.4 past)"
     }
   },
   "stepUp": {
@@ -296,11 +291,6 @@
   "walk": {
     "open": {
       "floor": "a part dips below the floor: soleN@167ms (0.4 past)"
-    }
-  },
-  "wallPush": {
-    "open": {
-      "wrist": "the wrist bends past 95°: wrF@0ms (96.9 past)"
     }
   }
 }

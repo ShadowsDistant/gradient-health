@@ -46,7 +46,7 @@
       }
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
-    "notes": "The weight held on the chest (arms bent 115\u00b0) instead of 15 cm above the belly; with dumbbells, one at each shoulder on the chest."
+    "notes": "The weight held on the chest (arms bent 115°) instead of 15 cm above the belly; with dumbbells, one at each shoulder on the chest."
   },
   "revCrunch": {
     "source": "ACE Exercise Library: Supine reverse crunches",
@@ -125,5 +125,183 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Arms lie flat on the floor by the sides (they floated 11 cm up)."
+  },
+  "crunch": {
+    "source": "ACE Exercise Library: Crunch (knees bent, feet flat, fingertips behind the ears; the shoulders curl off the floor, the low back stays down); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Abdominal crunch",
+    "rules": [
+      {
+        "say": "The shoulders curl up off the floor, no further than a crunch",
+        "m": "trunkRise",
+        "when": "b",
+        "lo": 15,
+        "hi": 35
+      },
+      {
+        "say": "Back down flat between reps",
+        "m": "trunkRise",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "The hips and low back stay on the floor",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The chin stays off the chest: no pulling on the head",
+        "m": "headTilt",
+        "hi": 25
+      },
+      {
+        "say": "Knees bent, feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees bent, feet flat on the floor",
+        "m": "kneeFlex.N",
+        "lo": 80,
+        "hi": 125
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Shoulders curl up 24°, fingertips behind the ears, low back down."
+  },
+  "deadBug": {
+    "source": "ACE Exercise Library: Dead bug (lying, arms to the ceiling and knees over the hips at right angles; the opposite arm and leg reach out low while the back stays flat)",
+    "rules": [
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Arms start pointing at the ceiling",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Knees over the hips at a right angle to start",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Knees over the hips at a right angle to start",
+        "m": "hipFlex.N",
+        "when": "a",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The reaching leg straightens",
+        "m": "kneeFlex.F",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "and the opposite arm reaches overhead",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "The reaching foot stays off the floor",
+        "m": "footHeight.F",
+        "lo": 10
+      },
+      {
+        "say": "The back and hips stay on the floor",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 3,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms straight to the ceiling (were bent 20°); opposite arm and leg reach out low."
+  },
+  "legRaise": {
+    "source": "ACE Exercise Library: Lying leg raise (lying, legs straight, arms by the sides on the floor; the legs lift to vertical and lower slowly to just above the floor)",
+    "rules": [
+      {
+        "say": "Legs straight",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Up until the legs point at the ceiling",
+        "m": "hipFlex.N",
+        "when": "b",
+        "lo": 80
+      },
+      {
+        "say": "Down until the feet are just above the floor",
+        "m": "footHeight.N",
+        "when": "a",
+        "hi": 32
+      },
+      {
+        "say": "The feet stay off the floor",
+        "m": "footHeight.N",
+        "lo": 5
+      },
+      {
+        "say": "The hips and back stay on the floor",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms flat on the floor by the sides",
+        "m": "wristHeight.N",
+        "hi": 5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.16,
+            -1,
+            0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "pose": "a"
+        },
+        {
+          "op": "hold",
+          "part": "arm*",
+          "from": "a",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms flat on the floor (they floated 8 cm up); legs straight to vertical and down to just above the floor."
   }
 }

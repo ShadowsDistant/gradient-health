@@ -80,5 +80,184 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Rear foot on its toes with a neutral ankle, front shin near upright at the bottom."
+  },
+  "goblet": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Back squat (heels down, knees over the feet, thighs to parallel, back flat); ACE Exercise Library: Goblet squat (the weight held at the chest, elbows down)",
+    "rules": [
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees track over the toes",
+        "m": "kneeOffToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Knees don't cave in: at the bottom they're at least as wide as the feet",
+        "m": "kneesApart-feetApart",
+        "when": "b",
+        "lo": -2
+      },
+      {
+        "say": "Hips back and down",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 15
+      },
+      {
+        "say": "Down until the thighs are about level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -10,
+        "hi": 15
+      },
+      {
+        "say": "Chest up: the trunk leans no more than 45 degrees",
+        "m": "trunkLean",
+        "hi": 45
+      },
+      {
+        "say": "The weight stays held at the chest",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Weight at the chest, heels down, knees over the toes. With dumbbells the figure holds one in each hand at the chest, not one dumbbell in both hands."
+  },
+  "kbDeadlift": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Deadlift (back flat, arms straight, hips and knees bend together, the weight close to the body); ACE Exercise Library: Kettlebell deadlift",
+    "rules": [
+      {
+        "say": "Arms stay long: the legs and hips lift the weight",
+        "m": "elbowFlex.N",
+        "hi": 16
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Hips back at the bottom",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 12
+      },
+      {
+        "say": "The trunk tips forward no further than 50 degrees",
+        "m": "trunkLean",
+        "hi": 50
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 8,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms kept long (the dumbbell version bent them 20°), hips back, back flat."
+  },
+  "bridge": {
+    "source": "ACE Exercise Library: Glute bridge (lying, knees bent, feet flat; the hips lift until shoulders, hips and knees are in line; arms on the floor)",
+    "rules": [
+      {
+        "say": "Hips up until shoulders, hips and knees are in a line",
+        "m": "hipLine.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The hips come all the way down between reps",
+        "m": "hipHeight",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The shoulders stay on the floor",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms flat on the floor by the sides",
+        "m": "wristHeight.N",
+        "hi": 5
+      },
+      {
+        "say": "Knees bent with the feet near the hips",
+        "m": "kneeFlex.N",
+        "lo": 85,
+        "hi": 125
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.16,
+            -1,
+            0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "pose": "a"
+        },
+        {
+          "op": "hold",
+          "part": "arm*",
+          "from": "a",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Arms now flat on the floor by the sides (they were raised off it); hips lift to a line."
   }
 }

@@ -244,6 +244,207 @@
       }
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
-    "notes": "Leaned further (50\u00b0) so the upper arm hangs straight down with the elbow braced on the inner thigh near the knee (was 19 cm off it), and the thigh sloped so both feet are flat on the floor (were 4 cm up)."
+    "notes": "Leaned further (50°) so the upper arm hangs straight down with the elbow braced on the inner thigh near the knee (was 19 cm off it), and the thigh sloped so both feet are flat on the floor (were 4 cm up)."
+  },
+  "curl": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (dumbbell); ACE Exercise Library: Biceps curl",
+    "rules": [
+      {
+        "say": "The elbows stay at the ribs",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "The upper arms stay upright: they don't swing forward to help",
+        "m": "upperArmTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "The wrists stay straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "The trunk stays upright: no leaning back",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      },
+      {
+        "say": "Up until the forearms are near the upper arms",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 130
+      },
+      {
+        "say": "Down until the arms are long again",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 18
+      },
+      {
+        "say": "The shoulders don't shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.07,
+            -1,
+            0.09
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 14,
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 140,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Upper arms pinned at the sides; down to long arms (were bent 20° at the bottom), up to the shoulders."
+  },
+  "hammer": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Hammer curl (palms facing in, elbows at the sides); ACE Exercise Library: Hammer curl",
+    "rules": [
+      {
+        "say": "The elbows stay at the ribs",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "The upper arms stay upright: they don't swing forward to help",
+        "m": "upperArmTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "The wrists stay straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "The trunk stays upright: no leaning back",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      },
+      {
+        "say": "Up until the forearms are near the upper arms",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 130
+      },
+      {
+        "say": "Down until the arms are long again",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 18
+      },
+      {
+        "say": "The shoulders don't shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.07,
+            -1,
+            0.09
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 14,
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 140,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "As the curl, palms facing in."
+  },
+  "ohExt": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Overhead (seated or standing) triceps extension, one dumbbell in both hands; ACE Exercise Library: Overhead triceps extension",
+    "rules": [
+      {
+        "say": "The upper arms stay upright beside the head",
+        "m": "upperArmLift.N",
+        "lo": 160
+      },
+      {
+        "say": "Only the forearms move: the upper arms don't swing",
+        "m": "upperArmLift.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "The elbows point up, not out to the sides",
+        "m": "upperArmOut.N",
+        "lo": -12,
+        "hi": 14
+      },
+      {
+        "say": "Both hands on the one weight",
+        "m": "handsApart",
+        "hi": 14
+      },
+      {
+        "say": "Down behind the head until the forearms are past level",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 110
+      },
+      {
+        "say": "Up until the arms are long",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 16
+      },
+      {
+        "say": "The trunk stays tall: the back doesn't arch",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Both hands on the one weight, upper arms upright beside the head."
   }
 }

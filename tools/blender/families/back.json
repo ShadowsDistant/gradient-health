@@ -60,7 +60,9 @@
         "when": "range",
         "hi": 1
       }
-    ]
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Hinged forward with a hand on the chair, back flat, the elbow pulled past the back."
   },
   "doorRow": {
     "source": "ACE Exercise Library: Inverted row (the body straight, pulled to the bar with the elbows close); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Inverted row",
@@ -105,6 +107,51 @@
       }
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
-    "notes": "Leans back further at the start (15.5\u00b0) so the arms are long (were bent 28\u00b0); wrists no longer past their range."
+    "notes": "Leans back further at the start (15.5°) so the arms are long (were bent 28°); wrists no longer past their range."
+  },
+  "birdDog": {
+    "source": "ACE Exercise Library: Bird dog (on hands and knees, the opposite arm and leg reach out long and level while the back stays flat and the hips stay square)",
+    "rules": [
+      {
+        "say": "The reaching leg straightens behind",
+        "m": "kneeFlex.F",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "and lifts to about hip height, no higher",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": -15,
+        "hi": 10
+      },
+      {
+        "say": "The opposite arm reaches long in front",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "The hips stay level: no turning open",
+        "m": "hipsLevel",
+        "hi": 3
+      },
+      {
+        "say": "The trunk doesn't twist",
+        "m": "twist",
+        "lo": -6,
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 20
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Opposite arm and leg reach long and level, hips square; no change needed after the general pass. Open: the reaching foot points a degree past the ankle's range.",
+    "open": {
+      "ankle": "the ankle goes past its range: anF -68°@3333ms (1.1 past)"
+    }
   }
 }

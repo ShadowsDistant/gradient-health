@@ -172,8 +172,8 @@
   F.wallPush = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', props: [{ type: 'wall', x: 100, side: 1 }],
     poses: {
-      a: { t: 18, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -128] } },
-      b: { t: 29, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -128] } },
+      a: { t: 18, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -131] } },
+      b: { t: 29, n: -5, lN: { h: 0, k: 0 }, ik: { hdN: [98, -131] } },
     },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
