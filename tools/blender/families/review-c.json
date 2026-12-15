@@ -1284,5 +1284,125 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "The figure now stands on the step: the front of each foot on its back edge, heels off it, rising onto the toes with the knees nearly straight and the body leaning just enough to keep its weight over them (at the bottom it stood on the floor behind the step with its toes in it, then climbed onto the step, the knees bending 45 degrees on the way). Open: the heels stop level with the step instead of dropping below it, because the bake keeps a planted foot's whole sole above the surface its pivot is on (see the report); the figure's foot is rigid, so it turns about its toes rather than its balls."
+  },
+  "facePull": {
+    "source": "ACE Exercise Library: Face pull (a rope on a cable at face height, an overhand grip; pull the rope toward the forehead, separating its ends so the hands finish beside the head, the elbows high and wide at or above shoulder height, the shoulders down; then let the arms reach forward to straight); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: upper-back pulls (torso still, no shrugging)",
+    "rules": [
+      {
+        "say": "Arms reach long toward the pulley",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "the pulley at face height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "a",
+        "lo": 10,
+        "hi": 30
+      },
+      {
+        "say": "Pull to the forehead",
+        "m": "wristHeight.N-headHeight",
+        "when": "b",
+        "lo": 0,
+        "hi": 15
+      },
+      {
+        "say": "the hands apart, beside the head",
+        "m": "handsApart",
+        "when": "b",
+        "lo": 40
+      },
+      {
+        "say": "Elbows high: at or above the shoulders",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 80
+      },
+      {
+        "say": "and wide",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 40
+      },
+      {
+        "say": "No shrugging",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The body stays still, leaning back only a little",
+        "m": "trunkLean",
+        "lo": -12,
+        "hi": 0
+      },
+      {
+        "say": "no rocking",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 3
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.95,
+            0.31,
+            0
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.95,
+            0.31,
+            0
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.6,
+            0.05,
+            0.76
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            -0.1,
+            0.9,
+            -0.42
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The pull now ends with the hands beside the forehead 60 cm apart and the elbows high and wide (they came together in front of the face with the elbows pointing forward and in, 18 cm apart, a curl more than a face pull); the reach is long toward the pulley (the elbows stayed bent 38 degrees)."
   }
 }

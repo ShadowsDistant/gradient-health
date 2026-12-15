@@ -892,7 +892,7 @@
  },
  "facePull": {
   "hash": "1jxp570pyb3",
-  "inputs": "1lqnwcdw6q6",
+  "inputs": "4zpsvp125f",
   "form": "facePull",
   "moves": [
    "face_pull"
@@ -900,9 +900,9 @@
   "keys": "a>b:4",
   "off": [
    0.03,
-   0.9
+   0.8
   ],
-  "bytes": 316
+  "bytes": 314
  },
  "floorFly": {
   "hash": "rol7c78wfu",
