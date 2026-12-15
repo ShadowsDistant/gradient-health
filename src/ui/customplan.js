@@ -1,6 +1,7 @@
 /* Your plans (GH.customPlan on screen), the part that's in the page: each move's picture (3D still,
  * or a stand-in from the first frame), a plan's cover, the plan in use on the Plan tab and the swaps
- * on Today, and links to a shared plan (the scanner, a link the app was opened with or that opens it).
+ * on Today, and the ways a shared plan comes in from outside (the scanner, a link the app was opened
+ * with or that opens it, a message shared to the app from another one).
  * The screens and sheets themselves (the Plans page, a plan's page, the exercise picker, one
  * exercise, New plan, sharing, a shared plan's preview, Build me a plan and Improve) are a part of
  * their own, src/ui/planbuilder.js (scripts/build.mjs APP_CHUNKS, 'planUi'), which loads the first
@@ -295,13 +296,26 @@
   }
 
   let pendingLink = null;
-  // A plan code or link from anywhere: the scanner, a link the app was opened with, a paste. During
-  // set-up it waits, and set-up hears of it (its welcome offers the plan, src/ui/onboarding.js).
+  // Text shared to the app from another one (a chat's Share): the shell hands it over as a link of
+  // its own, gradienthealth://share?t=<the text>, and the part that loads later finds the plan in
+  // it (C().readShared). Anything else is a plan's link or code as it stands.
+  const SHARED = /^gradienthealth:\/\/share\?t=/i;
+  const ours = (url) => SHARED.test(url) || C().isLink(url);
+  const read = (text) => {
+    if (!SHARED.test(text)) return C().decode(text);
+    let words = '';
+    try { words = decodeURIComponent(text.replace(SHARED, '')); } catch (e) { /* nothing readable */ }
+    return part().then(() => C().readShared(words));
+  };
+  // A plan code or link from anywhere: the scanner, a link the app was opened with, a message shared
+  // to it. During set-up it waits, and set-up hears of it (its welcome offers the plan,
+  // src/ui/onboarding.js).
   async function openShared(text) {
     if (!U.S || !U.S.profile.onboarded) { pendingLink = text; doc.dispatchEvent(new CustomEvent('gh-shared-plan')); return; }
     let got;
-    try { got = await C().decode(text); } catch (e) {
-      U.toast(e.code === 'newer' ? 'Update Gradient Health to open this plan' : 'That plan couldn\'t be opened', 'caution', e.message);
+    try { got = await read(text); } catch (e) {
+      if (e.none) U.toast('No plan in that message', 'neutral', 'Share a message that has a plan code in it. A code starts with GH.');
+      else U.toast(e.code === 'newer' ? 'Update Gradient Health to open this plan' : 'That plan couldn\'t be opened', 'caution', e.message);
       return;
     }
     U.cpImport(got);
@@ -315,22 +329,23 @@
     const link = pendingLink;
     if (!link) return null;
     let got;
-    try { got = await C().decode(link); } catch (e) { return null; }
+    try { got = await read(link); } catch (e) { return null; }
     return Object.assign({}, got, { take: () => { if (pendingLink === link) pendingLink = null; } });
   };
-  // Links: the Android shell calls __gh.onLink(url) when a plan link opens the running app, and
-  // AndroidBridge.pendingLink() holds the one it was started with. Other handlers stay chained.
+  // Links: the Android shell calls __gh.onLink(url) when a plan link opens the running app, or text
+  // is shared to it, and AndroidBridge.pendingLink() holds the one it was started with. Other
+  // handlers stay chained.
   const hooks = G.__gh || (G.__gh = {});
   const prevLink = hooks.onLink;
   hooks.onLink = (url) => {
-    if (C() && C().isLink(url)) { openShared(String(url)); return true; }
+    if (C() && ours(String(url))) { openShared(String(url)); return true; }
     return typeof prevLink === 'function' ? prevLink(url) : false;
   };
   function coldLink() {
     try {
       const b = G.AndroidBridge;
       const url = b && typeof b.pendingLink === 'function' ? String(b.pendingLink() || '') : '';
-      if (url && C().isLink(url)) pendingLink = url;
+      if (url && ours(url)) pendingLink = url;
     } catch (e) { /* no link */ }
   }
   // After What's new or the tour (they open by themselves at start), so the plan isn't hidden

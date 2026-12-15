@@ -7,8 +7,8 @@
  * the number instead.
  * GH.scanner.scan() → Promise of the digits, or null if you closed it.
  * GH.scanner.scan({ qr: true, accept(text) }) reads QR codes instead (a shared plan): the first read
- * that accept() takes counts (QR codes carry their own error correction), and a link or a plan code
- * can be pasted (its field is plain text: a url field wouldn't let a code through).
+ * that accept() takes counts (QR codes carry their own error correction), and a plan code can be
+ * typed or pasted instead (its field is plain text).
  * GH.scanner.stats() → the last scan's numbers (which engine read it, frames, zoom, focus, hints).
  */
 (function (G) {
@@ -62,11 +62,11 @@
         <p class="sc-msg t-callout" role="status">${msg}</p></div>
       <div class="btn-row sc-tools">
         <button type="button" class="rf-btn" data-variant="gray" data-act="scanTorch" aria-pressed="false" hidden>${U().icon('flashlight')}Light</button>
-        <button type="button" class="rf-btn" data-variant="gray" data-act="scanType">${U().icon(qr ? 'link' : 'keyboard')}${qr ? 'Paste a link instead' : 'Type the number'}</button>
+        <button type="button" class="rf-btn" data-variant="gray" data-act="scanType">${U().icon('keyboard')}${qr ? 'Type the code instead' : 'Type the number'}</button>
       </div>
       <form class="sc-type" hidden>${qr
-    ? `<div class="rf-field"><label class="rf-field-label" for="scCode">Plan link or code</label>
-        <div class="rf-field-control"><input class="rf-input" id="scCode" type="text" inputmode="url" maxlength="4000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…"></div></div>
+    ? `<div class="rf-field"><label class="rf-field-label" for="scCode">Plan code</label>
+        <div class="rf-field-control"><input class="rf-input" id="scCode" type="text" maxlength="4000" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="GH12-AB34-…"></div></div>
         <button type="submit" class="rf-btn rf-glass" data-variant="tinted">Open the plan</button>`
     : `<div class="rf-field"><label class="rf-field-label" for="scCode">Barcode number</label>
         <div class="rf-field-control"><input class="rf-input" id="scCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="14" autocomplete="off"></div></div>
@@ -94,14 +94,14 @@
       a.showTorch = () => { const t = a.sheet.el.querySelector('[data-act="scanTorch"]'); if (t) t.hidden = false; };
       // No camera, or no reader: the box goes and what to do instead is said in the middle.
       a.off = () => { const v = a.sheet && a.sheet.el.querySelector('.sc-view'); if (v) v.setAttribute('data-off', ''); };
-      a.fail = () => { if (a.stopped) return; a.off(); a.say(`The ${a.qr ? 'code' : 'barcode'} reader didn't load. ${a.qr ? 'Paste the link' : 'Type the number'} instead.`); showType(); };
+      a.fail = () => { if (a.stopped) return; a.off(); a.say(`The ${a.qr ? 'code' : 'barcode'} reader didn't load. ${a.qr ? 'Type the code' : 'Type the number'} instead.`); showType(); };
       a.sheet = U().sheet({ title: o.title || (a.qr ? 'Scan a code' : 'Scan a barcode'), size: 'fit', cls: 'sc-sheet', body: body('Starting the camera…', a.qr), onClose: () => finish(null) });
       const el = a.sheet.el;
       el.addEventListener('submit', (e) => {
         e.preventDefault();
         if (a.qr) {
           const text = String((el.querySelector('#scCode') || {}).value || '').trim();
-          if (!text || (a.accept && !a.accept(text))) { if (U().haptic) U().haptic('deny'); U().toast(o.badLink || 'That link doesn\'t hold a plan', 'caution', 'Copy the whole link and paste it again.'); return; }
+          if (!text || (a.accept && !a.accept(text))) { if (U().haptic) U().haptic('deny'); U().toast(o.badLink || 'That code doesn\'t hold a plan', 'caution', 'Check it and try again.'); return; }
           finish(text);
           return;
         }
@@ -115,8 +115,8 @@
 
   async function start(a) {
     const nav = G.navigator;
-    const instead = a.qr ? 'paste the link' : 'type the number';
-    if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { a.off(); a.say(`The camera isn't available here. ${a.qr ? 'Paste the link' : 'Type the number'} instead.`); showType(); return; }
+    const instead = a.qr ? 'type the code' : 'type the number';
+    if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { a.off(); a.say(`The camera isn't available here. ${a.qr ? 'Type the code' : 'Type the number'} instead.`); showType(); return; }
     // The reader loads while the camera starts.
     const reader = GH.lazy('barcode');
     reader.catch(() => {});
@@ -129,7 +129,7 @@
       if (a.stopped) return;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       a.off();
-      a.say(denied ? `Camera access is off. Allow it in the app's Android settings, or ${instead}.` : `Couldn't start the camera. ${a.qr ? 'Paste the link' : 'Type the number'} instead.`);
+      a.say(denied ? `Camera access is off. Allow it in the app's Android settings, or ${instead}.` : `Couldn't start the camera. ${a.qr ? 'Type the code' : 'Type the number'} instead.`);
       showType();
       return;
     }
@@ -149,7 +149,7 @@
     try { m.run(a); } catch (e) { a.fail(); }
   }
 
-  // The field to type the number in (or paste a link), in place of the button that asks for it.
+  // The field to type the number in (or a plan code), in place of the button that asks for it.
   function showType() {
     const f = active && active.sheet.el.querySelector('.sc-type');
     if (!f) return;

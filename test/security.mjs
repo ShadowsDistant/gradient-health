@@ -373,18 +373,17 @@ section('The WebView: only the app\'s own page, over https');
   check('pageTrusted is volatile, follows each page start and address change, and is true only for the app', /private volatile boolean pageTrusted;/.test(MA) && /onPageStarted\(WebView view, String url, Bitmap favicon\) \{\s*trackPage\(view, url\);/.test(MA) && /doUpdateVisitedHistory\(WebView view, String url, boolean isReload\) \{\s*trackPage\(view, url\);/.test(MA) && /isAppHost\(Uri\.parse\(url\)\)/.test(track) && /pageTrusted = trusted;/.test(track), track);
   check('the app\'s page is trusted before it loads (its first bridge call can\'t race the flag)', /pageTrusted = isAppHost\(Uri\.parse\(url\)\);\s*wv\.loadUrl\(url\);/.test(MA));
   check('the camera only for the app\'s own page', /!isAppHost\(request\.getOrigin\(\)\)/.test(MA));
-  // Pages never zoom (the route map zooms itself): the WebView and the viewport both say so. The
-  // share page a friend opens in a browser still zooms.
+  // Pages never zoom (the route map zooms itself): the WebView and the viewport both say so.
   check('the WebView never zooms the page and shows no zoom buttons', /setSupportZoom\(false\)/.test(MA) && /setBuiltInZoomControls\(false\)/.test(MA) && /setDisplayZoomControls\(false\)/.test(MA) && !/(SupportZoom|BuiltInZoomControls)\(true\)/.test(MA));
   const vp = (f) => (read(f).match(/<meta name="viewport" content="([^"]*)"/) || [])[1] || '';
-  check('the app\'s viewport doesn\'t scale; the share page\'s does', /maximum-scale=1\b/.test(vp('src/shell.html')) && /user-scalable=no/.test(vp('src/shell.html')) && /initial-scale=1/.test(vp('src/share-page.html')) && !/maximum-scale|user-scalable/.test(vp('src/share-page.html')), `${vp('src/shell.html')} / ${vp('src/share-page.html')}`);
+  check('the app\'s viewport doesn\'t scale', /maximum-scale=1\b/.test(vp('src/shell.html')) && /user-scalable=no/.test(vp('src/shell.html')), vp('src/shell.html'));
 }
 
 section('The bridge answers only the app\'s page');
 {
   const BR = read(`${JAVA}Bridge.java`);
   // Everything that reads or changes data, reaches the network or another app, or runs a model.
-  const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|pendingLink|diag\w+|trace\w+|notify\w+|update\w+)$/;
+  const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|paste|pendingLink|diag\w+|trace\w+|notify\w+|update\w+)$/;
   // The rest: the screen, haptics and harmless facts about the phone.
   const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|insets|claudeInstalled|appVersion|deviceMemory|rendererGone)$/;
   const methods = [...BR.matchAll(/@JavascriptInterface\n(?:\s*@\w+(?:\([^)]*\))?\n)?\s*public [\w<>[\]]+ (\w+)\(([^)]*)\) \{\n([^\n]*)/g)].map((m) => ({ name: m[1], first: m[3].trim() }));
@@ -395,6 +394,15 @@ section('The bridge answers only the app\'s page');
   check('and the update methods', ['updateSupport', 'updateState', 'updateCheck', 'updateDownload', 'updateCancel', 'updateInstall'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^update/.test(m.name)).map((m) => m.name));
   check('every other bridge method is one of the harmless kinds (a new one has to be sorted into a list here)', unknown.length === 0, unknown);
   check('trusted() asks MainActivity whether the page is the app\'s', /private boolean trusted\(\) \{\s*return activity\.pageTrusted\(\);/.test(BR));
+  // Paste (Your plans, Add a shared plan): the clipboard's text, read only when the person taps it.
+  const ps = body(BR, 'public String paste(');
+  check('paste hands over the clipboard\'s text and nothing else (no file or picture a clip points at is opened), at most 16 KB of it', /getItemAt\(0\)\.getText\(\)/.test(ps) && !/coerceToText|getUri|getIntent|openInputStream/.test(ps) && /s\.length\(\) > MAX_PASTE \? s\.substring\(0, MAX_PASTE\) : s/.test(ps) && /MAX_PASTE = 16 \* 1024;/.test(BR), ps);
+  const { readdirSync } = await import('node:fs');
+  const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${d}/${f.name}`) : [`${d}/${f.name}`]));
+  const readers = walk('src').filter((f) => /\.js$/.test(f) && /\.paste\(\)|clipboard\.readText|clip\.readText|\.readText\(/.test(read(f)));
+  const pb = read('src/ui/planbuilder.js');
+  const tap = body(pb, 'U.act.cpCodePaste = async () =>');
+  check('the page reads the clipboard in one place only: the Paste button\'s own tap', readers.join() === 'src/ui/planbuilder.js' && (pb.match(/\.paste\(\)|\.readText\(\)/g) || []).length === 2 && /bridge\.paste\(\)/.test(tap) && /clip\.readText\(\)/.test(tap), { readers, tap: tap.slice(0, 200) });
 }
 
 section('The page\'s content security policy: the app, Claude and OpenFreeMap only');
@@ -458,6 +466,17 @@ section('The manifest');
   const tags = [...M.matchAll(/<(activity|activity-alias|service|receiver|provider)\b[^>]*>/g)].map((m) => ({ kind: m[1], tag: m[0], name: (/android:name="([^"]+)"/.exec(m[0]) || [])[1] }));
   const open = tags.filter((t) => /android:exported="true"/.test(t.tag) && !/android:permission="/.test(t.tag) && t.name !== '.MainActivity');
   check('every exported component but the launcher activity needs a permission (and no provider is exported)', open.length === 0 && tags.filter((t) => t.kind === 'provider').every((t) => /android:exported="false"/.test(t.tag)), open.map((t) => t.name));
+  // What reaches the activity from outside: the app's own plan links (a QR code holds one), and plain
+  // text shared to it. No web links: the app has no web page.
+  const main = (/<activity\b[^>]*android:name="\.MainActivity"[\s\S]*?<\/activity>/.exec(M) || [''])[0];
+  const filters = [...main.matchAll(/<intent-filter[\s\S]*?<\/intent-filter>/g)].map((m) => m[0]);
+  const view = filters.filter((f) => /action\.VIEW"/.test(f)), send = filters.filter((f) => /action\.SEND(_MULTIPLE)?"/.test(f));
+  check('links: only the app\'s own scheme opens it (gradienthealth://plan), no web address', view.length === 1 && /<data android:scheme="gradienthealth" android:host="plan" \/>/.test(view[0]) && (view[0].match(/<data /g) || []).length === 1 && !/android:scheme="https?"/.test(M), view);
+  check('the share sheet: plain text only, never a file or a picture', send.length === 1 && /action\.SEND"/.test(send[0]) && /<data android:mimeType="text\/plain" \/>/.test(send[0]) && (send[0].match(/<data /g) || []).length === 1 && !/BROWSABLE/.test(send[0]), send);
+  const MA = read(`${JAVA}MainActivity.java`);
+  const sf = body(MA, 'static String sharedFrom(');
+  check('shared text goes to the page as data: a SEND intent\'s text only, 16 KB at most, encoded into a link of the app\'s own', /!Intent\.ACTION_SEND\.equals\(intent\.getAction\(\)\)\) \{\s*return null;/.test(sf) && /getCharSequenceExtra\(Intent\.EXTRA_TEXT\)/.test(sf) && /s\.length\(\) > MAX_SHARED/.test(sf) && /return "gradienthealth:\/\/share\?t=" \+ Uri\.encode\(s\);/.test(sf) && /MAX_SHARED = 16 \* 1024;/.test(MA) && !/EXTRA_STREAM|getClipData|openInputStream|getData\(\)/.test(sf), sf);
+  check('and it reaches the page the way a link does, as a string in a call (never as code)', /evalJs\("\(window\.__gh&&window\.__gh\.onLink\)\?\(window\.__gh\.onLink\(" \+ jsSafe\(jsString\(url\)\)/.test(body(MA, 'private void deliverLink(')) && /deliverLink\(shared\);/.test(body(MA, 'protected void onNewIntent(')));
   const updates = tags.find((t) => t.name === '.Updater$Receiver');
   check('the APK may install its own updates (REQUEST_INSTALL_PACKAGES), and their status receiver isn\'t exported', /<uses-permission android:name="android\.permission\.REQUEST_INSTALL_PACKAGES" \/>/.test(M) && !!updates && updates.kind === 'receiver' && /android:exported="false"/.test(updates.tag), updates);
 }

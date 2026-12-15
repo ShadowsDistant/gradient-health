@@ -1,10 +1,11 @@
 /* Custom workout plans (GH.customPlan): plans people build themselves, ask the coach to build, or get
  * from someone else, run with the app's own player, progression and readiness, and shared as a QR
- * code, a link or a short plan code (src/plancode.js, which loads with the plan builder).
+ * code or a short plan code (src/plancode.js, which loads with the plan builder).
  *
  * A plan: { v, id, name, note, days: [{ title, items: [{ move, sets, reps | secs, rest? }] }],
  * weekdays: [0-6, one per day] | null (spread like the coach's plan), source: 'you' | 'coach' |
- * 'shared', from?, createdAt, updatedAt }. One the coach built also says why it's this person's
+ * 'shared', from?, sid?, createdAt, updatedAt }. sid is a shared plan's own id, the same in every copy of
+ * it (src/planshare.js), so a newer version finds the one to update. One the coach built also says why it's this person's
  * (src/planbuild.js): why, up to three lines, and a line on each day (day.why); they go when its
  * exercises are changed. They live in S.customPlans; S.activePlan is the one in use
  * (null: the coach's plan). Switching is an event, { type: 'plan', day, id, n, wd }, so the calendar
@@ -26,7 +27,6 @@
 
   const VERSION = 1;
   const LIMITS = { days: 6, items: 12, sets: [1, 10], reps: [1, 100], secs: [5, 600], rest: [0, 300], name: 40, note: 200, title: 30, from: 24, whys: 3, why: 160, dayWhy: 100 };
-  const SHARE_URL = 'https://shadowsdistant.github.io/gradient-health/p/';
   const PATTERNS = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
   const GROUP_ORDER = ['chest', 'back', 'shoulders', 'legs', 'biceps', 'triceps', 'abs', 'conditioning', 'mobility'];
   const GROUP_GOAL = { legs: 'legs', chest: 'chest', back: 'back', shoulders: 'shoulders', biceps: 'arms', triceps: 'arms', abs: 'abs' };
@@ -93,6 +93,7 @@
     };
     const from = clean(r.from, LIMITS.from);
     if (from) plan.from = from;
+    if (typeof r.sid === 'string' && /^[a-z0-9]{6,16}$/.test(r.sid)) plan.sid = r.sid;
     const why = (Array.isArray(r.why) ? r.why : []).map((x) => clean(x, LIMITS.why)).filter(Boolean).slice(0, LIMITS.whys);
     if (why.length) plan.why = why;
     if (r.deleted) plan.deleted = true;
@@ -196,7 +197,7 @@
     const p = get(S, id);
     if (!p) return null;
     const { plan } = add(S, Object.assign(copy(p), { name: `${p.name.slice(0, LIMITS.name - 5)} copy`, source: 'you' }), { draft: true });
-    delete plan.from;
+    delete plan.from; delete plan.sid;
     if (S.planProg[id]) S.planProg[plan.id] = copy(S.planProg[id]);
     return plan;
   }
@@ -292,8 +293,11 @@
       if (!n) continue;
       const covered = offsetsFor(n, e.wd).map((o, i) => ({ o, i })).filter((x) => at[x.o] === e);
       const fresh = !e.wd && e.day > ws && e.day <= ws + 6;
+      // (e.i: a plan updated mid-week carries on from the day it had reached, src/planshare.js.)
+      const i0 = fresh && Number.isInteger(e.i) && e.i > 0 ? e.i : 0;
       covered.forEach((x, k) => {
-        const idx = fresh ? k : x.i;
+        const idx = fresh ? k + i0 : x.i;
+        if (idx >= n) return;
         const d = plan && plan.days[idx];
         // A day emptied since (being rebuilt) is a light day until it has exercises again.
         if (plan && !plan.deleted && d && !d.items.length && ws + x.o >= e.day) return;
@@ -941,18 +945,19 @@
   }
 
   /* ================================================================== sharing */
-  // A plan as compact JSON: [name, note, from, weekdays | 0, [[title, [move, sets, reps or secs, rest?], …], …]].
+  // A plan as compact JSON: [name, note, from, weekdays | 0, [[title, [move, sets, reps or secs, rest?], …], …], sid?].
+  // (The plan's share id comes last, where 1.14 and 1.15 read past it.)
   function pack(plan, from) {
     return [plan.name, plan.note || '', clean(from, LIMITS.from), plan.weekdays || 0, plan.days.map((d) => [d.title || ''].concat(d.items.map((it) => {
       const a = [it.move, it.sets, it.secs != null ? it.secs : it.reps];
       if (it.rest != null) a.push(it.rest);
       return a;
-    })))];
+    })))].concat(plan.sid || []);
   }
   function unpack(a) {
     if (!Array.isArray(a) || a.length < 5 || !Array.isArray(a[4])) throw codeError('broken');
     return {
-      name: a[0], note: a[1], from: a[2], weekdays: Array.isArray(a[3]) ? a[3] : null, source: 'shared',
+      name: a[0], note: a[1], from: a[2], weekdays: Array.isArray(a[3]) ? a[3] : null, source: 'shared', sid: a[5],
       days: a[4].map((d) => (Array.isArray(d) ? { title: d[0], items: d.slice(1).map((x) => (Array.isArray(x) ? { move: x[0], sets: x[1], reps: x[2], rest: x[3] } : null)).filter(Boolean) } : { items: [] })),
     };
   }
@@ -998,8 +1003,8 @@
     for (const p of parts) { out.set(p, at); at += p.length; }
     return out;
   }
-  // The plan as the text of a link: a version byte (the top bit set when what follows is compressed
-  // with deflate), then the packed plan, all in base64url.
+  // The plan as the data a QR code holds: a version byte (the top bit set when what follows is
+  // compressed with deflate), then the packed plan, all in base64url.
   async function encode(plan, opts) {
     const o = opts || {};
     const json = new G.TextEncoder().encode(JSON.stringify(pack(plan, o.from)));
@@ -1013,8 +1018,9 @@
     bytes.set(body, 1);
     return b64url(bytes);
   }
-  // The plan's data out of anything someone might scan, open or type: the share link, the app's own
-  // link, an Android intent link, the bare data, or a plan code (GH1A-2B3C-…, also as …plan?c=<code>).
+  // The plan's data out of anything someone might scan, open or type: the app's own link (what a QR
+  // code holds), a web link as 1.14 and 1.15 made them (the app makes none now, and reads them for
+  // good), an Android intent link, the bare data, or a plan code (GH1A-2B3C-…, also as …plan?c=<code>).
   // Plan codes are read by src/plancode.js, a part that loads with the plan builder: once it's in, a
   // code is found wherever it is in the text; before that, only in the app's own link. A link's
   // data never starts with GH (its first byte is the version), which is how the two are told apart.
@@ -1060,7 +1066,7 @@
     let body = bytes.subarray(1);
     if (bytes[0] & 0x80) {
       if (typeof G.DecompressionStream !== 'function') throw codeError('unsupported');
-      try { body = await through(body, new G.DecompressionStream('deflate-raw'), 65536); } catch (e) { throw e && e.code ? e : codeError('broken'); }
+      try { body = await through(body, new G.DecompressionStream('deflate-raw'), 65536); } catch (e) { throw codeError('broken'); }
     }
     let a;
     try { a = JSON.parse(new G.TextDecoder().decode(body)); } catch (e) { throw codeError('broken'); }
@@ -1069,7 +1075,7 @@
     out.plan.source = 'shared';
     return out;
   }
-  const link = (data) => `${SHARE_URL}#${data}`;
+  // What a QR code holds: the app's own link, which needs no web page and which 1.14 and 1.15 read too.
   const appLink = (data) => `gradienthealth://plan?d=${data}`;
   function summary(plan) {
     const n = plan.days.length, k = countItems(plan);
@@ -1104,13 +1110,13 @@
   }
 
   GH.customPlan = {
-    VERSION, LIMITS, SHARE_URL, PATTERNS,
+    VERSION, LIMITS, PATTERNS,
     normalize, problems, ready, dayName, titleOf, titleFrom, groupsOf, unitsOf, amountText, countItems, summary, fingerprint,
     ensure, migrate, list, get, activeId, create, add, update, duplicate, remove, restore, save,
     use, inForce, eventAt: (S, day) => eventAt(planEvents(S), day), startDay, weekSessions, owns, parseTpl, buildSession, minutes, progress, nextHarder,
     context, check, choose, whyText, swapsFor, catalog, offsetsFor,
     KIT, known, search, matcher, defaults, itemFor, weekSets, suggest, similar, restAuto, WEEK_GROUPS,
-    fromCoach, encode, decode, dataFrom, isLink, link, appLink, sharedTitle, codeError,
+    fromCoach, encode, decode, dataFrom, isLink, appLink, sharedTitle, codeError, baseFor,
     // (Build me a plan, the ready-made plans and Improve add themselves: src/planbuild.js.)
     itemsOf, niceTitle,
   };

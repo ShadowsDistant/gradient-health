@@ -174,6 +174,41 @@ public final class Bridge {
         }
     }
 
+    // [paste] The longest clipboard text handed to the page: a message with a plan code is far shorter.
+    private static final int MAX_PASTE = 16 * 1024;
+
+    /**
+     * [paste] The text on the clipboard, or "" when there's none (or it isn't text). The page calls
+     * this only when the person taps Paste (Your plans, Add a shared plan): a WebView lets no page
+     * read the clipboard itself. Android 12 and later show their own "pasted from your clipboard"
+     * note, as for any paste. Only text an app put there as text is read: a clip that points at a
+     * file or a picture is left alone.
+     */
+    @JavascriptInterface
+    public String paste() {
+        if (!trusted()) {
+            return "";
+        }
+        try {
+            Object service = activity.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (!(service instanceof ClipboardManager)) {
+                return "";
+            }
+            ClipData clip = ((ClipboardManager) service).getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return "";
+            }
+            CharSequence text = clip.getItemAt(0).getText();
+            if (text == null) {
+                return "";
+            }
+            String s = text.toString();
+            return s.length() > MAX_PASTE ? s.substring(0, MAX_PASTE) : s;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public boolean isDark() {
         return activity.isDarkMode();

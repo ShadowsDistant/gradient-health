@@ -1,7 +1,11 @@
 // Custom plans (GH.customPlan): what a plan may hold and how older or foreign ones are read, the
 // share code (a round trip, its size in a QR code, a real QR reader on the code), the plan code (its
 // frozen move numbers, round trips for every move and a few hundred made-up plans, every typo caught,
-// forgiving reads, a code or a link through decode(), and scripts/plan-code.mjs), swaps for missing
+// forgiving reads, a code or a link through decode(), the links, QR codes and codes 1.14 and 1.15
+// made, kept as they were written, and scripts/plan-code.mjs), what sharing adds (src/planshare.js:
+// a plan's share id, the message Share sends, a plan out of a whole pasted or shared message, and a
+// newer version of a plan someone has: which plan it updates, what changed in words, and the update
+// itself, with progress, the week's place and logged workouts kept), swaps for missing
 // equipment and sore or careful joints, a plan in use feeding the calendar, todayPlan, buildSession
 // and the Plan tab (with readiness and deload weeks, a switch part-way through a week, deleting and
 // editing the plan in use), progression over weeks, the coach's plan builder with a model's answer
@@ -99,6 +103,23 @@ section('Older saves');
   check('a plan in use that\'s gone falls back to the coach\'s plan', S3.activePlan === null);
 }
 
+// A QR code as the app draws it (GH.qr), read back by ZXing, the reader the app's scanner uses: the
+// text it holds.
+let zxing = null;
+async function readQr(text) {
+  if (!zxing) {
+    zxing = require('zxing-wasm/reader');
+    await zxing.prepareZXingModule({ overrides: { wasmBinary: readFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm')) }, fireImmediately: true });
+  }
+  const q = GH.qr.encode(text);
+  const scale = 4, pad = 4, n = (q.size + pad * 2) * scale;
+  const px = new Uint8ClampedArray(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = q.dark(Math.floor(x / scale) - pad, Math.floor(y / scale) - pad) ? 0 : 255; px.set([v, v, v, 255], (y * n + x) * 4); }
+  const res = await zxing.readBarcodes({ data: px, width: n, height: n, colorSpace: 'srgb' }, { formats: ['QRCode'] });
+  if (res.length !== 1 || res[0].error) throw new Error(res.map((r) => r.error || r.text).join(' | ') || 'nothing read');
+  return res[0].text;
+}
+
 /* ------------------------------------------------------------------ sharing */
 section('The share code');
 const typical = C.normalize({
@@ -112,39 +133,36 @@ const typical = C.normalize({
 }).plan;
 {
   const data = await C.encode(typical, { from: 'Alex' });
-  const link = C.link(data);
+  // What a QR code holds: the app's own link. No web page, nothing to look up.
+  const link = C.appLink(data);
   const back = await C.decode(link);
   const same = (a, b) => JSON.stringify(a.days) === JSON.stringify(b.days) && a.name === b.name && a.note === b.note && JSON.stringify(a.weekdays) === JSON.stringify(b.weekdays);
   check('a plan survives the round trip', same(typical, back.plan) && back.plan.from === 'Alex' && back.plan.source === 'shared', back.plan);
-  check('the link is the share page with the plan after the #', link.startsWith('https://shadowsdistant.github.io/gradient-health/p/#') && !/[+/=]/.test(data));
-  check('it opens from the app link and the Android intent too', (await C.decode(C.appLink(data))).plan.name === 'Push Pull Legs' && (await C.decode(`intent://plan?d=${data}#Intent;scheme=gradienthealth;package=com.shadowsdistant.gradienthealth;end`)).plan.days.length === 3);
+  check('a QR code holds the app\'s own link with the plan in it, which needs no web page', link === `gradienthealth://plan?d=${data}` && !/[+/=]/.test(data) && !/https?:|github/.test(link));
+  check('the app makes no web links any more', C.link === undefined && C.SHARE_URL === undefined && !/github\.io/.test(readFileSync(join(root, 'src/customplan.js'), 'utf8') + readFileSync(join(root, 'src/planshare.js'), 'utf8') + readFileSync(join(root, 'src/ui/planbuilder.js'), 'utf8')));
+  // It still reads one, as 1.14 and 1.15 wrote them (theirs are kept further down).
+  const webLink = `https://shadowsdistant.github.io/gradient-health/p/#${data}`;
+  check('it opens from a web link as older versions made them, and the Android intent too', same(typical, (await C.decode(webLink)).plan) && (await C.decode(`intent://plan?d=${data}#Intent;scheme=gradienthealth;package=com.shadowsdistant.gradienthealth;end`)).plan.days.length === 3);
   check('and from the bare data', (await C.decode(data)).plan.days[2].items[5].secs === 40);
   const plain = await C.encode(typical, { compress: false });
   check('without compression it still reads (and the compressed one is smaller)', same(typical, (await C.decode(plain)).plan) && data.length < plain.length, `${data.length} vs ${plain.length}`);
   const q = GH.qr.encode(link);
-  check(`a typical 3-day, 18-exercise plan fits a QR code a phone reads off a screen (${link.length} characters, version ${q.version}${q.ecl})`, link.length <= 380 && q.version <= 13, `${link.length} chars, v${q.version}`);
+  check(`a typical 3-day, 18-exercise plan fits a QR code a phone reads off a screen (${link.length} characters, version ${q.version}${q.ecl})`, link.length <= 350 && q.version <= 12, `${link.length} chars, v${q.version}`);
   const big = C.normalize({ name: 'x'.repeat(40), note: 'y'.repeat(200), days: Array.from({ length: 6 }, (_, i) => ({ title: `Day ${i}`, items: Object.keys(GH.moves.MOVES).slice(i * 12, i * 12 + 12).map((m) => ({ move: m, sets: 3, reps: 10 })) })) }).plan;
-  const bigLink = C.link(await C.encode(big, { from: 'Alexandra' }));
+  const bigLink = C.appLink(await C.encode(big, { from: 'Alexandra' }));
   check(`the biggest plan (6 days × 12, long name and note) still makes a code (version ${GH.qr.encode(bigLink).version})`, GH.qr.encode(bigLink).version <= 30, bigLink.length);
   // The real reader: the QR code the share sheet draws, read back by ZXing (what the app's scanner uses).
-  try {
-    const { prepareZXingModule, readBarcodes } = require('zxing-wasm/reader');
-    await prepareZXingModule({ overrides: { wasmBinary: readFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm')) }, fireImmediately: true });
-    const scale = 4, pad = 4, n = (q.size + pad * 2) * scale;
-    const px = new Uint8ClampedArray(n * n * 4);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = q.dark(Math.floor(x / scale) - pad, Math.floor(y / scale) - pad) ? 0 : 255; px.set([v, v, v, 255], (y * n + x) * 4); }
-    const res = await readBarcodes({ data: px, width: n, height: n, colorSpace: 'srgb' }, { formats: ['QRCode'] });
-    check('a QR reader reads the code back to the same link', res.length === 1 && res[0].text === link, res.map((r) => r.error || r.text));
-    const svg = GH.qr.svg(link, { label: 'A QR code for Push Pull Legs' });
-    check('the code draws as an SVG with a label', /^<svg[^>]+viewBox="0 0 \d+ \d+"[^>]*role="img" aria-label="A QR code for Push Pull Legs"/.test(svg) && svg.includes('<path d="M'));
-  } catch (e) { check('a QR reader reads the code back (zxing-wasm)', false, e.message); }
+  const seen = await readQr(link).catch((e) => `no reader: ${e.message}`);
+  check('a QR reader reads the code back to the same link', seen === link, seen);
+  const svg = GH.qr.svg(link, { label: 'A QR code for Push Pull Legs' });
+  check('the code draws as an SVG with a label', /^<svg[^>]+viewBox="0 0 \d+ \d+"[^>]*role="img" aria-label="A QR code for Push Pull Legs"/.test(svg) && svg.includes('<path d="M'));
   let err = null;
   try { await C.decode(`https://shadowsdistant.github.io/gradient-health/p/#${String.fromCharCode(65 + 1)}` + data.slice(1)); } catch (e) { err = e; }
   check('a code from a newer version asks for an update', err && err.code === 'newer', err && err.message);
   err = null;
   try { await C.decode('https://shadowsdistant.github.io/gradient-health/p/#AQnotaplanatall_x'); } catch (e) { err = e; }
   check('a broken code says so', err && err.code === 'broken');
-  check('other links aren\'t plans', !C.isLink('https://example.com/p/') && !C.isLink('hello') && C.isLink(link) && C.isLink(C.appLink(data)));
+  check('other links aren\'t plans', !C.isLink('https://example.com/p/') && !C.isLink('hello') && C.isLink(link) && C.isLink(webLink));
   // A move this version doesn't know is left out and reported, and the rest still reads.
   const json = new TextEncoder().encode(JSON.stringify(['Future', '', '', 0, [['A', ['push_std', 3, 10], ['levitate_2030', 3, 10]]]]));
   const bytes = new Uint8Array(json.length + 1); bytes[0] = 1; bytes.set(json, 1);
@@ -249,8 +267,8 @@ section('The plan code: round trips');
 
   // The fixtures, and how long their codes are.
   const tCode = C.toCode(typical), tBack = C.fromCode(tCode);
-  const tLink = C.link(await C.encode(typical));
-  check(`the typical plan (3 days, 18 exercises, its names, set days, a rest): ${symbols(tCode).length} characters, where its link has ${tLink.length}`, held(tBack.plan) === held(typical) && symbols(tCode).length === 104 && SHAPE.test(tCode), tCode);
+  const tLink = C.appLink(await C.encode(typical));
+  check(`the typical plan (3 days, 18 exercises, its names, set days, a rest): ${symbols(tCode).length} characters, where its QR code holds ${tLink.length}`, held(tBack.plan) === held(typical) && symbols(tCode).length === 104 && SHAPE.test(tCode), tCode);
   check('a plan from a code is a shared one, without the note or who sent it', tBack.plan.source === 'shared' && tBack.plan.note === '' && tBack.plan.from === undefined && tBack.code === tCode && tBack.report.unknown.length === 0, tBack.plan);
   const ppl = C.normalize(PPL).plan;
   check(`Push Pull Legs (3 days, 10 exercises, its names): ${symbols(PPL_CODE).length} characters, the code written down when the format shipped`, C.toCode(ppl) === PPL_CODE && held(C.fromCode(PPL_CODE).plan) === held(ppl), C.toCode(ppl));
@@ -400,28 +418,343 @@ section('A code or a link, through the same door');
   check('and letters that are neither say they aren\'t a plan code', wordy === 'That isn\'t a plan code. A code starts with GH.', wordy);
 }
 
-section('The share page writes the same code');
+section('What 1.14 and 1.15 made still opens');
 {
-  // The page's own writer (src/share-page.html, between its CODE marks) run here, on plans packed as
-  // a link packs them, with the moves as the build hands them to the page.
-  const html = readFileSync(join(root, 'src/share-page.html'), 'utf8');
-  const pageCode = new Function(`${html.slice(html.indexOf('/*@CODE*/'), html.indexOf('/*@/CODE*/'))}\nreturn planCode;`)();
-  const T = GH.PLAN_CODE_MOVES, moves = {};
-  for (const [id, m] of Object.entries(GH.moves.MOVES)) if (m && m.name) moves[id] = [m.name, m.group || '', m.timed ? 1 : 0, T.indexOf(id)];
-  const packed = (p) => [p.name, p.note || '', 'Jo', p.weekdays || 0, p.days.map((d) => [d.title || ''].concat(d.items.map((it) => [it.move, it.sets, it.secs != null ? it.secs : it.reps].concat(it.rest != null ? [it.rest] : []))))];
-  const differs = (raw) => { const p = C.normalize(raw).plan; return pageCode(packed(p), moves) !== symbols(C.toCode(p)); };
-  const ids = Object.keys(GH.moves.MOVES);
-  const every = { name: 'Every group', days: [{ title: '', items: ['curl_std', 'tri_oh', 'push_std', 'sq_bw', 'row_db', 'raise', 'ab_deadbug', 'fin_jacks', 'mob_catcow', 'imp_heel', 'bal_one'].map((id) => ({ move: id, sets: 2, [GH.moves.MOVES[id].timed ? 'secs' : 'reps']: 10 })) }, { title: 'Chest and arms', items: [{ move: 'push_std', sets: 3, reps: 10 }, { move: 'curl_std', sets: 3, reps: 10 }] }] };
-  const fixed = [typical, PPL, PINNED, every, { days: [typical.days[0]] }, { name: 'My plan', days: [PPL.days[1]] }, C.dayPlan(typical, 2), { name: 'Тренировка 💪', days: PPL.days }];
-  check('the fixtures: a plan with every muscle group, names the app would give anyway, one workout, another alphabet', fixed.filter(differs).length === 0 && new Set(every.days[0].items.map((it) => GH.moves.MOVES[it.move].group)).size === new Set(ids.map((id) => GH.moves.MOVES[id].group)).size, fixed.filter(differs).map((p) => p.name));
-  const off = madeUp(400, 4242).filter(differs);
-  check('and 400 made-up plans, character for character', off.length === 0, off.slice(0, 2).map((p) => JSON.stringify(p).slice(0, 300)));
-  // What a link could hold that the app would have to guess at: no code is shown, and nothing breaks.
-  const odd = [null, 'x', [], ['A', '', '', 0, 'days'], ['A', '', '', 0, [['T', ['push_std', 3]]]], ['A', '', '', 0, [['T', ['push_std', 3, 'ten']]]], ['A', '', '', 0, [['T', ['no_such_move', 3, 10]]]], ['A', '', '', 0, [null, 7, ['T']]], [{}, {}, {}, {}, [[{}, [{}, {}, {}]]]]];
-  check('a link with something missing in it gets no code, quietly', odd.every((a) => { try { return pageCode(a, moves) === ''; } catch (e) { return false; } }));
-  const loose = pageCode(['  Leg‮day ', '', '', [4, 0], [['A', ['push_std', '99', 0, '', 'x'], ['no_such_move', 3, 10]], ['B', ['side_plank', null, 3, 999]]]], moves);
-  const strict = C.normalize({ name: '  Leg‮day ', weekdays: [4, 0], days: [{ title: 'A', items: [{ move: 'push_std', sets: '99', reps: 0, rest: '' }, { move: 'no_such_move', sets: 3, reps: 10 }] }, { title: 'B', items: [{ move: 'side_plank', sets: null, reps: 3, rest: 999 }] }] }).plan;
-  check('numbers out of range and a move it doesn\'t know come out as the app would keep them', loose === symbols(C.toCode(strict)) && strict.name === 'Leg day' && strict.days[0].items[0].sets === 10, `${loose} ${C.toCode(strict)}`);
+  // Kept as they were written (the 1.14 ones are above): 1.15's web link, compressed and plain, and
+  // its plan code, for a plan with moves 1.15 added. The app makes no web links now; it reads them
+  // for good, pasted, shared to it or scanned from a QR code an older version drew.
+  const V115_PACKED = 'https://shadowsdistant.github.io/gradient-health/p/#gVXMywrCMBCF4VcZZuFqkPSi6NJncBnCENqBlqaZmlSCby8RunD7H85n8ZHWDCcYNAlBEVmgQ8Jn0AIaYZ8Eiv_AqCWea_crkjXUObL290WyOLxT4MmvqyTOQQtSRzdHFvc0s06sUWpqWuovRx6CZuEliiC11BhXh4rlF-ctzPu_lLTwqHr4PV3pbuqQ51F4Cz4u1emNc859AQ';
+  const V115_PLAIN = 'https://shadowsdistant.github.io/gradient-health/p/#AVsiQXJtcyAmIGNvcmUsIHdlZWsgMyIsIlNsb3cgb24gdGhlIHdheSBkb3duLiIsIlNhbSIsWzAsM10sW1siQXJtcyIsWyJjdXJsX2hhbW1lcl9zbG93IiwzLDhdLFsidHJpX29oX29uZSIsMywxMiw0NV0sWyJ0cmlfY2xvc2Vfa25lZSIsMiwxMF1dLFsiIixbInNxX3NwbGl0X3Nsb3ciLDMsOF0sWyJyb3dfZG9vcl9zbG93Iiw0LDYsOTBdLFsic2lkZV9wbGFuayIsMiw0MF1dXV0';
+  const V115_CODE = 'GH17-49C1-2S5N-RXM4-X29R-SNC8-8NNR-74JG-2992-9SB9-H4P0-JBC6-S0KH-R000-9Z78';
+  const was = { name: 'Arms & core, week 3', note: 'Slow on the way down.', from: 'Sam', weekdays: [0, 3], days: [
+    { title: 'Arms', items: [{ move: 'curl_hammer_slow', sets: 3, reps: 8 }, { move: 'tri_oh_one', sets: 3, reps: 12, rest: 45 }, { move: 'tri_close_knee', sets: 2, reps: 10 }] },
+    { title: '', items: [{ move: 'sq_split_slow', sets: 3, reps: 8 }, { move: 'row_door_slow', sets: 4, reps: 6, rest: 90 }, { move: 'side_plank', sets: 2, secs: 40 }] }] };
+  const asWas = (p) => JSON.stringify({ name: p.name, note: p.note, from: p.from, weekdays: p.weekdays, days: p.days }) === JSON.stringify(was);
+  const data = V115_PACKED.split('#')[1];
+  const old = [];
+  for (const l of [V115_PACKED, V115_PLAIN, data, `gradienthealth://plan?d=${data}`, `intent://plan?d=${data}#Intent;scheme=gradienthealth;package=com.shadowsdistant.gradienthealth;end`]) old.push(asWas((await C.decode(l)).plan));
+  check('links from 1.15 still open: compressed, plain, the bare data, the app\'s link and the Android intent', old.every(Boolean) && C.isLink(V115_PACKED) && C.dataFrom(V115_PLAIN) === V115_PLAIN.split('#')[1], old);
+  const coded = C.fromCode(V115_CODE).plan;
+  check('a plan code from 1.15 still reads, and is still the code the app writes for that plan', held(coded) === held(C.normalize(was).plan) && coded.note === '' && !coded.from && C.toCode(was) === V115_CODE, C.toCode(was));
+  // A QR code as 1.14 and 1.15 drew it holds the web link: read by ZXing, taken by the scanner's check
+  // (dataFrom) and opened.
+  const seen = await readQr(V115_PACKED).catch((e) => e.message);
+  check('a QR code an older version drew (it holds the web link) still scans and opens', seen === V115_PACKED && !!C.dataFrom(seen) && asWas((await C.decode(seen)).plan), seen);
+  // And the other way: what 1.16 draws is the app's own link, which 1.14 and 1.15 read when they
+  // scan it (their decode() took gradienthealth://plan?d=…, as the checks above and theirs show).
+  const now = C.appLink(await C.encode(C.normalize(was).plan, { from: 'Sam' }));
+  check('a QR code drawn now holds the link older versions read in the app, and reads back', /^gradienthealth:\/\/plan\?d=[A-Za-z0-9_-]+$/.test(now) && (await readQr(now).catch((e) => e.message)) === now && asWas((await C.decode(now)).plan), now);
+  // A whole message as 1.15's Send a link wrote it, pasted or shared into the app.
+  const sent = `Sam shared a workout plan with you: Arms & core, week 3 (2 days · 6 exercises). Open it in Gradient Health: ${V115_PACKED}\nOr enter this code there, under Your plans: ${V115_CODE}`;
+  const got = await C.readShared(sent);
+  check('a message 1.15 sent, with its link and its code, reads as one plan (from the link, which says who sent it)', asWas(got.plan) && got.more === 0, got);
+}
+
+section('A plan\'s share id');
+{
+  const S = fresh();
+  const mine = C.add(S, PPL).plan;
+  check('a plan has none until it\'s shared', mine.sid === undefined);
+  const sid = C.shareId(mine);
+  check('sharing gives it one: eight letters and digits, made once', /^[a-z0-9]{8}$/.test(sid) && C.shareId(mine) === sid && mine.sid === sid && C.shareId(C.add(S, PPL).plan) !== sid && C.shareId(null) === null);
+  const bare = Object.assign({}, mine);
+  delete bare.sid;
+  const packed = async (p) => { const b = Buffer.from(await C.encode(p, { from: 'Alex', compress: false }), 'base64url'); return { v: b[0], a: JSON.parse(b.subarray(1).toString()) }; };
+  const withId = await packed(mine), without = await packed(bare);
+  check('a QR code carries it after the days, where 1.14 and 1.15 read past it (they read the first five, and the version is still 1)', withId.v === 1 && withId.a.length === 6 && withId.a[5] === sid && without.a.length === 5 && JSON.stringify(withId.a.slice(0, 5)) === JSON.stringify(without.a), withId.a);
+  const got = await C.decode(C.appLink(await C.encode(mine, { from: 'Alex' })));
+  check('and it comes back with the plan', got.plan.sid === sid && got.plan.from === 'Alex' && held(got.plan) === held(mine));
+  check('a plan code is the same with or without one (format 1 is fixed), and brings none back', C.toCode(mine) === C.toCode(bare) && C.fromCode(C.toCode(mine)).plan.sid === undefined);
+  check('the same exercises are the same plan, with or without it', C.fingerprint(mine) === C.fingerprint(bare));
+  const kept = C.save(fresh(), got.plan).plan;
+  check('a saved copy keeps it; a duplicate is a plan of its own', kept.sid === sid && kept.id !== mine.id && C.duplicate(S, mine.id).sid === undefined);
+  const odd = ['NOPE!', 'abc', 'x'.repeat(40), 12345678, { toString: () => 'abcdefgh' }, ['abcdefgh'], null].map((x) => C.normalize(Object.assign({}, PPL, { sid: x })).plan.sid);
+  check('anything that isn\'t one is dropped', odd.every((x) => x === undefined) && C.normalize(Object.assign({}, PPL, { sid: 'k3j9x2ab' })).plan.sid === 'k3j9x2ab', odd);
+  const link = C.appLink(await C.encode(Object.assign({}, typical, { sid: 'k3j9x2ab' }), { from: 'Alex' }));
+  check(`with one, the typical plan's QR code is still easy to read off a screen (${link.length} characters, version ${GH.qr.encode(link).version})`, link.length <= 350 && GH.qr.encode(link).version <= 12, link.length);
+}
+
+section('The message Share sends, and a plan out of any text');
+{
+  const ppl = C.normalize(PPL).plan, code = PPL_CODE, want = held(ppl);
+  const msg = C.message(ppl, { code, from: 'Alex' });
+  check('the message is short: who and what, how to add it, and the code on a line of its own', msg === `Alex shared a workout plan with you: Push Pull Legs (3 days · 10 exercises).\nCopy this message, then tap Paste in Gradient Health, under Your plans.\n${code}` && !/https?:|\blink/i.test(msg) && msg.length - code.length < 160, msg);
+  const one = C.dayPlan(ppl, 1);
+  check('with no name, and for one workout', C.message(one, { code: C.toCode(one), from: '', day: true }).startsWith('Here\'s a workout for you: Pull (1 day · 3 exercises).\n') && C.message(ppl, { code, from: '' }).startsWith('Here\'s a workout plan for you: '));
+  const reads = async (t) => { try { const g = await C.readShared(t); return held(g.plan) === want && g.more === 0 && g.src === code; } catch (e) { return `${e.code}${e.none ? ' none' : ''}`; } };
+  const bare = symbols(code);
+  const ways = {
+    'the whole message': msg,
+    'in curly quotes': `“${msg}”`,
+    'in straight quotes': `"${code}"`,
+    'quoted line by line, as a chat forwards it': msg.split('\n').map((l) => `> ${l}`).join('\n'),
+    'the code broken over lines after its hyphens': msg.replace(code, code.replace(/((?:[^-]+-){4})/g, '$1\n')),
+    'broken over lines with no hyphens at all': `${bare.slice(0, 30)}\n${bare.slice(30, 60)}\n${bare.slice(60)}`,
+    'Windows line ends': msg.replace(/\n/g, '\r\n'),
+    'a full stop after it': `${msg}.`,
+    'a comma and more words after it': `${code}, see you Monday`,
+    'an exclamation mark and an emoji': `${code}! 💪`,
+    'in brackets': `(${code})`,
+    'a name and a colon before it': `Sam: ${code}`,
+    'a time stamp before it': `[09:41, 12/03] Sam: ${code}`,
+    'a no-break space before it': `plan: ${code}`,
+    'all in small letters': msg.toLowerCase(),
+    'all in capitals': msg.toUpperCase(),
+    'more words on the line after': `${msg}\nSee you there. Good luck!`,
+    'the app\'s own link with the code in it': `open gradienthealth://plan?c=${code} on your phone`,
+  };
+  const fails = [];
+  for (const k of Object.keys(ways)) { const r = await reads(ways[k]); if (r !== true) fails.push(`${k}: ${r}`); }
+  check(`the code is found in a whole message (${Object.keys(ways).length} ways: quotes, line breaks, full stops and commas after it, names before it, capitals)`, fails.length === 0, fails);
+  // Two codes.
+  const other = C.normalize({ name: 'Lunch break', days: [{ title: 'Quick one', items: [{ move: 'push_std', sets: 3, reps: 10 }, { move: 'sq_goblet', sets: 3, reps: 12 }] }] }).plan;
+  const otherCode = C.toCode(other);
+  const two = await C.readShared(`Try this ${code} or the short one: ${otherCode.toLowerCase()}. Both are good`);
+  check('two codes in one message: the first one comes back, and it says there\'s another', held(two.plan) === want && two.more === 1 && two.src === code, two);
+  const swapped = await C.readShared(`${otherCode}\n${code}`);
+  check('whichever comes first', swapped.plan.name === 'Lunch break' && swapped.more === 1 && swapped.src === otherCode);
+  const twice = await C.readShared(`${code}\n\n${code.toLowerCase().replace(/-/g, ' ')}`);
+  check('the same code twice is one plan', held(twice.plan) === want && twice.more === 0);
+  check('every whole code in a text, each once, in the order they start', JSON.stringify(GH.planCode.findAll(`a ${otherCode} b ${code}, c ${otherCode.toLowerCase()}`).map((x) => x.code)) === JSON.stringify([otherCode, code]) && GH.planCode.findAll(`ab ${code}`)[0].at === 3 && GH.planCode.findAll('no code here').length === 0 && GH.planCode.findAll(null).length === 0);
+  // Links: the app's own (a QR code's text), and the web links older versions made.
+  const data = await C.encode(ppl, { from: 'Alex' });
+  const web = `https://shadowsdistant.github.io/gradient-health/p/#${data}`;
+  const viaLink = async (t) => { try { const g = await C.readShared(t); return held(g.plan) === want && g.plan.from === 'Alex' && g.more === 0 && g.src === C.appLink(data); } catch (e) { return `${e.code}${e.none ? ' none' : ''}`; } };
+  const links = {
+    'the app\'s own link': C.appLink(data),
+    'a web link in a sentence, a full stop after it': `Here you go: ${web}. Enjoy`,
+    'in brackets': `(${web})`,
+    'in angle brackets': `<${web}>`,
+    'cut in two by a line break': `${web.slice(0, 90)}\n${web.slice(90)}`,
+    'cut in three by spaces, with words after it': `${web.slice(0, 80)} ${web.slice(80, 150)} ${web.slice(150)} Or try it`,
+    'its # written as %23': web.replace('#', '%23'),
+    'inside another link, written out in %XX': `https://l.example.com/l.php?u=${encodeURIComponent(web)}&h=AT0x`,
+    'with the same plan\'s code under it (one plan, read from the link)': `${web}\nOr enter this code there, under Your plans: ${code}`,
+    'with the code first': `${code}\n${web}`,
+  };
+  const linkFails = [];
+  for (const k of Object.keys(links)) { const r = await viaLink(links[k]); if (r !== true) linkFails.push(`${k}: ${r}`); }
+  check(`a link in a message reads too (${Object.keys(links).length} ways), and says who sent the plan`, linkFails.length === 0, linkFails);
+  // Nothing there, and nearly something.
+  const why = async (t) => { try { await C.readShared(t); return 'read'; } catch (e) { return `${e.code}${e.none ? ' none' : ''}`; } };
+  check('a message with no plan in it says so (.none), and so do words that only start like a code', await why('See you at the gym at 6?') === 'broken none' && await why('Ghost protocol tonight, 8 pm') === 'typo none' && await why('') === 'broken none' && await why(null) === 'broken none' && await why('https://example.com/p/') === 'broken none' && await why('   \n ') === 'broken none', [await why('See you at the gym at 6?'), await why('Ghost protocol tonight, 8 pm'), await why('https://example.com/p/')]);
+  const wrong = code.replace(/.$/, (c) => (c === 'Z' ? 'Y' : 'Z'));
+  const newer = GH.planCode.seal([2, 7, 31, 0, 12, 5, 9, 30, 1]);
+  check('a code with a typo is a typo, one from a newer version says so, and a broken link is a broken link: none of them "no plan"', await why(`Here it is: ${wrong} ok?`) === 'typo' && await why(`the new one ${newer}`) === 'newer' && await why('https://shadowsdistant.github.io/gradient-health/p/#AQnotaplanatall_x') === 'broken', [await why(`Here it is: ${wrong} ok?`), await why(`the new one ${newer}`)]);
+  check('a typo beside a code that reads doesn\'t stop it', await reads(`${wrong}\n${code}`) === true);
+  let err = null;
+  try { await C.readShared('GH19-3KX4'); } catch (e) { err = e; }
+  check('a code still being typed reads as it did (the field counts on it), and one typed without its GH reads', err && err.code === 'typo' && err.symbols === 8 && !err.none && await reads(code.slice(2)) !== 'broken none' && held((await C.readShared(code.slice(2))).plan) === want);
+  const t0 = Date.now();
+  const long = [await why('GH1'.repeat(200000)), await why(`${web} `.repeat(4000)), await why(`x ${'%2F'.repeat(100000)}`), await why(`gradienthealth://plan?d=${'A'.repeat(500000)}`)];
+  check('a very long text is read in no time (only its first 16,000 characters, a few plans at most)', Date.now() - t0 < 3000 && long[1] === 'read', `${Date.now() - t0} ms ${long}`);
+}
+
+/* ------------------------------------------------------------------ a newer version */
+// The plan as it's sent again a few days later: day 1 with more push-ups, a lighter press, a rest
+// set, the raise out and the reverse fly in from day 2; day 2's curl for more reps; day 3 turned
+// round with a longer hold; and a fourth day.
+const N = (id) => GH.moves.MOVES[id].name;
+const PPL2 = {
+  name: 'Push Pull Legs',
+  days: [
+    { title: 'Push', items: [{ move: 'push_std', sets: 4, reps: 12 }, { move: 'chest_press', sets: 3, reps: 10 }, { move: 'tri_oh', sets: 3, reps: 12, rest: 45 }, { move: 'rear_fly', sets: 2, reps: 15 }, { move: 'ab_deadbug', sets: 2, reps: 8 }] },
+    { title: 'Pull', items: [{ move: 'row_db', sets: 3, reps: 10 }, { move: 'curl_std', sets: 3, reps: 12 }] },
+    { title: 'Legs', items: [{ move: 'hg_rdl', sets: 3, reps: 10 }, { move: 'sq_goblet', sets: 3, reps: 12 }, { move: 'side_plank', sets: 3, secs: 40 }] },
+    { title: 'Core', items: [{ move: 'ab_deadbug', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30 }] },
+  ],
+};
+const shared = (raw, patch) => Object.assign(C.normalize(raw).plan, { source: 'shared' }, patch);
+
+section('A newer version of a plan you have: which plan it is');
+{
+  const S = fresh();
+  const sam = C.save(S, shared(PPL, { from: 'Sam' })).plan;
+  const own = C.add(S, Object.assign({}, PPL, { name: 'Leg day' })).plan;
+  const hit = (plan, S0 = S) => { const m = C.match(S0, plan); return m ? `${m.plan.id === sam.id ? 'sam' : m.plan.id === own.id ? 'own' : m.plan.name}:${m.by}` : null; };
+  check('a plan someone shared with you, under the same name: that\'s the one', hit(shared(PPL2)) === 'sam:name' && sam.source === 'shared' && sam.from === 'Sam');
+  check('capitals and spaces in the name don\'t matter', hit(shared(PPL2, { name: '  push  PULL legs ' })) === 'sam:name' && hit(shared(PPL2, { name: 'Push Pull Legs 2' })) === null);
+  check('from the same sender when both say who (a code never does)', hit(shared(PPL2, { from: 'Sam' })) === 'sam:name' && hit(shared(PPL2, { from: 'sam' })) === 'sam:name' && hit(shared(PPL2, { from: 'Jo' })) === null);
+  check('a plan you built yourself is never matched by its name', hit(shared(PPL2, { name: 'Leg day' })) === null && own.source === 'you');
+  // Share ids.
+  C.shareId(own);
+  check('the same share id is the same plan, whatever it\'s called now and whoever built it', hit(shared(PPL2, { name: 'Legs, reworked', sid: own.sid, from: 'Jo' })) === 'own:id');
+  sam.sid = 'aaaa1111';
+  check('two share ids that differ are two plans, even under one name', hit(shared(PPL2, { sid: 'bbbb2222' })) === null && hit(shared(PPL2, { sid: 'aaaa1111', name: 'Renamed' })) === 'sam:id' && hit(shared(PPL2)) === 'sam:name');
+  delete sam.sid;
+  check('one with a share id still finds a copy that came as a code, by its name', hit(shared(PPL2, { sid: 'bbbb2222' })) === 'sam:name');
+  // "My plan" is what any plan nobody named is called.
+  const S2 = fresh();
+  const any = C.save(S2, shared({ days: PPL.days })).plan;
+  check('a plan nobody named ("My plan") also has to look like the same plan', any.name === 'My plan' && C.match(S2, shared({ days: PPL2.days })).plan.id === any.id && C.match(S2, shared({ days: [{ items: [{ move: 'sq_bw', sets: 3, reps: 10 }, { move: 'ab_deadbug', sets: 3, reps: 10 }] }, { items: [{ move: 'pull_up', sets: 3, reps: 5 }] }] })) === null);
+  // Several: the one changed last. A deleted one: never.
+  const S3 = fresh();
+  const a = C.save(S3, shared(PPL)).plan, b = C.save(S3, shared(PPL2)).plan;
+  a.updatedAt = 1000; b.updatedAt = 2000;
+  const v3 = shared(Object.assign({}, PPL2, { days: PPL2.days.slice(0, 2) }));
+  check('among several, the one changed last', C.match(S3, v3).plan.id === b.id);
+  C.remove(S3, b.id, MON); C.remove(S3, a.id, MON);
+  check('a deleted plan is never matched', C.match(S3, v3) === null && C.match(S3, null) === null);
+}
+
+section('A newer version: what changed, in words');
+{
+  const A = C.normalize(PPL).plan, B2 = C.normalize(PPL2).plan;
+  const d = C.whatChanged(A, B2);
+  const want = [
+    'Day 4 is new: Core, 2 exercises.',
+    `${N('ab_deadbug')} added to day 1.`,
+    `${N('raise')} removed from day 1.`,
+    `${N('rear_fly')} moved from day 2 to day 1.`,
+    `${N('push_std')} on day 1: 4 sets of 12 reps, was 3 sets of 10 reps.`,
+    `${N('chest_press')} on day 1: 10 reps, was 12.`,
+    `${N('tri_oh')} on day 1: rest 45 s, was automatic.`,
+    `${N('curl_std')} on day 2: 12 reps, was 10.`,
+    `${N('side_plank')} on day 3: 3 sets of 40 s, was 2 sets of 30 s.`,
+    'Day 3 is in a new order.',
+  ];
+  check('added, removed, moved, sets and reps changed, a rest, a new order and a new day, each in a plain sentence', JSON.stringify(d.lines.map((l) => l.text)) === JSON.stringify(want) && !d.same, d.lines.map((l) => l.text));
+  check('each line says what kind it is, for the mark beside it', d.lines.map((l) => l.kind).join() === 'add,add,remove,change,change,change,change,change,change,change');
+  const back = C.whatChanged(B2, A).lines.map((l) => l.text);
+  check('and the other way round: a day gone, the raise back', back[0] === 'Day 4 (Core) is gone.' && back.includes(`${N('raise')} added to day 1.`) && back.includes(`${N('ab_deadbug')} removed from day 1.`) && back.includes(`${N('rear_fly')} moved from day 1 to day 2.`) && back.includes(`${N('tri_oh')} on day 1: rest automatic, was 45 s.`), back);
+  // One workout: no day numbers.
+  const one = (items) => C.normalize({ name: 'Quick', days: [{ title: '', items }] }).plan;
+  const o1 = one([{ move: 'push_std', sets: 3, reps: 10 }, { move: 'side_plank', sets: 2, secs: 30, rest: 60 }]);
+  const o2 = one([{ move: 'side_plank', sets: 2, secs: 45, rest: 0 }, { move: 'push_std', sets: 1, reps: 10 }, { move: 'sq_bw', sets: 3, reps: 15 }]);
+  const single = C.whatChanged(o1, o2).lines.map((l) => l.text);
+  check('one workout: the same sentences without the day', JSON.stringify(single) === JSON.stringify([`${N('sq_bw')} added.`, `${N('side_plank')}: 45 s, was 30 s; rest none, was 60 s.`, `${N('push_std')}: 1 set, was 3.`, 'The exercises are in a new order.']), single);
+  // Days: put in at the front, turned round, rewritten, renamed.
+  const front = C.normalize(Object.assign({}, PPL, { days: [{ title: 'Warm up', items: [{ move: 'sq_bw', sets: 2, reps: 15 }] }].concat(PPL.days) })).plan;
+  check('a day put in at the front is one line, not every day changed', JSON.stringify(C.whatChanged(A, front).lines.map((l) => l.text)) === JSON.stringify(['Day 1 is new: Warm up, 1 exercise.']), C.whatChanged(A, front).lines);
+  const turned = C.normalize(Object.assign({}, PPL, { days: [PPL.days[2], PPL.days[0], PPL.days[1]] })).plan;
+  check('the same days in another order say so', JSON.stringify(C.whatChanged(A, turned).lines.map((l) => l.text)) === JSON.stringify(['The days are in a new order.']), C.whatChanged(A, turned).lines);
+  const rewritten = C.normalize(Object.assign({}, PPL, { days: [PPL.days[0], { title: 'Run', items: [{ move: 'fin_jacks', sets: 3, secs: 30 }] }, PPL.days[2]] })).plan;
+  check('a day with nothing left of the old one is all new', JSON.stringify(C.whatChanged(A, rewritten).lines.map((l) => l.text)) === JSON.stringify(['Day 2 is all new: Run, 1 exercise.']), C.whatChanged(A, rewritten).lines);
+  const renamed = C.normalize(Object.assign({}, PPL, { note: 'Go heavy.', days: [Object.assign({}, PPL.days[0], { title: 'Chest day' }), PPL.days[1], PPL.days[2]] })).plan;
+  check('a day\'s new name, and a new note', JSON.stringify(C.whatChanged(A, renamed).lines.map((l) => l.text)) === JSON.stringify(['Day 1 is now called Chest day.', 'The note changed.']), C.whatChanged(A, renamed).lines);
+  // What an update leaves as it is isn't a change: the plan's name, its weekdays, who sent it.
+  const same = C.whatChanged(Object.assign({}, A, { weekdays: [0, 3, 5], note: 'Mine.' }), Object.assign({}, A, { name: 'PUSH PULL LEGS', from: 'Sam', sid: 'aaaa1111', note: '' }));
+  check('the same days and exercises is no change, whatever the name, the weekdays or the sender', same.same && same.lines.length === 0);
+}
+
+section('A newer version: updating a plan mid-week, a day already done');
+{
+  const S = fresh(MON - 7);
+  for (let d = MON - 7; d < MON; d++) { const p = B.todayPlan(S, d); if (p.type === 'workout') doWorkout(S, d); else light(S, d); }
+  const mine = C.save(S, shared(PPL, { from: 'Sam', note: 'Start light.' })).plan;
+  // Their own days for it: Monday, Thursday, Saturday.
+  C.update(S, mine.id, (p) => { p.weekdays = [0, 3, 5]; });
+  C.use(S, mine.id, MON);
+  doWorkout(S, MON, '4');
+  const tue = MON + 1;
+  const before = { plan: clone(mine), prog: clone(S.planProg[mine.id]), log: JSON.stringify(S.log), events: JSON.stringify(S.events), streak: B.calendar(S, tue).streak.current, week: kinds(GH.planWeek(S, tue)) };
+  check('day 1 is done, with progress on its exercises', before.prog['push_std:10'].reps === 12 && before.prog['chest_press:12'].w != null && before.prog['tri_oh:12'] && before.prog['raise:15'] && before.week === 'done light light workout light workout light', before.week);
+  // The newer version comes as a code: no sender, no share id, no weekdays. Three days of it here.
+  const v2 = C.fromCode(C.toCode(Object.assign({}, PPL2, { days: PPL2.days.slice(0, 3) }))).plan;
+  check('it\'s found as a newer version of theirs', C.match(S, v2).plan.id === mine.id && !C.whatChanged(mine, v2).same);
+  check('where the week has got to: one workout behind, a change would start today', JSON.stringify(C.weekPlace(S, mine.id, tue)) === JSON.stringify({ from: tue, behind: 1 }) && C.weekPlace(S, 'other', tue).behind === 0);
+  const r = C.applyUpdate(S, mine.id, v2, tue);
+  const plan = C.get(S, mine.id);
+  check('updating replaces the days and exercises', r && r.plan === plan && JSON.stringify(plan.days) === JSON.stringify(v2.days) && C.list(S).length === 1);
+  check('and keeps what\'s theirs: the plan itself, its name, their weekdays, who it\'s from, its note, when they got it', plan.id === before.plan.id && plan.name === 'Push Pull Legs' && JSON.stringify(plan.weekdays) === '[0,3,5]' && plan.from === 'Sam' && plan.source === 'shared' && plan.note === 'Start light.' && plan.createdAt === before.plan.createdAt && plan.updatedAt >= before.plan.updatedAt && S.activePlan === mine.id, plan);
+  const prog = S.planProg[mine.id];
+  check('progress stays for the exercises that stay as they were', JSON.stringify(prog['tri_oh:12']) === JSON.stringify(before.prog['tri_oh:12']) && JSON.stringify(prog['chest_press:12']) === JSON.stringify(before.prog['chest_press:12']), prog);
+  check('an exercise with new reps starts from them, with the weight it had reached and its history', JSON.stringify(prog['chest_press:10']) === JSON.stringify({ reps: 10, short: 0, w: before.prog['chest_press:12'].w, n: 1, last: MON }) && JSON.stringify(prog['push_std:12']) === JSON.stringify({ reps: 12, short: 0, n: 1, last: MON }), [prog['chest_press:10'], prog['push_std:12']]);
+  check('an exercise new to the plan starts afresh, and nothing is thrown away', !Object.keys(prog).some((k) => k.startsWith('ab_deadbug:') || k.startsWith('rear_fly:')) && Object.keys(before.prog).every((k) => JSON.stringify(prog[k]) === JSON.stringify(before.prog[k])), Object.keys(prog));
+  check('no logged workout is lost or changed, and the streak stands', JSON.stringify(S.log) === before.log && B.calendar(S, tue).streak.current === before.streak && B.calendar(S, tue).days[MON].done === true);
+  check('the plan keeps its place in the week: Monday done, day 2 on Thursday, day 3 on Saturday', S.events.length === JSON.parse(before.events).length && JSON.stringify(S.events) === before.events && kinds(GH.planWeek(S, tue)) === before.week && B.calendar(S, tue).weeks[MON].sessions.filter((x) => x.custom).map((x) => `${x.tpl}@${x.day - MON}`).join() === `c:${mine.id}:0@0,c:${mine.id}:1@3,c:${mine.id}:2@5`);
+  const thu = B.buildSession(S, MON + 3, `c:${mine.id}:1`, { noReadiness: true, forceMult: 1 });
+  check('Thursday\'s workout is the newer day 2', thu.title === 'Pull' && thu.items.map((it) => `${it.moveId}:${it.sets}x${it.target}`).join() === 'row_db:3x10,curl_std:3x12', thu.items.map((it) => `${it.moveId}:${it.sets}x${it.target}`));
+  const fri = B.buildSession(S, MON + 7, `c:${mine.id}:0`, { noReadiness: true, forceMult: 1 }).items.find((it) => it.moveId === 'chest_press');
+  check('and next Monday\'s press asks for the new reps at the weight they\'d reached', fri.target === 10 && fri.plan.key === 'chest_press:10' && fri.plan.w === before.prog['chest_press:12'].w, fri);
+  // Undo.
+  check('Undo puts everything back: the plan, its progress, the week', !!C.undoUpdate(S, r.token) && JSON.stringify(C.get(S, mine.id)) === JSON.stringify(before.plan) && JSON.stringify(S.planProg[mine.id]) === JSON.stringify(before.prog) && JSON.stringify(S.events.filter((e) => e.type === 'plan')) === JSON.stringify(JSON.parse(before.events).filter((e) => e.type === 'plan')) && JSON.stringify(S.log) === before.log && kinds(GH.planWeek(S, tue)) === before.week && C.undoUpdate(S, null) === null);
+  // A share id that comes with a newer version is kept from then on (a QR code carries one).
+  const withId = C.applyUpdate(S, mine.id, Object.assign(clone(v2), { sid: 'cccc3333', from: 'Samuel', note: 'Week 2.' }), tue).plan;
+  check('a newer version\'s share id, sender and note come with it', withId.sid === 'cccc3333' && withId.from === 'Samuel' && withId.note === 'Week 2.' && withId.name === 'Push Pull Legs');
+  check('nothing to update: a plan that isn\'t there, or a newer version with no days', C.applyUpdate(S, 'nope', v2, tue) === null && C.applyUpdate(S, mine.id, { days: [] }, tue) === null && C.applyUpdate(S, mine.id, null, tue) === null);
+}
+
+section('A newer version with another number of days, mid-week');
+{
+  // A plan spread by the app (Monday, Wednesday, Friday), Monday's workout done. On Tuesday the
+  // newer version has four days.
+  const start = () => {
+    const S = fresh(MON - 7);
+    for (let d = MON - 7; d < MON; d++) { const p = B.todayPlan(S, d); if (p.type === 'workout') doWorkout(S, d); else light(S, d); }
+    const mine = C.save(S, shared(PPL)).plan;
+    C.use(S, mine.id, MON);
+    return { S, mine };
+  };
+  const week = (S, id, day) => B.calendar(S, day).weeks[B.weekStart(day)].sessions.filter((x) => x.custom === id && !x.dropped).map((x) => `${C.parseTpl(x.tpl).idx + 1}@${WDN[x.day - B.weekStart(day)]}${x.done ? ' done' : ''}`).join(', ');
+  const WDN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const v4 = C.fromCode(C.toCode(PPL2)).plan;
+  {
+    const { S, mine } = start();
+    doWorkout(S, MON, '4');
+    const tue = MON + 1, log = JSON.stringify(S.log);
+    check('before: day 1 done on Monday, days 2 and 3 to come', week(S, mine.id, tue) === '1@Mon done, 2@Wed, 3@Fri', week(S, mine.id, tue));
+    const r = C.applyUpdate(S, mine.id, v4, tue);
+    const e = C.eventAt(S, tue);
+    check('the four-day shape starts today and carries on from day 2: day 1 isn\'t asked for again', week(S, mine.id, tue) === '1@Mon done, 2@Tue, 3@Thu, 4@Fri' && e.day === tue && e.n === 4 && e.i === 1 && B.todayPlan(S, tue).tpl === `c:${mine.id}:1`, week(S, mine.id, tue));
+    check('Monday\'s workout is still logged and still counts', JSON.stringify(S.log) === log && B.calendar(S, tue).days[MON].done === true && B.calendar(S, tue).weeks[MON].sessions.some((x) => x.day === MON && x.done && x.tpl === `c:${mine.id}:0`));
+    check('the weekdays are the newer version\'s to set once the number of days changes (here: spread by the app)', r.plan.weekdays === null && r.plan.days.length === 4);
+    check('next week is the whole plan from day 1', week(S, mine.id, MON + 7) === '1@Mon, 2@Tue, 3@Thu, 4@Fri', week(S, mine.id, MON + 7));
+    C.undoUpdate(S, r.token);
+    check('Undo brings the week back', week(S, mine.id, tue) === '1@Mon done, 2@Wed, 3@Fri' && C.get(S, mine.id).days.length === 3 && !S.events.some((x) => x.type === 'plan' && x.i != null), week(S, mine.id, tue));
+  }
+  {
+    // The same on Monday evening, after the workout: the new shape starts tomorrow.
+    const { S, mine } = start();
+    doWorkout(S, MON, '4');
+    check('after today\'s workout, a change starts tomorrow', JSON.stringify(C.weekPlace(S, mine.id, MON)) === JSON.stringify({ from: MON + 1, behind: 1 }));
+    C.applyUpdate(S, mine.id, v4, MON);
+    check('updated the evening of day 1: day 2 tomorrow', week(S, mine.id, MON) === '1@Mon done, 2@Tue, 3@Thu, 4@Fri', week(S, mine.id, MON));
+  }
+  {
+    // Updated before anything is done this week: the week is the newer plan's from the start.
+    const { S, mine } = start();
+    C.applyUpdate(S, mine.id, v4, MON);
+    check('nothing done yet this week: the newer plan from day 1, no place to keep', week(S, mine.id, MON) === '1@Mon, 2@Tue, 3@Thu, 4@Fri' && !S.events.some((x) => x.type === 'plan' && x.i != null), week(S, mine.id, MON));
+  }
+  {
+    // Two of three done, and the newer version has two days: nothing is left to do this week.
+    const { S, mine } = start();
+    doWorkout(S, MON, '4'); light(S, MON + 1); doWorkout(S, MON + 2, '4');
+    const thu = MON + 3;
+    const v2d = C.fromCode(C.toCode(Object.assign({}, PPL2, { days: PPL2.days.slice(0, 2) }))).plan;
+    C.applyUpdate(S, mine.id, v2d, thu);
+    check('two done and the newer version has two days: no workout is repeated this week', week(S, mine.id, thu) === '1@Mon done, 2@Wed done' && B.todayPlan(S, thu).type !== 'workout' && week(S, mine.id, MON + 7) === '1@Mon, 2@Thu', week(S, mine.id, thu));
+  }
+  {
+    // A missed day: Monday wasn't done, so the week moved on a day; the place is what's behind.
+    const { S, mine } = start();
+    const tue = MON + 1;
+    check('a missed Monday moves the plan on a day: nothing is behind yet', week(S, mine.id, tue) === '1@Tue, 2@Thu, 3@Sat' && C.weekPlace(S, mine.id, tue).behind === 0, week(S, mine.id, tue));
+    C.applyUpdate(S, mine.id, v4, tue);
+    check('so the newer plan starts at day 1 today', B.todayPlan(S, tue).tpl === `c:${mine.id}:0`, week(S, mine.id, tue));
+  }
+  {
+    // A plan that isn't the one in use: only the plan changes.
+    const { S, mine } = start();
+    C.use(S, null, MON);
+    const ev = JSON.stringify(S.events);
+    const r = C.applyUpdate(S, mine.id, Object.assign(clone(v4), { weekdays: [0, 1, 3, 5] }), MON + 1);
+    check('a plan that isn\'t in use just changes: no switch, and it takes the newer version\'s weekdays with its new number of days', JSON.stringify(S.events) === ev && S.activePlan === null && r.plan.days.length === 4 && JSON.stringify(r.plan.weekdays) === '[0,1,3,5]');
+  }
+  {
+    // A stand-in: the plan names a barbell bench press, done at home as the floor press.
+    const S = fresh(MON - 7);
+    for (let d = MON - 7; d < MON; d++) { const p = B.todayPlan(S, d); if (p.type === 'workout') doWorkout(S, d); else light(S, d); }
+    const gym = { name: 'Bench day', days: [{ title: 'Bench', items: [{ move: 'bench_bb', sets: 3, reps: 12 }, { move: 'curl_std', sets: 3, reps: 10 }] }] };
+    const mine = C.save(S, shared(gym)).plan;
+    C.use(S, mine.id, MON);
+    doWorkout(S, MON, '4');
+    const was = S.planProg[mine.id]['chest_press:12'];
+    C.applyUpdate(S, mine.id, shared({ name: 'Bench day', days: [{ title: 'Bench', items: [{ move: 'bench_bb', sets: 4, reps: 10 }, { move: 'curl_std', sets: 3, reps: 10 }] }] }), MON + 1);
+    const now = S.planProg[mine.id];
+    check('a stand-in\'s weight goes with it too (the floor press done for a barbell bench press)', !!was && was.w != null && JSON.stringify(now['chest_press:10']) === JSON.stringify({ reps: 10, short: 0, w: was.w, n: 1, last: MON }) && !Object.keys(now).some((k) => k.startsWith('curl_std:') && k !== 'curl_std:10'), now);
+  }
 }
 
 section('scripts/plan-code.mjs');

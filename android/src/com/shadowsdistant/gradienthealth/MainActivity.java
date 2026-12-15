@@ -157,6 +157,14 @@ public final class MainActivity extends Activity {
         if (link != null) {
             pendingLink.set(link); // the page asks for it (pendingLink) or gets it once loaded (onLink)
         }
+        // [share target] Text the app was started with from another app's Share, the same way. Not
+        // when the activity is made again or reopened from Recents (Android hands back the same
+        // intent then, and the plan would open a second time).
+        String shared = savedInstanceState == null && intent != null
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 ? sharedFrom(intent) : null;
+        if (shared != null) {
+            pendingLink.set(shared);
+        }
         if (isOpenActivityIntent(intent)) {
             pendingRoute = "activity";
         }
@@ -369,6 +377,15 @@ public final class MainActivity extends Activity {
                 deliverLink(link);
             } else {
                 pendingLink.set(link);
+            }
+        }
+        // [share target] Text shared to the running app.
+        String shared = sharedFrom(intent);
+        if (shared != null) {
+            if (pageLoaded && webView != null) {
+                deliverLink(shared);
+            } else {
+                pendingLink.set(shared);
             }
         }
         String tap = Notifier.tapFrom(intent);
@@ -799,8 +816,9 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- plan links
 
     /**
-     * A shared plan's link the app was opened with, or null: gradienthealth://plan?d=… or
-     * https://shadowsdistant.github.io/gradient-health/p/… (the manifest's intent filters).
+     * A shared plan's link the app was opened with, or null: gradienthealth://plan?d=… (the
+     * manifest's intent filter), or a web link as 1.14 and 1.15 made them, which nothing sends here
+     * by itself any more and the page still reads.
      */
     static String linkFrom(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) {
@@ -816,6 +834,31 @@ public final class MainActivity extends Activity {
                     && ("/gradient-health/p".equals(path) || path.startsWith("/gradient-health/p/")));
             String url = uri.toString();
             return ok && url.length() <= MAX_LINK ? url : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // [share target] The most text taken from a share: a message with a plan code is far shorter.
+    private static final int MAX_SHARED = 16 * 1024;
+
+    /**
+     * [share target] Text shared to the app (the manifest's SEND filter, text/plain) as a link of the
+     * app's own for the page, gradienthealth://share?t=<the text>, or null when the intent isn't a
+     * share. The page looks for a plan code in it and says so when there is none; nothing is saved
+     * until the person saves the plan. It goes the way a plan link does (pendingLink, onLink).
+     */
+    static String sharedFrom(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
+            return null;
+        }
+        try {
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            String s = text == null ? "" : text.toString();
+            if (s.length() > MAX_SHARED) {
+                s = s.substring(0, MAX_SHARED);
+            }
+            return "gradienthealth://share?t=" + Uri.encode(s);
         } catch (Throwable t) {
             return null;
         }
