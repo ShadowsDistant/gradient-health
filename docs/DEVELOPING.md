@@ -823,7 +823,9 @@ keys as Blender does, holds what's planted on its point and hands figure3d the j
 segment's turn (`liftBaked`); everything drawn from them (meshes, kit, props, the camera's fit) is
 unchanged. A move without a bake (a kit swap no bake knows, a move added later) is lifted from the
 2D joints of `GH.pose` as before: side, front and top views each have their own rules, and segment
-lengths stay constant. A family's source can set its default camera (`cam`). Rebake with
+lengths stay constant. The bake, `test/form.mjs` and the sheets load 1.16's moves for the other kinds
+of session (`src/data/moves-kinds.js`) with the rest, so they're baked and checked like any other. A
+family's source can set its default camera (`cam`). Rebake with
 `npm run bake` after changing a move's poses, rep timing of a flowing rep, kit or props, a family's
 source or the bake's code: `test/form.mjs` (in `npm test`) fails until you do, and holds every bake
 to the general rules and every family to its form rules (from the coaching source named beside

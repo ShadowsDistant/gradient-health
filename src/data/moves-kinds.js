@@ -36,7 +36,7 @@
       b: merge(SQUAT, { aN: { s: 100, e: 6 }, lN: { fd: 90 } }),
       c: { at: [16, -3.5], t: 0, aN: { s: -14, e: 8 }, lN: { h: 0, k: 0, fd: 50 } },
     },
-    rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'a', ms: 550, hold: 0, ph: 'con', through: true }, { to: 'c', ms: 300, hold: 250, ph: 'con' }, { to: 'a', ms: 350, hold: 60, ph: 'move' }],
+    rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'a', ms: 600, hold: 0, ph: 'con' }, { to: 'c', ms: 300, hold: 250, ph: 'con' }, { to: 'a', ms: 350, hold: 60, ph: 'move' }],
     muscles: ['quads', 'glutes', 'calves'], prime: 2,
   };
   // Squat, then stand and reach both arms overhead.
@@ -46,11 +46,16 @@
     rep: [{ to: 'b', ms: 800, hold: 80, ph: 'ecc' }, { to: 'c', ms: 800, hold: 250, ph: 'con' }, { to: 'a', ms: 450, hold: 60, ph: 'move' }],
     muscles: ['quads', 'glutes', 'frontDelts'], prime: 2,
   };
-  // One weight at the chest: squat, then stand and press it overhead.
+  // One weight at the chest: squat, then stand and press it overhead. The legs drive up with the
+  // weight still at the chest (u: nearly standing), and the press carries on from there as the
+  // legs finish.
   F.thruster = merge(F.goblet, {
     key: 'c',
-    poses: { a: st({ aN: { s: 22, e: 128 } }), b: merge(SQUAT, { aN: { s: 22, e: 128 } }), c: st({ t: -2, aN: { s: 172, e: 8 } }) },
-    rep: [{ to: 'b', ms: 900, hold: 80, ph: 'ecc' }, { to: 'c', ms: 800, hold: 250, ph: 'con' }, { to: 'a', ms: 550, hold: 80, ph: 'move' }],
+    poses: {
+      a: st({ aN: { s: 22, e: 128 } }), b: merge(SQUAT, { aN: { s: 22, e: 128 } }),
+      u: st({ t: 6, aN: { s: 28, e: 120 }, lN: { h: 20, k: 30 } }), c: st({ t: -2, aN: { s: 172, e: 8 } }),
+    },
+    rep: [{ to: 'b', ms: 900, hold: 80, ph: 'ecc' }, { to: 'u', ms: 460, hold: 0, ph: 'con', through: true }, { to: 'c', ms: 340, hold: 250, ph: 'con' }, { to: 'a', ms: 550, hold: 80, ph: 'move' }],
     muscles: ['quads', 'glutes', 'frontDelts', 'triceps'], prime: 2,
   });
   // Standing knee to elbow: hands by the ears, a knee drives up as the ribs curl down toward it, then
@@ -79,57 +84,110 @@
   };
   // Skater steps (front view): a wide step to one side, the body leaning over that knee, the other
   // foot lifting behind (its shin drawn short) and the far hand reaching across, then the same to
-  // the other side.
+  // the other side. Between the two the stepping foot lands wide while the other is still down (m),
+  // each on the spot it stands on, so neither slides (and the step eases down onto it). The
+  // standing leg is drawn a little short: its knee bends forward over the toes, not out to the side.
+  // The trunk drawn short leans it forward from the hips; each arm's depth swings the far one
+  // forward and the near one back, as the 3D figure shows them.
+  const REACH = { s: -14, e: 40 }, BACK = { s: 22, e: 20 };
   const skate = (k) => ({
-    at: [26 * k, -82], t: 9 * k, n: -3 * k,
-    aN: { s: k > 0 ? 8 : 58, e: 30 }, aF: { s: k > 0 ? 58 : 8, e: 30 },
-    lN: { flat: k > 0 }, lF: { flat: k < 0 }, sc: k > 0 ? { shF: 0.5 } : { shN: 0.5 },
-    ik: k > 0 ? { anN: [32, -8], anF: [13, -25] } : { anN: [-13, -25], anF: [-32, -8] },
+    at: [26 * k, -82], t: 9 * k, n: -3 * k, ts: 0.93,
+    aN: k > 0 ? BACK : REACH, aF: k > 0 ? REACH : BACK,
+    depth: k > 0 ? { elN: -8, wrN: -18, elF: 16, wrF: 34 } : { elN: 16, wrN: 34, elF: -8, wrF: -18 },
+    lN: { flat: k > 0 }, lF: { flat: k < 0 }, sc: k > 0 ? { thN: 0.86, shN: 0.86, shF: 0.5 } : { thF: 0.86, shF: 0.86, shN: 0.5 },
+    ik: k > 0 ? { anN: [32, -8], anF: [13, -30] } : { anN: [-13, -30], anF: [-32, -8] },
   });
   F.skater = {
     view: 'front', pin: { joint: 'hip' }, key: 'l', armLayer: 'front',
     poses: {
       l: skate(1), r: skate(-1),
-      m: { at: [0, -87], t: 0, aN: { s: 16, e: 26 }, aF: { s: 16, e: 26 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [13, -8], anF: [-13, -8] } },
+      m: { at: [0, -84], t: 0, ts: 0.985, aN: { s: 16, e: 26 }, aF: { s: 16, e: 26 }, depth: { elN: 2, wrN: 6, elF: 2, wrF: 6 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [32, -8], anF: [-32, -8] } },
     },
-    rep: [{ to: 'm', ms: 330, hold: 0, ph: 'move', through: true }, { to: 'r', ms: 330, hold: 140, ph: 'move' }, { to: 'm', ms: 330, hold: 0, ph: 'move', through: true }, { to: 'l', ms: 330, hold: 140, ph: 'move' }],
+    rep: [{ to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'r', ms: 330, hold: 140, ph: 'move' }, { to: 'm', ms: 330, hold: 0, ph: 'move' }, { to: 'l', ms: 330, hold: 140, ph: 'move' }],
     muscles: ['glutes', 'quads', 'calves'], prime: 2,
   };
-  // Shadow boxing: a split stance and a guard, then a straight punch with each hand in turn.
-  const guard = (o) => merge({ t: 5, n: -2, aN: { s: 52, e: 132 }, aF: { s: 46, e: 136 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [16, -8], anF: [-18, -8] } }, o || {});
+  // Shadow boxing: a split stance and a guard, then a straight punch with each hand in turn (the
+  // back heel lifts as the rear hand crosses).
+  // (The guard: elbows tucked down in front of the ribs, fists up by the chin.)
+  const guard = (o) => merge({ t: 5, n: -2, aN: { s: 36, e: 140 }, aF: { s: 32, e: 142 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [16, -8], anF: [-18, -8] } }, o || {});
   F.boxing = {
     view: 'side', pin: { joint: 'hip', at: [0, -89] }, key: 'j',
-    poses: { g: guard(), j: guard({ t: 8, aN: { s: 88, e: 6 } }), c: guard({ t: 10, tw: 14, aF: { s: 90, e: 8 } }) },
+    poses: { g: guard(), j: guard({ t: 8, aN: { s: 88, e: 6 } }), c: guard({ t: 10, tw: 14, aF: { s: 90, e: 8 }, lF: { flat: false, a: 24 }, ik: { anF: [-16.8, -12.6] } }) },
     rep: [{ to: 'j', ms: 200, hold: 60, ph: 'move' }, { to: 'g', ms: 200, hold: 40, ph: 'move' }, { to: 'c', ms: 220, hold: 60, ph: 'move' }, { to: 'g', ms: 220, hold: 140, ph: 'move' }],
     muscles: ['frontDelts', 'triceps', 'obliques', 'chest'],
   };
   // Heel digs with arm curls: one heel taps the floor in front, toes up, as both arms curl; then
   // the other. The standing knee softens.
-  const dig = (n, f) => ({ t: 3, aN: { s: 12, e: 120 }, lN: n, lF: f });
-  const DIG_OUT = { h: 30, k: 2, flat: false, a: -26 }, DIG_STAND = { h: -4, k: 14, flat: true };
+  // (The standing leg's thigh tips forward half as far as its knee bends, so its foot stays on its
+  // spot under the hip as the knee softens and the hips drop; the other leg reaches about a foot's
+  // length forward, far enough for the heel to touch.)
+  const dig = (n, f) => ({ at: [0, -90.1], t: 3, aN: { s: 12, e: 120 }, lN: n, lF: f });
+  // On the way out the foot lifts a little (pa, pb), so the heel never drags; on the way back the
+  // toes come down as the leg returns, which lifts the heel clear.
+  const DIG_OUT = { h: 27, k: 14, flat: false, a: -30 }, DIG_STAND = { h: 10, k: 20, flat: true }, DIG_LIFT = { h: 22, k: 44, flat: false, a: -4 };
+  const digVia = (n, f) => ({ at: [0, -92.6], t: 2, aN: { s: 10, e: 70 }, lN: n, lF: f });
+  const digStep = (via, to) => [
+    { to: via, ms: 140, hold: 0, ph: 'move', through: true }, { to, ms: 190, hold: 60, ph: 'move' }, { to: 'm', ms: 330, hold: 60, ph: 'move' },
+  ];
   F.heelDig = {
-    view: 'side', pin: { joint: 'hip', at: [0, -91] }, key: 'a',
+    view: 'side', pin: { joint: 'hip', at: [0, -93] }, key: 'a',
     poses: {
       m: { t: 0, aN: { s: 8, e: 16 }, lN: { h: 0, k: 3, flat: true }, lF: { h: 0, k: 3, flat: true } },
-      a: dig(DIG_OUT, DIG_STAND), b: dig(DIG_STAND, DIG_OUT),
+      pa: digVia(DIG_LIFT, DIG_STAND), a: dig(DIG_OUT, DIG_STAND), pb: digVia(DIG_STAND, DIG_LIFT), b: dig(DIG_STAND, DIG_OUT),
     },
-    rep: cyc(['a', 'm', 'b', 'm'], 330, 60),
+    rep: digStep('pa', 'a').concat(digStep('pb', 'b')),
     muscles: ['hamstrings', 'biceps', 'calves'],
   };
   // Seated jacks (front view): sitting tall, the arms sweep up as the feet step out wide, and back.
+  // The feet lift a little on the way (l), so they step rather than slide.
   F.seatJack = {
     view: 'front', pin: { joint: 'hip', at: [0, -54] }, key: 'b', armLayer: 'front', props: [{ type: 'chair', x: -21, w: 42, h: 45 }],
     poses: {
-      a: { aN: { s: 10, e: 10 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [9, -8], anF: [-9, -8] } },
-      b: { aN: { s: 150, e: 10 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [28, -8], anF: [-28, -8] } },
+      a: { aN: { s: 10, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [9, -8], anF: [-9, -8] } },
+      l: { aN: { s: 80, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [18.5, -14], anF: [-18.5, -14] } },
+      b: { aN: { s: 150, e: 4 }, lN: { flat: true }, lF: { flat: true }, sc: { thN: 0.3, thF: 0.3 }, ik: { anN: [28, -8], anF: [-28, -8] } },
     },
-    rep: cyc(['b', 'a'], 450, 60),
+    rep: [{ to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 250, hold: 60, ph: 'move' }, { to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 250, hold: 60, ph: 'move' }],
     muscles: ['sideDelts', 'hipFlexors', 'glutes'],
   };
-  F.walkBack = merge(F.walk, { rep: cyc(['d', 'c', 'b', 'a'], 520, 0) });
-  // The march with the knees to hip height and a bigger arm drive, one foot always on the floor.
-  const HIGH = { h: 84, k: 92, flat: false, a: 16 };
-  F.marchHigh = merge(F.marchEasy, { poses: { a: { aN: { s: -34 }, aF: { s: 40 }, lN: HIGH }, b: { aN: { s: 40 }, aF: { s: -34 }, lF: HIGH } } });
+  // Backward walk (side view): two steps back, each landing toes first and then rolling onto the
+  // heel, a pause, then two steps forward heel first, back to the start. The body travels, so each
+  // standing foot stays on its spot; each swinging foot lifts as it passes the other. Tall, eyes ahead.
+  const BW = (x, y, n, f, armN) => ({ at: [x, y], t: 1, n: 0, aN: { s: armN, e: 14 }, aF: { s: -armN, e: 14 }, lN: n.l, lF: f.l, ik: { anN: n.at, anF: f.at } });
+  const flat = (x) => ({ l: { flat: true }, at: [x, -8] }), toes = (x) => ({ l: { flat: false, a: 30 }, at: [x, -11.5] });
+  const heel = (x) => ({ l: { flat: false, a: -14 }, at: [x, -9] }), swingL = (x) => ({ l: { flat: false, a: 0 }, at: [x, -17] });
+  F.walkBack = {
+    view: 'side', pin: { joint: 'hip', at: [-13, -91.5] }, key: 's1',
+    poses: {
+      s0: BW(-13, -91.5, flat(0), flat(-26), 4),
+      v1: BW(-24, -92.5, swingL(-26), flat(-26), -2), s1: BW(-32, -92, toes(-52), flat(-26), -8),
+      v2: BW(-50, -92.5, flat(-52), swingL(-52), 2), s2: BW(-58, -92, flat(-52), toes(-78), 8),
+      v3: BW(-52, -92.5, flat(-52), swingL(-52), 2), s3: BW(-44, -91.5, flat(-52), heel(-26), -6),
+      v4: BW(-26, -92.5, swingL(-26), flat(-26), -2),
+    },
+    // (Through each passing pose; a short pause on each step, a longer one where it turns.)
+    rep: ['v1', 's1', 'v2', 's2', 'v3', 's3', 'v4', 's0'].map((to, i) => (i % 2 ? { to, ms: 450, hold: i % 4 === 3 ? 250 : 80, ph: 'move' } : { to, ms: 450, hold: 0, ph: 'move', through: true })),
+    muscles: ['calves', 'glutes'],
+  };
+  // The march with the knees to hip height, toes up, and a bigger arm drive (elbows at a right
+  // angle), one foot always on the floor. The knee travels further, so each step takes a little
+  // longer, and the foot sets down over 180 ms.
+  const HIGH = { h: 84, k: 92, flat: false, a: 0 };
+  const highStep = (p, up) => [
+    { to: p, ms: 120, hold: 0, ph: 'move', through: true }, { to: up, ms: 200, hold: 50, ph: 'move' },
+    { to: p, ms: 200, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 180, hold: 0, ph: 'move' },
+  ];
+  // (Both feet down between steps, the knees soft and the hips a touch lower: a foot sets down on
+  // a soft knee.)
+  // The heel peels up only a little before the knee drives (and rolls down last), so the foot rolls
+  // on and off its toes instead of hovering.
+  const SOFT = { h: 6, k: 12, flat: true }, PEEL = { h: 11, k: 24, flat: false, a: 8 };
+  const E90 = { aN: { e: 90 }, aF: { e: 90 } };
+  F.marchHigh = merge(F.marchEasy, { poses: {
+    m: merge(E90, { at: [0, -92.1], lN: SOFT, lF: SOFT }), pa: merge(E90, { lN: PEEL }), pb: merge(E90, { lF: PEEL }),
+    a: { aN: { s: -34, e: 90 }, aF: { s: 40, e: 90 }, lN: HIGH }, b: { aN: { s: 40, e: 90 }, aF: { s: -34, e: 90 }, lF: HIGH },
+  } });
+  F.marchHigh.rep = highStep('pa', 'a').concat(highStep('pb', 'b'));
 
   /* ------------------------------------------------------------------ stretches */
   // Figure-four, lying: one ankle across the other knee, both hands drawing that thigh in.
@@ -168,26 +226,27 @@
   };
 
   /* ------------------------------------------------------------------ flows */
-  // Reach tall: standing, both arms sweep up overhead and the whole body lengthens.
+  // Reach tall: standing, both arms sweep up overhead and the whole body lengthens (upright, the
+  // head level: no leaning back).
   F.mountain = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: st({ aN: { s: 6, e: 6 } }), b: st({ t: -3, n: -6, aN: { s: 178, e: 2 } }), b2: st({ t: -4, n: -8, aN: { s: 181, e: 1 } }) },
+    poses: { a: st({ aN: { s: 6, e: 6 } }), b: st({ t: 0, n: 0, aN: { s: 178, e: 2 } }), b2: st({ t: 0, n: 0, aN: { s: 181, e: 1 } }) },
     rep: [{ to: 'b', ms: 2200, hold: 0, ph: 'iso' }, { to: 'b2', ms: 2400, hold: 0, ph: 'iso' }, { to: 'b', ms: 2400, hold: 0, ph: 'iso' }, { to: 'a', ms: 2200, hold: 300, ph: 'iso' }],
     muscles: ['upperBack', 'sideDelts'],
   };
   // Half fold: a hip hinge to a flat back, hands on the thighs, knees soft. The head stays level
-  // with the hips or above.
-  const hinge = (t, arm) => ({ t, n: -t * 0.3, aN: { s: arm, e: 12 }, lN: { h: t + 10, k: 16 } });
+  // with the hips or above, the neck long.
+  const hinge = (t, arm) => ({ t, n: -4, aN: { s: arm, e: 12 }, lN: { h: t + 10, k: 16 } });
   F.halfFold = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: { t: 0, aN: { s: 4, e: 10 }, lN: { h: 0, k: 2 } }, b: hinge(62, 26), b2: hinge(65, 28) },
+    poses: { a: { t: 0, aN: { s: 4, e: 10 }, lN: { h: 0, k: 2 } }, b: hinge(70, 28), b2: hinge(73, 30) },
     rep: [{ to: 'b', ms: 2000, hold: 0, ph: 'iso' }, { to: 'b2', ms: 2400, hold: 0, ph: 'iso' }, { to: 'b', ms: 2400, hold: 0, ph: 'iso' }, { to: 'a', ms: 2000, hold: 300, ph: 'iso' }],
     muscles: ['hamstrings', 'lowerBack'],
   };
   // Hip hinge with a reach: the same hinge, both arms reaching long past the ears, then standing.
   F.hingeReach = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: st({ aN: { s: 10, e: 10 } }), b: { t: 56, n: -16, aN: { s: 168, e: 4 }, lN: { h: 68, k: 18 } } },
+    poses: { a: st({ aN: { s: 10, e: 10 } }), b: { t: 56, n: -4, aN: { s: 168, e: 4 }, lN: { h: 68, k: 18 } } },
     rep: ce('a', 'b', { con: 1400, holdB: 900, ecc: 1300, holdA: 300 }), muscles: ['lowerBack', 'glutes', 'hamstrings', 'abs'], prime: 2,
   };
   // Chair squat hold: sitting back into half a squat, arms reaching forward and up.
@@ -231,35 +290,43 @@
   /* ------------------------------------------------------------------ Pilates-style mat */
   // Heel slides: on the back, knees bent; one heel slides out along the floor until the leg is long,
   // and back, the pelvis still.
+  // (A bent leg's foot is held flat on the floor; the sliding heel stays on it with the toes up.)
   const slide = (n, f) => sup({ n: 2, aN: { s: 0, e: 0 }, lN: n, lF: f });
-  const HOOKED = { h: 46, k: 94, flat: true }, LONG = { h: 4, k: 4, flat: false, a: 26 };
+  const HOOK_AT = [58, -8], LONG_AT = [84.7, -9.4], HOOKED = { h: 46, k: 94, flat: true }, LONG = { h: 4, k: 4, flat: false, a: 26 };
+  const slideFeet = (n, f) => Object.assign(slide(n ? LONG : HOOKED, f ? LONG : HOOKED), { ik: { anN: n ? LONG_AT : HOOK_AT, anF: f ? LONG_AT : HOOK_AT } });
   F.heelSlide = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
-    poses: { a: slide(HOOKED, HOOKED), b: slide(LONG, HOOKED), c: slide(HOOKED, LONG) },
+    poses: { a: slideFeet(false, false), b: slideFeet(true, false), c: slideFeet(false, true) },
     rep: [{ to: 'b', ms: 1700, hold: 250, ph: 'ecc' }, { to: 'a', ms: 1700, hold: 200, ph: 'con' }, { to: 'c', ms: 1700, hold: 250, ph: 'ecc' }, { to: 'a', ms: 1700, hold: 200, ph: 'con' }],
     muscles: ['abs', 'hipFlexors'],
   };
   // Toe taps: on the back, both knees over the hips; one foot lowers to tap the floor, and back.
-  const TAP_DOWN = { h: 52, k: 96, flat: false, a: 26 };
+  // (The lowering foot comes down to touch the floor lightly, the knee keeping its bend.)
+  const TAP_DOWN = { h: 52, k: 96, flat: true }, TAP_AT = [54, -8.6];
   F.toeTap = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
-    poses: { a: slide(TABLE_TOP, TABLE_TOP), b: slide(TAP_DOWN, TABLE_TOP), c: slide(TABLE_TOP, TAP_DOWN) },
+    poses: { a: slide(TABLE_TOP, TABLE_TOP), b: Object.assign(slide(TAP_DOWN, TABLE_TOP), { ik: { anN: TAP_AT } }), c: Object.assign(slide(TABLE_TOP, TAP_DOWN), { ik: { anF: TAP_AT } }) },
     rep: [{ to: 'b', ms: 1500, hold: 200, ph: 'ecc' }, { to: 'a', ms: 1300, hold: 200, ph: 'con' }, { to: 'c', ms: 1500, hold: 200, ph: 'ecc' }, { to: 'a', ms: 1300, hold: 200, ph: 'con' }],
     muscles: ['abs', 'hipFlexors'],
   };
   // Clam (front view): lying on one side, knees bent toward you and feet together; the top knee
-  // opens toward the ceiling and closes.
-  const clam = (h) => ({ t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h, k: 2 }, sc: { thN: 0.62, thF: 0.62, shN: 0.34, shF: 0.34 } });
+  // opens toward the ceiling and closes. The top foot stays on the bottom one (its ankle held where
+  // it rests): the top leg turns up about the line from hip to foot, so only the knee opens, and its
+  // thigh and shin lie more in the picture as they turn up. The trunk tilts up a little toward the
+  // head (the shoulders are wider than the hips).
+  const CLAM_FEET = [-40.9, -27.4];
+  const clam = (th, sh) => ({ t: 80, n: 14, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: -10, k: 4 }, lF: { h: 2, k: 2 }, sc: { thN: 0.62, thF: th, shN: 0.34, shF: sh }, ik: { anF: CLAM_FEET }, pole: { anF: [0, -1] } });
   F.clam = {
     view: 'front', pin: { joint: 'hip', at: [0, -18] }, key: 'b', armLayer: 'front', legLayer: 'front',
-    poses: { a: clam(2), b: clam(34) },
+    poses: { a: clam(0.62, 0.34), b: clam(0.84, 0.65) },
     rep: ce('a', 'b', { con: 1200, holdB: 600, ecc: 1500 }), muscles: ['glutes'], uni: true, leadLimbs: ['lF'],
   };
   // Slow swimming: face down, one arm and the opposite leg lift a little, then the other pair.
-  const swim = (aN, aF, lN, lF) => prone({ t: 86, n: -4, aN: { s: aN, e: 0 }, aF: { s: aF, e: 0 }, lN: { h: lN }, lF: { h: lF, k: 0, flat: false, a: 76 } });
+  // (The feet pointed within the ankle's range, so they rest on the toes.)
+  const swim = (aN, aF, lN, lF) => prone({ t: 86, n: -4, aN: { s: aN, e: 0 }, aF: { s: aF, e: 0 }, lN: { h: lN, a: 60 }, lF: { h: lF, k: 0, flat: false, a: 60 } });
   F.swim = {
     view: 'side', pin: PRONE, key: 'b',
-    poses: { m: swim(176, 176, -5, -5), b: swim(196, 174, -5, -17), c: swim(174, 196, -17, -5) },
+    poses: { m: swim(176, 176, -5, -5), b: swim(189, 174, -5, -12), c: swim(174, 189, -12, -5) },
     rep: [{ to: 'b', ms: 1300, hold: 700, ph: 'con' }, { to: 'm', ms: 1100, hold: 150, ph: 'ecc' }, { to: 'c', ms: 1300, hold: 700, ph: 'con' }, { to: 'm', ms: 1100, hold: 150, ph: 'ecc' }],
     muscles: ['lowerBack', 'glutes', 'upperBack'], prime: 2,
   };
@@ -273,10 +340,11 @@
   // Glute bridge march: hips lifted in a bridge; one knee lifts over the hip and sets down, then
   // the other, the hips level.
   const bridgeUp = (o) => merge(sup({ t: -114, aN: { s: -18, e: 0 }, lN: { flat: true }, lF: { flat: true }, ik: { anN: [45, -8], anF: [45, -8] } }), o || {});
-  const KNEE_OVER = [10, -52];
+  // (The lifted knee comes up over the hip, the thigh about upright and the shin level.)
+  const KNEE_OVER = [36, -73];
   F.bridgeMarch = {
     view: 'side', pin: { joint: 'neck', at: [-50, -11] }, key: 'b',
-    poses: { a: bridgeUp(), b: bridgeUp({ lN: { flat: false, a: 10 }, ik: { anN: KNEE_OVER } }), c: bridgeUp({ lF: { flat: false, a: 10 }, ik: { anF: KNEE_OVER } }) },
+    poses: { a: bridgeUp(), b: bridgeUp({ lN: { flat: false, a: 10 }, ik: { anN: KNEE_OVER }, pole: { anN: [-0.3, -1] } }), c: bridgeUp({ lF: { flat: false, a: 10 }, ik: { anF: KNEE_OVER }, pole: { anF: [-0.3, -1] } }) },
     rep: [{ to: 'b', ms: 900, hold: 400, ph: 'con' }, { to: 'a', ms: 900, hold: 200, ph: 'ecc' }, { to: 'c', ms: 900, hold: 400, ph: 'con' }, { to: 'a', ms: 900, hold: 200, ph: 'ecc' }],
     muscles: ['glutes', 'abs', 'hamstrings'], prime: 2,
   };
@@ -347,7 +415,7 @@
   move('flow_mountain', 'mountain', { ...FLOW, name: 'Reach tall', pos: 'stand', joints: ['shoulder'],
     cues: ['Feet hip-width, weight even.', 'Sweep both arms up and grow tall.', 'Keep your ribs down and your neck long.'], mistake: 'Leaning back to reach higher.' });
   move('flow_half_fold', 'halfFold', { ...FLOW, name: 'Half fold, flat back', pos: 'stand', joints: ['back'],
-    cues: ['Soft knees, hands on your thighs.', 'Push your hips back until your back is level.', 'Long spine from tailbone to crown.'], mistake: 'Rounding your back to go lower.' });
+    cues: ['Soft knees, hands on your thighs.', 'Push your hips back until your back is nearly level.', 'Long spine from tailbone to crown.'], mistake: 'Rounding your back to go lower.' });
   move('flow_chair', 'chairPose', { ...FLOW, name: 'Chair squat hold', pos: 'stand', joints: ['knee', 'hip'],
     cues: ['Feet hip-width, sit back as if into a chair.', 'Reach your arms forward and up.', 'Weight in your heels, chest lifted.'], mistake: 'Knees sliding far past your toes.' });
   move('flow_warrior2', 'warrior2', { ...FLOW, name: 'Wide stance, arms out', pos: 'stand', joints: ['knee', 'hip'],
@@ -383,7 +451,7 @@
 
   const BAL = { ...NEW, group: 'balance', joints: [], load: null, timed: true, range: [10, 45], start: 20, pos: 'stand', breathe: 'Keep breathing, eyes on one spot.' };
   move('bal_narrow', 'narrowWall', { ...BAL, name: 'Feet-together stand at a wall', req: ['wall'], support: true,
-    cues: ['Stand close to a wall or counter, fingertips on it.', 'Bring your feet together and stand tall.', 'Lighten your fingertips as it gets easy.'], mistake: 'Leaning your weight on your hands.' });
+    cues: ['Stand close to a wall or counter, hands on it.', 'Bring your feet together and stand tall.', 'Lighten your hands as it gets easy.'], mistake: 'Leaning your weight on your hands.' });
   move('bal_back_walk', 'walkBack', { ...BAL, name: 'Backward walk', req: [], range: [20, 60], start: 30,
     cues: ['Clear a path beside a wall or counter.', 'Step back toes first, slow and even.', 'Walk forward to the start and go again.'], mistake: 'Looking down at your feet the whole time.' });
 

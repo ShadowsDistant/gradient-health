@@ -459,7 +459,7 @@
     'Lifting high and crunching your lower back.': 'Lift just a few inches, reaching long rather than high.',
     'Your hips dropping on the lifted side.': 'Squeeze the glute of the planted leg to keep your hips level.',
     'Rounding your back as you reach.': 'Hinge from your hips and keep your back flat as you reach.',
-    'Leaning your weight on your hands.': 'Rest only your fingertips on the wall, weight in your feet.',
+    'Leaning your weight on your hands.': 'Rest your hands lightly on the wall, weight in your feet.',
     'Looking down at your feet the whole time.': 'Look ahead, and glance back over your shoulder now and then.',
   };
 
