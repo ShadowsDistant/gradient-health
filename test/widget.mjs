@@ -276,12 +276,13 @@ section('Units, the look and the key');
 const JAVA = 'android/src/com/shadowsdistant/gradienthealth/';
 const LOGIC = read(`${JAVA}WidgetLogic.java`), DATA = read(`${JAVA}WidgetData.java`), WIDGETS = read(`${JAVA}Widgets.java`);
 const has = (cmd) => { const r = spawnSync(cmd, ['-version'], { encoding: 'utf8' }); return !r.error && r.status === 0; };
+// The framework jar scripts/build-apk.sh compiles against, where it has been downloaded.
 const jarPath = () => {
-  const dirs = [process.env.ANDROID_ALL_JAR, process.env.CACHE_DIR, join(homedir(), '.cache/gradient-health')].filter(Boolean);
-  for (const d of dirs) {
-    if (d.endsWith('.jar')) { if (existsSync(d)) return d; continue; }
-    const f = existsSync(d) ? readdirSync(d).find((x) => /^android-all-.*\.jar$/.test(x)) : null;
-    if (f) return join(d, f);
+  const version = (read('scripts/build-apk.sh').match(/ANDROID_ALL_VERSION="([^"]+)"/) || [])[1];
+  const name = `android-all-${version}.jar`;
+  for (const d of [process.env.ANDROID_ALL_JAR, process.env.CACHE_DIR, join(homedir(), '.cache/gradient-health')].filter(Boolean)) {
+    const f = d.endsWith('.jar') ? d : join(d, name);
+    if (existsSync(f)) return f;
   }
   return null;
 };

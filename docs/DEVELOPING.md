@@ -121,6 +121,7 @@ scripts/build-native.sh  builds android/jni for arm64 (or --host, and tests it)
 scripts/build.mjs        inlines everything into dist/gradient-health.html, minified (MINIFY=0 to read
                          it); lazy chunks go to dist/lazy/
 scripts/build-apk.sh     builds and signs the APK without Gradle
+scripts/check-widgets.sh draws the home-screen widgets with Android's own code (see Widgets)
 scripts/make-icons.mjs   the launcher icons, the Play icon and the in-app logo from art/logo.png
 scripts/screenshots.mjs  renders docs/screenshots/ from the built page (the activity is a walk along
                          Venice Beach, on OpenFreeMap's map when it can be reached from where it runs)
@@ -154,6 +155,8 @@ node test/ui-sheetsize.mjs [--all] [--shots] [--dark]   # every sheet: sized to 
                   # off, its header in line
 node test/ui-icons.mjs [--shots]   # every icon name draws, the warm-up's sun, the muscle groups' glyphs
 npm run apk       # build/gradient-health.apk (see below)
+bash scripts/check-widgets.sh [26 31 34]   # the home-screen widgets drawn by Android's own code, on
+                  # this machine (Robolectric; needs Maven and the framework jars, see Widgets)
 node scripts/screenshots.mjs          # docs/screenshots/, light and dark
 node scripts/frame-shots.mjs [name …] # the README's copies of them, in a phone
 node test/contact-sheet.mjs [filter,…] [--dark]   # every move's keyframes, to build/
@@ -1649,15 +1652,26 @@ draws, so a widget follows the phone's theme without being drawn again; nothing 
 code. The corner is the home screen's own on Android 12 and newer (`values-v31`), and the root is
 `@android:id/background`. Start is the app's blue into mint.
 
-What a home screen can draw is narrow, and nothing here can be tried without a phone, so
-`test/widget.mjs` also reads the sources: layouts hold only `FrameLayout`, `LinearLayout`,
-`TextView` and `ImageView` (a plain `View` or a `Space` would leave the widget saying it can't
-load); every id, layout and drawable `Widgets.java` asks for by name is there (the build has no R
-class, so a misspelt one would only fail on the phone); the only method set by name is
-`setBackgroundResource`; pending intents are immutable; the receivers aren't exported. Sizes come
-from the widget's options (`OPTION_APPWIDGET_MIN_WIDTH`, `MAX_HEIGHT`, with the phone's text size):
-one line or the name on two with a third under it, Start with its word from 280 dp, the streak
-beside Start from 200 dp.
+What a home screen can draw is narrow, and a mistake only shows when the widget is drawn, so two
+things stand in for a phone. `test/widget.mjs` reads the sources: layouts hold only `FrameLayout`,
+`LinearLayout`, `TextView` and `ImageView` (a plain `View` or a `Space` would leave the widget
+saying it can't load); every id, layout and drawable `Widgets.java` asks for by name is there (the
+build has no R class, so a misspelt one would only fail on the phone); the only method set by name
+is `setBackgroundResource`; pending intents are immutable; the receivers aren't exported. And
+`bash scripts/check-widgets.sh [26 31 34]` draws them with Android's own code: Robolectric runs the
+framework's `RemoteViews`, `LayoutInflater` and resources from the android-all jars (Android 14's is
+the one the APK is compiled against; 26 and 31 fetch Android 8's and 12's), and
+`test/java/WidgetInflateTest.java` inflates each look's layout the way a home screen does
+(`RemoteViews.apply`, with its filter on what a widget may hold), in light and dark, applies what
+`Widgets.java` sets for each state and size, and reads back the words, the inks, what shows and the
+taps; then places both widgets through `AppWidgetManager` and checks the alarm and a tap's token.
+It needs Maven (for Robolectric, fetched once), so it isn't part of `npm test` or CI: run it after
+changing a widget's resources or `Widgets.java`. It is not a phone: how a real home screen sizes,
+clips and themes a widget still has to be looked at on one.
+
+Sizes come from the widget's options (`OPTION_APPWIDGET_MIN_WIDTH`, `MAX_HEIGHT`, with the phone's
+text size): one line or the name on two with a third under it, Start with its word from 280 dp, the
+streak beside Start from 200 dp.
 
 **A tap** is a `PendingIntent` for `MainActivity` (`Widgets.ACTION_OPEN`, with `today` or `start`
 and a token only this install's widgets carry, since the activity is exported and only a widget

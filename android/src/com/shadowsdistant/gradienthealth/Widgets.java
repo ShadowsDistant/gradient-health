@@ -192,7 +192,8 @@ final class Widgets {
         }
     }
 
-    private static RemoteViews nextViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
+    /** The Next workout widget as it is at {@code now}, for a widget of the size in {@code options}. */
+    static RemoteViews nextViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
         WidgetLogic.Next n = WidgetLogic.next(s, now, ZoneId.systemDefault());
         RemoteViews v = new RemoteViews(context.getPackageName(), res(context, "layout", "widget_next_" + look(s)));
         float scale = textScale(context);
@@ -236,7 +237,8 @@ final class Widgets {
         return v;
     }
 
-    private static RemoteViews weekViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
+    /** The Week widget, likewise. */
+    static RemoteViews weekViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
         WidgetLogic.Week w = WidgetLogic.week(s, now, ZoneId.systemDefault());
         String look = look(s);
         // Marks drawn over the wallpaper itself are white; on a panel they take the theme's inks.
@@ -333,7 +335,8 @@ final class Widgets {
 
     // ---------------------------------------------------------------- taps
 
-    private static PendingIntent open(Context context, String target) {
+    /** What a tap sends: MainActivity, with where it leads and this install's token. */
+    static PendingIntent open(Context context, String target) {
         Intent open = new Intent(context, MainActivity.class)
                 .setAction(ACTION_OPEN)
                 .putExtra(EXTRA_TARGET, target)
