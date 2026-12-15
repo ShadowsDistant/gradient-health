@@ -841,7 +841,10 @@
       const ramp = kindsOn(S, ws) && p.blocker === 'hard' && prog.onramp.weeks < 4 ? { weeks: 4, mult: Math.min(0.7, prog.onramp.mult) } : prog.onramp;
       // [kinds] Z1: "not sure" starts smaller, in sets as in days and minutes, until two kept weeks
       // (or a tap) bring back the size chosen: a week at that size eases in as the on-ramp does.
-      const small = kindsOn(S, ws) && GH.kinds.base(S, ws, set).shrunk;
+      // (Not with sessions under 20 minutes: they hold about a set a group a week already, and fewer
+      // would leave groups out.)
+      const kw = kindsOn(S, ws) ? GH.kinds.base(S, ws, set) : null;
+      const small = !!kw && kw.shrunk && kw.M >= 20;
       const onramp = !deload && (trainingWeeks < ramp.weeks || idle || small);
       const mult = deload ? 0.6 : onramp ? ((idle || small) && trainingWeeks >= ramp.weeks ? 0.7 : ramp.mult) : 1;
       // Sessions for the week.

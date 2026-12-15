@@ -567,7 +567,7 @@ function checkWeek(S, ws, label, o) {
   // the minutes it fitted them to, s.setBudget; the block's minutes, its stretches or its walk, are
   // the block's. Z4 and P8 of the 1.16 research take them from the sets on purpose.)
   const setBud = (s) => (s.setBudget != null ? s.setBudget : budgetOf(S, s, {}));
-  const noBlock = (s) => (s.setBudget != null ? Object.assign({}, s, { mobility: (s.mobility || []).filter((m) => !m.addon && !(s.addon === 'W-1' || s.addon === 'W-3' ? m.cardio : false)) }) : s);
+  const noBlock = (s) => (s.setBudget != null ? Object.assign({}, s, { mobility: (s.mobility || []).filter((m) => !m.addon).map((m) => (m.addonSec ? Object.assign({}, m, { target: m.target - m.addonSec }) : m)) }) : s);
   const setTimes = work.map((s) => setBud(s) - B.estimate(S, Object.assign({}, noBlock(s), {
     items: s.items.filter((it) => it.skill), finisher: cond ? s.finisher : null,
     mobility: s.keepMobility || prog.mobilityPlus ? (noBlock(s).mobility || []).filter((m) => !m.cardio) : [],

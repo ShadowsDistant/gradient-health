@@ -124,7 +124,10 @@
     if (shrunk) {
       rule('Z1');
       if (D > 2) { D -= 1; wds = spread(wds, D); }
-      Mn = stepDown(Mn);
+      // (A smaller start, not another kind of plan: a week chosen at 45 minutes or more doesn't drop
+      // under 45, where Z3 would change what its days hold. The minutes step goes first.)
+      const m2 = stepDown(Mn);
+      if (!(chosen.days * chosen.minutes >= 45 && D * m2 < 45)) Mn = m2;
     }
     // Z3. Under 45 minutes a week: two short strength sessions, nothing else on workout days, and
     // walking and snacks on the others (R18 says so to the person, with the one change that adds most).
@@ -597,7 +600,8 @@
   // day), a step less while the plan is at its smaller start (Z1).
   function dayMinutes(S, day, wk) {
     const m = minutesOf(B().settingsAt(S, day).minutes || S.profile.minutes);
-    return wk.shrunk ? stepDown(m) : m;
+    // (At the smaller start, the step the week took: none where it would drop under 45 a week.)
+    return wk.shrunk && wk.M < wk.chosen.minutes ? stepDown(m) : m;
   }
   // Whether a strength day has a finisher: true (planned: the fat-loss and fitter rows' S+), false
   // (none), null (when there's time for one, as before).
@@ -623,11 +627,12 @@
       // (The easy cardio the fit may have added grows to the block's minutes; else the block is it.)
       const room = Math.floor(slot.min - b.estimate(S, s));
       const have = (s.mobility || []).find((m) => m.cardio);
-      if (have) { if (room >= 1) have.target += room * 60; s.addon = a.t; return; }
+      // (addonSec: what the block added to it, so what the sets left is still told apart.)
+      if (have) { if (room >= 1) { have.target += room * 60; have.addonSec = room * 60; } s.addon = a.t; return; }
       const seated = wk.gate && wk.gate.walk.seated;
       const id = seated ? 'fin_seat_march' : 'walk';
       if (room < 4 || !canDo(S, id, day, f, null, {})) return;
-      s.mobility = [{ kind: 'mobility', moveId: id, name: seated ? 'Steady seated march' : a.t === 'W-1' ? 'Brisk walk' : 'Brisk walk or march on the spot', timed: true, target: Math.min(room, 30) * 60, uni: false, cardio: true }].concat(s.mobility || []);
+      s.mobility = [{ kind: 'mobility', moveId: id, name: seated ? 'Steady seated march' : a.t === 'W-1' ? 'Brisk walk' : 'Brisk walk or march on the spot', timed: true, target: Math.min(room, 30) * 60, uni: false, cardio: true, addon: true }].concat(s.mobility || []);
       s.addon = a.t;
     } else if (a.t === 'B-1') {
       const have = s.items.filter((it) => it.group === 'balance').map((it) => it.moveId);

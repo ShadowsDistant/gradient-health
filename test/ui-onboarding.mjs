@@ -522,14 +522,14 @@ section('Planned around: the sheet and what it changes');
   check('Today says what the plan is built around', /Planned around age 72 and balance/.test(await page.locator('#screen').innerText()));
 
   section('Your answers: every detailed screen, as before');
-  check('the same screens to edit one at a time', await page.evaluate(() => window.GH.ui.editableSteps().map((s) => s.id).join()) === 'about,conditions,goals,experience,schedule,equipment,body,nutrition');
+  check('the same screens to edit one at a time, How you like to train after Schedule (1.16)', await page.evaluate(() => window.GH.ui.editableSteps().map((s) => s.id).join()) === 'about,conditions,goals,experience,schedule,train,equipment,body,nutrition');
   await page.evaluate(() => { const U = window.GH.ui; window.GH.brain.addWeight(U.S, U.today(), 70, 'manual'); U.editAnswers(); });
   await page.waitForTimeout(400);
   check('opens on About you with Close, not Back', (await title(page)) === 'About you' && await page.locator('.onboard .ob-top [aria-label="Close"]').count() === 1);
   check('the weight shown is your latest one (70 kg = 154.3 lb)', (await page.locator('.onboard input[data-k="_w"]').inputValue()) === '154.3');
   const edits = [];
   for (let i = 0; i < 12; i++) { const t = await title(page); edits.push(t); if (t === 'Your plan') break; await next(page); }
-  check('every detailed screen in order', edits.join(' > ') === ['About you', 'Anything to plan around?', 'Goals', 'Experience', 'Schedule', 'Equipment', 'Joints and sides', 'Weight and protein', 'Your plan'].join(' > '), edits.join(' > '));
+  check('every detailed screen in order', edits.join(' > ') === ['About you', 'Anything to plan around?', 'Goals', 'Experience', 'Schedule', 'How you like to train', 'Equipment', 'Joints and sides', 'Weight and protein', 'Your plan'].join(' > '), edits.join(' > '));
   check('ending in Save changes', /Save changes/.test(await page.locator('.ob-actions').innerText()));
   check('in plain words there too', !dashes(await text(page)) && !/deload|×/.test(await text(page)));
   await next(page);

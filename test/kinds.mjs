@@ -8,7 +8,7 @@
 import { load, check, section, done } from './lib.mjs';
 import { PEOPLE, run, V115, HOME } from './kindsfixture.mjs';
 
-const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
+const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js', 'src/tailor.js', 'src/kindswhy.js');
 const B = GH.brain, K = GH.kinds, AC = GH.access, M = GH.moves;
 const D0 = B.dayFromStr('2026-09-28'); // a Monday
 const P = (o) => Object.assign({ sex: 'female', age: 30, weightKg: 70, goals: ['consistency'], experience: '1to3', days: 3, minutes: 30, equipment: HOME }, o);
@@ -64,6 +64,7 @@ section('B5 step 2: the size (Z1 to Z4)');
 {
   const ns = W({ goals: ['fat'], days: 4, minutes: 30, sure: 'not' });
   check('Z1: "not sure" plans a day fewer and a step less on the minutes scale', ns.shrunk && ns.D === 3 && ns.M === 20 && ns.slots.length === 3 && has(ns, 'Z1'), [ns.D, ns.M]);
+  check('Z1: a smaller start, not another kind of plan: a week chosen at 45 minutes or more stays at 45 or more', (() => { const w = W({ days: 4, minutes: 15, sure: 'not' }); return w.shrunk && w.D === 3 && w.M === 15 && !w.tiny; })());
   check('Z1: never under 2 days or 10 minutes', (() => { const w = W({ days: 2, minutes: 10, sure: 'not' }); return w.D === 2 && w.M === 10 && !w.shrunk; })());
   check('Z1: the size you chose comes back (two kept weeks, or your tap)', (() => { const w = W({ goals: ['fat'], days: 4, sure: 'not' }, {}, { ev: { full: true } }); return !w.shrunk && w.D === 4 && w.M === 30; })());
   const t = W({ blocker: 'time' });
@@ -426,6 +427,35 @@ section('B7 (R19): the first weeks\' re-plan, each trigger told to the person');
     check('none of them fires when the weeks went as planned (no silent change either)', !(S.kindNotes || []).length && !S.events.some((e) => e.type === 'kinds'));
     check('R20: each week\'s answers, plan and what was done are kept (S.kindLog)', (S.kindLog || []).length === 2 && S.kindLog[0].breath === 'bursts' && S.kindLog[0].planned.I === 1);
   }
+}
+
+/* ------------------------------------------------------------------ Tailor my plan, and the words */
+section('Tailor my plan knows the kinds (through the four answers); the words name the answer behind each choice');
+{
+  const T = GH.tailor, Y = GH.kindsWhy;
+  const pick = (q) => { const t = T.parse(q); return `${t.likes.join(',')}|${t.breath || ''}`; };
+  check('"more walks", "I want to do yoga", "more HIIT": a kind you\'d like', pick('more walks please') === 'walks|' && pick('I want to do yoga') === 'flows|' && pick('more HIIT') === 'circuits|hard');
+  check('"I hate getting out of breath", "no intervals": keep it comfortable, and no endurance goal read into it', pick('I hate getting out of breath') === '|easy' && pick('no intervals, I hate HIIT') === '|easy' && !T.parse('I hate getting out of breath').goals.length);
+  const S = B.newState(P({ goals: ['fat'], days: 3 }), null, D0 - 14);
+  delete S.kindsFrom;
+  for (const fn of GH.migrations || []) fn(S);
+  const t = T.valid(S, T.parse('more walks and no intervals'));
+  const lines = T.apply(S, D0 + 2, t);
+  check('applied to a plan from before 1.16: the answers change and the kinds start the Monday after', lines && lines.some((l) => /Walks in your week/.test(l.text)) && S.profile.breath === 'easy' && S.profile.likes.join() === 'walks' && S.kindsFrom === D0 + 7 && !t.avoid_moves.length, lines);
+  T.undo(S, D0 + 2);
+  check('and Undo takes the answers back', S.profile.breath == null && S.profile.likes == null);
+  // The words.
+  const fat = W({ goals: ['fat'], breath: 'easy', likes: ['walks', 'strength'], days: 4 });
+  const ws = Y.lines(fat, P({ goals: ['fat'], breath: 'easy', likes: ['walks', 'strength'] })).map((l) => l.text);
+  check('B7: each new kind with the answer behind it ("walks ... because you\'d rather keep it comfortable")', ws.some((x) => /because you chose Lose fat/.test(x)) && ws.some((x) => /Walks at your own pace instead of intervals, because you'd rather keep it comfortable/.test(x)) && ws.some((x) => /because you'd look forward to walks/.test(x)), ws);
+  const tiny = W({ goals: ['fat'], days: 2, minutes: 15 });
+  check('R18: under 45 minutes a week, what the plan can\'t do and the one change that adds most', /With 30 minutes a week, this plan keeps your muscle and strength while you lose weight/.test(Y.limits(tiny)) && /A third day would help most/.test(Y.limits(tiny)) && Y.limits(W({ goals: ['fat'] })) == null, Y.limits(tiny));
+  check('R18: with 6 days, the minutes', /more minutes a session would help most/.test(Y.limits(W({ goals: ['arms'], days: 6, minutes: 10 })) || '') || W({ goals: ['arms'], days: 6, minutes: 10 }).tiny === false);
+  const S2 = B.newState(P({ goals: ['fat'], days: 3, breath: 'easy' }), null, D0);
+  const facts = GH.optimizer.personalFacts(S2, D0);
+  check('Why this plan (personalFacts) carries them, each with the answers it read', facts.some((f) => f.id === 'kinds-breath' && f.fields.includes('breath')) && facts.some((f) => f.id === 'kinds-mix'), facts.map((f) => f.id));
+  check('nothing from them in a week planned as 1.15 did', !GH.optimizer.personalFacts(S, D0).some((f) => /^kinds-/.test(f.id)));
+  check('plain words: no dashes in any of them', ![].concat(...['fat', 'arms', 'endurance', 'mobility', 'consistency'].map((g) => Y.lines(W({ goals: [g], days: 2, minutes: 10, sure: 'not', blocker: 'bored', likes: ['bursts'] }), P({ goals: [g] })).map((l) => l.text))).some((x) => /[–—]/.test(x)));
 }
 
 done();
