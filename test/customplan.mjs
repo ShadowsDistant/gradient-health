@@ -700,6 +700,12 @@ section('A newer version with another number of days, mid-week');
     check('Monday\'s workout is still logged and still counts', JSON.stringify(S.log) === log && B.calendar(S, tue).days[MON].done === true && B.calendar(S, tue).weeks[MON].sessions.some((x) => x.day === MON && x.done && x.tpl === `c:${mine.id}:0`));
     check('the weekdays are the newer version\'s to set once the number of days changes (here: spread by the app)', r.plan.weekdays === null && r.plan.days.length === 4);
     check('next week is the whole plan from day 1', week(S, mine.id, MON + 7) === '1@Mon, 2@Tue, 3@Thu, 4@Fri', week(S, mine.id, MON + 7));
+    // Where to pick up is a small whole number, or it's nothing (a backup someone edited): the week
+    // is still worked out, and no workout is made up.
+    const odd = {};
+    for (const bad of ['2', 1.5, -3, NaN, null, {}, 99]) { e.i = bad; odd[String(bad)] = week(S, mine.id, tue); }
+    e.i = 1;
+    check('anything else in its place is ignored (or leaves the rest of the week free), and nothing breaks', ['2', '1.5', '-3', 'NaN', 'null', '[object Object]'].every((k) => odd[k] === '1@Mon done, 1@Tue, 2@Thu, 3@Fri') && odd['99'] === '1@Mon done' && GH.store.migrate(clone(S)).events.some((x) => x.type === 'plan' && x.i === 1), odd);
     C.undoUpdate(S, r.token);
     check('Undo brings the week back', week(S, mine.id, tue) === '1@Mon done, 2@Wed, 3@Fri' && C.get(S, mine.id).days.length === 3 && !S.events.some((x) => x.type === 'plan' && x.i != null), week(S, mine.id, tue));
   }
