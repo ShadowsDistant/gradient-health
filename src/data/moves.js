@@ -1183,9 +1183,9 @@
     props: [{ type: 'cable', x: 92, y: -190, to: 'hdN' }, { type: 'cable', x: -92, y: -190, to: 'hdF' }],
     equip: [{ type: 'handle', hands: 'both' }],
     poses: {
-      a: fly([72, -150, -5], { ts: 0.96, lN: { h: 5 } }),
-      m: fly([54, -122, 35], { ts: 0.96, lN: { h: 5 } }),
-      b: fly([6, -112, 42], { ts: 0.96, lN: { h: 5 } }),
+      a: fly([72, -150, -5], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
+      m: fly([54, -122, 35], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
+      b: fly([6, -112, 42], { ts: 0.96, lN: { h: 5 }, lF: { h: 5 } }),
     },
     rep: flyRep('a', 'b', 500), muscles: ['chest', 'frontDelts'],
   };

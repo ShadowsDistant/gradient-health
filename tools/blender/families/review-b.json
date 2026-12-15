@@ -1079,5 +1079,141 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the rep, and six larger side frames, for the plain and the fast move",
     "notes": "The hips and the hands slid 4 cm forward along the seat as the trunk leaned in, and the figure never stood all the way up (the knees still bent 23°, the elbows 47° with the hands held in front). Now the figure sits near the front from the start with the hands on the seat's front edge beside the thighs, held there while it leans (the wrists bent 89° at most), stands tall with straight knees and the arms hanging, and reaches back for the seat before sitting."
+  },
+  "cableFly": {
+    "source": "ACE Exercise Library: Standing cable chest fly / cable crossover (pulleys high, a staggered stance with a slight forward lean; the elbows slightly bent and held; the handles brought together in front in a wide arc and opened until the chest stretches); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Flat dumbbell fly (the elbows slightly flexed and kept so all through the arc)",
+    "rules": [
+      {
+        "say": "Elbows softly bent",
+        "m": "elbowFlex.N",
+        "lo": 15,
+        "hi": 35
+      },
+      {
+        "say": "and held: bending them more turns it into a press",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Hug the handles together in front",
+        "m": "handsApart",
+        "when": "b",
+        "hi": 30
+      },
+      {
+        "say": "The hands meet below the chest, the cables pulling from up high",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "hi": -15
+      },
+      {
+        "say": "Open wide",
+        "m": "handsApart",
+        "when": "a",
+        "lo": 110
+      },
+      {
+        "say": "until the chest stretches: the arms a little behind the body",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "hi": -5
+      },
+      {
+        "say": "One step forward",
+        "m": "feetApart",
+        "lo": 40
+      },
+      {
+        "say": "A slight forward lean, held",
+        "m": "trunkLean",
+        "lo": 8,
+        "hi": 22
+      },
+      {
+        "say": "Feet flat",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Feet flat",
+        "m": "footHeight.F",
+        "hi": 0.6
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "reach",
+          "limb": "anN",
+          "by": [
+            17,
+            0,
+            0
+          ]
+        },
+        {
+          "op": "reach",
+          "limb": "anF",
+          "by": [
+            -15,
+            0,
+            0
+          ]
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 25,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.2,
+            0.05,
+            1
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.55,
+            -0.18,
+            0.8
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.95,
+            -0.42,
+            0.04
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the rep, and six three-quarter frames",
+    "notes": "The elbows bent from 46° to 97° (109° between keys) as the hands came in, the cue's mistake of turning it into a press, and the feet stood square though the cue says one step forward. Now the elbows hold a soft 25° bend all through a wide arc (the arms turn at the shoulders only, eased between keys), the hands meet in front below the chest and open until the arms are a little behind the body, and the near foot stands a step ahead of the far one (32 cm). The pose names its far leg so the staggered stance isn't held to a mirror."
   }
 }
