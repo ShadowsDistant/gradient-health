@@ -1278,7 +1278,7 @@
  },
  "inclineCurl": {
   "hash": "xrqx9btiii",
-  "inputs": "7x8gu1h6si",
+  "inputs": "2fw8jdmxpqg",
   "form": "inclineCurl",
   "moves": [
    "curl_incline"
@@ -1286,7 +1286,7 @@
   "keys": "a>b:2",
   "off": [
    0.04,
-   1
+   0.8
   ],
   "bytes": 204
  },

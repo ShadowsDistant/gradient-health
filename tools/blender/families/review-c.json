@@ -1404,5 +1404,80 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "The pull now ends with the hands beside the forehead 60 cm apart and the elbows high and wide (they came together in front of the face with the elbows pointing forward and in, 18 cm apart, a curl more than a face pull); the reach is long toward the pulley (the elbows stayed bent 38 degrees)."
+  },
+  "inclineCurl": {
+    "source": "ACE Exercise Library: Incline dumbbell curl (lying back on a 45 to 60 degree incline, the arms hanging straight down from the shoulders with the palms forward; curl the weights up without letting the elbows move forward, then lower to straight arms); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (the upper arms still, the wrists straight)",
+    "rules": [
+      {
+        "say": "Lying back on the incline",
+        "m": "trunkLean",
+        "lo": -55,
+        "hi": -35
+      },
+      {
+        "say": "The back stays on the bench",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The arms hang straight down from the shoulders",
+        "m": "upperArmTilt.N",
+        "hi": 12
+      },
+      {
+        "say": "The elbows don't swing forward",
+        "m": "upperArmTilt.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Down to long arms",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 10
+      },
+      {
+        "say": "Curl all the way up",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 125
+      },
+      {
+        "say": "The elbows stay in, not flaring",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 6
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "ua*",
+          "about": "fwd",
+          "deg": -8,
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The upper arms already hung straight down and stayed still through the curl (the lifted picture let them swing forward; the bake had fixed that). The arms now go all the way down to long (bent 20 degrees at the bottom), the hands under the shoulders."
   }
 }
