@@ -16,7 +16,6 @@
   let fig = null;   // { key, ctl }
   let timer = null;
   const shownCount = new WeakMap(); // a timer's count → the text it shows (a roll holds two for a moment)
-  const LEG_FAMS = ['squat', 'hinge', 'glute'];
   const JOINTS = [['knee', 'Knees'], ['shoulder', 'Shoulders'], ['back', 'Lower back'], ['wrist', 'Wrists'], ['elbow', 'Elbows'], ['hip', 'Hips'], ['ankle', 'Ankles'], ['neck', 'Neck']];
 
   const root = () => U.els().playerEl;
@@ -38,13 +37,7 @@
     show();
   };
   U.openMobility = () => {
-    const flow = B().mobilityFlow(U.S);
-    const steps = [];
-    for (const it of flow) {
-      if (it.uni) { steps.push({ kind: 'cooldown', item: it, side: 'L', target: it.target }); steps.push({ kind: 'cooldown', item: it, side: 'R', target: it.target }); }
-      else steps.push({ kind: 'cooldown', item: it, target: it.target });
-    }
-    P = { mode: 'mobility', phase: 'step', mob: { steps, idx: 0 } };
+    P = { mode: 'mobility', phase: 'step', mob: { steps: B().mobilitySteps(U.S), idx: 0 } };
     show();
   };
   U.act.resumeWorkout = () => { U.haptic('go'); U.openPlayer(); };
@@ -588,14 +581,13 @@
   }
   let covered = false; // the how-to sheet is over the player
   function dropFig() { if (fig) { try { fig.ctl.destroy(); } catch (e) { /* ignore */ } fig = null; } }
-  function leadSideFor(fam) { const c = U.S.catchup; return (LEG_FAMS.includes(fam) ? c.leg.side : c.arm.side) || 'L'; }
   function figOpts(st, m0) {
     // The kit where this workout happens: a goblet squat shows a dumbbell at the gym.
     const S = U.S;
     const m = M().forPerson(m0, B().eqFor(S, S.active ? S.active.day : U.today()));
     const side = st.side || null;
     const o = { reducedMotion: U.reduced() };
-    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === leadSideFor(m0.family); }
+    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().leadSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
     const lk = look();
     return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
   }
@@ -644,7 +636,11 @@
     if (st.kind === 'set') return B().currentTarget(A(), st);
     return st.target || st.item.target || 30;
   }
-  function limbOf(st) { const fam = st.item.fam || (M().MOVES[st.item.moveId] || {}).family; return LEG_FAMS.includes(fam) ? 'leg' : 'arm'; }
+  // A one-sided step's side in words: { label: "Left leg", note: "the one in front" } (src/data/moves.js).
+  const sideOf = (st) => M().sideWords(M().MOVES[st.item.moveId], st.side, B().sideKind(st.item));
+  // Whether `next` is the same move's other side, straight after `st`.
+  const otherSideNext = (st, next) => !!(st && next && st.side && next.side && st.side !== next.side && st.first === true && next.first === false
+    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round));
   function eyebrow(st) {
     const it = st.item;
     if (st.kind === 'warmup') return 'Warm-up';
@@ -654,13 +650,15 @@
     if (st.leadOnly) return `Extra ${U.side(st.side).toLowerCase()} set`;
     return `${it.superset ? it.superset + ' · ' : ''}${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
   }
+  // Which side, in words nobody can miss: "Left leg first", then "Switch sides" with "Right leg".
+  // The note says which limb that is where the name alone wouldn't ("the one in front").
   function sideLine(st) {
     if (!st.side) return '';
-    const lead = leadSideFor(st.item.fam || (M().MOVES[st.item.moveId] || {}).family);
-    const isLead = st.side === lead;
-    const txt = st.kind === 'test' ? `${U.side(st.side)} ${limbOf(st)}: max clean reps`
-      : `${U.side(st.side)} ${st.kind === 'interval' || st.kind === 'cooldown' ? 'side' : limbOf(st)}${st.first === true && !st.leadOnly ? ' first' : ''}`;
-    return `<p class="pl-side${isLead ? ' is-lead' : ''}">${U.esc(txt)}</p>`;
+    const w = sideOf(st);
+    const isLead = st.side === B().leadSide(U.S, st.item);
+    const second = st.first === false && !st.leadOnly;
+    const txt = st.kind === 'test' ? `${w.label}: max clean reps` : `${w.label}${st.first === true && !st.leadOnly ? ' first' : ''}`;
+    return `<p class="pl-side${isLead ? ' is-lead' : ''}${second ? ' is-switch' : ''}" data-key="side-${st.side}">${second ? `${U.badge('Switch sides', 'accent')} ` : ''}<b>${U.esc(txt)}</b>${w.note ? `<span class="pl-side-note t-footnote rf-muted">${U.esc(w.note)}</span>` : ''}</p>`;
   }
   function dots(st) {
     if (st.kind !== 'set' || st.leadOnly || st.of <= 1) return '';
@@ -679,7 +677,7 @@
     const it = st.item;
     const w = st.kind === 'set' ? weightOf(it) : null;
     const what = st.kind === 'set' ? U.target(it, B().currentTarget(A(), st)) + (w ? ` at ${w.label}` : '') : st.kind === 'interval' ? `${st.work} s` : st.kind === 'test' ? 'max reps' : isTimed(st) ? (it.cardio ? `${Math.max(1, Math.round(durationOf(st) / 60))} min` : `${durationOf(st)} s`) : U.target(it);
-    return `<div class="pl-next"><span class="t-caption rf-muted">Up next</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb(`${eyebrow(st)} · ${what}${st.side ? ` · ${U.side(st.side).toLowerCase()}` : ''}`)}</span></div>`;
+    return `<div class="pl-next"><span class="t-caption rf-muted">Up next</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb(`${eyebrow(st)} · ${what}${st.side ? ` · ${sideOf(st).label.toLowerCase()}` : ''}`)}</span></div>`;
   }
 
   /* ---------------------------------------------------------------- drawing */
@@ -759,7 +757,7 @@
     let target = '', actions = '', hint = '';
     if (P.phase === 'countdown' || P.phase === 'running') {
       const total = P.dur;
-      target = `<div class="pl-timer">${U.ring(1, 'Time left', `<span class="pl-count rf-num">${P.phase === 'countdown' ? 3 : U.fmtDur(total)}</span>`, 'lg')}</div>`;
+      target = `<div class="pl-timer">${U.ring(1, 'Time left', `<span class="pl-count rf-num">${P.phase === 'countdown' ? P.cd || 3 : U.fmtDur(total)}</span>`, 'lg')}</div>${P.phase === 'running' && P.halfOn ? `<p class="pl-half t-headline" role="status">${U.esc(P.half)}</p>` : ''}`;
       actions = P.phase === 'countdown'
         ? '<button type="button" class="rf-btn rf-glass" data-size="lg" data-act="plCancelTimer">Cancel</button>'
         : `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plStopEarly">${st.kind === 'cooldown' || st.kind === 'interval' || st.kind === 'warmup' ? 'Skip' : 'Stop early'}</button>`;
@@ -871,8 +869,9 @@
     // Each of the 3-2-1 is a beat on the count, with its cue; a rest ending is one on the ring.
     const beat = (big) => { if (mo().beat) mo().beat(el.querySelector(big ? '.pl-timer .rf-ring' : '.pl-count'), big); };
     if (P.phase === 'countdown') {
-      const s = Math.min(3, Math.ceil((P.goAt - now) / 1000)); // 3-2-1, however late a tick runs
-      if (s > 0 && s !== P.lastCue) { plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); beat(); }
+      const s = Math.min(P.cd || 3, Math.ceil((P.goAt - now) / 1000)); // 3-2-1, however late a tick runs
+      // (A changeover's first seconds are quiet: its last three are the 3-2-1.)
+      if (s > 0 && s !== P.lastCue) { if (s <= 3) plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); if (s <= 3) beat(); }
       if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now; P.endAt = now + P.dur * 1000; P.lastCue = null; draw(); return; }
       setCount(String(Math.max(1, s)));
       setRing(1);
@@ -882,6 +881,8 @@
       const tick = left > 0 && s <= 3 && s !== P.lastCue;
       if (tick) { plat().cue('countdown'); P.lastCue = s; }
       if (left <= 0) { plat().cue('done'); finishTimed(P.dur, true); return; }
+      // Halfway through circles and the like, the screen says to go the other way (the move's `half`).
+      if (P.half && !P.halfOn && left <= P.dur / 2) { P.halfOn = true; plat().cue('go'); draw(); return; }
       setCount(U.fmtDur(left));
       if (tick) beat();
       setRing(left / P.dur);
@@ -902,12 +903,19 @@
       setRing(left / Math.max(1, P.restTotal));
     }
   }
-  function startTimer() {
+  // sw: this is the other side of the move just done, so the countdown is the changeover: a few
+  // seconds more (brain.switchSecs), under "Switch sides".
+  function startTimer(sw) {
     const st = cur();
     if (!st) return;
+    const m = M().MOVES[st.item.moveId] || {};
     P.dur = durationOf(st);
     P.phase = 'countdown';
-    P.goAt = Date.now() + 3000;
+    P.switching = !!sw;
+    P.cd = sw ? B().switchSecs(st.item) : 3;
+    P.goAt = Date.now() + P.cd * 1000;
+    P.half = !st.side && m.half && P.dur >= 20 ? m.half : null;
+    P.halfOn = false;
     P.lastCue = null;
     const fresh = !root().querySelector('.pl-timer');
     draw();
@@ -927,9 +935,10 @@
     const st = cur();
     if (!st) return;
     if (P.mode === 'mobility') {
+      const sw = otherSideNext(st, P.mob.steps[P.mob.idx + 1]);
       P.mob.idx++; P.phase = 'step';
       if (P.mob.idx >= P.mob.steps.length) finishMobility(byTimer);
-      else { if (!byTimer) U.haptic('nav'); startTimer(); }
+      else { if (!byTimer) U.haptic('nav'); startTimer(sw); }
       return;
     }
     complete(st.kind === 'set' ? { secs: Math.round(secs) } : {}, byTimer);
@@ -944,6 +953,10 @@
     const st = cur();
     const elapsed = P.phase === 'running' ? (Date.now() - P.startAt) / 1000 : 0;
     if (st && st.kind === 'set') { finishTimed(Math.max(1, Math.round(elapsed))); return; }
+    // Skipping a one-sided warm-up, stretch or finisher round skips both its sides: the other side's
+    // step goes too (its rest and its question stay with this one).
+    const list = P.mode === 'mobility' ? P.mob.steps : A().steps, i = P.mode === 'mobility' ? P.mob.idx : A().idx;
+    if (otherSideNext(st, list[i + 1])) { const [other] = list.splice(i + 1, 1); st.rest = other.rest; if (other.askRir) st.askRir = true; }
     finishTimed(0, true);
     if (!counting()) U.haptic('skip');
   };
@@ -974,6 +987,8 @@
     U.save();
     if ((a.testLines || []).length > linesBefore) U.toast(a.testLines[a.testLines.length - 1], 'neutral');
     const next = a.steps[a.idx];
+    // The other side of the same move comes next: a timed one starts by itself after the changeover.
+    const sw = otherSideNext(st, next) && isTimed(next);
     const rest = (st.kind === 'set' || st.kind === 'interval') ? (st.rest || 0) : 0;
     P.justDone = st;
     P.askRir = st.askRir ? st.item : null;
@@ -989,7 +1004,7 @@
       // Switching sides has no buzz of its own: one here landed on top of the done or success
       // just played and cut it short. The screen says which side is next.
       P.phase = 'step';
-      if (P.autoStart) { startTimer(); return; }
+      if (sw || P.autoStart) { startTimer(sw); return; }
     }
     draw();
   }

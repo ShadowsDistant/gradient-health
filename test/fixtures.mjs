@@ -110,7 +110,10 @@ export function seedState(o) {
       while (S.active && S.active.idx < S.active.steps.length && g++ < 400) {
         const st = S.active.steps[S.active.idx];
         B.completeStep(S, st.kind === 'test' ? { value: st.side === 'L' ? 14 : 15 } : {});
-        if (st.askRir) B.setRir(S, st.item, (d + S.active.idx) % 4 === 0 ? '3' : '12');
+        // (The answer goes by the step's place as it was before 1.16 gave a one-sided warm-up, stretch
+        // or finisher round a step for each side, so this history is the one it always was.)
+        const at = S.active.steps.slice(0, S.active.idx).filter((x) => !(x.first === false && ['warmup', 'cooldown', 'interval'].includes(x.kind))).length;
+        if (st.askRir) B.setRir(S, st.item, (d + at) % 4 === 0 ? '3' : '12');
       }
       const res = B.finishWorkout(S, { rating: 'right', now: t0 + 24 * 60000 });
       S.pendingLines = res.lines;

@@ -1854,7 +1854,7 @@
     // Upper-body moves first, then the legs (the list's order).
     moves.sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
     const pick = minutes <= 1 ? moves.slice(0, 2) : moves;
-    return pick.map((id) => { const m = M().MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: minutes <= 1 ? Math.min(m.start, 20) : m.start, load: loadInfo(S, m, day) }; });
+    return pick.map((id) => { const m = M().MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: minutes <= 1 ? Math.min(m.start, 20) : m.start, uni: !!m.uni, load: loadInfo(S, m, day) }; });
   }
   // Mobility moves this person can do on a day (the day's kit unless one is given, nothing for a
   // joint that's still sore then).
@@ -1896,6 +1896,17 @@
     // balance problems a balance hold joins (src/access.js).
     if (A) picks = A.mobilityIds(S, picks, d);
     return picks.map((id) => { const m = M().MOVES[id]; return { kind: 'mobility', moveId: id, name: m.name, timed: true, target: extra ? m.range[1] : m.start, uni: !!m.uni }; });
+  }
+  // The flow as the player runs it: one step a stretch, and a one-sided one on each side for its
+  // whole time (a light day has the time), the weaker side first.
+  function mobilitySteps(S, day) {
+    const out = [];
+    for (const it of mobilityFlow(S, day)) {
+      if (!isUni(it)) { out.push({ kind: 'cooldown', item: it, target: it.target }); continue; }
+      const lead = leadSide(S, it);
+      out.push({ kind: 'cooldown', item: it, target: it.target, side: lead, first: true }, { kind: 'cooldown', item: it, target: it.target, side: otherSide(lead), first: false });
+    }
+    return out;
   }
 
   /* ---------------- supersets */
@@ -1960,9 +1971,45 @@
     const reps = it.timed ? it.target : it.target * M().secPerRep(m) / (m.id.startsWith('ab_deadbug') || m.id === 'rot_russian' ? 2 : 1);
     return (it.uni && !it.leadOnly ? reps * 2 + 12 : reps) + 8;
   }
+  /* ---------------- one-sided moves */
+  // A one-sided move is done on both sides, wherever it comes up: a set, a test, a warm-up, a
+  // stretch, a finisher round. The move says whether it is one (its item's `uni` is the same flag).
+  const LEG_FAMS = ['squat', 'hinge', 'glute'];
+  const moveOf = (it) => (it && M().MOVES[it.moveId]) || null;
+  const isUni = (it) => { const m = moveOf(it); return m ? !!m.uni : !!(it && it.uni); };
+  // Which limb a one-sided move works, 'leg' or 'arm': the one its figure leads with, else its
+  // family's (squats, hinges and bridges are leg work).
+  function sideKind(it) {
+    const m = moveOf(it);
+    const limb = m && m.leadLimbs && m.leadLimbs[0];
+    if (limb) return limb[0] === 'l' ? 'leg' : 'arm';
+    return LEG_FAMS.includes((it && it.fam) || (m && m.family)) ? 'leg' : 'arm';
+  }
+  // The side that goes first: the weaker one, where a left vs right test or set-up said which
+  // (S.catchup), for that limb; left otherwise.
+  function leadSide(S, it) {
+    const c = (S && S.catchup) || {};
+    return (c[sideKind(it)] || {}).side || 'L';
+  }
+  const otherSide = (side) => (side === 'L' ? 'R' : 'L');
+  // A timed one-sided warm-up, stretch or finisher round keeps its length: each side gets half of
+  // it (to the next 5 s, 10 s at least), so it's no longer than it was planned.
+  const sideSecs = (total) => Math.max(10, Math.ceil((Number(total) || 0) / 10) * 5);
+  // Seconds to change sides in the player: standing or sitting 5, on the floor or kneeling 8.
+  function switchSecs(it) {
+    const m = moveOf(it);
+    return !m || !m.pos || m.pos === 'stand' || m.pos === 'seat' ? 5 : 8;
+  }
+  // A warm-up's or stretch's seconds in all, both sides of a one-sided one counted.
+  function flowSecs(it) {
+    if (!isUni(it)) return it.timed ? it.target : it.target * 3;
+    return it.timed ? 2 * sideSecs(it.target) : 2 * it.target * 3;
+  }
+
   function estimate(S, s) {
     let sec = 15; // getting started
-    for (const w of s.warmup) sec += (w.timed ? w.target : w.target * 3) + 8;
+    // (The 8 s around each warm-up cover getting into place, and changing sides on a one-sided one.)
+    for (const w of s.warmup) sec += flowSecs(w) + 8;
     for (const t of s.tests || []) sec += 150;
     const items = s.items.concat(s.extras || []);
     const done = new Set();
@@ -1982,8 +2029,9 @@
         sec += it.sets * (secsPerSet(it) + it.rest) + 15;
       }
     }
-    if (s.finisher) sec += s.finisher.rounds * (s.finisher.work + s.finisher.rest) + 15;
-    for (const mb of s.mobility || []) sec += mb.target + 5;
+    // (A one-sided finisher does both sides in every round, with a moment to change over between.)
+    if (s.finisher) sec += s.finisher.rounds * ((isUni(s.finisher) ? 2 * sideSecs(s.finisher.work) + switchSecs(s.finisher) : s.finisher.work) + s.finisher.rest) + 15;
+    for (const mb of s.mobility || []) sec += (isUni(mb) ? 2 * sideSecs(mb.target) : mb.target) + 5;
     return sec / 60;
   }
 
@@ -2106,23 +2154,32 @@
   /* ---------------- running order for the player */
   // Expands a session into steps: warm-up, tests, sets (supersets interleaved, lead side first),
   // extra lead sets, finisher intervals.
+  // A one-sided move is two steps wherever it comes up, the lead side first (leadSide), the other
+  // marked first: false: each side of a set or a test in full, each side of a timed warm-up, stretch
+  // or finisher round for half its time (sideSecs).
+  function flowSteps(S, kind, it, base) {
+    const timed = kind === 'cooldown' || !!it.timed;
+    if (!isUni(it)) return [Object.assign({ kind, item: it, target: it.target, timed }, base)];
+    const lead = leadSide(S, it);
+    const target = timed ? sideSecs(it.target) : it.target;
+    return [lead, otherSide(lead)].map((side, i) => Object.assign({ kind, item: it, target, timed, side, first: i === 0 }, base));
+  }
   function steps(S, s) {
     const out = [];
-    const lead = (S.catchup.arm.side || 'L');
-    for (const w of s.warmup) out.push({ kind: 'warmup', item: w, target: w.target, timed: w.timed });
+    for (const w of s.warmup) out.push(...flowSteps(S, 'warmup', w));
     for (const t of s.tests || []) {
-      const first = t.side || lead;
-      out.push({ kind: 'test', item: t, side: first });
-      out.push({ kind: 'test', item: t, side: first === 'L' ? 'R' : 'L' });
+      const first = t.side || leadSide(S, t);
+      out.push({ kind: 'test', item: t, side: first, first: true });
+      out.push({ kind: 'test', item: t, side: otherSide(first), first: false });
     }
     const items = s.items;
     const done = new Set();
     const setSteps = (it, k, restAfter) => {
-      const sideLead = it.fam && ['squat', 'hinge', 'glute'].includes(it.fam) ? (S.catchup.leg.side || 'L') : lead;
       const base = { kind: 'set', item: it, set: k, of: it.sets };
       if (it.uni) {
+        const sideLead = leadSide(S, it);
         out.push(Object.assign({}, base, { side: sideLead, first: true }));
-        out.push(Object.assign({}, base, { side: sideLead === 'L' ? 'R' : 'L', first: false, rest: restAfter }));
+        out.push(Object.assign({}, base, { side: otherSide(sideLead), first: false, rest: restAfter }));
       } else out.push(Object.assign({}, base, { rest: restAfter }));
     };
     for (const it of items) {
@@ -2147,8 +2204,19 @@
       }
     }
     for (const x of s.extras || []) if (!done.has(x)) out.push({ kind: 'set', item: x, set: 0, of: 1, side: x.leadOnly, first: true, leadOnly: true, rest: x.rest });
-    if (s.finisher) for (let r = 0; r < s.finisher.rounds; r++) out.push({ kind: 'interval', item: s.finisher, round: r, of: s.finisher.rounds, work: s.finisher.work, rest: r < s.finisher.rounds - 1 ? s.finisher.rest : 0, side: s.finisher.uni ? (r % 2 === 0 ? lead : lead === 'L' ? 'R' : 'L') : null });
-    for (const mb of s.mobility || []) out.push({ kind: 'cooldown', item: mb, target: mb.target, timed: true });
+    // A finisher round: its work, then its rest. A one-sided one does both sides in every round (the
+    // rest after the second), where it used to change sides from round to round and an odd number
+    // of rounds gave one side more.
+    const f = s.finisher;
+    for (let r = 0; f && r < f.rounds; r++) {
+      const base = { kind: 'interval', item: f, round: r, of: f.rounds }, rest = r < f.rounds - 1 ? f.rest : 0;
+      if (isUni(f)) {
+        const lead = leadSide(S, f), work = sideSecs(f.work);
+        out.push(Object.assign({}, base, { work, rest: 0, side: lead, first: true }));
+        out.push(Object.assign({}, base, { work, rest, side: otherSide(lead), first: false }));
+      } else out.push(Object.assign({}, base, { work: f.work, rest, side: null }));
+    }
+    for (const mb of s.mobility || []) out.push(...flowSteps(S, 'cooldown', mb));
     // Mark each item's last set so the player asks the reps-in-reserve question there.
     const lastIdx = new Map();
     out.forEach((st, i) => { if (st.kind === 'set' || st.kind === 'interval') lastIdx.set(st.item, i); });
@@ -2257,7 +2325,8 @@
         }
       }
     } else if (st.kind === 'interval') {
-      A.finisher.rounds++;
+      // (A one-sided round is done once its second side is.)
+      if (!(st.side && st.first)) A.finisher.rounds++;
     } else if (st.kind === 'warmup') A.warmupDone++;
     A.idx++;
     return A.steps[A.idx] || null;
@@ -2329,7 +2398,7 @@
       for (const s of fresh) {
         if (s.kind === 'warmup' || s.kind === 'test') continue;
         if (s.kind === 'set' && countDone.get(s.item) > 0) { countDone.set(s.item, countDone.get(s.item) - 1); continue; }
-        if (s.kind === 'interval' && doneSteps.some((d) => d.kind === 'interval' && d.round === s.round)) continue;
+        if (s.kind === 'interval' && doneSteps.some((d) => d.kind === 'interval' && d.round === s.round && (d.side || null) === (s.side || null))) continue;
         remaining.push(s);
       }
       A.steps = doneSteps.concat(remaining);
@@ -3226,6 +3295,8 @@
   };
   // For src/access.js, which builds balance and floor-practice slots like any other.
   Object.assign(GH.brain, { itemFor, famFor, restFor, tierOf, cooldownItems });
+  // One-sided moves: both sides, the weaker first (the player, src/customplan.js and the tests).
+  Object.assign(GH.brain, { isUni, sideKind, leadSide, otherSide, sideSecs, switchSecs, mobilitySteps });
   // For src/customplan.js: the weaker side's catch-up set in a plan of your own (1.15).
   Object.assign(GH.brain, { extraItem });
   // Reps left in the tank: each set's aim, and how an answer moves an exercise on (src/customplan.js,
