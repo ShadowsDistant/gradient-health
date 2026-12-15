@@ -363,6 +363,11 @@ export const APP_CHUNKS = [
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
   { name: 'person', scripts: ['src/person.js'] },
+  // While you train: what the voice coach says and what the lock-screen notification shows, worked
+  // out from the workout player's events (src/live.js), and the page's side of both with Settings'
+  // page for them (src/ui/live.js). U.live in src/ui/core.js loads it at a workout's first event, for
+  // someone who turned either on.
+  { name: 'live', scripts: ['src/live.js', 'src/ui/live.js'] },
 ];
 
 // Heavy parts that load only when they're used (the 3D figure, the on-device model runtime, the

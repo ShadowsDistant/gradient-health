@@ -335,6 +335,7 @@ public final class MainActivity extends Activity {
             c.release();
         }
         destroyed = true;
+        LiveService.stop(this); // the workout's notification and voice go with the page
         if (current.get() == this) {
             current = new WeakReference<MainActivity>(null);
             front = false;
@@ -1304,6 +1305,7 @@ public final class MainActivity extends Activity {
         }
         webView = null;
         pageLoaded = false;
+        LiveService.stop(this); // the page that had the workout open is gone
         if (destroyed || isFinishing()) {
             return;
         }

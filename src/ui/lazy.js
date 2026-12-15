@@ -97,6 +97,16 @@
   U.whyLink = (ruleId, label) => `<button type="button" class="rf-btn why-link" data-variant="plain" data-size="sm" data-act="openScience" data-arg="${U.esc(ruleId)}">${U.esc(label || 'Why?')}</button>`;
   U.whyChip = (ruleId) => `<button type="button" class="why-chip" data-act="openScience" data-arg="${U.esc(ruleId)}" aria-label="Why: the research behind this">${U.icon('info', 'sm')}Why</button>`;
 
+  /* ---------------------------------------------------------------- while you train (src/live.js, src/ui/live.js) */
+  // The voice coach and the lock-screen controls: their rows in the workout player's menu, each
+  // saying what a tap does (the lock-screen one only in the Android app). The tap loads the part.
+  stand(U.act, 'liveToggle', 'live');
+  U.liveMenu = () => {
+    const p = (U.S && U.S.profile.prefs.live) || {}, b = G.AndroidBridge;
+    const row = (arg, icon, name, on) => ({ act: 'liveToggle', arg, icon, label: `Turn ${name} ${on === true ? 'off' : 'on'}` });
+    return [row('voice', 'volume', 'voice coach', p.voice)].concat(b && b.liveCard ? row('lock', 'lock', 'lock-screen controls', p.lock) : []);
+  };
+
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
 

@@ -1,9 +1,9 @@
 /* Settings: a short top page and a page for each part of the app, the coach set-up, backups and the
  * privacy page.
- *  - The top page: a search field, then the parts in three groups (Workouts, Tracking and Health
- *    Connect; Notifications, AI coach, Sound and haptics, Appearance and General; Your data and
- *    About), each a row with its icon, its name and a line on what's set there now. A row opens the
- *    part's page, U.open('settings', id), which pushes in as any page does.
+ *  - The top page: a search field, then the parts in three groups (Workouts, While you train,
+ *    Tracking and Health Connect; Notifications, AI coach, Sound and haptics, Appearance and General;
+ *    Your data and About), each a row with its icon, its name and a line on what's set there now. A
+ *    row opens the part's page, U.open('settings', id), which pushes in as any page does.
  *  - A part's page: the settings used most first, in lists of one kind each. A list of controls
  *    (switches, segmented controls, sliders, swatches, and plain rows that open more of the same)
  *    has no icon tiles, so its titles, lines and hairlines start at one inset; a list of places to go
@@ -47,7 +47,7 @@
   /* ---------------------------------------------------------------- the parts */
   // The parts themselves (PAGES) are further down, each with the rows it draws. The top page's
   // groups: what you train and track, how the app behaves, and the app itself.
-  const GROUPS = [['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']];
+  const GROUPS = [['workouts', 'train', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']];
   const page = (id) => PAGES.find((p) => p.id === id) || null;
   const isOn = (pg, S) => !pg.on || pg.on(S);
   const shown = (S) => PAGES.filter((pg) => isOn(pg, S));
@@ -251,6 +251,20 @@
         + form('workouts', kw(U.sw('Supersets', pr.supersets !== false, 'data-on="setPref" data-k="supersets"', 'Pair exercises that don\'t share muscles'), 'pairs back to back')
           + stack('Rest between sets', 'Auto picks it for each exercise', U.seg('setRest', [['auto', 'Auto'], ['60', '60 s'], ['90', '90 s']], String(pr.rest), 'Rest between sets', ' data-on="setRest"'), 'timer seconds minutes pause', 'rest'))
         + foot('workouts', U.esc(REST_FOOT));
+    },
+  }, {
+    // While you train: the voice coach and the lock-screen controls. Its lists are the 'live' part's
+    // (U.livePage, src/ui/live.js), which loads when the page is first drawn.
+    id: 'train', title: 'While you train', icon: 'timer', tone: 'coral', words: 'voice coach speak talk aloud count reps lock screen notification controls timer hands-free',
+    on(S) { return S.profile.workouts !== false; },
+    line(S) {
+      const p = S.profile.prefs.live || {};
+      return `Voice ${p.voice === true ? 'on' : 'off'} · Lock screen ${p.lock === true ? 'on' : 'off'}`;
+    },
+    body(S) {
+      if (U.livePage) return U.livePage(S, { form, menu, head, foot, kw });
+      if (GH.lazy) GH.lazy('live').then(() => { index = null; if (U.route.view === 'settings' && ['train', 'all'].includes(U.route.arg)) U.render(); }, () => {});
+      return '';
     },
   }, {
     // What the app tracks, then food's settings (with calories on) and walks, runs and rides.
