@@ -713,6 +713,7 @@ const reach = (only) => page.evaluate((rs) => {
       const r = e.getBoundingClientRect();
       const cs = getComputedStyle(e);
       if (!r.width || !r.height || e.disabled || e.closest('[inert], [aria-hidden="true"], [hidden], .bm-sr') || cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity === 0) continue;
+      if (e.closest('details:not([open])') && !e.closest('summary')) continue; // (in a shut dropdown: not drawn, though it has a box when asked)
       if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue; // partly off screen
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       const hw = Math.max(r.width, 44) / 2 - 1, hh = Math.max(r.height, 44) / 2 - 1;

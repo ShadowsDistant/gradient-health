@@ -34,7 +34,7 @@
   // One per tab (and Plan's Moves), shown until Got it. Today's waits while the Getting started
   // checklist is up (src/ui/today.js), so a new person sees one thing at a time.
   const TIPS = {
-    today: ['home', 'accent', 'Your streak is by the date: tap it for your progress. The sparkle at the top left asks the coach.'],
+    today: ['home', 'accent', 'See the exercises opens today\'s list, and Short on time makes it a quick one. The sparkle at the top left asks the coach.'],
     plan: ['calendar', 'sky', 'Tap a day to see or move it, and swipe for next week. Miss one and the week shifts forward instead of doubling up. Moves, at the top, has every exercise.'],
     moves: ['library', 'violet', 'Every exercise, in ladders from easiest to hardest. You move up once you have 3 or more reps left at the top of the range. Tap one to see how it\'s done.'],
     health: ['heart', 'rose', 'Numbers from Health Connect and your own logs. Tap one for its history, or to add or fix it. Pull down to sync.'],

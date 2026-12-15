@@ -1769,7 +1769,7 @@ the package name to that key's certificate.
   command line. Each build prints the certificate's SHA-256.
 - **The test key** (`android/gradient-health.keystore`, password `gradient-health`) is public. Builds
   signed with it are for trying the app only. A release-signed build won't install over one: copy
-  your data first (Settings, Your data, Copy my data), uninstall, install the release build, then Restore from a
+  your data first (Settings, Privacy and data, Copy my data), uninstall, install the release build, then Restore from a
   copy.
 
 ### Builds

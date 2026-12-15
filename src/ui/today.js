@@ -52,6 +52,7 @@
     const key = (r, i) => { const m = /data-arg="([^"]+)"/.exec(r) || /class="ex-name"[^>]*>([^<]+)/.exec(r); const k = m ? m[1] : `r${i}`; had[k] = (had[k] || 0) + 1; return had[k] > 1 ? `${k}-${had[k]}` : k; };
     return `<ul class="ex-list" data-flip>${rows.map((r, i) => r.replace('<li ', `<li data-key="x-${key(r, i)}" `)).join('')}</ul>`;
   }
+  U.sessionRows = sessionRows;
   function phaseBadges(week, s) {
     const b = [];
     if (week && week.phase.deload) b.push(U.badge('Lighter week', 'accent'));

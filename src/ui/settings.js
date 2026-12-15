@@ -392,7 +392,7 @@
     // What stays on the phone and what can leave it, then a copy to keep, restoring one, and
     // starting over.
     id: 'data', title: 'Privacy and data', icon: 'lock', tone: 'green', words: 'your data backup export import save transfer policy',
-    line() { return 'What stays on this phone · copy, restore or reset'; },
+    line() { return 'Privacy · copy, restore or reset'; },
     body() {
       return menu('data', kw(U.row({ key: 'privacy', icon: 'lock', tone: 'green', title: 'Privacy', sub: 'What stays on this phone and what can leave', act: 'openPrivacyView', chevron: true }), 'policy data shared sent'))
         + menu('data', kw(U.row({ key: 'export', icon: 'copy', tone: 'teal', title: 'Copy my data', sub: 'Everything but the API key, as text to keep safe', act: 'exportData' }), 'backup export')
@@ -403,7 +403,7 @@
   }, {
     // Updates and What's new, then how it works, the credits and the scroll diagnostics.
     id: 'about', title: 'About', icon: 'info', tone: 'sky', words: 'version licenses research science whats new changes',
-    line() { return `Version ${String(version()).split(' ')[0]}`; },
+    line() { return `Version ${String(version()).split(' ')[0]} · What's new`; },
     body(S) {
       return form('about', U.updateRows ? U.updateRows(S) : U.row({ key: 'version', title: 'Version', detail: U.esc(version()) }))
         + menu('about', kw(U.row({ key: 'news', icon: 'sparkle', tone: 'amber', title: 'What\'s new', sub: U.esc(`Version ${String(version()).split(' ')[0]}`), act: 'openWhatsNew', chevron: true }), 'changes changelog release notes update')
