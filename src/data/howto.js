@@ -163,17 +163,17 @@
     fin_burpee: ['Stand tall.', 'Put your hands down, jump your feet back, then jump them in.', 'Jump up, land soft, and go again.'],
     /* Warm-up and mobility */
     wu_halo: ['Stand tall and hold the bell upside down by the horns, at your chest.', 1, HALFWAY],
-    wu_circles: ['Stand tall with your arms out to the sides.', 'Make small circles, growing bigger.', HALFWAY],
+    wu_circles: ['Stand tall with your arms straight out to the sides.', 'Make small, steady circles with your hands.', 'Keep circling until the time is up, shoulders down.'],
     wu_squat: ['Stand with your feet shoulder-width apart, toes slightly out.', 1, 2],
-    wu_angels: ['Stand with your back and head against a wall, arms up like a goalpost.', 'Slide your arms up and down, wrists touching the wall.', 'Keep going until the time is up.'],
+    wu_angels: ['Stand with your back flat against a wall, arms up like a goalpost.', 'Slide your arms up overhead and back down, elbows and wrists back.', 'Keep going until the time is up.'],
     wu_legswing: ['Stand side-on to a wall or chair and hold it for balance.', 1, 'Let the swings grow bigger until the screen says to switch legs.'],
     wu_scap: ['Get into a push-up position on straight arms.', 1, 2],
     wu_pullapart: ['Stand tall and hold the band in front of you, arms straight at shoulder height.', 'Pull it apart until it touches your chest.', 'Let your hands come back together, at an easy pace.'],
-    mob_catcow: ['Get on hands and knees, hands under shoulders, knees under hips.', 'Round your back up toward the ceiling.', 'Then let your belly drop and look ahead. Move with your breath.'],
-    mob_wgs: ['Step into a long lunge and put your back knee down.', 'Bring your elbow down to your front instep.', 'Then turn and reach that arm to the ceiling.'],
+    mob_catcow: ['Get on hands and knees, hands under shoulders, knees under hips.', 'Tuck your chin and your tailbone under as your back rounds up.', 'Then lift your head and tailbone as your belly sinks. Move with your breath.'],
+    mob_wgs: ['Step into a long lunge, back knee off the floor, on the ball of your back foot.', 'Bring your elbow down to your front instep.', 'Then turn and reach that arm to the ceiling.'],
     mob_hipflexor: ['Kneel on one knee, on a towel, your other foot in front.', 1, 'Reach the arm on the kneeling side up, and hold the stretch.'],
     mob_squat: ['Stand with your feet a little wider than your hips.', 'Sit as low as you comfortably can, elbows pushing your knees out.', 'Hold, heels down if you can, until the time is up.'],
-    mob_child: ['Kneel with your knees wide and sit back on your heels.', 'Reach your arms long along the floor and let your forehead rest.', 'Breathe slowly until the time is up.'],
+    mob_child: ['Kneel with your knees hip-width apart and sink your hips back toward your heels.', 'Reach your arms long along the floor and let your forehead rest.', 'Breathe slowly until the time is up.'],
     mob_9090: ['Sit tall, knees bent, feet wide, hands on the floor behind you.', 1, 2],
     mob_calf: [0, 'Press your back heel down, knee straight, and lean in until you feel your calf.', 'Hold the stretch until the time is up.'],
     mob_chest: ['Stand tall and clasp your hands behind your back.', 1, 'Ease off, then lift again, chest up.'],
@@ -258,7 +258,7 @@
     ch_seat_squeeze: ['Sit tall, elbows bent, forearms up in front of you.', 1, 'Keep pressing, and breathing, until the time is up.'],
     ch_seat_band: ['Sit tall with the band round the chair back and under your arms, an end in each hand.', 1, 'Let your hands come back slowly.'],
     co_seat_pallof: ['Sit side-on to the door, the band anchored at chest height, both hands holding it at your chest.', 1, 'Bring your hands back to your chest.'],
-    wu_seat_circles: [0, 'Make small circles, growing bigger.', HALFWAY],
+    wu_seat_circles: [0, 'Make small, steady circles with your hands.', 'Keep circling until the time is up, shoulders down.'],
     mob_seat_twist: [0, 1, 'Keep turning gently from side to side, hips facing forward.'],
     sq_sts_slow: ['Sit near the front of the chair, arms reaching forward.', 'Nose over toes, then stand up tall.', 'Sit back down, touch the seat lightly, and stand again.'],
     lg_heel_wall: [FACE_WALL, 1, 2],
@@ -282,6 +282,15 @@
     chest_palm: [0, 1, 'Keep pressing, and breathing, until the time is up.'],
     // (Their third cue holds or slows the way back: it is the finish as it stands.)
     row_prone_w: [0, 1, 2], bk_squeeze: [0, 1, 2], co_prone_lift: [0, 1, 2], raise_bw: [0, 1, 2], press_reach: [0, 1, 2], bk_stand_squeeze: [0, 1, 2],
+  };
+
+  // Rows for the kit a move is done with, where the figure holds it differently: with dumbbells, a
+  // goblet squat and a weighted crunch hold one in each hand (src/data/moves.js, cuesBy).
+  const HOW_BY = {
+    db: {
+      sq_goblet: ['Stand with your feet shoulder-width apart, a dumbbell in each hand at your chest.', 1, 2],
+      abl_kb: ['Lie on your back, knees bent, a dumbbell in each hand on your chest.', 1, 2],
+    },
   };
 
   // A slower, paused, 1.5-rep or faster version: its plain version's beats, with its own tempo cue.
@@ -442,14 +451,15 @@
     return rep[0] && rep[0].ph === 'ecc' ? 'Come back up to where you started.' : 'Lower slowly back to where you started.';
   }
 
-  // → { start, move, finish, tempo, mistake, fix, feel, breathe }: each a sentence, '' where a move has none.
-  function of(m0) {
+  // → { start, move, finish, tempo, mistake, fix, feel, breathe }: each a sentence, '' where a move has
+  // none. load: the kit it's done with ('db', 'kb', ...), where that changes the words.
+  function of(m0, load) {
     const m = m0 && typeof m0 === 'object' ? m0 : M().MOVES[m0];
     if (!m) return null;
     const base = (LIKE[m.id] && M().MOVES[LIKE[m.id]]) || m;
-    const cues = base.cues || [];
+    const cues = M().cuesFor ? M().cuesFor(base, load) : base.cues || [];
     const pick = (x, i) => (typeof x === 'number' ? cues[x] || '' : x || cues[i] || '');
-    const row = HOW[base.id] || [0, 1, 2];
+    const row = (load && HOW_BY[load] && HOW_BY[load][base.id]) || HOW[base.id] || [0, 1, 2];
     let [start, move, finish] = row.map(pick);
     // Cues as they stand: a tempo cue isn't a beat, and a third cue that's a form tip isn't a finish.
     if (!HOW[base.id]) {
@@ -480,5 +490,5 @@
     return [0, mid, 0];
   }
 
-  GH.howto = { of, times, HOW, LIKE, FIX, tempoOf };
+  GH.howto = { of, times, HOW, HOW_BY, LIKE, FIX, tempoOf };
 })(typeof window !== 'undefined' ? window : globalThis);

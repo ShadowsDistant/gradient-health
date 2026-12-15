@@ -38,7 +38,7 @@
     const S = U.S;
     const load = B().loadInfo(S, m);
     const side = opts && opts.side;
-    const cues = (m.cues || []).slice(0, S.complexity > 0 ? 1 : 3);
+    const cues = M().cuesFor(m, load && load.key).slice(0, S.complexity > 0 ? 1 : 3);
     // The muscles doing the work (the move's first `prime`), then the ones helping.
     const muscles = (m.muscles || []).map(MUSCLE_NAME);
     const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
@@ -56,7 +56,7 @@
       <div class="sheet-pad">
         <p class="t-footnote rf-muted">${U.esc(what.join(' · '))}${load && load.label ? ` · ${U.esc(load.label)}` : ''}${m.uni ? ' · one side at a time, both sides' : turns ? ` · ${U.esc(turns)}` : ''}</p>
         ${side ? `<p class="sheet-side t-headline${side === B().leadSide(S, { moveId: m.id }) ? ' is-lead' : ''}">${U.esc(sideWords.label)} shown${sideWords.note ? `<span class="t-footnote rf-muted"> · ${U.esc(sideWords.note)}</span>` : ''}</p>` : ''}
-        ${U.howTo ? U.howTo.html(m.id, { side, more: true }) : `<ol class="cue-list">${cues.map((c) => `<li class="t-body">${U.esc(c)}</li>`).join('')}</ol>
+        ${U.howTo ? U.howTo.html(m.id, { side, more: true, load: load && load.key }) : `<ol class="cue-list">${cues.map((c) => `<li class="t-body">${U.esc(c)}</li>`).join('')}</ol>
         ${m.mistake ? `<p class="t-callout"><b>Common mistake:</b> ${U.esc(m.mistake)}</p>` : ''}
         ${m.breathe ? `<p class="t-callout rf-muted">${U.esc(m.breathe)}</p>` : ''}`}
         ${opts && opts.effort ? `<p class="t-callout rf-muted how-more"><b>How hard:</b> ${U.esc(opts.effort)}</p>` : ''}
@@ -68,7 +68,8 @@
     dropSheetFig(ctl);
     const host = ctl.el.querySelector('.sheet-fig');
     if (host && U.figureFor) figs.set(ctl.el, U.figureFor(host, moveId, sideOf(moveId, side), true));
-    if (U.howTo) U.howTo.stills(ctl.el, moveId, sideOf(moveId, side));
+    // (The beats' stills a moment later, below the fold: the sheet and its moving figure come first.)
+    if (U.howTo) setTimeout(() => { if (ctl.el.isConnected && ctl.el.open) U.howTo.stills(ctl.el, moveId, sideOf(moveId, side)); }, 50);
   }
   // The steps come with their own part (src/ui/howto.js): a sheet opened before it's in shows the
   // move's cues, and is drawn again with the steps once it is.

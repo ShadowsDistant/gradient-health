@@ -209,7 +209,9 @@ section('The words for a side and a count');
   check('"alternating sides" where a rep is one side, "each side" where it\'s both', M.countWords(MOVES.ab_deadbug) === 'alternating sides' && M.countWords(MOVES.side_stand) === 'each side, alternating' && M.countWords(MOVES.curl_std) === '');
   // A move with a `half` line is told to change direction by the player, halfway through its time.
   const half = ids.filter((id) => MOVES[id].half);
-  check('circles change direction when the player says so', ['wu_halo', 'wu_circles', 'wu_seat_circles', 'mob_wrist'].every((id) => half.includes(id) && MOVES[id].timed && !MOVES[id].uni && !(MOVES[id].cues || []).some((c) => /Switch direction halfway/.test(c))), half);
+  check('circles change direction when the player says so', ['wu_halo', 'mob_wrist'].every((id) => half.includes(id) && MOVES[id].timed && !MOVES[id].uni && !(MOVES[id].cues || []).some((c) => /Switch direction halfway/.test(c))), half);
+  // (Arm circles, standing or seated, are drawn one size and one way round: their words say the same.)
+  check('arm circles go one way, one size, as their figure does', ['wu_circles', 'wu_seat_circles'].every((id) => !MOVES[id].half && !(MOVES[id].cues || []).some((c) => /bigger|direction|other way/i.test(c))), half);
 }
 
 done();

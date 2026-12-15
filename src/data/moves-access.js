@@ -919,8 +919,7 @@
   move('co_seat_pallof', 'seatPallof', { ...CO, name: 'Seated Pallof press', req: ['chair', 'band', 'door'], load: 'band', grip: 'hold', range: [8, 20], start: 10, uni: true,
     cues: ['Band anchored at your side, chest height.', 'Press your hands straight out and hold.', 'Stay square against the band.'], mistake: 'Letting the band twist you round.', breathe: 'Breathe out as you press. Never hold your breath.' });
   move('wu_seat_circles', 'seatCircles', { ...MB, name: 'Seated arm circles', range: [30, 40], start: 30, joints: ['shoulder'],
-    half: 'Now circle the other way',
-    cues: ['Sit tall, arms out to the sides.', 'Small circles, growing bigger.', 'Change direction when the screen says so, halfway.'] });
+    cues: ['Sit tall, arms out to the sides.', 'Small, steady circles.', 'Keep your shoulders down, away from your ears.'] });
   move('mob_seat_twist', 'seatTwist', { ...MB, name: 'Seated twist', range: [30, 45], start: 30, joints: ['back'], spine: ['twist'],
     cues: ['Sit tall, arms crossed on your chest.', 'Turn gently from your ribs to one side, then the other.', 'Hips stay facing forward.'] });
   move('mob_seat_chest', 'seatChestOpen', { ...MB, name: 'Seated chest opener', range: [30, 45], start: 30, joints: ['shoulder'],
@@ -1033,6 +1032,8 @@
   power('sq_sts_power', 'sq_sts', 'Fast sit to stand', [`Stand up as fast as you can, then sit down slowly. ${QUICK}`, 'Arms forward, nose over toes.', 'Sit back down in control, no dropping.']);
   power('sq_bw_power', 'sq_bw', 'Fast-up squat', [`Lower slowly, then drive up as fast as you can. ${QUICK}`, 'Chest up, knees over your toes.', 'Stay on your feet, no jumping.']);
   power('sq_goblet_power', 'sq_goblet', 'Fast-up goblet squat', [`Lower slowly, then drive up as fast as you can. ${QUICK}`, 'Hold the weight at your chest.', 'Stay on your feet, no jumping.']);
+  // (With dumbbells the figure holds one in each hand: the words say so, as the goblet squat's do.)
+  if (MOVES.sq_goblet_power) MOVES.sq_goblet_power.cuesBy = { db: [MOVES.sq_goblet_power.cues[0], 'Hold a dumbbell in each hand at your chest.', MOVES.sq_goblet_power.cues[2]] };
   // 1.13: from 60, every leg day (the safest, from 75, pushes up with the hands), step-ups and the
   // leg press at the gym. A machine's fast version starts at a lighter weight of its own.
   power('sq_sts_hands_power', 'sq_sts_hands', 'Fast sit to stand, hands on the seat', [`Push up through your hands and feet as fast as you can, then sit down slowly. ${QUICK}`, 'Sit near the front of a sturdy chair, feet under your knees.', 'Reach back for the seat and lower yourself gently.']);

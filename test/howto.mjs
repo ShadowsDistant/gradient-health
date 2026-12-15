@@ -107,6 +107,20 @@ section('The cues on a step\'s screen');
   check(`K11: no cue longer than 12 words (${over8} of ${all} run past the 8 the research suggests)`, !long.length && over8 < all * 0.2, long.slice(0, 12));
 }
 
+section('Words that match what the figure shows (1.16\'s review of the 3D figure)');
+{
+  // Every word a move has on screen: its cues (for each kit it has words for) and its how-to beats.
+  const said = (id, load) => { const m = M.MOVES[id], h = H.of(m, load); return [...M.cuesFor(m, load), h.start, h.move, h.finish].join(' '); };
+  check('world\'s greatest stretch: the back knee stays up off the floor', !/knee down/i.test(said('mob_wgs')) && /knee (up )?off the floor/.test(said('mob_wgs')), said('mob_wgs'));
+  check('child\'s pose: knees hip-width, hips back toward the heels (not wide, not sitting on them)', !/knees wide|sit back on your heels/i.test(said('mob_child')) && /hip-width/.test(said('mob_child')), said('mob_child'));
+  check('wall angels: "a wall" you bring, whether or not one is drawn', !/\bthe wall\b/.test(said('wu_angels')) && /against a wall/.test(said('wu_angels')), said('wu_angels'));
+  check('arm circles: one size, one way round, standing or seated', ['wu_circles', 'wu_seat_circles'].every((id) => !/bigger|direction|other way/i.test(said(id)) && !M.MOVES[id].half), said('wu_circles'));
+  check('cat-cow: says what the head and the tailbone do', /chin/.test(said('mob_catcow')) && /tail/.test(said('mob_catcow')) && !/Round up, then let your belly drop/.test(said('mob_catcow')), said('mob_catcow'));
+  const goblets = ['sq_goblet', 'sq_goblet_pause', 'sq_goblet_power', 'abl_kb', 'abl_kb_slow'];
+  check('with dumbbells, a goblet squat and a weighted crunch hold one in each hand, in the cues and the how-to', goblets.every((id) => /a dumbbell in each hand/.test(said(id, 'db')) && !/the weight/.test(said(id, 'db'))), goblets.map((id) => said(id, 'db')));
+  check('and with a kettlebell, "the weight" as before', goblets.every((id) => /the weight/.test(said(id, 'kb')) && !/dumbbell/.test(said(id, 'kb'))), goblets.map((id) => said(id, 'kb')));
+}
+
 section('When the stills are taken');
 {
   const bad = [];

@@ -5,7 +5,8 @@
  * figure (src/ui/moves.js).
  *
  * U.howTo.html(moveId, o)       the beats and the mistake, as markup. o.more: also where the move
- *                               should be felt and how to breathe (the sheet).
+ *                               should be felt and how to breathe (the sheet); o.load: the kit it's
+ *                               done with ('db', 'kb'), for its words.
  * U.howTo.stills(root, id, side)  draws the stills into html()'s markup under root: the flat figure
  *                               at once, the 3D figure's still over it when 3D is the setting.
  */
@@ -18,7 +19,7 @@
 
   function html(moveId, o) {
     const opt = o || {};
-    const m = M().MOVES[moveId], h = m && GH.howto ? GH.howto.of(m) : null;
+    const m = M().MOVES[moveId], h = m && GH.howto ? GH.howto.of(m, opt.load) : null;
     if (!h) return '';
     const at = GH.howto.times(m);
     const rows = [h.start, h.move, h.finish].map((text, i) => `<li class="how-step"><span class="how-pic" data-how-t="${Math.round(at[i])}" data-morph="keep" aria-hidden="true"></span><span class="how-text"><b class="how-beat">${BEATS[i]}</b><span class="t-callout">${U.esc(text)}</span></span></li>`).join('');

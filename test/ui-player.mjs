@@ -68,8 +68,8 @@ await page.evaluate(() => {
 // From here the clock only moves when the suite moves it (a busy machine can't make a second go by).
 await page.clock.pauseAt(new Date('2026-10-19T08:12:00'));
 // Today's workout started, then its session made to hold every kind of step. seen: the moves the
-// person has met already (all of them unless given).
-const craft = (seen) => page.evaluate((seenIds) => {
+// person has met already (all of them unless given); warm: the warm-up's moves.
+const craft = (seen, warm) => page.evaluate(([seenIds, warmIds]) => {
   const GH = window.GH, U = GH.ui, B = GH.brain, M = GH.moves, S = U.S;
   if (S.active) B.cancelWorkout(S);
   S.log = S.log.filter((l) => !(l.type === 'workout' && l.day === U.today())); // (a workout finished here earlier)
@@ -80,7 +80,7 @@ const craft = (seen) => page.evaluate((seenIds) => {
   const flow = (kind, id, target) => ({ kind, moveId: id, name: M.MOVES[id].name, timed: true, target, uni: !!M.MOVES[id].uni, load: null });
   const s = A.session;
   s.title = 'Arms and legs';
-  s.warmup = [flow('warmup', 'wu_circles', 30), flow('warmup', 'wu_legswing', 30)];
+  s.warmup = (warmIds || ['wu_circles', 'wu_legswing']).map((id) => flow('warmup', id, 30));
   s.tests = [];
   s.items = [it('curl_std', { target: 12 }), it('sq_wallsit', { sets: 1, target: 30 }), it('sq_split', { sets: 1, target: 10 }), it('sq_bw', { sets: 2, target: 15, superset: 'A1' }), it('tri_oh', { sets: 2, target: 12, superset: 'A2' }), it('ab_deadbug', { sets: 1, target: 8 })];
   s.extras = [];
@@ -95,7 +95,7 @@ const craft = (seen) => page.evaluate((seenIds) => {
   S.seen.howto = Object.fromEntries((seenIds || all).map((id) => [id, 1]));
   window.__live.length = 0; window.__cues.length = 0; window.__hx.length = 0;
   return null;
-}, seen || null);
+}, [seen || null, warm || null]);
 // The player opened afresh on the first step that fits (the steps before it done as the brain does them).
 const at = async (pred) => {
   const ok = await page.evaluate((src) => {
@@ -265,8 +265,10 @@ section('A hold, its clock and Pause');
 /* ------------------------------------------------------------------ circles change direction */
 section('Halfway');
 {
-  await craft();
-  await at(`st.kind === 'warmup' && st.item.moveId === 'wu_circles'`);
+  // (A halo goes round one way and then the other. Arm circles are drawn one way and one size, so
+  // their words say that, and nothing tells them to switch: test/sides.mjs.)
+  await craft(null, ['wu_halo', 'wu_legswing']);
+  await at(`st.kind === 'warmup' && st.item.moveId === 'wu_halo'`);
   await page.click('#player [data-act="plStartTimer"]');
   await run(3.2);
   await run(13);
@@ -274,7 +276,7 @@ section('Halfway');
   await page.evaluate(() => { window.__cues.length = 0; });
   await run(3);
   const after = await look();
-  check('circles are told to go the other way halfway through, with a beat', !before.half && after.half === 'Now circle the other way' && await page.evaluate(() => window.__cues.includes('go')), [before.half, after.half]);
+  check('a halo is told to go the other way halfway through, with a beat', !before.half && after.half === 'Now circle the other way' && await page.evaluate(() => window.__cues.includes('go')), [before.half, after.half]);
 }
 
 /* ------------------------------------------------------------------ one-sided moves */

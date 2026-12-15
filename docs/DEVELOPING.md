@@ -785,7 +785,12 @@ long, one instruction, and has one main button (`mainBtn`; a quiet one may sit a
 - A clock (a 3-2-1, a hold, a changeover, a rest) can be paused (`pause`, `resume`): the time marks
   move on by what was held, and `loop()` reads a paused clock at the moment it was paused. Anything
   that moves on from a paused clock ends the pause first (`unpause`).
-- Circles and halos (`half` on the move) are told to change direction when half their time is up.
+- A halo and wrist circles (`half` on the move) are told to change direction when half their time is
+  up. Arm circles aren't: their figure goes one way round, one size, and their words say the same.
+- A cue says what the figure shows: a move whose figure holds a dumbbell in each hand where it holds
+  one kettlebell (a goblet squat, a weighted crunch) has `cuesBy: { db: [...] }`, and
+  `GH.moves.cuesFor(move, loadKey)` gives the cues for the kit it's done with (the step's cue, Up
+  next, the How to's beats through `GH.howto.of(move, loadKey)` and its `HOW_BY` rows).
 
 **One-sided moves** (`uni` on the move) are done on both sides wherever they come up, the weaker
 side first:

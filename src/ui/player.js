@@ -757,7 +757,8 @@
   // are met over a workout): the first cue on set 1, the second on set 2, and so on. Someone who
   // asked for simpler workouts keeps the first.
   function cueOf(st) {
-    const cues = (M().MOVES[st.item.moveId] || {}).cues || [];
+    // (In the words for the kit it's done with: "a dumbbell in each hand" where the figure holds two.)
+    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key);
     if (!cues.length || st.kind === 'test') return '';
     const n = U.S.complexity > 0 ? 0 : st.kind === 'set' ? st.set : st.kind === 'interval' ? st.round : 0;
     return cues[(n || 0) % cues.length];
@@ -995,7 +996,7 @@
         <p class="pl-eyebrow t-footnote rf-muted">New move: how to do it</p>
         <h1 class="pl-name">${U.esc(it.name)}</h1>
         <div class="pl-fig-card pl-how-card"><div class="pl-fig-how" data-morph="keep"></div></div>
-        ${U.howTo.html(it.moveId, { side: st.side || null })}
+        ${U.howTo.html(it.moveId, { side: st.side || null, load: it.load && it.load.key })}
         <p class="pl-try t-footnote rf-muted">Try it once now. It doesn't count.</p>
       </div>
       <div class="pl-actions">${mainBtn('plGotIt', 'Got it', 'check')}</div>`;
