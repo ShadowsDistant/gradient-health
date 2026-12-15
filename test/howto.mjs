@@ -70,6 +70,10 @@ section('The common mistake, and what to do instead');
   }
   check('K4: one common mistake for every move, each with a fix worded as what to do', !bad.length, bad.slice(0, 15));
   check('every fix written is for a mistake some move has', Object.keys(H.FIX).every((k) => ids.some((id) => M.MOVES[id].mistake === k)), Object.keys(H.FIX).filter((k) => !ids.some((id) => M.MOVES[id].mistake === k)));
+  // (A fix is shared by every move with that mistake: it mustn't tell someone sitting to stand, or
+  // just repeat a beat they've read a moment before.)
+  const odd = ids.filter((id) => { const m = M.MOVES[id], h = H.of(m); return (/^Stand\b/.test(h.fix) && m.pos !== 'stand') || [h.start, h.move, h.finish].includes(h.fix); });
+  check('each move\'s fix fits how it\'s done (no "Stand tall" for a seated curl) and says something its beats don\'t', !odd.length, odd);
 }
 
 section('Where it should be felt, and how to breathe');

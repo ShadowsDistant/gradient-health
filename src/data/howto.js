@@ -302,14 +302,14 @@
   // What to do instead of each common mistake (R25: the fix as an action).
   const FIX = {
     'Letting the pull fade halfway.': 'Pull as hard at the end as at the start.',
-    'Swinging the weight up with your back.': 'Stand tall and move only your forearms.',
+    'Swinging the weight up with your back.': 'Keep your back still and move only your forearms.',
     'Letting the elbows flare wide.': 'Keep your elbows pointing the same way from start to finish.',
     'Letting your elbows flare wide.': 'Keep your elbows pointing the same way from start to finish.',
     'Dropping so low your shoulders roll forward.': 'Stop when your elbows reach 90, chest up.',
     'Hips sagging toward the floor.': 'Squeeze your glutes to keep a straight line.',
     'Hips sagging or piking up.': 'Squeeze your glutes to keep a straight line.',
     'Twisting your hips to one side.': 'Keep both hips facing the floor.',
-    'Letting the weights drift over your face.': 'Press straight up over your chest.',
+    'Letting the weights drift over your face.': 'Keep the weights over your chest, wrists over elbows.',
     'Knees caving in on the way up.': 'Push your knees out over your toes.',
     'Pushing off the floor with your back foot.': 'Let the foot on the step do the work.',
     'Front knee drifting inward.': 'Keep your front knee over your middle toes.',
