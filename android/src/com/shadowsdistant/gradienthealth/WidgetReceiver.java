@@ -26,7 +26,9 @@ public final class WidgetReceiver extends BroadcastReceiver {
                 try {
                     Widgets.refresh(app);
                 } finally {
-                    result.finish();
+                    if (result != null) {
+                        result.finish();
+                    }
                 }
             }
         }, "gradient-widgets").start();

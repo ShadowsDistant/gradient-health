@@ -6,7 +6,7 @@
 //   and light days, workouts off, no plan yet, a plan with nothing ahead, the year's end, the hour a
 //   day starts, the look, and what changes its key;
 // - Android's side: its day is the page's in any time zone and at any day start, the next day starts
-//   when it says, and the words ("Today · Arms and abs · 20 min", "Tomorrow", "Thu", "Done today",
+//   when it says, and the words ("Today · 20 min" over "Arms and abs", "Tomorrow", "Thu", "Done today",
 //   "Open to refresh" past the 14 days), with a snapshot that isn't right refused or cut down;
 // - the Android sources: every resource the code asks for by name is there (the build has no R
 //   class), layouts hold only what a home screen can draw, the receivers aren't exported, pending
@@ -308,7 +308,7 @@ if (!has('javac') || !has('java')) {
       return r.stdout.split('\n').slice(0, -1);
     };
     const snapLines = (s) => (s ? [`snap\t${s.state}\t${s.from}\t${s.roll}\t${s.look}\t${s.days.length}`].concat(s.days.map((d) => [d.kind, d.title || '', d.min || 0, d.active ? 1 : 0, d.next ? d.next.in : 0, d.next ? d.next.title : '', d.next ? d.next.min : 0, d.streak, d.week].join('\t'))) : ['snap\tnone\t0\t4\tfrosted\t0']);
-    const nextOf = (line) => { const [state, label, when, title, detail, start, resume, streak, one, head, say] = line.split('\t'); return { state: Number(state), label, when, title, detail, start: start === '1', resume: resume === '1', streak: Number(streak), line: one, head, say }; };
+    const nextOf = (line) => { const [state, label, title, detail, start, resume, streak, say] = line.split('\t'); return { state: Number(state), label, title, detail, start: start === '1', resume: resume === '1', streak: Number(streak), say }; };
     const weekOf = (line) => { const [state, marks, today, streak, doneN, planned, title, say] = line.split('\t'); return { state: Number(state), marks, today: Number(today), streak: Number(streak), done: Number(doneN), planned: Number(planned), title, say }; };
     // The zone this test runs in, for times made with at().
     const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -356,28 +356,33 @@ if (!has('javac') || !has('java')) {
     section('Android\'s side: the Next workout widget\'s words');
     {
       const now = at(MON, 9);
-      const [, n0] = [ask(snapLines(snap0).concat([`next\t${now}\t${HERE}`]))].map((a) => [a, nextOf(a[a.length - 1])])[0];
+      const say = (s, t) => nextOf(ask(snapLines(s).concat([`next\t${t}\t${HERE}`])).pop());
+      const n0 = say(snap0, now);
       const d0 = snap0.days[0];
-      check('a workout today: "Next workout", then the day, its name and its minutes on a line', n0.state === 0 && n0.label === 'Next workout' && n0.line === `Today · ${d0.title} · ${d0.min} min` && n0.head === `Today · ${d0.title}` && n0.detail === `${d0.min} min`, n0);
+      check('a workout today: the day and its minutes on a small line, its name under it', n0.state === 0 && n0.label === `Today · ${d0.min} min` && n0.title === d0.title, n0);
+      check('with room, what comes after it on a third line', n0.detail === `Then tomorrow · ${d0.next.title}`, n0.detail);
       check('with Start, the streak, and all of it for a screen reader', n0.start && !n0.resume && n0.streak === d0.streak && n0.say === `Next workout: Today, ${d0.title}, ${d0.min} min. ${d0.streak} day streak.`, n0);
       // Done, on plan up to Wednesday's light day, and into the weekend.
       const S = person();
       B.startWorkout(S, MON, { now: at(MON, 18) });
-      const going = nextOf(ask(snapLines(W.snapshot(S, at(MON, 18, 5))).concat([`next\t${at(MON, 18, 5)}\t${HERE}`])).pop());
-      check('one under way: "In progress", and the target says Resume', going.label === 'In progress' && going.start && going.resume && going.when === 'Today', going);
+      const going = say(W.snapshot(S, at(MON, 18, 5)), at(MON, 18, 5));
+      check('one under way: "In progress", and the target says Resume', going.label === `In progress · ${d0.min} min` && going.title === d0.title && going.start && going.resume && going.say.startsWith('Workout in progress: '), going);
       B.cancelWorkout(S);
       workout(S, MON);
       const sDone = W.snapshot(S, at(MON, 19));
-      const doneN = nextOf(ask(snapLines(sDone).concat([`next\t${at(MON, 19)}\t${HERE}`])).pop());
-      check('done: "Done today" with what\'s next, and no Start', doneN.state === 1 && doneN.label === 'Done today' && doneN.line === `Tomorrow · ${sDone.days[0].next.title} · ${sDone.days[0].next.min} min` && !doneN.start && doneN.say.startsWith('Done today. Next: Tomorrow, '), doneN);
+      const doneN = say(sDone, at(MON, 19));
+      const nx = sDone.days[0].next;
+      check('done: "Done today" with what\'s next and when, its minutes under it, and no Start', doneN.state === 1 && doneN.label === 'Done today' && doneN.title === `Tomorrow · ${nx.title}` && doneN.detail === `${nx.min} min` && !doneN.start && doneN.say === `Done today. Next: Tomorrow, ${nx.title}, ${nx.min} min. ${sDone.days[0].streak} day streak.`, doneN);
       workout(S, MON + 1);
       const sWed = W.snapshot(S, at(MON + 2, 9));
-      const wed = nextOf(ask(snapLines(sWed).concat([`next\t${at(MON + 2, 9)}\t${HERE}`])).pop());
-      check('a light day: tomorrow\'s workout', wed.state === 0 && wed.label === 'Next workout' && wed.when === 'Tomorrow' && !wed.start, wed);
+      const wed = say(sWed, at(MON + 2, 9));
+      check('a light day: "Tomorrow" and its minutes, over tomorrow\'s workout', wed.state === 0 && wed.label === `Tomorrow · ${sWed.days[0].next.min} min` && wed.title === sWed.days[0].next.title && wed.detail === '' && !wed.start, wed);
       workout(S, MON + 3); workout(S, MON + 4);
       const sSat = W.snapshot(S, at(MON + 5, 9));
-      const sat = nextOf(ask(snapLines(sSat).concat([`next\t${at(MON + 5, 9)}\t${HERE}`])).pop());
-      check('on Saturday, Monday\'s by its weekday', sat.when === 'Mon' && sat.line.startsWith('Mon · ') && sat.streak === sSat.days[0].streak, sat);
+      const sat = say(sSat, at(MON + 5, 9));
+      check('on Saturday, Monday\'s by its weekday', sat.label === `Mon · ${sSat.days[0].next.min} min` && sat.title === sSat.days[0].next.title && sat.streak === sSat.days[0].streak && sat.say.startsWith('Next workout: Mon, '), sat);
+      const tue = (() => { const P = person(); workout(P, MON); return say(W.snapshot(P, at(MON + 1, 9)), at(MON + 1, 9)); })();
+      check('and on Tuesday, what comes after is two days on: "Then Thu"', tue.label.startsWith('Today · ') && tue.detail.startsWith('Then Thu · '), tue);
 
       // The same snapshot as the days pass with the app closed: each day's own entry, to the hour the
       // day starts; then nothing to show.
@@ -390,24 +395,24 @@ if (!has('javac') || !has('java')) {
       times.forEach((x, i) => {
         const a = ans[i], e = snap0.days[x.k];
         if (x.k >= 14) { if (a.state !== 5 || a.title !== 'Open to refresh' || a.start || a.streak !== 0) bad.push({ k: x.k, a }); return; }
-        const want = e.kind === 'workout' ? `Today · ${e.title} · ${e.min} min` : null;
-        if (a.state !== 0 || a.streak !== e.streak || (want && (a.line !== want || !a.start))) bad.push({ k: x.k, a, want });
+        if (a.state !== 0 || a.streak !== e.streak || (e.kind === 'workout' && (a.label !== `Today · ${e.min} min` || a.title !== e.title || !a.start))) bad.push({ k: x.k, a, e });
       });
       check('with the app closed, each day shows its own entry from 4 am to 4 am', bad.filter((b) => b.k < 14).length === 0, bad.slice(0, 2));
-      check('after 14 days: "Open to refresh", not what was true two weeks ago', bad.length === 0 && ans[ans.length - 1].label === 'It\'s been a while' && ans[ans.length - 1].say === 'Open to refresh. Tap to see what\'s next.', ans[ans.length - 1]);
-      const before = nextOf(ask(snapLines(snap0).concat([`next\t${at(MON, 3)}\t${HERE}`])).pop());
+      check('after 14 days: "Open to refresh", not what was true two weeks ago', bad.length === 0 && ans[ans.length - 1].label === 'It\'s been a while' && ans[ans.length - 1].detail === 'Tap to see what\'s next' && ans[ans.length - 1].say === 'Open to refresh. Tap to see what\'s next.', ans[ans.length - 1]);
+      const before = say(snap0, at(MON, 3));
       check('and a clock set back to before it was made: the same, not a guess', before.state === 5, before);
 
       // No plan, workouts off, nothing ahead, nothing kept.
-      const states = [null, W.snapshot(null, now), W.snapshot(person({ profile: { workouts: false } }), now)].map((s) => nextOf(ask(snapLines(s).concat([`next\t${now}\t${HERE}`])).pop()));
-      check('nothing kept, or no plan yet: "Set up your plan"', states[0].state === 3 && states[1].state === 3 && states[1].line === 'Set up your plan' && states[1].detail === 'Open the app to start' && !states[1].start, states[1]);
+      const states = [null, W.snapshot(null, now), W.snapshot(person({ profile: { workouts: false } }), now)].map((s) => say(s, now));
+      check('no plan yet: "Set up your plan"', states[1].state === 3 && states[1].title === 'Set up your plan' && states[1].detail === 'Open the app to start' && !states[1].start, states[1]);
+      check('nothing handed over yet (a widget placed before the app was opened): "Open to see your plan", not "no plan"', states[0].state === 6 && states[0].label === 'Gradient Health' && states[0].title === 'Open to see your plan' && states[0].detail === 'Your next workout will show here' && !states[0].start, states[0]);
       check('workouts off: said so', states[2].state === 4 && states[2].title === 'Workouts are off' && states[2].detail === 'Turn them on in Settings', states[2]);
       const empty = { state: 'ok', from: MON, roll: 4, look: 'solid', days: [{ kind: 'light', streak: 2, week: 'lllllll' }, { kind: 'done', title: 'Legs', streak: 3, week: 'ldlllll' }] };
-      const [e0, e1] = [now, at(MON + 1, 9)].map((t) => nextOf(ask(snapLines(empty).concat([`next\t${t}\t${HERE}`])).pop()));
-      check('nothing ahead: "Nothing planned yet", with the way to change that', e0.state === 2 && e0.title === 'Nothing planned yet' && e0.detail === 'Open your plan to add a workout' && e0.streak === 2 && !e0.start, e0);
-      check('done with nothing after it: "Done today", "Nothing else planned yet"', e1.state === 1 && e1.label === 'Done today' && e1.line === 'Nothing else planned yet' && e1.say === 'Done today. Nothing else planned yet. 3 day streak.', e1);
-      const all = [n0, going, doneN, wed, sat, before].concat(states, [e0, e1], ans);
-      check('plain words everywhere: no dashes, nothing over 80 characters but a long name\'s line', all.every((x) => !/[—–]/.test(`${x.label}${x.line}${x.detail}${x.say}`) && x.label.length <= 20 && x.detail.length <= 40 && x.line.length <= 80));
+      const [e0, e1] = [now, at(MON + 1, 9)].map((t) => say(empty, t));
+      check('nothing ahead: "Nothing planned yet", with the way to change that', e0.state === 2 && e0.label === 'Next workout' && e0.title === 'Nothing planned yet' && e0.detail === 'Open your plan to add a workout' && e0.streak === 2 && !e0.start, e0);
+      check('done with nothing after it: "Done today", "Nothing else planned yet"', e1.state === 1 && e1.label === 'Done today' && e1.title === 'Nothing else planned yet' && e1.detail === '' && e1.say === 'Done today. Nothing else planned yet. 3 day streak.', e1);
+      const all = [n0, going, doneN, wed, sat, before, tue].concat(states, [e0, e1], ans);
+      check('plain words everywhere: no dashes, a short line on top, and never an empty name', all.every((x) => !/[—–]/.test(`${x.label}${x.title}${x.detail}${x.say}`) && x.label.length > 0 && x.label.length <= 24 && x.title.length > 0 && x.title.length <= 80 && x.say.length > 0));
     }
 
     section('Android\'s side: the Week widget');
@@ -429,8 +434,8 @@ if (!has('javac') || !has('java')) {
       const bad = ans.slice(0, 14).filter((a, k) => a.state !== 0 || a.today !== k % 7 || a.streak !== snap0.days[k].streak || a.marks !== snap0.days[k].week.replace(/[L]/g, 'd').replace(/[f]/g, 'm').replace(/[l-]/g, 'r'));
       check('with the app closed, each day its own week: today\'s place moves, missed days are marked', bad.length === 0 && /^m/.test(ans[2].marks), bad.slice(0, 2));
       check('after 14 days: "Open to refresh"', ans[14].state === 5 && ans[14].title === 'Open to refresh' && ans[14].streak === 0, ans[14]);
-      const none = weekOf(ask(snapLines(null).concat([`week\t${now}\t${HERE}`])).pop());
-      check('no plan yet: "Set up your plan"', none.state === 3 && none.title === 'Set up your plan', none);
+      const [none, setup, off] = [null, W.snapshot(null, now), W.snapshot(person({ profile: { workouts: false } }), now)].map((x) => weekOf(ask(snapLines(x).concat([`week\t${now}\t${HERE}`])).pop()));
+      check('nothing handed over yet, no plan yet, workouts off: each says so in a line', none.state === 6 && none.title === 'Open to see your week' && setup.state === 3 && setup.title === 'Set up your plan' && off.state === 4 && off.title === 'Workouts are off' && none.streak === 0, [none, setup, off]);
     }
 
     if (!jar) console.log('\n  (the framework jar isn\'t here, so WidgetData.java\'s reading of JSON isn\'t run: build the APK once, or set ANDROID_ALL_JAR)');
@@ -441,7 +446,7 @@ if (!has('javac') || !has('java')) {
       const kept = JSON.parse(q1[0]);
       const d0 = snap0.days[0];
       check('the page\'s snapshot is kept whole: every day, the look, the key', kept.v === 1 && kept.state === 'ok' && kept.from === MON && kept.roll === 4 && kept.look === 'frosted' && kept.key === snap0.key && kept.days.length === 14 && kept.days.every((d, i) => d.kind === snap0.days[i].kind && d.week === snap0.days[i].week && d.streak === snap0.days[i].streak && (d.title || '') === (snap0.days[i].title || '') && same(d.next || null, snap0.days[i].next || null)), kept.days[0]);
-      check('and read back, it says the same as the page\'s own', nextOf(q1[1]).line === `Today · ${d0.title} · ${d0.min} min` && weekOf(q1[2]).marks === 'wwrwwrr', q1.slice(1));
+      check('and read back, it says the same as the page\'s own', nextOf(q1[1]).label === `Today · ${d0.min} min` && nextOf(q1[1]).title === d0.title && weekOf(q1[2]).marks === 'wwrwwrr', q1.slice(1));
       const variant = (f) => { const s = JSON.parse(JSON.stringify(snap0)); f(s); return JSON.stringify(s); };
       const refused = ask([
         'json\tnot json', 'json\t{}', `json\t${variant((s) => { s.v = 2; })}`, `json\t${variant((s) => { s.state = 'party'; })}`, `json\t${variant((s) => { s.look = 'neon'; })}`,
@@ -520,6 +525,11 @@ section('The Android sources');
   const infos = provs.map(([, x]) => read(`android/res/xml/${x}.xml`));
   check('each widget: resizable both ways, drawn again by Android every few hours, a layout to start from and one for the picker', infos.every((t) => /android:resizeMode="horizontal\|vertical"/.test(t) && Number((t.match(/android:updatePeriodMillis="(\d+)"/) || [])[1]) >= 1800000 && /android:initialLayout="@layout\/widget_loading"/.test(t) && /android:previewLayout="@layout\/widget_(next|week)_frosted"/.test(t) && /android:minResizeWidth="\d+dp"/.test(t) && /android:targetCellWidth="\d"/.test(t) && /android:description="@string\/widget_\w+"/.test(t)));
 
+  // A view's method set by its name is only checked on the phone, as the widget is drawn: just the
+  // one every home screen takes.
+  const byName = (WIDGETS.match(/\.set(?:Int|Boolean|Float|Long|Short|Byte|Char|Double|String|CharSequence|Bundle|Uri|Bitmap|Icon|Intent|ColorStateList|ColorInt|Color|BlendMode)\(/g) || []).length;
+  const named = [...WIDGETS.matchAll(/"(set[A-Z]\w*)"/g)].map((m) => m[1]);
+  check('the only view method set by its name is setBackgroundResource', byName === 1 && named.join() === 'setBackgroundResource', [byName, named]);
   const pis = [...WIDGETS.matchAll(/PendingIntent\.get(?:Activity|Broadcast)\(([\s\S]*?)\);/g)].map((m) => m[1]);
   check('pending intents are immutable, and name their target', pis.length === 2 && pis.every((p) => /PendingIntent\.FLAG_IMMUTABLE/.test(p)) && !/FLAG_MUTABLE/.test(WIDGETS) && /new Intent\(context, MainActivity\.class\)/.test(WIDGETS) && /new Intent\(context, WidgetReceiver\.class\)/.test(WIDGETS), pis);
   check('the alarm is inexact (no exact-alarm permission) and doesn\'t wake the phone', /am\.setWindow\(AlarmManager\.RTC, /.test(WIDGETS) && !/setExact|setAlarmClock|RTC_WAKEUP/.test(WIDGETS) && !/SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM/.test(MAN));

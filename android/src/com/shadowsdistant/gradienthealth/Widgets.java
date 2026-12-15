@@ -202,18 +202,18 @@ final class Widgets {
         boolean narrow = width > 0 && width < NARROW_DP;
         boolean wide = width >= WIDE_DP;
 
-        // The words: one name on a line with its day and minutes, or with room, the name on two
-        // lines and its minutes under it.
+        // The words: the day and minutes over the workout's name, a line each; with room, the name
+        // on two lines and a third line under it.
         v.setViewVisibility(id(context, "w_s"), tall ? View.GONE : View.VISIBLE);
         v.setViewVisibility(id(context, "w_t"), tall ? View.VISIBLE : View.GONE);
         if (tall) {
             v.setTextViewText(id(context, "w_t_label"), n.label);
-            v.setTextViewText(id(context, "w_t_title"), n.head());
+            v.setTextViewText(id(context, "w_t_title"), n.title);
             v.setTextViewText(id(context, "w_t_detail"), n.detail);
             v.setViewVisibility(id(context, "w_t_detail"), n.detail.isEmpty() ? View.GONE : View.VISIBLE);
         } else {
             v.setTextViewText(id(context, "w_s_label"), n.label);
-            v.setTextViewText(id(context, "w_s_title"), n.line());
+            v.setTextViewText(id(context, "w_s_title"), n.title);
             v.setViewVisibility(id(context, "w_s_label"), height > 0 && height < TINY_DP * scale ? View.GONE : View.VISIBLE);
         }
 

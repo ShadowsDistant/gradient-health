@@ -17,7 +17,9 @@ import java.time.ZoneId;
  * in Settings (4 am unless changed), not at midnight, as GH.brain.dayOf has it.
  *
  * A day outside the 14 (the app not opened for two weeks, or the clock set back) has no entry: the
- * widgets then ask to be opened rather than show what may no longer be true.
+ * widgets then ask to be opened rather than show what may no longer be true. So do they before the
+ * first snapshot: a widget placed right after the update that brought them, with the app not opened
+ * since, has nothing to show yet, which isn't the same as no plan.
  */
 final class WidgetLogic {
     private WidgetLogic() {
@@ -50,6 +52,8 @@ final class WidgetLogic {
     static final int OFF = 4;
     /** The snapshot has no entry for today. */
     static final int STALE = 5;
+    /** No snapshot yet: the app hasn't been opened since the widget (or the version with widgets) came. */
+    static final int UNOPENED = 6;
 
     // A day's mark in the week widget.
     static final char MARK_DONE = 'd';
@@ -138,7 +142,10 @@ final class WidgetLogic {
     }
 
     private static int stateOf(Snapshot s, Day d) {
-        if (s == null || "setup".equals(s.state)) {
+        if (s == null) {
+            return UNOPENED;
+        }
+        if ("setup".equals(s.state)) {
             return SETUP;
         }
         if ("off".equals(s.state)) {
@@ -149,16 +156,20 @@ final class WidgetLogic {
 
     // ---------------------------------------------------------------- the Next workout widget
 
-    /** The Next workout widget's words. */
+    /**
+     * The Next workout widget's words: a small line over the workout's name, and with room a third.
+     *   Today · 20 min / Arms and abs / Then Thu · Legs and back
+     *   Tomorrow · 25 min / Legs and back
+     *   Done today / Thu · Legs and back / 25 min
+     * The day and the minutes are short and go first, so a long name is what's cut, at its end.
+     */
     static final class Next {
         int state = PLAN;
-        /** The small line on top: "Next workout", "Done today", "In progress". */
+        /** The small line on top: "Today · 20 min", "Tomorrow · 25 min", "Done today", "In progress · 20 min". */
         String label = "";
-        /** "Today", "Tomorrow", "Thu"; empty when there's no workout to name. */
-        String when = "";
-        /** The workout's name, or what there is to say instead. */
+        /** The workout's name (with its day, after "Done today"), or what there is to say instead. */
         String title = "";
-        /** "20 min", or the second line of what there is to say. */
+        /** A third line where there's room: what comes after today's, the next one's minutes, or the rest of what there is to say. */
         String detail = "";
         /** Today's workout is still to do: the Start target shows. */
         boolean start;
@@ -167,19 +178,6 @@ final class WidgetLogic {
         int streak;
         /** The whole of it for a screen reader. */
         String say = "";
-
-        /** One line, where there's room for one: "Today · Arms and abs · 20 min". */
-        String line() {
-            if (when.isEmpty()) {
-                return title;
-            }
-            return when + DOT + title + (detail.isEmpty() ? "" : DOT + detail);
-        }
-
-        /** The first of two: "Today · Arms and abs" (its minutes go under it). */
-        String head() {
-            return when.isEmpty() ? title : when + DOT + title;
-        }
     }
 
     static Next next(Snapshot s, long nowMs, ZoneId zone) {
@@ -187,6 +185,9 @@ final class WidgetLogic {
         long today = dayNumber(nowMs, zone, s == null ? 4 : s.roll);
         Day d = today(s, today);
         n.state = stateOf(s, d);
+        if (n.state == UNOPENED) {
+            return words(n, "Gradient Health", "Open to see your plan", "Your next workout will show here");
+        }
         if (n.state == SETUP) {
             return words(n, "Gradient Health", "Set up your plan", "Open the app to start");
         }
@@ -197,33 +198,33 @@ final class WidgetLogic {
             return words(n, "It's been a while", "Open to refresh", "Tap to see what's next");
         }
         n.streak = Math.max(0, d.streak);
+        boolean more = d.nextIn > 0;
+        String nextWhen = more ? when(d.nextIn, today) : "";
+        String nextTitle = d.nextTitle.isEmpty() ? "Workout" : d.nextTitle;
         if (WORKOUT.equals(d.kind)) {
-            n.label = d.active ? "In progress" : "Next workout";
-            n.when = "Today";
-            n.title = d.title.isEmpty() ? "Workout" : d.title;
-            n.detail = minutes(d.minutes);
             n.start = true;
             n.resume = d.active;
+            n.label = dot(d.active ? "In progress" : "Today", minutes(d.minutes));
+            n.title = d.title.isEmpty() ? "Workout" : d.title;
+            n.detail = more ? "Then " + (d.nextIn == 1 ? "tomorrow" : nextWhen) + DOT + nextTitle : "";
+            n.say = (d.active ? "Workout in progress: " : "Next workout: Today, ") + join(n.title, minutes(d.minutes), "") + "." + streakSay(n.streak);
+        } else if (DONE.equals(d.kind)) {
+            n.state = FINISHED;
+            n.label = "Done today";
+            n.title = more ? nextWhen + DOT + nextTitle : "Nothing else planned yet";
+            n.detail = more ? minutes(d.nextMinutes) : "";
+            n.say = "Done today. " + (more ? "Next: " + join(nextWhen, nextTitle, n.detail) : n.title) + "." + streakSay(n.streak);
+        } else if (more) {
+            n.label = dot(nextWhen, minutes(d.nextMinutes));
+            n.title = nextTitle;
+            n.say = "Next workout: " + join(nextWhen, nextTitle, minutes(d.nextMinutes)) + "." + streakSay(n.streak);
         } else {
-            boolean done = DONE.equals(d.kind);
-            if (done) {
-                n.state = FINISHED;
-            }
-            n.label = done ? "Done today" : "Next workout";
-            if (d.nextIn > 0) {
-                n.when = when(d.nextIn, today);
-                n.title = d.nextTitle.isEmpty() ? "Workout" : d.nextTitle;
-                n.detail = minutes(d.nextMinutes);
-            } else if (done) {
-                n.title = "Nothing else planned yet";
-            } else {
-                n.state = EMPTY;
-                n.title = "Nothing planned yet";
-                n.detail = "Open your plan to add a workout";
-            }
+            n.state = EMPTY;
+            n.label = "Next workout";
+            n.title = "Nothing planned yet";
+            n.detail = "Open your plan to add a workout";
+            n.say = n.title + ". " + n.detail + "." + streakSay(n.streak);
         }
-        String lead = n.state == FINISHED ? "Done today. " + (n.when.isEmpty() ? "" : "Next: ") : n.label + ": ";
-        n.say = lead + join(n.when, n.title, n.detail) + "." + streakSay(n.streak);
         return n;
     }
 
@@ -233,6 +234,10 @@ final class WidgetLogic {
         n.detail = detail;
         n.say = title + ". " + detail + ".";
         return n;
+    }
+
+    private static String dot(String a, String b) {
+        return b.isEmpty() ? a : a + DOT + b;
     }
 
     // ---------------------------------------------------------------- the Week widget
@@ -260,7 +265,7 @@ final class WidgetLogic {
         w.today = weekday(today);
         w.state = stateOf(s, d);
         if (w.state != PLAN) {
-            w.title = w.state == SETUP ? "Set up your plan" : w.state == OFF ? "Workouts are off" : "Open to refresh";
+            w.title = w.state == UNOPENED ? "Open to see your week" : w.state == SETUP ? "Set up your plan" : w.state == OFF ? "Workouts are off" : "Open to refresh";
             w.say = w.title + ".";
             return w;
         }

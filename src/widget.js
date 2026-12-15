@@ -178,13 +178,18 @@
   const WAIT_MS = 3000;
 
   let sent = state().key || null; // the key of the snapshot Android has
+  let sentDays = null; // and what it holds, once this page has handed one over
   let job = null; // a snapshot being worked out a piece at a time
   let timer = 0;
   const current = () => (U.S && U.S.profile ? U.S : null);
   // The app is up (its page laid out, its state read): before that, no state doesn't mean no plan.
   const booted = () => { const els = U.els ? U.els() : null; return !!(els && els.screen); };
   function hand(snap) {
-    try { if (bridge().widgetSnapshot(JSON.stringify(snap))) sent = snap.key; } catch (e) { /* the next one goes through */ }
+    // A new key with the same days in it (a night's sleep came in and today's workout is as long as
+    // it was): Android has it already, and the widgets needn't be drawn again.
+    const days = JSON.stringify(Object.assign({}, snap, { at: 0, key: '' }));
+    if (days === sentDays) { sent = snap.key; return; }
+    try { if (bridge().widgetSnapshot(JSON.stringify(snap))) { sent = snap.key; sentDays = days; } } catch (e) { /* the next one goes through */ }
   }
   const due = () => key(current(), Date.now()) !== sent;
   // Nothing is worked out under the workout player or set-up (their frames come first).
@@ -200,8 +205,10 @@
   function start() {
     timer = 0;
     if (!booted()) { soon(1000); return; }
+    // Out of sight (a background sync saved something), there's no frame to keep: now.
+    if (doc.hidden) { flush(); return; }
     if (job || !due()) return;
-    if (busy() || doc.hidden) { soon(WAIT_MS); return; }
+    if (busy()) { soon(WAIT_MS); return; }
     const S = current();
     job = { S, it: work(S, Date.now()) };
     step(job);
@@ -243,7 +250,7 @@
     GH.store.clear = function () {
       const r = clear.apply(this, arguments);
       clearTimeout(timer); timer = 0; job = null;
-      try { bridge().widgetSnapshot(''); sent = null; } catch (e) { /* the next launch says so */ }
+      try { bridge().widgetSnapshot(''); sent = null; sentDays = null; } catch (e) { /* the next launch says so */ }
       return r;
     };
   }

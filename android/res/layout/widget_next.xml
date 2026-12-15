@@ -14,7 +14,7 @@
     android:paddingEnd="10dp"
     android:paddingBottom="6dp">
 
-    <!-- One row high: the day, the workout and its minutes on a line. -->
+    <!-- One row high: the day and the minutes, over the workout's name. -->
     <LinearLayout
         android:id="@+id/w_s"
         android:layout_width="0dp"
@@ -25,15 +25,15 @@
         <TextView
             android:id="@+id/w_s_label"
             style="@style/WidgetText.Label"
-            android:text="Next workout" />
+            android:text="Today · 20 min" />
 
         <TextView
             android:id="@+id/w_s_title"
             style="@style/WidgetText.Title"
-            android:text="Today · Arms and abs · 20 min" />
+            android:text="Arms and abs" />
     </LinearLayout>
 
-    <!-- With more room: the workout's name on two lines, its minutes under it. -->
+    <!-- With more room: the name on two lines, and a third line (what comes after it). -->
     <LinearLayout
         android:id="@+id/w_t"
         android:layout_width="0dp"
