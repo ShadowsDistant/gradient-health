@@ -230,26 +230,27 @@
   };
 
   /* ------------------------------------------------------------------ flows */
-  // Reach tall: standing, both arms sweep up overhead and the whole body lengthens.
+  // Reach tall: standing, both arms sweep up overhead and the whole body lengthens (upright, the
+  // head level: no leaning back).
   F.mountain = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: st({ aN: { s: 6, e: 6 } }), b: st({ t: -3, n: -6, aN: { s: 178, e: 2 } }), b2: st({ t: -4, n: -8, aN: { s: 181, e: 1 } }) },
+    poses: { a: st({ aN: { s: 6, e: 6 } }), b: st({ t: 0, n: 0, aN: { s: 178, e: 2 } }), b2: st({ t: 0, n: 0, aN: { s: 181, e: 1 } }) },
     rep: [{ to: 'b', ms: 2200, hold: 0, ph: 'iso' }, { to: 'b2', ms: 2400, hold: 0, ph: 'iso' }, { to: 'b', ms: 2400, hold: 0, ph: 'iso' }, { to: 'a', ms: 2200, hold: 300, ph: 'iso' }],
     muscles: ['upperBack', 'sideDelts'],
   };
   // Half fold: a hip hinge to a flat back, hands on the thighs, knees soft. The head stays level
-  // with the hips or above.
-  const hinge = (t, arm) => ({ t, n: -t * 0.3, aN: { s: arm, e: 12 }, lN: { h: t + 10, k: 16 } });
+  // with the hips or above, the neck long.
+  const hinge = (t, arm) => ({ t, n: -4, aN: { s: arm, e: 12 }, lN: { h: t + 10, k: 16 } });
   F.halfFold = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: { t: 0, aN: { s: 4, e: 10 }, lN: { h: 0, k: 2 } }, b: hinge(62, 26), b2: hinge(65, 28) },
+    poses: { a: { t: 0, aN: { s: 4, e: 10 }, lN: { h: 0, k: 2 } }, b: hinge(70, 28), b2: hinge(73, 30) },
     rep: [{ to: 'b', ms: 2000, hold: 0, ph: 'iso' }, { to: 'b2', ms: 2400, hold: 0, ph: 'iso' }, { to: 'b', ms: 2400, hold: 0, ph: 'iso' }, { to: 'a', ms: 2000, hold: 300, ph: 'iso' }],
     muscles: ['hamstrings', 'lowerBack'],
   };
   // Hip hinge with a reach: the same hinge, both arms reaching long past the ears, then standing.
   F.hingeReach = {
     view: 'side', pin: FLOOR, key: 'b',
-    poses: { a: st({ aN: { s: 10, e: 10 } }), b: { t: 56, n: -16, aN: { s: 168, e: 4 }, lN: { h: 68, k: 18 } } },
+    poses: { a: st({ aN: { s: 10, e: 10 } }), b: { t: 56, n: -4, aN: { s: 168, e: 4 }, lN: { h: 68, k: 18 } } },
     rep: ce('a', 'b', { con: 1400, holdB: 900, ecc: 1300, holdA: 300 }), muscles: ['lowerBack', 'glutes', 'hamstrings', 'abs'], prime: 2,
   };
   // Chair squat hold: sitting back into half a squat, arms reaching forward and up.

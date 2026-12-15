@@ -566,7 +566,7 @@
  },
  "chairPose": {
   "hash": "yh0tunq9cc",
-  "inputs": "rokb7kmrvc",
+  "inputs": "or14m3rpnk",
   "form": "chairPose",
   "moves": [
    "flow_chair"
@@ -1121,18 +1121,18 @@
   "bytes": 564
  },
  "halfFold": {
-  "hash": "1k5pikt0txh",
-  "inputs": "cu4nk0dbub",
+  "hash": "1psjb11h75g",
+  "inputs": "1tpdll72v9o",
   "form": "halfFold",
   "moves": [
    "flow_half_fold"
   ],
   "keys": "a>b:2 b>b2:2",
   "off": [
-   0.18,
-   0.8
+   0.22,
+   0.9
   ],
-  "bytes": 340
+  "bytes": 330
  },
  "halfKneel": {
   "hash": "1dmh6vs8leu",
@@ -1361,16 +1361,16 @@
   "bytes": 1232
  },
  "hingeReach": {
-  "hash": "b172q2axwl",
-  "inputs": "2db1au9hhpm",
+  "hash": "24bqwmuhgva",
+  "inputs": "1tla0fz1053",
   "form": "hingeReach",
   "moves": [
    "core_hinge_reach"
   ],
   "keys": "a>b:3",
   "off": [
-   0.18,
-   1
+   0.17,
+   0.9
   ],
   "bytes": 328
  },
@@ -2098,32 +2098,32 @@
   "bytes": 943
  },
  "mountain": {
-  "hash": "1y9oruetkin",
-  "inputs": "1iv7imxdnkb",
+  "hash": "1t5ew6elc66",
+  "inputs": "1dvutu5x68q",
   "form": "mountain",
   "moves": [
    "flow_mountain"
   ],
   "keys": "a>b:3 b>b2:2",
   "off": [
-   0.17,
-   0.9
+   0.12,
+   0.7
   ],
-  "bytes": 386
+  "bytes": 282
  },
  "narrowWall": {
   "hash": "6wf3cehho6",
-  "inputs": "2eho43uo8n7",
+  "inputs": "15tm7vl6962",
   "form": "narrowWall",
   "moves": [
    "bal_narrow"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.17,
+   0.16,
    0.7
   ],
-  "bytes": 252
+  "bytes": 255
  },
  "neckSide": {
   "hash": "xj0kuj839m",

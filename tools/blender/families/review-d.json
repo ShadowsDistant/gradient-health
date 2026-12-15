@@ -850,5 +850,272 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
     "notes": "Was: the forward walk played backwards on the spot, so each standing foot slid forward under the body like a treadmill (the earlier measure was 36 cm; 3.2 cm in a single frame here). Now walkBack is its own form: the body travels two steps back (each foot landing toes first, then rolling onto its heel), pauses, and walks two steps forward heel first to where it started, every standing foot staying on its spot and each swinging foot lifting as it passes; tall, eyes ahead. The hands are free (with the body travelling, a back-swinging hand stays still in space and would otherwise be read as holding something)."
+  },
+  "narrowWall": {
+    "source": "CDC STEADI, The 4-Stage Balance Test, stage 1: stand with the feet side by side, upright, without moving the feet; practised as a balance drill beside a wall or counter for support (Otago Exercise Programme: stand tall, hold the support lightly and progress to none)",
+    "rules": [
+      {
+        "say": "Feet together, side by side",
+        "m": "feetApart",
+        "hi": 12
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.F",
+        "hi": 0.5
+      },
+      {
+        "say": "Stand tall",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Upright over the feet, not leaning on the hands",
+        "m": "trunkLean",
+        "lo": -4,
+        "hi": 5
+      },
+      {
+        "say": "Upright over the feet, not leaning on the hands",
+        "m": "trunkSide",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Head level, eyes ahead",
+        "m": "headTilt",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "feet",
+          "width": 4.6,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side and three-quarter sheets, before and after, at both poses",
+    "notes": "Was: the feet stood hip-width apart (21.7 cm between the ankles): the narrow stance comes from tandemWall's hint in figure3d, which this new form doesn't inherit. Now the feet are together (9.5 cm, the shoes touching), the body tall over them with the small sway of the hold; the hands rest on the wall at chest height (palms flat, where the cue says fingertips)."
+  },
+  "mountain": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: Mountain pose and the sweep overhead (the feet grounded, standing tall with the spine long, the arms sweeping up overhead)",
+    "rules": [
+      {
+        "say": "Arms reach straight up overhead",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 160
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Stand tall: no leaning back to reach higher",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 3
+      },
+      {
+        "say": "Neck long, head level",
+        "m": "headTilt",
+        "hi": 8
+      },
+      {
+        "say": "Feet flat, weight even",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Knees soft, not bent",
+        "m": "kneeFlex.N",
+        "hi": 12
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "b,b2"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the trunk leaned back 3 to 4 degrees with the head tipped back at the top (the move's own mistake) and the reaching arms were bent 20 degrees. Now the body stays upright with the head level and the arms reach straight overhead."
+  },
+  "chairPose": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: Chair pose (feet hip-width or closer, the weight in the heels, the hips lowering with the belly braced, the arms reaching forward and up)",
+    "rules": [
+      {
+        "say": "Sit back into half a squat",
+        "m": "thighDrop.N",
+        "lo": 20,
+        "hi": 50
+      },
+      {
+        "say": "Hips back",
+        "m": "hipBehindHeels",
+        "lo": 12
+      },
+      {
+        "say": "Knees don't slide far past the toes",
+        "m": "kneePastToes.N",
+        "hi": 4
+      },
+      {
+        "say": "Weight in the heels: heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Chest lifted",
+        "m": "trunkLean",
+        "hi": 35
+      },
+      {
+        "say": "Arms reach forward and up",
+        "m": "upperArmLift.N",
+        "lo": 130
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Half squat with the hips back, heels down, knees behind the toes, chest lifted; the arms now reach long (they were bent 20 degrees)."
+  },
+  "hingeReach": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: the hinge of the swan dive (hinge at the hips leading with the chest, the arms a long lever, the knees soft); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Romanian deadlift (the hips back, the back flat, the knees slightly bent)",
+    "rules": [
+      {
+        "say": "Hips back, chest forward",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 45,
+        "hi": 75
+      },
+      {
+        "say": "Hips back",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 4
+      },
+      {
+        "say": "Arms reach long past the ears",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 150
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 10
+      },
+      {
+        "say": "Head in line with the back",
+        "m": "headTilt",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 6,
+        "hi": 30
+      },
+      {
+        "say": "Stand tall between",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 4
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Hinged to 56 degrees with the arms in line with the back and the knees soft; the arms now reach straight (were bent 20 degrees) and the head stays in line with the back (it was tipped back 16 degrees)."
+  },
+  "halfFold": {
+    "source": "ACE (American Council on Exercise), A Beginner's Guide to Sun Salutations: the half lift (hands on the shins or thighs, the belly braced and the spine extended so the back is flat, the back of the neck long)",
+    "rules": [
+      {
+        "say": "Hinge until the back is about level",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 65,
+        "hi": 95
+      },
+      {
+        "say": "Hips back over the heels",
+        "m": "hipBehindHeels",
+        "when": "b",
+        "lo": 2
+      },
+      {
+        "say": "Soft knees",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 6,
+        "hi": 30
+      },
+      {
+        "say": "Hands rest on the thighs, not the floor",
+        "m": "wristHeight.N",
+        "when": "b",
+        "lo": 50,
+        "hi": 80
+      },
+      {
+        "say": "Neck long, in line with the back",
+        "m": "headTilt",
+        "when": "b",
+        "hi": 12
+      },
+      {
+        "say": "Heels down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the hinge stopped at 62 degrees (the cue says until the back is level) and the head was tipped back 16 degrees to look forward. Now the trunk hinges to 70 to 73 degrees with the hands on the thighs above the knees and the neck long; the knees stay soft."
   }
 }
