@@ -118,11 +118,6 @@
       "jumps": "a joint jumps between two frames: hip 10.1 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
     }
   },
-  "ankleRock": {
-    "open": {
-      "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
-    }
-  },
   "benchFly": {
     "open": {
       "elbow": "an elbow reads as bent the wrong way: elF -5°@667ms (5.1 past)"

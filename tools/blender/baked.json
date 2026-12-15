@@ -2301,8 +2301,8 @@
   "bytes": 445
  },
  "quadStretchWall": {
-  "hash": "1fk6hmrwcqt",
-  "inputs": "1uyulfdfj1h",
+  "hash": "28kxtn6t8t5",
+  "inputs": "sp5mvavdul",
   "form": "quadStretchWall",
   "moves": [
    "mob_quad"
@@ -2312,7 +2312,7 @@
    0.13,
    0.8
   ],
-  "bytes": 207
+  "bytes": 210
  },
  "rdlBB": {
   "hash": "2e9lbf4s6lh",
@@ -2621,7 +2621,7 @@
  },
  "seatBoxing": {
   "hash": "1of4oekt348",
-  "inputs": "4e70cnc5o8",
+  "inputs": "1f8niw3b5jb",
   "form": "seatBoxing",
   "moves": [
    "fin_seat_box"
@@ -2629,9 +2629,9 @@
   "keys": "b>a:2",
   "off": [
    0.02,
-   0.7
+   0.8
   ],
-  "bytes": 201
+  "bytes": 203
  },
  "seatBrace": {
   "hash": "14xs34fs9yr",

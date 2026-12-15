@@ -276,5 +276,259 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
     "notes": "Seated properly: thighs along the seat and shins upright with the feet flat under the knees (the shins sloped 58 degrees back under the chair, the ankles 21 past their range). The ease-off brings the elbows 24 degrees forward instead of 42, as the cue's \"a little\" says; open, they're in line with the shoulders."
+  },
+  "quadStretchWall": {
+    "source": "ACE Exercise Library: Standing quadriceps stretch (standing tall with a hand on a wall for balance; bend one knee and hold that foot or ankle behind you with the same-side hand, the heel toward the seat; knees together, the bent knee pointing at the floor, the low back not arched)",
+    "rules": [
+      {
+        "say": "Knees together: the held knee beside the standing one",
+        "m": "kneesApart",
+        "hi": 19
+      },
+      {
+        "say": "The held knee points down at the floor",
+        "m": "thighDrop.F",
+        "lo": 70
+      },
+      {
+        "say": "The heel pulled up toward the seat",
+        "m": "kneeFlex.F",
+        "lo": 140
+      },
+      {
+        "say": "The held knee doesn't drift forward, nor far back",
+        "m": "hipFlex.F",
+        "lo": -20,
+        "hi": 0
+      },
+      {
+        "say": "The hand holds the foot: at its height",
+        "m": "wristHeight.F-footHeight.F",
+        "lo": -6,
+        "hi": 8
+      },
+      {
+        "say": "The standing knee soft, not locked or bent",
+        "m": "kneeFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "The standing foot flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Stand tall",
+        "m": "trunkTilt",
+        "hi": 6
+      },
+      {
+        "say": "One hand stays on the wall",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "legF",
+          "about": "fwd",
+          "deg": -12,
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "snF",
+          "about": "fwd",
+          "deg": 8,
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "armF",
+          "about": "fwd",
+          "deg": -16,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
+    "notes": "Knees together: the held thigh turned in so its knee hangs beside the standing one (27 cm apart, now 17 to 18), its shin straight up behind it and the hand brought in to hold the ankle (it reached beside the foot, 9 cm out), the thigh 10 to 13 degrees behind the trunk instead of 15 to 16."
+  },
+  "ankleRock": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: ankle mobility (half-kneeling dorsiflexion: the front knee driven forward over the toes, the heel kept down); the half-kneeling knee-to-wall ankle mobilisation as taught in physiotherapy (Bennell et al., weight-bearing lunge test: knee over the second toe, heel on the floor)",
+    "rules": [
+      {
+        "say": "Front foot flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The front heel stays down",
+        "m": "heelLift.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Start with the front shin upright",
+        "m": "shinTilt.N",
+        "when": "a",
+        "hi": 5
+      },
+      {
+        "say": "Rock the knee forward over the toes",
+        "m": "kneePastToes.N",
+        "when": "max",
+        "lo": -3,
+        "hi": 6
+      },
+      {
+        "say": "The knee tracks over the toes, not in or out",
+        "m": "kneeOffToes.N",
+        "hi": 3
+      },
+      {
+        "say": "The ankle bends in an easy range, not forced",
+        "m": "ankleBend.N",
+        "when": "max",
+        "lo": 15,
+        "hi": 32
+      },
+      {
+        "say": "The back knee stays on the floor",
+        "m": "kneeHeight.F",
+        "hi": 8
+      },
+      {
+        "say": "The trunk stays upright",
+        "m": "trunkTilt",
+        "hi": 8
+      }
+    ],
+    "open": {
+      "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "Half kneeling with the front foot flat; the front shin goes from upright to 25 degrees forward, the knee to just past the toes in line with them, the heel down. No change needed after the general pass. Open: the balance rule counts only the soles, not a knee on the floor, so the kneeling figure reads as standing on its front foot alone (the weight sits between that foot and the back knee, as it should)."
+  },
+  "seatBoxing": {
+    "source": "ACE Exercise Library: Jab and cross (guard with the fists up by the chin; each punch straight out at shoulder height, the elbow not locked, and straight back to the guard), done seated as ACSM's Guidelines for Exercise Testing and Prescription 11th ed. describes seated aerobic exercise (sitting tall, feet flat)",
+    "rules": [
+      {
+        "say": "The punch goes straight out at shoulder height",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "a",
+        "lo": -6,
+        "hi": 8
+      },
+      {
+        "say": "and reaches long",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 30
+      },
+      {
+        "say": "without locking the elbow",
+        "m": "elbowFlex.N",
+        "when": "min",
+        "lo": 10
+      },
+      {
+        "say": "The other fist guards up by the chin",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "lo": 0,
+        "hi": 12
+      },
+      {
+        "say": "its elbow bent and in",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 110
+      },
+      {
+        "say": "The fists don't clash as they pass",
+        "m": "handsApart",
+        "when": "min",
+        "lo": 15
+      },
+      {
+        "say": "Sit tall",
+        "m": "trunkTilt",
+        "hi": 4
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.6,
+            -0.75,
+            -0.12
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.15,
+            1,
+            -0.05
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "N",
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.6,
+            -0.75,
+            -0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.15,
+            1,
+            -0.05
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "side": "F",
+          "pose": "a"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The guard fist is up by the chin, in front of the face (it was 11 cm lower, at chest height, out by the shoulder), so each punch starts and ends at the chin; the punch stays straight out at shoulder height with a soft elbow (20 degrees), and the fists pass 22 cm apart."
   }
 }

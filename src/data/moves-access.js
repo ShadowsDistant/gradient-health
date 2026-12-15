@@ -544,8 +544,9 @@
   F.quadStretchWall = {
     view: 'side', pin: FLOOR, key: 'a', props: [WALL_AHEAD],
     poses: {
-      a: { t: 4, aF: { s: -34, e: 30 }, lN: { h: 4, k: 2 }, lF: { h: -14, k: 150, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
-      a2: { t: 3, aF: { s: -36, e: 30 }, lN: { h: 3, k: 2 }, lF: { h: -16, k: 152, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
+      // The held knee points down beside the standing one; the stretch deepens as the hip eases back.
+      a: { t: 4, aF: { s: -34, e: 30 }, lN: { h: 4, k: 2 }, lF: { h: -8, k: 150, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
+      a2: { t: 3, aF: { s: -36, e: 30 }, lN: { h: 3, k: 2 }, lF: { h: -11, k: 152, flat: false, a: 30 }, ik: { hdN: ON_WALL } },
     },
     rep: iso('a', 'a2', 2600), muscles: ['quads', 'hipFlexors'], uni: true, leadLimbs: ['lF'],
   };
