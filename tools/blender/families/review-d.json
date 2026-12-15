@@ -688,5 +688,167 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
     "notes": "Was: the feet were tucked back under the chair on their toes (heels 5 to 9 cm up, knees at 124 degrees): the front view's lift treats a figure on a chair (hip above 30 cm) as standing, so its foreshortened shins go back. Now the thighs lie along the seat, the shins are upright and the feet flat in front of the knees, hip-width in and wide out; the feet lift 6 cm halfway (l) so they step out instead of sliding, and the arms sweep out and up with them."
+  },
+  "clam": {
+    "source": "NASM (National Academy of Sports Medicine), The banded clamshell: lying on one side with the knees bent and stacked, the head supported by the bottom arm, the feet together; the top knee lifts as high as it can without the hips rolling back, slow and controlled",
+    "rules": [
+      {
+        "say": "Feet stay together: only the knee opens",
+        "m": "feetApart",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The top knee opens",
+        "m": "kneesApart",
+        "when": "b",
+        "lo": 36
+      },
+      {
+        "say": "Knees stacked to start",
+        "m": "kneesApart",
+        "when": "a",
+        "hi": 28
+      },
+      {
+        "say": "Hips stay stacked, not rolling back",
+        "m": "hipsLevel",
+        "lo": 14
+      },
+      {
+        "say": "Hips stay stacked, not rolling back",
+        "m": "twist",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The hip opens by turning, not by swinging the leg forward",
+        "m": "hipFlex.F",
+        "when": "range",
+        "hi": 6
+      },
+      {
+        "say": "Hips and knees bent",
+        "m": "hipFlex.F",
+        "lo": 40,
+        "hi": 70
+      },
+      {
+        "say": "Hips and knees bent",
+        "m": "kneeFlex.F",
+        "lo": 80,
+        "hi": 130
+      },
+      {
+        "say": "Lying on the side",
+        "m": "trunkTilt",
+        "lo": 70,
+        "hi": 95
+      }
+    ],
+    "rig": {
+      "free": [
+        "anN"
+      ],
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": -25,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            1,
+            -0.12,
+            0
+          ],
+          "space": "world",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at both poses",
+    "notes": "Was: the whole top leg swung up so the feet came apart (19 to 41 cm): a side-lying leg lift, not a clam; the bottom foot pointed 76 degrees and the bottom elbow sat 4.7 cm in the floor (the trunk lay flat, so the wider shoulders put the bottom shoulder joint at floor level); the head hovered above the arm. Now the top foot stays on the bottom one while the top leg turns up about the line from hip to foot (the knee opens 15 cm, the hip's bend steady), the trunk tilts up 10 degrees toward the head, the bottom arm lies along the floor with the head resting toward it, and the feet relax. The top hand rests on the hip rather than on the floor in front."
+  },
+  "swim": {
+    "notes": "Not reviewed yet. General pass, with the lifts halved to \"a little\" (the foot rose 31 cm, the move's own mistake is lifting high) and the feet pointed within the ankle's range. Still open: as the lifted leg comes back down, the side view's lift bends its knee 8 degrees the wrong way while the foot passes 15 to 8.5 cm over the floor, and the knee catches up in a frame.",
+    "open": {
+      "jumps": "a joint jumps between two frames: knF 5.4 cm in a frame@2633ms (4.2 past)"
+    }
+  },
+  "walkBack": {
+    "source": "Otago Exercise Programme (University of Otago, ACC New Zealand), Backwards walking, as in the UNC Otago activity booklet: stand up tall and look ahead, walk backwards ten steps (picking the feet up between steps, the weight kept forward) and back to the start; retro walking lands each step on the toes before the heel",
+    "rules": [
+      {
+        "say": "Stand tall, weight a touch forward",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 8
+      },
+      {
+        "say": "Eyes ahead, not down at the feet",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Each step back lands toes first",
+        "m": "heelLift.N",
+        "when": "s1",
+        "lo": 3
+      },
+      {
+        "say": "Each step back lands toes first",
+        "m": "heelLift.F",
+        "when": "s2",
+        "lo": 3
+      },
+      {
+        "say": "The foot lifts as it passes the other",
+        "m": "footHeight.N",
+        "when": "v1",
+        "lo": 1.5
+      },
+      {
+        "say": "The foot lifts as it passes the other",
+        "m": "footHeight.F",
+        "when": "v2",
+        "lo": 1.5
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.F",
+        "when": "v1",
+        "hi": 0.5
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.N",
+        "when": "v2",
+        "hi": 0.5
+      },
+      {
+        "say": "Walking forward to the start, heel first",
+        "m": "toeLift.F",
+        "when": "s3",
+        "lo": 3
+      },
+      {
+        "say": "Walking forward to the start, heel first",
+        "m": "heelLift.F",
+        "when": "s3",
+        "hi": 0.6
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
+    "notes": "Was: the forward walk played backwards on the spot, so each standing foot slid forward under the body like a treadmill (the earlier measure was 36 cm; 3.2 cm in a single frame here). Now walkBack is its own form: the body travels two steps back (each foot landing toes first, then rolling onto its heel), pauses, and walks two steps forward heel first to where it started, every standing foot staying on its spot and each swinging foot lifting as it passes; tall, eyes ahead. The hands are free (with the body travelling, a back-swinging hand stays still in space and would otherwise be read as holding something)."
   }
 }

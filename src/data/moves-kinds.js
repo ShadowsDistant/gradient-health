@@ -150,7 +150,29 @@
     rep: [{ to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 250, hold: 60, ph: 'move' }, { to: 'l', ms: 200, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 250, hold: 60, ph: 'move' }],
     muscles: ['sideDelts', 'hipFlexors', 'glutes'],
   };
-  F.walkBack = merge(F.walk, { rep: cyc(['d', 'c', 'b', 'a'], 520, 0) });
+  // Backward walk (side view): two steps back, each landing toes first and then rolling onto the
+  // heel, a pause, then two steps forward heel first, back to the start. The body travels, so each
+  // standing foot stays on its spot; each swinging foot lifts as it passes the other. Tall, eyes ahead.
+  const BW = (x, y, n, f, armN) => ({ at: [x, y], t: 1, n: 0, aN: { s: armN, e: 14 }, aF: { s: -armN, e: 14 }, lN: n.l, lF: f.l, ik: { anN: n.at, anF: f.at } });
+  const flat = (x) => ({ l: { flat: true }, at: [x, -8] }), toes = (x) => ({ l: { flat: false, a: 30 }, at: [x, -11.5] });
+  const heel = (x) => ({ l: { flat: false, a: -14 }, at: [x, -9] }), swingL = (x) => ({ l: { flat: false, a: 0 }, at: [x, -17] });
+  F.walkBack = {
+    view: 'side', pin: { joint: 'hip', at: [-13, -91.5] }, key: 's1',
+    poses: {
+      s0: BW(-13, -91.5, flat(0), flat(-26), 4),
+      v1: BW(-24, -92.5, swingL(-26), flat(-26), -2), s1: BW(-32, -92, toes(-52), flat(-26), -8),
+      v2: BW(-50, -92.5, flat(-52), swingL(-52), 2), s2: BW(-58, -92, flat(-52), toes(-78), 8),
+      v3: BW(-52, -92.5, flat(-52), swingL(-52), 2), s3: BW(-44, -91.5, flat(-52), heel(-26), -6),
+      v4: BW(-26, -92.5, swingL(-26), flat(-26), -2),
+    },
+    rep: [
+      { to: 'v1', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's1', ms: 450, hold: 80, ph: 'move' },
+      { to: 'v2', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's2', ms: 450, hold: 250, ph: 'move' },
+      { to: 'v3', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's3', ms: 450, hold: 80, ph: 'move' },
+      { to: 'v4', ms: 450, hold: 0, ph: 'move', through: true }, { to: 's0', ms: 450, hold: 250, ph: 'move' },
+    ],
+    muscles: ['calves', 'glutes'],
+  };
   // The march with the knees to hip height, toes up, and a bigger arm drive (elbows at a right
   // angle), one foot always on the floor. The knee travels further, so each step takes a little
   // longer, and the foot sets down over 180 ms.
@@ -288,18 +310,23 @@
     muscles: ['abs', 'hipFlexors'],
   };
   // Clam (front view): lying on one side, knees bent toward you and feet together; the top knee
-  // opens toward the ceiling and closes.
-  const clam = (h) => ({ t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h, k: 2 }, sc: { thN: 0.62, thF: 0.62, shN: 0.34, shF: 0.34 } });
+  // opens toward the ceiling and closes. The top foot stays on the bottom one (its ankle held where
+  // it rests): the top leg turns up about the line from hip to foot, so only the knee opens, and its
+  // thigh and shin lie more in the picture as they turn up. The trunk tilts up a little toward the
+  // head (the shoulders are wider than the hips).
+  const CLAM_FEET = [-40.9, -27.4];
+  const clam = (th, sh) => ({ t: 80, n: 14, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: -10, k: 4 }, lF: { h: 2, k: 2 }, sc: { thN: 0.62, thF: th, shN: 0.34, shF: sh }, ik: { anF: CLAM_FEET }, pole: { anF: [0, -1] } });
   F.clam = {
     view: 'front', pin: { joint: 'hip', at: [0, -18] }, key: 'b', armLayer: 'front', legLayer: 'front',
-    poses: { a: clam(2), b: clam(34) },
+    poses: { a: clam(0.62, 0.34), b: clam(0.84, 0.65) },
     rep: ce('a', 'b', { con: 1200, holdB: 600, ecc: 1500 }), muscles: ['glutes'], uni: true, leadLimbs: ['lF'],
   };
   // Slow swimming: face down, one arm and the opposite leg lift a little, then the other pair.
-  const swim = (aN, aF, lN, lF) => prone({ t: 86, n: -4, aN: { s: aN, e: 0 }, aF: { s: aF, e: 0 }, lN: { h: lN }, lF: { h: lF, k: 0, flat: false, a: 76 } });
+  // (The feet pointed within the ankle's range, so they rest on the toes.)
+  const swim = (aN, aF, lN, lF) => prone({ t: 86, n: -4, aN: { s: aN, e: 0 }, aF: { s: aF, e: 0 }, lN: { h: lN, a: 60 }, lF: { h: lF, k: 0, flat: false, a: 60 } });
   F.swim = {
     view: 'side', pin: PRONE, key: 'b',
-    poses: { m: swim(176, 176, -5, -5), b: swim(196, 174, -5, -17), c: swim(174, 196, -17, -5) },
+    poses: { m: swim(176, 176, -5, -5), b: swim(189, 174, -5, -12), c: swim(174, 189, -12, -5) },
     rep: [{ to: 'b', ms: 1300, hold: 700, ph: 'con' }, { to: 'm', ms: 1100, hold: 150, ph: 'ecc' }, { to: 'c', ms: 1300, hold: 700, ph: 'con' }, { to: 'm', ms: 1100, hold: 150, ph: 'ecc' }],
     muscles: ['lowerBack', 'glutes', 'upperBack'], prime: 2,
   };
