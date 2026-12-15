@@ -354,8 +354,8 @@
   "bytes": 521
  },
  "cableRaise": {
-  "hash": "1e9wa3j699e",
-  "inputs": "2bi89fqs8t5",
+  "hash": "1pnu3jpa7m8",
+  "inputs": "26frvk5739w",
   "form": "cableRaise",
   "moves": [
    "raise_cable"
@@ -1023,8 +1023,8 @@
   "bytes": 829
  },
  "halo": {
-  "hash": "wbbhpgmneb",
-  "inputs": "oaqj569hdn",
+  "hash": "2bgeitx3udp",
+  "inputs": "1p3k7jl4vgv",
   "form": "halo",
   "moves": [
    "wu_halo"
@@ -1034,7 +1034,7 @@
    0.45,
    1.2
   ],
-  "bytes": 975
+  "bytes": 953
  },
  "hamFloss": {
   "hash": "15zecikbuui",

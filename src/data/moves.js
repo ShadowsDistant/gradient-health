@@ -950,8 +950,8 @@
     // The handle turns with the bell, but only half as far as the circle (the wrists can't twist a
     // full turn): across the body in front and behind, at an angle at the sides.
     const psi = (-Math.PI / 4) * s;
-    // The head nods a little as the bell passes behind it.
-    const nod = 0.03 + 0.3 * Math.max(0, -c) ** 1.5;
+    // The head stays nearly still, nodding a touch as the bell passes behind it.
+    const nod = 0.03 + 0.14 * Math.max(0, -c) ** 1.5;
     const pose = { lN: { h: 5 }, ns: Math.round(Math.cos(nod) * 100) / 100, ik: {}, pole: {} };
     for (const [side, sg] of [['N', 1], ['F', -1]]) {
       pose.ik['hd' + side] = [r1(mid[0] + sg * 6.3 * Math.cos(psi)), r1(mid[1]), r1(mid[2] + sg * 6.3 * Math.sin(psi))];
@@ -1417,13 +1417,14 @@
     rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con' }, { to: 'b', ms: 500, hold: 250, ph: 'con' }, { to: 'm', ms: 1000, hold: 0, ph: 'ecc' }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
     muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
-  // Working arm by angles so it sweeps out in an arc; the other hand holds the tower.
+  // Working arm by angles so it sweeps out in an arc; the other hand rests on the hip (the tower is
+  // out of its reach).
   F.cableRaise = {
     view: 'front', pin: FRONT_CENTER, key: 'b', armLayer: 'front', equip: [{ type: 'handle', hands: 'N' }],
     props: [{ type: 'cable', x: -64, y: -16, to: 'hdN', layer: 'front' }],
     poses: {
-      a: { lN: { h: 5 }, aN: { s: -16, e: 8 }, depth: { elN: 9, wrN: 16 }, ik: { hdF: [-56, -116] } }, // in front of the body, across to the other hip
-      b: { lN: { h: 5 }, aN: { s: 86, e: 12 }, depth: { elN: 3, wrN: 6 }, ik: { hdF: [-56, -116] } },
+      a: { lN: { h: 5 }, aN: { s: -16, e: 8 }, depth: { elN: 9, wrN: 16 }, ik: { hdF: [-26, -101, -1] }, pole: { hdF: [1, 0.2, -0.4] } }, // in front of the body, across to the other hip
+      b: { lN: { h: 5 }, aN: { s: 86, e: 12 }, depth: { elN: 3, wrN: 6 }, ik: { hdF: [-26, -101, -1] }, pole: { hdF: [1, 0.2, -0.4] } },
     },
     rep: ce('a', 'b'), muscles: ['sideDelts'], uni: true, leadLimbs: ['aN'],
   };
