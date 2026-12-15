@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Next workout widget in the Clear look over a light wallpaper: dark words on a faint light veil.
+     The home screen picks it in place of widget_next_clear.xml where it says the wallpaper is light
+     (RemoteViews.setLightBackgroundLayoutId, Android 10 and newer, as Pixel's does), and Widgets.java
+     sets the same things on it, so it holds the same views (widget_next.xml). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_clear_light"
+    android:clipToOutline="true"
+    android:theme="@style/WidgetLook.ClearLight">
+
+    <include layout="@layout/widget_next" />
+</FrameLayout>

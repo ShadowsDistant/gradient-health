@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widgets in dark (see values/widget.xml). What's drawn over the wallpaper itself
+     (the Clear look) is the same in both. -->
+<resources>
+    <color name="widget_frost">#c71b1c22</color>
+    <color name="widget_solid">#ff17181e</color>
+    <color name="widget_rim">#21ffffff</color>
+    <color name="widget_ink">#f4f5f8</color>
+    <color name="widget_ink2">#c4c7d0</color>
+    <color name="widget_flame">#ffb44d</color>
+    <color name="widget_done">#34c7ae</color>
+    <color name="widget_done_tick">#ff0b0c10</color>
+    <color name="widget_today">#21ffffff</color>
+    <color name="widget_go_a">#1a5bc9</color>
+    <color name="widget_go_b">#0c746e</color>
+</resources>

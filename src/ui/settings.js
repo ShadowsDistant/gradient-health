@@ -1,9 +1,9 @@
 /* Settings: a short top page and a page for each part of the app, the coach set-up, backups and the
  * privacy page.
  *  - The top page: a search field, then the parts in three groups (Workouts, Tracking and Health
- *    Connect; Notifications, AI coach, Sound and haptics, Appearance and General; Your data and
- *    About), each a row with its icon, its name and a line on what's set there now. A row opens the
- *    part's page, U.open('settings', id), which pushes in as any page does.
+ *    Connect; Notifications, AI coach, Sound and haptics, Appearance, Widgets (in the Android app)
+ *    and General; Your data and About), each a row with its icon, its name and a line on what's set
+ *    there now. A row opens the part's page, U.open('settings', id), which pushes in as any page does.
  *  - A part's page: the settings used most first, in lists of one kind each. A list of controls
  *    (switches, segmented controls, sliders, swatches, and plain rows that open more of the same)
  *    has no icon tiles, so its titles, lines and hairlines start at one inset; a list of places to go
@@ -47,7 +47,7 @@
   /* ---------------------------------------------------------------- the parts */
   // The parts themselves (PAGES) are further down, each with the rows it draws. The top page's
   // groups: what you train and track, how the app behaves, and the app itself.
-  const GROUPS = [['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']];
+  const GROUPS = [['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'widgets', 'general'], ['data', 'about']];
   const page = (id) => PAGES.find((p) => p.id === id) || null;
   const isOn = (pg, S) => !pg.on || pg.on(S);
   const shown = (S) => PAGES.filter((pg) => isOn(pg, S));
@@ -373,6 +373,16 @@
           + `<li data-key="glass" data-keywords="blur transparency frosted density"><div class="rf-list-row set-slider"><span class="rf-list-text"><span class="rf-list-title">Glass</span><span class="rf-list-sub">Clear to frosted</span></span><div class="rf-slider"><div class="rf-slider-control"><input class="rf-slider-input" type="range" min="0" max="1" step="0.05" value="${pr.density == null ? 0.5 : pr.density}" aria-label="Glass density" data-on="setDensity"></div></div></div></li>`, 'glass')
         + foot('look', 'Liquid is the glass as designed. Frosted keeps the blur without the lens. Flat is the lightest.')
         + (S.profile.workouts !== false ? form('look', figureRows(pr), 'figure') : '');
+    },
+  }, {
+    // Home-screen widgets, in the Android app: their look and adding one (src/ui/widgets.js's rows,
+    // a part that loads as this opens).
+    id: 'widgets', title: 'Widgets', icon: 'grid', tone: 'sky', words: 'home screen widget next workout week streak wallpaper',
+    on() { return !!(G.AndroidBridge && G.AndroidBridge.widgetSnapshot); },
+    line() { return 'Your next workout on your home screen'; },
+    body(S) {
+      const r = U.widgetRows(S);
+      return r ? form('widgets', r.look) + head('widgets-add', 'Add to your home screen') + menu('widgets', r.add) + foot('widgets', U.esc(r.foot)) : '';
     },
   }, {
     // Units, and when a day starts.

@@ -764,13 +764,14 @@
     return s;
   }
   // The profile as plans read it: without the preferences only the screens read (the figure, the
-  // theme, sounds and haptics, the outdoor activity's, notifications), so changing one keeps every
-  // plan worked out (and the plans kept across launches, see src/optimizer.js). Rest, supersets and
+  // theme, sounds and haptics, the outdoor activity's, notifications, the widgets' look), so
+  // changing one keeps every plan worked out (and the plans kept across launches, see
+  // src/optimizer.js). Rest, supersets and
   // the hour a day rolls over do change plans, and so does anything new. Nor what only the screens,
   // food and the coach read: the name, height and sex, the protein and calorie settings and the
   // weight goal (src/food.js), the sleep answers. (The first sync that brought a height in had every
   // plan worked out again, a moment after launch. Body weight stays: a gym move's first load reads it.)
-  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify']);
+  const SCREEN_PREFS = new Set(['figure', 'figSkin', 'figShirt', 'theme', 'density', 'sound', 'vibrate', 'haptics', 'hapticStrength', 'reducedMotion', 'actType', 'actStreets', 'actMaps', 'actAuto', 'actVoice', 'notify', 'widgetLook']);
   // (1.15: sex left this list, as a weight is judged light or heavy by it too: weightFit.)
   const SCREEN_FIELDS = new Set(['name', 'heightCm', 'food', 'protein', 'weightGoal', 'sleepTypical', 'sleepIrregular']);
   function planProfile(p) {

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What's in the Next workout widget, whatever its look (Widgets.nextViews sets every word, so
+     what's written here is only what the widget picker shows). On the left the words: a small line
+     with the day, the minutes and the streak, then the workout's name; with room, the name on two
+     lines and a third line under it. On the right Start, on a day with a workout still to do. Only
+     views a home screen can draw: layouts, TextView and ImageView. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- The small line: "Today · 20 min", then the streak. As wide as it needs and no wider, so
+             the streak sits just after the words; the words are what's cut when it's tight. -->
+        <LinearLayout
+            android:id="@+id/w_top"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_label"
+                style="@style/WidgetText.Label"
+                android:layout_width="wrap_content"
+                android:layout_weight="1"
+                android:text="Today · 20 min" />
+
+            <LinearLayout
+                android:id="@+id/w_streak"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_ic_flame"
+                    android:tint="?attr/wFlame" />
+
+                <TextView
+                    android:id="@+id/w_streak_n"
+                    style="@style/WidgetText.Streak"
+                    android:layout_marginStart="2dp"
+                    android:textSize="12sp"
+                    android:text="5" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- The workout's name: one line, or two in a taller widget. -->
+        <TextView
+            android:id="@+id/w_title"
+            style="@style/WidgetText.Title"
+            android:text="Arms and abs" />
+
+        <TextView
+            android:id="@+id/w_title_tall"
+            style="@style/WidgetText.Title.Tall"
+            android:visibility="gone" />
+
+        <!-- In their place when there's no workout to name ("Open to refresh") and only room for two
+             lines: the words get both. -->
+        <TextView
+            android:id="@+id/w_msg"
+            style="@style/WidgetText.Title"
+            android:layout_marginTop="0dp"
+            android:maxLines="2"
+            android:visibility="gone" />
+
+        <!-- With room, a third line: what comes after today's, or the rest of what there is to say. -->
+        <TextView
+            android:id="@+id/w_detail"
+            style="@style/WidgetText.Detail"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/w_start"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/widget_start"
+        android:gravity="center"
+        android:minWidth="40dp"
+        android:orientation="horizontal"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_stat_play" />
+
+        <TextView
+            android:id="@+id/w_start_label"
+            style="@style/WidgetText.Start"
+            android:text="Start"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>
