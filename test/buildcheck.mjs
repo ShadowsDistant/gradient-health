@@ -54,7 +54,9 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // their words and set-up's new screen are in the setup and review parts), and 1.16.0's What's new.
 // It ships at 2,232,939. The kinds' moves posed for the 3D figure's review (a travelling backward
 // walk, via steps for the heel digs, the march and the seated jacks, a true clam) add 2,204 bytes,
-// and the other reviewed families' poses about 1,100. It ships at 2,236,274.
+// and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
+// launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
+// bytes: 2,236,785, within the budget.
 const BUDGET = 2236800;
 
 const file = join(root, 'dist/gradient-health.html');

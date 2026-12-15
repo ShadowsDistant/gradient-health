@@ -42,9 +42,9 @@
     for (const k of Object.keys(o)) { const v = o[k]; if (v !== undefined && typeof v !== 'function') out[k] = clone(v); }
     return out;
   }
-  // b's values go into out, a copy of its own: a nested object of a's is copied once, with b's
-  // values put into that copy (copying it again on the way down, as merge did until 1.16, gave the
-  // same poses for about a tenth more of the time the library takes to build at launch).
+  // b's values go into out, a's copy: each nested object of a's is copied once, and b's values go
+  // into that copy. (Until 1.16 merge copied each one again on the way down: the same poses, for
+  // about a tenth more of the time the library takes to build at launch.)
   const overlay = (out, b) => {
     for (const [k, v] of Object.entries(b || {})) {
       const o = out[k];

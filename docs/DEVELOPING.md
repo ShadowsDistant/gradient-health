@@ -373,16 +373,16 @@ So does the list under Today's See the exercises, which is shut: the first rende
 puts it in right after that frame (`listLater` in `src/ui/today.js`), and every render after that
 draws it with the card. Today's floating button and its snacks row take the calendar and the plan
 its render worked out (each ask of `brain.calendar` works the state's stamp out again).
-Where a launch's time goes, at 4x CPU with `test/ui-perf.mjs`'s person five weeks in (1.16.0): about
-800 ms of the page's scripts before boot (the move library about 120 ms of it: moves.js about 70,
-moves-access.js 40, moves-kinds.js 14, and kinds.js 8), then about 200 ms of boot, most of it
-Today's session on the first launch of a day (`buildSession`, about 110 ms: the engine's week) and
-the calendar (about 28 ms, the kinds' week predictions about 16 of it: the first one pays for
-compiling and warming the code it runs, about 10 ms, and each week after it well under 1). Each of
-those ran 1.16 about 40 to 70 ms behind 1.15 at launch, over runs taken in turns: there's little
-in it that's done twice, so it's the cost of more code at launch. (`moves.js`'s `merge` puts the
-second object's values into its own copy of the first, where it copied each nested object again on
-the way down: the same library for about a tenth less of the time it takes to build.)
+Where a launch's time goes, at 4x CPU with `test/ui-perf.mjs`'s person five weeks in (1.16.0,
+medians of runs taken in turns with 1.15's page): about 700 ms of the page's scripts before boot,
+the move library about 120 ms of it (moves.js about 70, moves-access.js 40, moves-kinds.js 14) and
+kinds.js 8; then about 200 ms of boot, most of it Today's session on the first launch of a day
+(`buildSession`, about 100 ms: the engine's week) and the calendar (about 27 ms, the kinds' week
+predictions about 16 of it: the first one pays about 10 for compiling and warming the code it runs,
+each week after it well under 1). 1.16's boot is 1.15's again; its scripts take about 40 ms more,
+the cost of the code and moves it adds to the page (nothing in them is done twice). `moves.js`'s
+`merge` puts the second object's values into its own copy of the first, where it copied each nested
+object again on the way down: the same library, about a tenth less time to build.
 
 A scroll that stutters on a phone and not here (reported on one, where Flat fixed it every time, and
 the glass shouldn't look flat): the GPU redrawing the glass. Each glass is a backdrop filter, drawn
