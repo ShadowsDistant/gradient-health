@@ -9,9 +9,14 @@
 
   /* ================================================================== days */
   const DAY_MS = 86400000;
+  // The app's day at a time: the local date, or the one before until the day starts (4 am unless
+  // set otherwise). Read off the clock on the wall, so the day starts at 4 on the nights the clocks
+  // change too: taking four hours off the time first, as this did until 1.16, started those days at
+  // 5 am in spring and at 3 am in autumn.
   function dayOf(ts, rollHour) {
-    const d = new Date(ts - (rollHour == null ? 4 : rollHour) * 3600000);
-    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+    const d = new Date(ts);
+    const before = d.getHours() < (rollHour == null ? 4 : rollHour) ? 1 : 0;
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - before) / DAY_MS);
   }
   function dayFromStr(s) { const [y, m, d] = s.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS); }
   function dayStr(n) { return new Date(n * DAY_MS).toISOString().slice(0, 10); }
@@ -1607,7 +1612,8 @@
   }
 
   function loadInfo(S, m, day, fam) {
-    const d = day != null ? day : S.active ? S.active.day : dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour) || 4);
+    // (A day that starts at midnight is hour 0, not no answer.)
+    const d = day != null ? day : S.active ? S.active.day : dayOf(Date.now(), S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4);
     const eq = eqFor(S, d);
     const key = M().loadFor(m, eq);
     if (!key) return null;
