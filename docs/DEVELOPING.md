@@ -504,8 +504,9 @@ log dated after today (a phone that crossed time zones going west) is left alone
 day comes. Health Connect's records go to the app's day their time falls in, except a night's
 sleep, which counts toward the calendar morning it ended on (a night that ends at 3:30 isn't
 yesterday's, nor is the first part of a broken one). `test/dates.mjs` walks all of this through the
-clock changes of eight time zones, the turn of the year and a leap day; write tests that depend on
-the date against a day of their own (`B.dayFromStr`) or the test's clock, never today's.
+clock changes of eight time zones, the turn of the year (midnight striking mid-workout on New
+Year's Eve among it) and a leap day; write tests that depend on the date against a day of their own
+(`B.dayFromStr`) or the test's clock, never today's.
 
 **Settings** (`src/ui/settings.js`) is a short top page and a page for each part (`PAGES`: Workouts,
 Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data,
