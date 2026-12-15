@@ -663,5 +663,108 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
     "notes": "At the top the elbows stayed bent 56°; the trunk swung from 8° to 16° back on each pull (the cue's mistake, in small); the bar stopped at the chin, its hands 72 cm apart and the forearms slanting out. Now the arms straighten overhead with the bar just in front of the face, the trunk holds a 12° lean, and the bar comes down to the collarbones with the elbows bent 142° and drawn down and back past the trunk; the hands stay 65 cm apart (a bit wider than the shoulders) all the way."
+  },
+  "curlBar": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (barbell or EZ bar: a supinated grip about shoulder width, the upper arms against the sides and perpendicular to the floor, curled until the bar is near the front of the shoulders, lowered until the elbows are fully extended, no swing of the trunk); ACE Exercise Library: Barbell biceps curl",
+    "rules": [
+      {
+        "say": "Elbows pinned to the sides",
+        "m": "elbowOff.N",
+        "hi": 6
+      },
+      {
+        "say": "The upper arms stay upright",
+        "m": "upperArmTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "The upper arms don't swing forward to help",
+        "m": "upperArmTilt.N",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "Hands shoulder-width on the bar",
+        "m": "handsApart",
+        "lo": 36,
+        "hi": 50
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 12
+      },
+      {
+        "say": "The trunk stays upright: no swinging the weight up with the back",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      },
+      {
+        "say": "Up until the bar is near the shoulders",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 130
+      },
+      {
+        "say": "Down until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "The shoulders don't shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.05,
+            -1,
+            0.07
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.2,
+            -1,
+            0.04
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.64,
+            0.77,
+            0.04
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, with the EZ bar and the straight bar",
+    "notes": "The upper arms swung 10° forward as the bar came up (the elbows 8 cm off the ribs), the arms stayed bent 20° at the bottom, and the hands were 31 cm apart on the EZ bar but 48 on the straight one. Now the upper arms hang still at the sides, the forearms curl in parallel planes so the hands stay 42 cm apart, shoulder width, on either bar, the arms straighten at the bottom and the bar comes up to the front of the shoulders."
   }
 }

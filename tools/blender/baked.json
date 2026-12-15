@@ -723,7 +723,7 @@
  },
  "curlBar": {
   "hash": "1r1sblnhut0",
-  "inputs": "linkkht42b",
+  "inputs": "1fa976rq2d2",
   "form": "curlBar",
   "moves": [
    "curl_bb"
@@ -731,13 +731,13 @@
   "keys": "a>b:2",
   "off": [
    0.12,
-   0.6
+   0.4
   ],
-  "bytes": 187
+  "bytes": 179
  },
  "curlBar@bb": {
   "hash": "27tv5uqqma9",
-  "inputs": "pv692w77uy",
+  "inputs": "1krdqjw9w1r",
   "form": "curlBar",
   "moves": [
    "curl_bb@bb"
@@ -745,9 +745,9 @@
   "keys": "a>b:2",
   "off": [
    0.12,
-   0.6
+   0.7
   ],
-  "bytes": 187
+  "bytes": 181
  },
  "curlCable": {
   "hash": "wupvc1mar5",
