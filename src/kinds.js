@@ -1269,14 +1269,15 @@
   }
   // Snacks for a day (R10): which are offered, how many are done, and whether today's is the rescue
   // for a session missed yesterday. { on, list: [{ id, title, min }], done, max, rescue } or null.
-  function snacks(S, day) {
+  // (o: { cal, plan }, the calendar and today's plan when the caller has them: Today.)
+  function snacks(S, day, o) {
     if (!on(S, day)) return null;
     const b = B();
     const wk = week(S, b.weekStart(day));
     const sn = wk.snacks;
-    const cal = b.calendar(S, day);
+    const cal = (o && o.cal) || b.calendar(S, day);
     const missed = !!(cal.days[day - 1] && cal.days[day - 1].missed);
-    const plan = b.todayPlan(S, day, cal);
+    const plan = (o && o.plan) || b.todayPlan(S, day, cal);
     const rescue = sn.rescue && missed && plan.type !== 'done';
     const offDay = plan.type !== 'workout' && plan.type !== 'done';
     if (!(sn.on && offDay) && !rescue) return null;

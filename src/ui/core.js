@@ -2176,14 +2176,19 @@
       U.firstFrame = true;
       afterFrame(() => { U.firstFrame = false; });
       render('stagger');
-      U.syncHealth('boot');
       // What could open over the first screen (a workout to pick up, What's new, a badge, a link's
-      // page) waits until Before you start is put away.
+      // page) waits until Before you start is put away, and in any case until that screen's first
+      // frame is drawn, as does Health Connect's read (nothing in that frame waits for either; the
+      // read comes back a moment later and redraws what it changed).
       const greet = () => {
         if (U.S.active && U.resumePrompt) U.resumePrompt();
         if (U.afterBoot) safe(() => U.afterBoot());
       };
-      if (!firstRun(greet)) greet();
+      const now = !firstRun(greet);
+      afterFrame(() => {
+        U.syncHealth('boot');
+        if (now) greet();
+      });
     }
     warmFigureLater();
     afterFrame(() => settled(workAheadSoon, 6000));

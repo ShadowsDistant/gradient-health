@@ -367,6 +367,22 @@ first frame's read pass rather than before it (`enhance()` in `src/ui/core.js`),
 draws pixel by pixel in JavaScript land in the frame after the first paint, and the tab bar's lens
 (the glass over the picked tab) shows from the bar's second frame (`src/styles/perf.css`). The
 controls take its liquid engine only when held or moving (Refract, the design system, below).
+What the first frame doesn't show waits until it's drawn (`boot` in `src/ui/core.js`): Health
+Connect's read at launch, and what opens over the first screen (`U.resumePrompt`, `U.afterBoot`).
+So does the list under Today's See the exercises, which is shut: the first render leaves it out and
+puts it in right after that frame (`listLater` in `src/ui/today.js`), and every render after that
+draws it with the card. Today's floating button and its snacks row take the calendar and the plan
+its render worked out (each ask of `brain.calendar` works the state's stamp out again).
+Where a launch's time goes, at 4x CPU with `test/ui-perf.mjs`'s person five weeks in (1.16.0): about
+800 ms of the page's scripts before boot (the move library about 120 ms of it: moves.js about 70,
+moves-access.js 40, moves-kinds.js 14, and kinds.js 8), then about 200 ms of boot, most of it
+Today's session on the first launch of a day (`buildSession`, about 110 ms: the engine's week) and
+the calendar (about 28 ms, the kinds' week predictions about 16 of it: the first one pays for
+compiling and warming the code it runs, about 10 ms, and each week after it well under 1). Each of
+those ran 1.16 about 40 to 70 ms behind 1.15 at launch, over runs taken in turns: there's little
+in it that's done twice, so it's the cost of more code at launch. (`moves.js`'s `merge` puts the
+second object's values into its own copy of the first, where it copied each nested object again on
+the way down: the same library for about a tenth less of the time it takes to build.)
 
 A scroll that stutters on a phone and not here (reported on one, where Flat fixed it every time, and
 the glass shouldn't look flat): the GPU redrawing the glass. Each glass is a backdrop filter, drawn
@@ -1690,7 +1706,8 @@ usual pattern is turned so today is a workout day. Health Connect is offered aft
 Before you start (`src/ui/firstrun.js`) comes before all of it: health and privacy in four points,
 "I understand" and a link to the privacy policy. A new install sees it over set-up's welcome; someone
 set up before 1.13 sees it once, over Today. Boot holds back what would open over the first screen
-(`U.resumePrompt`, `U.afterBoot`: What's new, badges, a link's page) until it's put away. It's kept
+(`U.resumePrompt`, `U.afterBoot`: What's new, badges, a link's page) until it's put away, and
+otherwise until the first frame is drawn. It's kept
 with the state (`S.seen.disclaimer`) and on the phone in localStorage (`gh.disclaimer`, which a reset
 keeps); raise `DISCLAIMER` to ask again after a real change in the words. What's under it is `inert`;
 a sheet opened from it is in the top layer. The test fixtures accept it (`seedBridge`, `seedState`,

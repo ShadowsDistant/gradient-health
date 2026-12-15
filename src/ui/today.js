@@ -72,11 +72,21 @@
     const where = S.profile.where || 'home';
     // Age and health (src/access.js): any reminders for today, on the card; what the plan works
     // around, with the exercises (and on Plan, under Make it yours).
-    const around = GH.access ? GH.access.plannedAround(S.profile) : null;
     const notes = (s.notes || []).filter((n) => n && n.text);
     const n = s.items.length + (s.tests || []).length + (s.finisher ? 1 : 0);
     const first = !doneOne(S);
-    const groups = s.groups.map((g) => U.esc(B().GROUP_NAME[g] || g)).join('&nbsp;· ');
+    // What See the exercises opens onto, shut each time the page is drawn: the first frame after
+    // launch goes without it, and it's put in as soon as that frame is drawn (listLater).
+    const list = () => {
+      const groups = s.groups.map((g) => U.esc(B().GROUP_NAME[g] || g)).join('&nbsp;· ');
+      const around = GH.access ? GH.access.plannedAround(S.profile) : null;
+      return `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
+          ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
+          ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
+          ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
+          ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`;
+    };
+    if (U.firstFrame) listLater(list);
     return `<div class="card session" data-key="main" data-flip>
         <div class="session-head"><span class="rf-card-eyebrow">${s.flare ? 'Flare day' : first ? 'Your first workout' : 'Today\'s workout'}</span><span class="session-badges">${phaseBadges(plan.week, s)}</span></div>
         <h2 class="t-title-2">${U.esc(s.title)}</h2>
@@ -85,13 +95,19 @@
         ${notes.map((x) => `<p class="t-footnote session-note">${U.esc(x.text)}</p>`).join('')}
         ${where === 'both' ? `<div class="place-row">${U.seg('place', [['home', 'At home'], ['gym', 'At the gym']], s.place, 'Where you train today', ' data-on="setPlace"')}</div>` : ''}
         ${s.flare ? '' : `<div class="td-opts">${U.chip('Short on time', isShort(day), 'data-on="toggleShort" data-key="short"')}</div>`}
-        ${U.more('See the exercises', `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
-          ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
-          ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
-          ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
-          ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`)}
+        ${U.more('See the exercises', U.firstFrame ? '' : list())}
       </div>
 `;
+  }
+  // The first frame's exercises, put in once it's drawn (their rows were about a sixth of what
+  // Today's own drawing took at launch, for a list that's shut), unless a render since has put them
+  // in already. A render after that one draws them with the card, as before.
+  function listLater(list) {
+    const fill = () => {
+      const el = G.document && G.document.querySelector('#screen .card.session[data-key="main"] > .gh-more > .gh-more-in');
+      if (el && !el.firstChild) el.innerHTML = list();
+    };
+    if (U.rightAfterFrame) U.rightAfterFrame(fill); else setTimeout(fill, 0);
   }
   U.on.setPlace = (el, ev, v) => { B().setPlace(U.S, U.today(), v); U.save(); U.render(); };
   function activeCard(S, day) {
@@ -230,8 +246,9 @@
   /* ---------------------------------------------------------------- 1.16: the other kinds */
   // One quiet card at most, in this order: a note from the first weeks' re-plan (src/kinds.js
   // review: what changed and why, never silently), the four questions offered to someone whose plan
-  // is from before 1.16 (until answered or put off), then today's exercise snacks.
-  function kindsCard(S, day) {
+  // is from before 1.16 (until answered or put off), then today's exercise snacks. (cal, plan: the
+  // calendar and today's plan the screen has worked out already.)
+  function kindsCard(S, day, cal, plan) {
     const K = GH.kinds;
     if (!K) return '';
     const note = K.notes(S).slice(-1)[0];
@@ -246,7 +263,7 @@
         <p class="t-callout rf-muted">Four quick questions, and your plan can add the kinds of workout you'd enjoy from next Monday. Strength stays twice a week.</p>
         <div class="btn-row"><button type="button" class="rf-btn" data-size="sm" data-variant="tinted" data-act="kindsAsk">Answer</button><button type="button" class="rf-btn" data-size="sm" data-variant="plain" data-act="kindsLater">Not now</button></div></div>`;
     }
-    const sn = K.snacks(S, day);
+    const sn = K.snacks(S, day, { cal, plan });
     if (sn && sn.done < sn.max) {
       const next = sn.list[0];
       return `<ul class="rf-list" data-key="kinds">${U.row({ icon: 'bolt', tone: 'amber', title: sn.rescue ? 'Missed yesterday? A strength snack' : `Exercise snack ${sn.done + 1} of ${sn.max}`, sub: `${next.title}, about ${next.min} min${sn.effort === 'hard' ? ', hard for you' : ''}`, act: 'startSnack', arg: next.id, chevron: true })}</ul>`;
@@ -261,10 +278,14 @@
   /* ---------------------------------------------------------------- the screen */
   // The streak, quiet on the date's line: a tap opens Progress, which has its card.
   const streakChip = (st) => (st.current > 0 ? `<button type="button" class="td-streak" data-key="streak" data-act="openProgress" aria-label="${st.current}-day streak. Open Progress">${U.icon('flame', 'sm')}<span>${U.roll(st.current)}&nbsp;day streak</span>${U.icon('chevron-right', 'sm')}</button>` : '');
+  // Today's plan as the last render worked it out, for the floating button core.js asks for right
+  // after it (each of those asks of the calendar works out the state's stamp again).
+  let drawn = null;
   U.screens.today = {
     render(S, day) {
       const cal = B().calendar(S, day);
       const plan = B().todayPlan(S, day, cal);
+      drawn = { S, day, plan };
       const week = cal.weeks[B().weekStart(day)];
       const workouts = S.profile.workouts !== false;
       const sub = [U.fmtDay(day)];
@@ -302,7 +323,7 @@
         <div class="section">
           ${!ck && U.tip ? U.tip('today') : ''}
           ${main}
-          ${workouts && !S.active ? kindsCard(S, day) : ''}
+          ${workouts && !S.active ? kindsCard(S, day, cal, plan) : ''}
           ${U.notifyCard ? U.notifyCard(S, day) : ''}
           ${U.updateCard ? U.updateCard(S, day) : ''}
           ${ck}
@@ -329,7 +350,9 @@
       const btn = (a, label) => `<button type="button" class="rf-btn rf-glass btn-main" data-variant="tinted" data-size="lg"${U.floatKey('main')} data-act="${a}">${U.icon('play')}${label}</button>`;
       if (S.active && S.active.day === day) return btn('resumeWorkout', 'Resume workout');
       if (S.active || S.profile.workouts === false) return '';
-      const plan = B().todayPlan(S, day, B().calendar(S, day));
+      const d = drawn;
+      drawn = null;
+      const plan = d && d.S === S && d.day === day ? d.plan : B().todayPlan(S, day, B().calendar(S, day));
       // (A flare day is one gentle flow, and the button says what it starts.)
       if (plan.type === 'workout') return btn('startWorkout', GH.access && GH.access.flareOn(S, day) ? 'Start gentle session' : 'Start workout');
       if (plan.type === 'light' && !(plan.light && plan.light.mobility)) return btn('startMobility', 'Start mobility');
