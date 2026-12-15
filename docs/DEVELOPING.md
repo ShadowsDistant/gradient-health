@@ -1337,7 +1337,14 @@ quiet card Today shows them); the kinds then start the Monday after. A custom pl
 sessions. `test/kinds.mjs` checks the table row by row, each Z, O and P rule, the conflict order, each
 gate row, every combination of goal, days, minutes, age, conditions and answers, the triggers, a
 session end to end, and that the eleven people of `test/kindsfixture.mjs` replay as 1.15.0 planned
-them; `test/combos.mjs` builds the sessions for its profiles with the answers dealt to each. The words
+them; `test/combos.mjs` builds the sessions for its profiles with the answers dealt to each, and
+`test/ui-kinds.mjs` checks the quiet card, the questions in Your answers, a session of another kind on
+Today and Plan and in the player. Today's light day and a finished session of another kind say the
+week's active minutes toward 150 (`kinds.aerobic`); a walk tracked in the app on a walk session's day
+logs that session (`kinds.logWalk`). Tailor my plan reads "more walks", "yoga", "no intervals" and the
+like into the four answers (`likes`, `breath`); Build me a plan's rules say its days are strength days
+and the app plans the other kinds. Each change of the answers is a `{ type: 'kinds', answers, was }`
+event, so earlier weeks replay with the answers they were planned with (`kinds.answersAt`). The words
 (which answer led to which choice, and under 45 minutes a week what the plan can't do and the one
 change that would add most, R18) are `src/kindswhy.js`, which loads with set-up, the review and the
 person's facts; `optimizer.personalFacts` adds them when it's in. The four answers go to Claude only
