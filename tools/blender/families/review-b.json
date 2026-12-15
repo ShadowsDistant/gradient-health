@@ -1215,5 +1215,99 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the rep, and six three-quarter frames",
     "notes": "The elbows bent from 46° to 97° (109° between keys) as the hands came in, the cue's mistake of turning it into a press, and the feet stood square though the cue says one step forward. Now the elbows hold a soft 25° bend all through a wide arc (the arms turn at the shoulders only, eased between keys), the hands meet in front below the chest and open until the arms are a little behind the body, and the near foot stands a step ahead of the far one (32 cm). The pose names its far leg so the staggered stance isn't held to a mirror."
+  },
+  "dipBent": {
+    "source": "ACE Exercise Library: Bench (chair) dip (hands on the front edge beside the hips, fingers forward, the hips slid just off the seat and kept close to it; lowered until the elbows are bent about 90° and pointing back, then pressed up until the arms are straight; not so low that the shoulders roll forward); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Bench dip",
+    "rules": [
+      {
+        "say": "Hands stay on the edge",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "Up until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Lower until the elbows reach 90",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 85,
+        "hi": 105
+      },
+      {
+        "say": "Not so low that the shoulders roll forward",
+        "m": "upperArmFwd.N",
+        "when": "min",
+        "lo": -62
+      },
+      {
+        "say": "Elbows point back, not out",
+        "m": "elbowFlare.N",
+        "hi": 25
+      },
+      {
+        "say": "The hips go straight down, close to the chair",
+        "m": "hipBehindHeels",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The trunk stays upright",
+        "m": "trunkLean",
+        "lo": 0,
+        "hi": 12
+      },
+      {
+        "say": "Knees bent, feet flat",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees bent, feet flat",
+        "m": "kneeFlex.N",
+        "lo": 60,
+        "hi": 110
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            -4,
+            0,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "move",
+          "by": [
+            0,
+            0.9,
+            0
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "move",
+          "by": [
+            0,
+            2,
+            0
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "open": {
+      "wrist": "the wrist bends past 95°: wrF@0ms (100.7): with the palm flat on the edge, fingers forward, and the arms straight, the forearm leans 11° over the hand; a real hand would curl over the edge"
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
+    "notes": "The hips hung 13 cm in front of the edge, so the arms slanted forward over the hands (the wrists bent 105°), and at the bottom the upper arms went 64° behind the body, the shoulders' limit. The hips now drop straight down 4 cm closer to the chair, the arms straighten at the top, and the dip stops with the elbows at 97° and the upper arms 59° behind. Still open: with the palm flat and the arms straight the wrist bends 101° at the top (the figure's hand can't curl over the edge)."
   }
 }
