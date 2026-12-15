@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and newer. Cloud backups only happen when they're end-to-end encrypted with the
      phone's screen lock. Only the app's saved state and settings are included; the AI coach key never
-     is, and the on-device model lives in no-backup storage. Notifications' schedule (notify.xml: what
-     was posted and the last night's sleep it judges) is for this phone only, and so is what the
-     home-screen widgets show (widgets.xml: the next phone's app works it out again). -->
+     is, and the on-device model lives in no-backup storage, as progress photos do (PhotoStore.java:
+     they never go into a backup or a transfer). Notifications' schedule (notify.xml: what was posted
+     and the last night's sleep it judges) is for this phone only, and so is what the home-screen
+     widgets show (widgets.xml: the next phone's app works it out again). -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="." />

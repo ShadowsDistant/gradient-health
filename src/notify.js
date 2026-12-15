@@ -11,8 +11,12 @@
  * need it.
  *
  * The rules:
- * - Kinds, by priority when two fall on one day: badge, workout, sleep, move, comeback. One a day at
- *   most (Android holds to that too), never between 9:30 pm and 8 am.
+ * - Kinds, by priority when two fall on one day: badge, photo, workout, sleep, move, comeback. One a
+ *   day at most (Android holds to that too), never between 9:30 pm and 8 am.
+ * - photo: once a week, for someone who said yes on the Photos page (it's the one kind that's off
+ *   until asked for): on the weekday and at the time of their last progress photo ("same day, same
+ *   light"), this week's and next week's, not in a week where one was taken in the four days before.
+ *   On a workout day it takes the reminder's place and says the workout's ready too.
  * - workout: a planned workout day that isn't done, at the reminder time: 30 minutes before the
  *   person usually starts (the median of the last 4 weeks, kept between 8 am and 8 pm), else 6 pm,
  *   or the time they set. Leaving the app after the workout plans again without it.
@@ -35,7 +39,9 @@
 
   const DAY_MS = 86400000, MIN_MS = 60000, HOUR_MS = 3600000;
   // Priority, highest first: the one of these a day keeps.
-  const KINDS = ['badge', 'workout', 'sleep', 'move', 'comeback'];
+  const KINDS = ['badge', 'photo', 'workout', 'sleep', 'move', 'comeback'];
+  // The kinds that are on once notifications are; a progress photo's reminder is asked for by itself.
+  const OPT_IN = ['photo'];
   // Minutes after midnight.
   const QUIET_FROM = 21 * 60 + 30, QUIET_TO = 8 * 60;
   const EARLIEST = 8 * 60, LATEST = 20 * 60, DEFAULT_TIME = 18 * 60;
@@ -46,7 +52,7 @@
   const LEAD_MS = 15 * MIN_MS;
   // Sleep: a night counts as good from 7 hours (and up to 11: a very long one may be illness).
   const SLEEP_GOOD = 7 * 60, SLEEP_MAX = 11 * 60;
-  const ROUTES = { badge: 'badges', workout: 'today', sleep: 'health', move: 'today', comeback: 'today' };
+  const ROUTES = { badge: 'badges', photo: 'photos', workout: 'today', sleep: 'health', move: 'today', comeback: 'today' };
   const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -72,8 +78,11 @@
     const p = S && S.profile && S.profile.prefs && S.profile.prefs.notify;
     const o = Object.assign(B().defaultProfile().prefs.notify, p && typeof p === 'object' ? p : {});
     o.on = o.on === true;
-    for (const k of KINDS) o[k] = o[k] !== false;
+    for (const k of KINDS) o[k] = OPT_IN.includes(k) ? o[k] === true : o[k] !== false;
     o.time = num(o.time) ? clamp(Math.round(o.time / 15) * 15, EARLIEST, LATEST) : null;
+    // The photo reminder's weekday (Monday 0) and time, to the quarter hour.
+    const at = o.photoAt;
+    o.photoAt = at && typeof at === 'object' && Number.isInteger(at.wd) && at.wd >= 0 && at.wd <= 6 && num(at.min) ? { wd: at.wd, min: clamp(Math.round(at.min / 15) * 15, EARLIEST, LATEST) } : null;
     return o;
   }
 
@@ -213,6 +222,8 @@
   const badgeWords = (n) => (n > 1
     ? { title: `You earned ${n} new badges`, body: 'They\'re waiting for you. Tap to open them.' }
     : { title: 'You earned a new badge', body: 'It\'s waiting for you. Tap to open it.' });
+  const PHOTO_LINES = ['Same spot, same light as last time. It takes a minute.', 'A front and a side photo, where you took the last ones.', 'Same place, same light, and Compare shows the change.'];
+  const photoWords = (d, workout) => ({ title: 'Photo day', body: `${PHOTO_LINES[((Math.floor(d / 7) % 3) + 3) % 3]}${workout ? ' Today\'s workout is ready too.' : ''}` });
   // Android fills in {t}, the night's sleep ("7 h 52 m").
   const SLEEP_TITLE = 'A good night\'s sleep';
   // Day 3, then weekly to day 45: each says something new, none of it about what wasn't done.
@@ -245,7 +256,7 @@
   // item is a question for the morning (until: how long to wait for the night's data; sleep: { from,
   // tiers: [{ min, max, best?, title, body }] }), with alt: what to send that day if it says nothing.
   // o: { sent: [{ id, at }] (posted lately), lastPosted (ms), sleepSync (false: no background reads,
-  // so no night can be judged in the morning) }.
+  // so no night can be judged in the morning), photoLast (the day of the newest progress photo) }.
   function plan(S, now, o) {
     const opts = o || {};
     if (!S || !S.profile || !S.profile.onboarded || !GH.brain) return [];
@@ -283,6 +294,20 @@
       if (full && dayAt(S, at) === today) at = local(today + 1, 9 * 60);
       const d = dayAt(S, at);
       if (d - today <= EVERYDAY_DAYS && ok(at, d)) add(d, make('badge', `badge:${ids[ids.length - 1]}`, at, badgeWords(ids.length)));
+    }
+
+    // The week's progress photo, on its weekday at its time: today's (or the next one's) and the one
+    // a week on, each unless a photo was taken in the four days before it. Only for someone who
+    // asked for it; it reaches a week ahead, so one comes even in a week the app isn't opened.
+    if (p.photo && p.photoAt) {
+      for (let d = today; d <= today + 7; d++) {
+        if (B().weekday(d) !== p.photoAt.wd) continue;
+        if (num(opts.photoLast) && opts.photoLast <= d && d - opts.photoLast < 5) continue;
+        const at = local(d, p.photoAt.min);
+        const e = planDay(week, d);
+        const training = p.workout && workouts && !!e && (e.kind === 'today' || e.kind === 'workout');
+        if (ok(at, d)) add(d, make('photo', `photo:${d}`, at, photoWords(d, training)));
+      }
     }
 
     for (let d = today; d <= today + EVERYDAY_DAYS; d++) {
@@ -351,5 +376,5 @@
     return out.sort((a, b) => a.at - b.at);
   }
 
-  GH.notify = { KINDS, QUIET_FROM, QUIET_TO, EARLIEST, LATEST, DEFAULT_TIME, EVERYDAY_DAYS, COMEBACK_DAYS, MOVE_PER_WEEK, prefs, reminderTime, habits, plan, local };
+  GH.notify = { KINDS, OPT_IN, QUIET_FROM, QUIET_TO, EARLIEST, LATEST, DEFAULT_TIME, EVERYDAY_DAYS, COMEBACK_DAYS, MOVE_PER_WEEK, prefs, reminderTime, habits, plan, local };
 })(typeof window !== 'undefined' ? window : globalThis);

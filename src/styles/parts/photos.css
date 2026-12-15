@@ -1,0 +1,101 @@
+/* Progress photos (src/ui/photos.js): the page's grid, a photo's sheet, the camera and compare.
+   This sheet comes with the photos part (scripts/build.mjs APP_CHUNKS, styles), not with the page.
+   Words over a picture are in the media label's ink on the media scrim, as the scanner's are. */
+
+/* ---------------------------------------------------------------- the page */
+.ph-acts > .rf-btn { flex: 1 1 0; min-width: 0; }
+.ph-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+@media (min-width: 560px) { .ph-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ph-cell { position: relative; display: block; padding: 0; border: 0; margin: 0; border-radius: var(--radius-md); overflow: hidden; aspect-ratio: 3 / 4; background: var(--fill-3); cursor: pointer; transition: transform var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard); }
+.ph-cell:active { transform: scale(.96); opacity: .86; transition-duration: 0ms; }
+.ph-cell:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.ph-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+img[data-ph]:not([src]) { visibility: hidden; }
+.ph-date { position: absolute; inset: auto 0 0 0; padding: var(--space-5) var(--space-2) 6px; color: var(--media-label, #fff); text-align: start; background: linear-gradient(transparent, rgb(0 0 0 / .6)); pointer-events: none; }
+.ph-none { text-align: center; padding-block: var(--space-6); }
+
+/* ---------------------------------------------------------------- a photo */
+.ph-one { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) var(--space-4) var(--space-5); }
+.ph-one-pic { display: grid; place-items: center; border-radius: var(--radius-lg); overflow: hidden; background: var(--fill-3); min-height: 200px; }
+.ph-one-img { display: block; max-width: 100%; max-height: min(62vh, 640px); width: auto; height: auto; }
+.ph-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
+.ph-facts > div { display: grid; gap: 2px; }
+.ph-facts dd { margin: 0; }
+.ph-facts-note { margin: 0; }
+.ph-one-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.ph-one-acts > .rf-btn { width: 100%; }
+
+/* ---------------------------------------------------------------- the camera */
+.ph-cam { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-4); justify-items: center; }
+.ph-cam > * { width: 100%; min-width: 0; }
+/* As wide as the sheet, or as the height left over allows: always 3:4, the shape of the photo it takes. */
+.ph-cam > .ph-view { position: relative; width: min(100%, (100dvh - 318px) * .75); min-width: 210px; aspect-ratio: 3 / 4; border-radius: var(--radius-lg); overflow: hidden; background: #000; touch-action: manipulation; }
+.ph-video, .ph-ghost, .ph-outline, .ph-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph-view[data-facing="user"] > .ph-video { transform: scaleX(-1); }
+.ph-ghost { opacity: .38; pointer-events: none; }
+.ph-outline { opacity: .85; pointer-events: none; filter: drop-shadow(0 0 1.5px rgb(0 0 0 / .65)); }
+.ph-view :is(.ph-ghost, .ph-outline, .ph-shot, .ph-count, .ph-top)[hidden] { display: none; }
+/* Until there's a photo to line up with: where the head and the feet go, and the middle. */
+.ph-marks { position: absolute; inset: 0; pointer-events: none; }
+.ph-marks > i { position: absolute; left: 50%; translate: -50% 0; background: rgb(255 255 255 / .8); border-radius: 2px; box-shadow: 0 0 2px rgb(0 0 0 / .6); }
+.ph-marks > i:nth-child(1) { top: 7%; width: 22%; height: 2px; }
+.ph-marks > i:nth-child(2) { bottom: 5%; width: 22%; height: 2px; }
+.ph-marks > i:nth-child(3) { top: 7%; bottom: 5%; width: 0; border-left: 2px dashed rgb(255 255 255 / .45); background: none; box-shadow: none; }
+.ph-view:is([data-has-last]:not([data-guide="off"]), [data-phase="review"], [data-off]) > .ph-marks { display: none; }
+.ph-top { position: absolute; inset: var(--space-2) var(--space-2) auto; display: flex; justify-content: space-between; gap: var(--space-2); }
+.ph-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-full); background: rgb(0 0 0 / .5); color: #fff; font: inherit; font-size: 13px; font-weight: 600; position: relative; cursor: pointer; }
+.ph-pill::before { content: ""; position: absolute; inset: -4px; }
+.ph-pill:active { background: rgb(0 0 0 / .72); }
+.ph-pill[hidden] { display: none; }
+.ph-msg { position: absolute; inset: auto 0 0 0; margin: 0; padding: var(--space-6) var(--space-4) var(--space-3); color: #fff; text-align: center; background: linear-gradient(transparent, rgb(0 0 0 / .62)); pointer-events: none; }
+.ph-msg:empty { display: none; }
+/* It says its line, then gets out of the picture's way (two names, so a new line starts it again). */
+.ph-msg[data-n="1"] { animation: ph-msg-a 5s var(--ease-standard) both; }
+.ph-msg[data-n="2"] { animation: ph-msg-b 5s var(--ease-standard) both; }
+@keyframes ph-msg-a { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ph-msg-b { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
+.ph-view:is([data-off], [data-phase="count"]) > .ph-msg { animation: none; }
+.ph-view[data-off] > .ph-msg { inset: 0; display: grid; place-content: center; background: none; }
+.ph-view[data-off] > :is(.ph-video, .ph-ghost, .ph-outline, .ph-top) { display: none; }
+.ph-count { position: absolute; inset: 0; display: grid; place-content: center; color: #fff; font-size: 120px; font-weight: 800; line-height: 1; text-shadow: 0 4px 24px rgb(0 0 0 / .55); pointer-events: none; }
+.ph-count[data-k="a"] { animation: ph-count-a 1s var(--ease-standard) both; }
+.ph-count[data-k="b"] { animation: ph-count-b 1s var(--ease-standard) both; }
+@keyframes ph-count-a { from { opacity: 0; transform: scale(1.35); } 18% { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: .55; } }
+@keyframes ph-count-b { from { opacity: 0; transform: scale(1.35); } 18% { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .ph-count[data-k], .ph-msg[data-n] { animation: none; } }
+.ph-live { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-3); }
+.ph-live[hidden], .ph-review[hidden], .ph-when[hidden] { display: none; }
+.ph-live > .ph-side { justify-self: center; min-height: 44px; }
+.ph-shutter { width: 72px; height: 72px; padding: 0; border-radius: 50%; border: 4px solid var(--label); background: none; display: grid; place-items: center; cursor: pointer; transition: transform var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard); }
+.ph-shutter > i { display: block; width: 54px; height: 54px; border-radius: 50%; background: var(--label); transition: border-radius var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.ph-shutter:active { transform: scale(.93); transition-duration: 0ms; }
+.ph-shutter:disabled { opacity: var(--opacity-disabled); }
+.ph-shutter:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+/* While it counts, the button is what stops it. */
+.ph-cam[data-phase="count"] .ph-shutter > i { border-radius: 10px; transform: scale(.52); background: var(--critical); }
+.ph-review { display: grid; gap: var(--space-3); }
+.ph-review-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-2); }
+
+/* ---------------------------------------------------------------- compare */
+.ph-cmp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) var(--space-4) var(--space-5); }
+.ph-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.ph-fig { position: relative; margin: 0; aspect-ratio: 3 / 4; border-radius: var(--radius-md); overflow: hidden; background: var(--fill-3); }
+.ph-pair-img, .ph-slide-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph-tag { position: absolute; left: var(--space-2); bottom: var(--space-2); padding: 3px var(--space-2); border-radius: var(--radius-full); background: rgb(0 0 0 / .55); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.ph-slide { position: relative; justify-self: center; width: min(100%, 60dvh * .75); aspect-ratio: 3 / 4; border-radius: var(--radius-lg); overflow: hidden; background: var(--fill-3); touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.ph-slide:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.ph-slide-top { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cut, 50%)) 0 0); }
+.ph-slide-bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 6px rgb(0 0 0 / .5); pointer-events: none; }
+.ph-slide-bar > i { position: absolute; top: 50%; left: 50%; translate: -50% -50%; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: #14161c; box-shadow: 0 2px 10px rgb(0 0 0 / .35); }
+.ph-slide-bar > i > svg { margin-inline: -3px; }
+.ph-slide > .ph-tag + .ph-tag { left: auto; right: var(--space-2); }
+.ph-cmp-gap { margin: 0; text-align: center; }
+.ph-table { width: 100%; border-collapse: collapse; }
+.ph-table th, .ph-table td { padding: 6px 0; text-align: end; font-weight: inherit; }
+.ph-table th:first-child { text-align: start; }
+.ph-table tbody tr { border-top: var(--hairline) solid var(--separator); }
+.ph-pick { display: grid; gap: var(--space-1); min-width: 0; }
+.ph-pick > .gh-chipseg, .ph-pick > .rf-segmented { min-width: 0; }
+/* Many dates: the row runs to the sheet's edges and scrolls sideways, the sheet doesn't. */
+.ph-pick > .gh-chipseg[data-hscroll] { overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-4)); padding: 2px var(--space-4); }
+.ph-pick > .gh-chipseg[data-hscroll]::-webkit-scrollbar { display: none; }

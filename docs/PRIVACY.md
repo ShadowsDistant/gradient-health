@@ -12,6 +12,8 @@ If you allow it, the app also reads Health Connect every 15 minutes in the backg
 
 Reminders are on after set-up unless you say no when Android asks to allow notifications (Android 13 and newer asks at the end of set-up). The app plans them on your phone and sends nothing about them. You can turn them off in Settings.
 
+Progress photos, if you take any, stay on your phone, in the app's own storage. They aren't part of the app's saved data, so they're never in a device backup, in Copy my data or in anything a coach is told. A photo leaves your phone only when you share a post you made from it or save a copy to your gallery.
+
 Data leaves your phone only through optional features you use, and only what each needs: a summary for Claude once you've allowed it, a food search or barcode for Open Food Facts, a one-time download of the on-device AI model, map pieces from OpenFreeMap with maps on, and a plan you share, only with the people you send it to.
 
 The app from GitHub or APKPure can also ask GitHub once a day whether there's a new version, if you say yes when it asks (Check automatically in Settings turns it on or off). GitHub sees your IP address and which version you have, as any website would, and nothing about you is sent. The Google Play version gets its updates from Play and never asks.
@@ -29,8 +31,10 @@ Your data is never sold or used for advertising.
 | Food log: foods, portions, calories, protein, carbs, fat, fibre, your custom foods and saved meals | You | Calorie and macro tracking, if you turn it on | Only as averages in the Claude summary, if you use Claude: your calorie target and average intake, not the foods. Online lookups send only the search words or barcode number |
 | Your workout plans: their names, notes, days, exercises, sets and reps, the reasons the coach gave for a plan it built, each exercise's progress, and who shared a plan with you (a first name, if they included it) | You, the coach, or a plan someone shared with you | Running the plan you pick instead of the coach's | Only a plan you share yourself: the code or link holds that plan (not your workouts or health data), and your first name if you leave it on. If you ask Claude to build or improve a plan, your request, that plan's days and exercises and the moves you can do go with the Claude summary |
 | Manual logs: weight, sleep, body measurements, how you feel, protein, activities outside the app | You | Trends, readiness and insights | Only as averages in the Claude summary, if you use Claude |
-| Notifications (optional): when to remind you and what to say, worked out from your plan, workouts, activities, badges and, for the morning note, last night's sleep from Health Connect | Your phone, while notifications are on (from set-up unless you say no, or once you turn them on in Settings) | Workout reminders, an occasional nudge to walk or run, a new badge, a note after a good night's sleep, and an occasional note after a break | No. The schedule, which ones were shown and the nights it looked at stay on your phone, out of backups |
+| Notifications (optional): when to remind you and what to say, worked out from your plan, workouts, activities, badges and, for the morning note, last night's sleep from Health Connect | Your phone, while notifications are on (from set-up unless you say no, or once you turn them on in Settings) | Workout reminders, an occasional nudge to walk or run, a new badge, a note after a good night's sleep, an occasional note after a break and, only if you turn it on (on the Photos page or in Settings), a weekly reminder to take your next progress photo | No. The schedule, which ones were shown and the nights it looked at stay on your phone, out of backups |
 | Home screen widgets (optional): your next two weeks of workouts (their names and minutes), what's done and your streak | Your phone, from your plan, each time it changes | Showing your next workout and your week on your home screen, once you put a widget there | No. The copy the widgets are drawn from stays on your phone, out of backups. Anyone who sees your home screen can read a widget you put there |
+| Progress photos (optional): photos of yourself that you take in the app or pick from your gallery, each with its date and pose (front, side, back or a flexed arm) | Your phone's camera when you tap Take photo, or the one picture you pick in Android's photo picker | A timeline of each pose, comparing two dates side by side, and before and after posts you choose to make | No. They stay in the app's own storage on your phone, apart from its saved data: never in a device backup or a transfer to a new phone, never in Copy my data, and never in what Claude or the on-device coach is told. A photo leaves only when you tap Share or Save on a post made from it, or Save a copy on the photo: then only that picture goes, to the app or gallery you pick |
+| Posts you make (optional): a picture of a workout (its name, minutes, exercises, sets and reps, and the weights you lifted unless you switch them off), of your week, of a milestone, or a before and after from two progress photos; your body weight, measurements and first name only if you turn each on, and a line of your own if you type one | You, in the composer, from what's already on your phone | Showing friends and family what you did. There's no feed in the app and no account | Only when you tap Share (to the app you pick on Android's share sheet) or Save (to your phone's gallery): exactly the picture the preview shows. Nothing goes through a server |
 | Badges you share: a picture of the badge, its name and the date you earned it, and your first name only if you turn it on | You, when you tap Share on a badge you earned | Showing friends and family what you did | Only when you tap Share, to the app you pick on Android's share sheet: exactly the picture the preview shows. Nothing goes through a server |
 | Coach chats: your conversations with the coach, each question and its answer (the newest 50 chats) | You and the coach | Going back to a chat and carrying on, with follow-ups that know what came before | Only questions you send to Claude, with the earlier questions and answers of that chat. The built-in and on-device coaches run on your phone. Your chats stay on your phone (and in Copy my data) until you delete them |
 | Reports about AI answers: the answer you flag and the reason you pick | You | Hiding that answer, and telling the developer if you choose to | Only if you choose to send it, as a GitHub issue you can read and edit first. Once you post it, the issue is public on GitHub |
@@ -40,7 +44,7 @@ Your data is never sold or used for advertising.
 | On-device AI model file (optional) | Downloaded from Hugging Face when you ask | Running the on-device coach | No. It's a download; nothing is uploaded |
 | Updates (the app from GitHub or APKPure): which version you have | The app, once a day if you allow it, and when you tap Check for updates | Telling you when a new version is ready, and downloading it when you tap Update | Only to GitHub, which sees your IP address and which version you have, as any website would. Nothing about you is sent. A new version is a download; it waits in the app's cache, never in a backup, and Android asks you before it installs. The Google Play version doesn't check |
 
-The app doesn't collect your name unless you type it, uses your location only while an activity you started records, and never collects your contacts, photos, files, device identifiers or advertising ID.
+The app doesn't collect your name unless you type it, uses your location only while an activity you started records, and never collects your contacts, files, device identifiers or advertising ID. The only photos it handles are the progress photos you take or pick yourself, and those stay on your phone.
 
 ## Health Connect
 
@@ -74,7 +78,7 @@ Any service you connect to sees your IP address, as with every internet request.
 - **Foreground service.** Keeps an activity you started recording with the screen off, and runs only while it records. With the lock-screen controls on, it also keeps a workout's notification and timer going while that workout is open.
 - **Keep the phone awake.** With the lock-screen controls on, and only while one of a workout's timers runs, so its end is said or buzzed on time with the screen off.
 - **Run at startup.** Keeps the background sync and your reminders scheduled after your phone restarts or the app updates.
-- **Camera.** Only to scan food barcodes and shared plan codes, when you tap Scan or Add a shared plan. The image is read on your phone; no photo or video is saved or sent.
+- **Camera.** To scan food barcodes and shared plan codes, when you tap Scan or Add a shared plan: the image is read on your phone, and no photo or video is saved or sent. And to take a progress photo, when you tap Take photo: that photo is kept in the app's own storage on your phone and never sent. Picking a photo from your gallery uses Android's own picker, so the app sees only the picture you pick and asks for no storage permission. Saving a picture to your gallery needs no permission on Android 10 and newer; older versions don't offer Save.
 - **Internet and network state.** For the optional features above, and to wait for Wi-Fi before a large model download.
 - **Install apps (the app from GitHub or APKPure).** Handing a new version you downloaded to Android's installer, which asks you before it installs. Android has you allow this once, in its settings. The Google Play version doesn't ask for it.
 - **Vibration.** Haptic feedback and workout timer alerts.
@@ -85,17 +89,21 @@ Everything is stored in the app's private storage on your phone, which other app
 
 Background reads (until the app adds them to your history), an activity's route while it records, and the notifications' schedule are kept there too, and none of them goes into device backups. Once saved, an activity is part of the app's saved data like everything else.
 
+Progress photos are kept apart from the app's saved data, in storage that Android's backups leave out on every Android version. They never go to the cloud or to a new phone by themselves. To keep one when you change phones, save a copy to your gallery first.
+
 With Android's device backup on, it can keep a copy of the app's saved data, but only when the backup is end-to-end encrypted with your screen lock (a PIN, pattern or password). That needs Android 9 or newer; on Android 8 the app's data isn't backed up at all. Your API key and the on-device model are never backed up.
 
 ## How long it's kept, and deleting it
 
-Your data stays on your phone until you delete it. Settings, Reset everything, deletes all of it, including the API key, the downloaded model, saved map pieces and any reminders waiting to be shown. Uninstalling deletes it from the phone; a copy in your Android device backup, if any, stays until that backup is replaced or you delete it in your Google account. You can also delete just the model in Settings.
+Your data stays on your phone until you delete it. Settings, Reset everything, deletes all of it, including the API key, the downloaded model, saved map pieces, progress photos and any reminders waiting to be shown. Uninstalling deletes it from the phone; a copy in your Android device backup, if any, stays until that backup is replaced or you delete it in your Google account. You can also delete just the model in Settings.
 
 Records the app wrote to Health Connect stay until you remove them there, and a meal you delete in the app is removed from Health Connect too. To stop all reading and writing, remove the app's access in Health Connect.
 
 You can delete a coach chat, or all of them, from Chats in the coach.
 
-Settings, Copy my data, gives you a copy of everything (except the API key) as text you control.
+You can delete one progress photo, or all of them, on the Photos page. A copy you saved to your gallery or shared is outside the app, and stays where you put it.
+
+Settings, Copy my data, gives you a copy of everything (except the API key and progress photos) as text you control. Photos are pictures: save a copy of each from the Photos page.
 
 ## Children
 

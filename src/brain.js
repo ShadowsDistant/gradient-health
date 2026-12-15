@@ -87,10 +87,11 @@
       eats: { protein: null, produce: null },
       sleepTypical: '6-7', sleepIrregular: false,
       // notify: notifications (src/notify.js), off until the person turns them on; then every kind
-      // is on, and the reminder time is worked out (time: minutes after midnight once they set one).
+      // is on but the weekly photo reminder, which is asked for by itself, and the reminder time is
+      // worked out (time: minutes after midnight once they set one).
       prefs: {
         supersets: true, rest: 'auto', sound: true, vibrate: true, haptics: true, theme: 'system', density: 0.5, rollHour: 4,
-        notify: { on: false, workout: true, move: true, badge: true, sleep: true, comeback: true, time: null },
+        notify: { on: false, workout: true, move: true, badge: true, sleep: true, comeback: true, photo: false, time: null },
       },
       startDay: null,
     };

@@ -117,6 +117,24 @@
   if (G.AndroidBridge && G.AndroidBridge.widgetSnapshot) setTimeout(() => GH.lazy('widget').catch(() => {}), 1200);
   U.widgetRows = () => { part('widgetUi').then(() => { if (U.route.view === 'settings') U.render(); }, () => {}); return null; };
 
+  /* ---------------------------------------------------------------- progress photos (src/photos.js, src/ui/photos.js) */
+  // Their page, Progress's one row for it, and where a photo reminder's tap lands.
+  screen('photos', 'photos', 'Photos');
+  U.act.openPhotos = () => U.open('photos');
+  U.photosRow = () => `<div class="section" data-key="photos"><ul class="rf-list">${U.row({ icon: 'camera', tone: 'indigo', title: 'Photos', sub: 'Private, kept on this phone', act: 'openPhotos', chevron: true })}</ul></div>`;
+  if (GH.platform) GH.platform.on('route', (r) => { if (r === 'photos' && U.S && U.S.profile.onboarded) { if (U.closeSheets) U.closeSheets(); U.open('photos'); } });
+
+  /* ---------------------------------------------------------------- ready-made posts (src/posts.js, src/ui/posts.js) */
+  // A picture to share, made on the phone: the composer, and its quiet button on the workout's
+  // finish ('workout', for one just saved with sets in it) and in Progress's bar ('progress').
+  stand(U, 'postCompose', 'shareCard');
+  U.act.postOpen = (el) => U.postCompose({ from: el.dataset.arg });
+  U.postBtn = (from) => {
+    if (from !== 'workout') return U.glassBtn('share', 'Share your progress', 'postOpen', `data-arg="${from}"`);
+    const l = U.S && U.S.log[U.S.log.length - 1];
+    return l && l.type === 'workout' && l.doneSets > 0 && Date.now() - l.endedAt < 3600000 ? `<button type="button" class="rf-btn" data-variant="plain" data-act="postOpen" data-arg="workout">${U.icon('share')}Share</button>` : '';
+  };
+
   /* ---------------------------------------------------------------- warming */
   // A couple of seconds after launch, the parts a tap is likely to want next load one at a time
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves

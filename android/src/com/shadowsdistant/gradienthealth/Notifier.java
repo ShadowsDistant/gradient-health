@@ -68,23 +68,24 @@ final class Notifier {
     static final String EXTRA_ROUTE = "notifyRoute";
 
     /** The kinds, each a channel of its own (ids are the kinds). */
-    static final String[] KINDS = {"workout", "move", "badge", "sleep", "comeback"};
-    private static final String[] CHANNEL_NAMES = {"Workout days", "Walks and runs", "New badges", "Good nights", "After a few days away"};
+    static final String[] KINDS = {"workout", "move", "badge", "sleep", "comeback", "photo"};
+    private static final String[] CHANNEL_NAMES = {"Workout days", "Walks and runs", "New badges", "Good nights", "After a few days away", "Progress photos"};
     private static final String[] CHANNEL_INFO = {
             "Today's workout, at your reminder time",
             "A walk or run on a rest day, now and then",
             "A new badge waiting to be opened",
             "The morning after a good night's sleep",
             "A note after a few days away, then weekly for six weeks",
+            "Once a week, to take your next progress photo",
     };
     // Reminders and badges make a sound; the nudges and notes come quietly.
     private static final int[] IMPORTANCE = {
             NotificationManager.IMPORTANCE_DEFAULT, NotificationManager.IMPORTANCE_LOW,
             NotificationManager.IMPORTANCE_DEFAULT, NotificationManager.IMPORTANCE_LOW,
-            NotificationManager.IMPORTANCE_LOW,
+            NotificationManager.IMPORTANCE_LOW, NotificationManager.IMPORTANCE_LOW,
     };
     /** The screens a notification can open (the page's routes). */
-    private static final String[] ROUTES = {"today", "plan", "health", "badges", "progress", "you"};
+    private static final String[] ROUTES = {"today", "plan", "health", "badges", "progress", "you", "photos"};
 
     // What the page may send.
     static final int MAX_JSON = 64 * 1024;

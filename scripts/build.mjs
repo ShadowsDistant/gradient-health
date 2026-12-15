@@ -324,8 +324,10 @@ export const APP_SCRIPTS = [
 // Parts of the app itself that the first screen doesn't need, each a chunk of its own in dist/lazy/:
 // the files' scripts minified as the page's are, one after another, then GH[name] set (to what the
 // part set there itself, or true) so GH.lazy(name) knows it's in. Their style sheets stay in the
-// page (other screens share their classes). src/ui/lazy.js has the small stand-ins that load a part
-// the first time it's used, and warms the likely ones once the first frame is drawn.
+// page (other screens share their classes), except a part's own sheet that nothing else uses
+// (styles: files in src/styles/parts/, which the page doesn't inline): it comes with the part, which
+// puts it in the page as it loads. src/ui/lazy.js has the small stand-ins that load a part the first
+// time it's used, and warms the likely ones once the first frame is drawn.
 export const APP_CHUNKS = [
   // Motion for particular moments (a picture travelling into its sheet, rings filling, the workout
   // player's set, rest and finish): nothing the first frame needs, and nothing of it plays at launch.
@@ -337,8 +339,11 @@ export const APP_CHUNKS = [
   { name: 'review', scripts: ['src/explain.js', 'src/planreview.js', 'src/ui/review.js'] },
   // How it works: the rules behind the plan and their research.
   { name: 'science', scripts: ['src/data/science.js', 'src/ui/science.js'] },
-  // A badge's share image.
-  { name: 'shareCard', scripts: ['src/ui/sharecard.js'] },
+  // A badge's share image, and the ready-made posts built on it (a workout, a week, a milestone, a
+  // before and after): what each holds (src/posts.js), their drawings and the composer.
+  { name: 'shareCard', scripts: ['src/ui/sharecard.js', 'src/posts.js', 'src/ui/posts.js'], styles: ['src/styles/parts/posts.css'] },
+  // Progress photos: where they're kept (src/photos.js), their page, the camera and compare.
+  { name: 'photos', scripts: ['src/photos.js', 'src/ui/photos.js'], styles: ['src/styles/parts/photos.css'] },
   // Claude's page and pickers: the model and thinking level, the spending limits and the usage, for
   // someone who added an API key.
   { name: 'claudeUi', scripts: ['src/ui/claudeset.js'] },
@@ -403,12 +408,14 @@ export const LAZY = [
   { name: 'actmap-worker', entry: 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs' },
 ];
 
-// An app chunk's file: its scripts (each minified, so each its own wrapper), then the mark GH.lazy
-// waits for.
+// An app chunk's file: its own style sheet if it has one (put in the page before its scripts run),
+// its scripts (each minified, so each its own wrapper), then the mark GH.lazy waits for.
 export async function appChunk(c) {
   const parts = await Promise.all(c.scripts.map((p) => minJs(read(p), p)));
   const key = JSON.stringify(c.name);
-  return `${parts.map((code, i) => `/* ${c.scripts[i]} */\n${code}`).join('\n')}\n(window.GH = window.GH || {})[${key}] = window.GH[${key}] || true;\n`;
+  const css = c.styles ? await minCss(c.styles.map((p) => `/* ${p} */\n${read(p)}`).join('\n'), c.styles[0]) : '';
+  const sheet = css ? `(function (d) { var s = d.createElement('style'); s.setAttribute('data-gh-part', ${key}); s.textContent = ${JSON.stringify(css)}; d.head.appendChild(s); })(document);\n` : '';
+  return `${sheet}${parts.map((code, i) => `/* ${c.scripts[i]} */\n${code}`).join('\n')}\n(window.GH = window.GH || {})[${key}] = window.GH[${key}] || true;\n`;
 }
 
 async function buildLazy(chunks) {

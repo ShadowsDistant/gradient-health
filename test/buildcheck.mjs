@@ -43,11 +43,13 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // person, the eating answer, the facts behind a plan: about 24 KB, after Why this plan moved into the
 // setup and review parts), the plan code's styles and hooks and the motion's (about 3 KB) and the
 // AI's safety checks (about 4 KB), and moves Build me a plan out of the page (about 16 KB less); it
-// ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000. 1.16's voice
-// coach and lock-screen controls are a part of their own (the live chunk, 21 KB); the page carries
-// U.live, their rows in the player's menu and in Settings, the player's calls and the privacy
-// policy's lines for them (3,616 bytes), and the budget moves up by as much (3,700).
-const BUDGET = 2139700;
+// ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000. 1.16 drops
+// the browser share page (5,003 bytes less) and adds parts of their own whose stand-ins, rows and
+// privacy lines the page carries: the voice coach and lock-screen controls (the live chunk; 3,616
+// bytes on the page), progress photos and posts (5,351: the privacy policy's words, the photo
+// reminder's switch, the parts' stand-ins, Progress's row and Reset's clean-up), the widgets and
+// the fixes (about 1,400). The budget moves up by what those add (5,400 then 3,700).
+const BUDGET = 2145100;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
@@ -148,6 +150,20 @@ for (const c of APP_CHUNKS) {
   const bodies = text.split(/\n\/\* src\/\S+ \*\/\n/).map((s) => s.replace(/^\/\* src\/\S+ \*\/\n/, '').trim()).filter((s) => s.startsWith('(()=>{'));
   const kept = bodies.filter((b) => html.includes(b.slice(0, 2000)));
   check(`and none of its code is in the page`, bodies.length === c.scripts.length && kept.length === 0, `${kept.length} of ${bodies.length} still inline`);
+}
+// A part's own style sheet (styles on its APP_CHUNKS entry: files in src/styles/parts/, for classes
+// nothing else uses) ships at the head of its chunk, which puts it in the page as it loads; the page
+// itself doesn't carry it, so the launch never parses it.
+for (const c of APP_CHUNKS.filter((x) => x.styles)) {
+  const f = join(root, 'dist/lazy', `${c.name}.js`);
+  const text = existsSync(f) ? readFileSync(f, 'utf8') : '';
+  const sheet = (/^\(function \(d\) \{ var s = d\.createElement\('style'\); s\.setAttribute\('data-gh-part', "[\w-]+"\); s\.textContent = ("(?:[^"\\]|\\.)*"); d\.head\.appendChild\(s\); \}\)\(document\);\n/.exec(text) || [])[1];
+  const css = sheet ? JSON.parse(sheet) : '';
+  const classes = [...new Set(c.styles.flatMap((p) => [...readFileSync(join(root, p), 'utf8').matchAll(/^\.([a-z][\w-]*)/gm)].map((m) => m[1])))];
+  let parses = !!css;
+  try { if (css) parses = (await transform(css, { loader: 'css', logLevel: 'silent' })).warnings.length === 0; } catch (e) { parses = false; }
+  check(`the ${c.name} part brings its own style sheet (${c.styles.join(', ')}), which parses`, parses && classes.length > 2 && classes.every((k) => css.includes(`.${k}`)), { sheet: !!sheet, classes: classes.filter((k) => !css.includes(`.${k}`)) });
+  check('and the page doesn\'t carry it', !!css && !html.includes(css.slice(0, 300)) && c.styles.every((p) => p.startsWith('src/styles/parts/')), c.styles);
 }
 check('the stand-ins for them are in the page (src/ui/lazy.js)', scripts.some((s) => s.startsWith('/* src/ui/lazy.js */')));
 // Every action a button in the page's own code names (data-act, or a row's act) is there at launch:
