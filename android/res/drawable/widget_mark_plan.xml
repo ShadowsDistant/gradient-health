@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Week widget: a workout to come. -->
+<!-- The Week widget: a workout to come, in the look's ink. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18dp"
     android:height="18dp"
@@ -7,6 +7,6 @@
     android:viewportHeight="18">
     <path
         android:pathData="M9,9 m-6.5,0 a6.5,6.5 0 1,1 13,0 a6.5,6.5 0 1,1 -13,0"
-        android:strokeColor="@color/widget_ink"
+        android:strokeColor="?attr/wInk"
         android:strokeWidth="1.6" />
 </vector>

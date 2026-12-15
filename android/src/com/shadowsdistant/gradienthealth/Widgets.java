@@ -7,8 +7,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.webkit.ValueCallback;
 import android.widget.RemoteViews;
@@ -35,11 +37,13 @@ import java.util.concurrent.atomic.AtomicReference;
  * without the app they ask to be opened.
  *
  * The look is a layout per look (res/layout/widget_*_frosted, _clear, _solid): the same content
- * under a theme that sets its inks, on a rounded panel that's translucent, barely there or solid.
- * RemoteViews can't blur what's behind them, so the frost is the panel's alpha, and over a bare
- * wallpaper the words are white with a shadow. Light and dark come from the resources (values-night),
- * so a widget follows the phone's theme without being drawn again. The build has no R class, so
- * resources are looked up by name (test/widget.mjs checks each name is there).
+ * under a theme that sets its inks and the Week widget's marks, on a rounded panel that's
+ * translucent, barely there or solid. RemoteViews can't blur what's behind them, so the frost is the
+ * panel's alpha, and over a bare wallpaper (Clear) the words are white with a shadow, or dark where
+ * the home screen says the wallpaper is light ({@link #views}). Light and dark come from the
+ * resources (values-night), so a widget follows the phone's theme without being drawn again. The
+ * build has no R class, so resources are looked up by name (test/widget.mjs checks each one is
+ * there).
  *
  * A tap opens the app on Today; the Start target opens today's workout. Both reach the page as
  * window.__gh.onWidgetTap, or AndroidBridge.widgetTap() for the one the app was started from.
@@ -70,7 +74,8 @@ final class Widgets {
     // Sizes, in dp at the usual text size (a larger one needs more room for the same lines).
     private static final int TALL_DP = 104; // room for a name on two lines and its minutes
     private static final int TINY_DP = 46; // one line only
-    private static final int NARROW_DP = 200; // Start as a round button, without the streak beside it
+    private static final int START_DP = 140; // room for Start beside the words (narrower, a tap opens Today)
+    private static final int NARROW_DP = 200; // Start as a round button, and no streak
     private static final int WIDE_DP = 280; // Start with its word
     private static final int WEEK_STREAK_DP = 220; // seven days and the streak side by side
 
@@ -195,46 +200,49 @@ final class Widgets {
     /** The Next workout widget as it is at {@code now}, for a widget of the size in {@code options}. */
     static RemoteViews nextViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
         WidgetLogic.Next n = WidgetLogic.next(s, now, ZoneId.systemDefault());
-        RemoteViews v = new RemoteViews(context.getPackageName(), res(context, "layout", "widget_next_" + look(s)));
+        RemoteViews v = views(context, "widget_next_", look(s));
         float scale = textScale(context);
         int width = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int height = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
         boolean tall = height >= TALL_DP * scale;
+        boolean tiny = !tall && height > 0 && height < TINY_DP * scale;
         boolean narrow = width > 0 && width < NARROW_DP;
         boolean wide = width >= WIDE_DP;
+        boolean start = n.start && !(width > 0 && width < START_DP);
+        // With no workout to name and room for two lines only, what there is to say gets both.
+        boolean msg = n.message && !tall;
 
-        // The words: the day and minutes over the workout's name, a line each; with room, the name
-        // on two lines and a third line under it.
-        v.setViewVisibility(id(context, "w_s"), tall ? View.GONE : View.VISIBLE);
-        v.setViewVisibility(id(context, "w_t"), tall ? View.VISIBLE : View.GONE);
-        if (tall) {
-            v.setTextViewText(id(context, "w_t_label"), n.label);
-            v.setTextViewText(id(context, "w_t_title"), n.title);
-            v.setTextViewText(id(context, "w_t_detail"), n.detail);
-            v.setViewVisibility(id(context, "w_t_detail"), n.detail.isEmpty() ? View.GONE : View.VISIBLE);
-        } else {
-            // (What there is to say with no workout to name gets both lines to itself.)
-            boolean tiny = height > 0 && height < TINY_DP * scale;
-            v.setTextViewText(id(context, "w_s_label"), n.label);
-            v.setTextViewText(id(context, n.message ? "w_s_msg" : "w_s_title"), n.title);
-            v.setViewVisibility(id(context, "w_s_label"), tiny || n.message ? View.GONE : View.VISIBLE);
-            v.setViewVisibility(id(context, "w_s_title"), n.message ? View.GONE : View.VISIBLE);
-            v.setViewVisibility(id(context, "w_s_msg"), n.message ? View.VISIBLE : View.GONE);
+        // The words: the small line (the day, the minutes, the streak) over the workout's name; with
+        // room, the name on two lines and a third line under it.
+        int small = tall ? 13 : 12;
+        v.setTextViewTextSize(id(context, "w_label"), TypedValue.COMPLEX_UNIT_SP, small);
+        v.setTextViewTextSize(id(context, "w_streak_n"), TypedValue.COMPLEX_UNIT_SP, small);
+        v.setTextViewText(id(context, "w_label"), n.label);
+        v.setViewVisibility(id(context, "w_top"), tiny || msg ? View.GONE : View.VISIBLE);
+        String title = tall ? "w_title_tall" : msg ? "w_msg" : "w_title";
+        for (String t : new String[] {"w_title", "w_title_tall", "w_msg"}) {
+            v.setViewVisibility(id(context, t), t.equals(title) ? View.VISIBLE : View.GONE);
+        }
+        v.setTextViewText(id(context, title), n.title);
+        // (Smaller in the narrowest widget, so "Open to see your plan" fits its two lines.)
+        v.setTextViewTextSize(id(context, "w_msg"), TypedValue.COMPLEX_UNIT_SP, width > 0 && width < START_DP ? 13 : 15);
+        v.setTextViewText(id(context, "w_detail"), n.detail);
+        v.setViewVisibility(id(context, "w_detail"), tall && !n.detail.isEmpty() ? View.VISIBLE : View.GONE);
+
+        // The streak, after the day: not in a narrow widget, where the words need the room.
+        boolean streak = n.streak > 0 && !narrow;
+        v.setViewVisibility(id(context, "w_streak"), streak ? View.VISIBLE : View.GONE);
+        if (streak) {
+            v.setTextViewText(id(context, "w_streak_n"), String.valueOf(n.streak));
         }
 
         // Start (or Resume), on a day with a workout still to do.
-        v.setViewVisibility(id(context, "w_start"), n.start ? View.VISIBLE : View.GONE);
-        if (n.start) {
+        v.setViewVisibility(id(context, "w_start"), start ? View.VISIBLE : View.GONE);
+        if (start) {
             v.setTextViewText(id(context, "w_start_label"), n.resume ? "Resume" : "Start");
             v.setViewVisibility(id(context, "w_start_label"), wide ? View.VISIBLE : View.GONE);
             v.setContentDescription(id(context, "w_start"), n.resume ? "Resume today's workout" : "Start today's workout");
             v.setOnClickPendingIntent(id(context, "w_start"), open(context, START));
-        }
-
-        boolean streak = n.streak > 0 && !(narrow && n.start);
-        v.setViewVisibility(id(context, "w_streak"), streak ? View.VISIBLE : View.GONE);
-        if (streak) {
-            v.setTextViewText(id(context, "w_streak_n"), String.valueOf(n.streak));
         }
         v.setContentDescription(android.R.id.background, n.say);
         v.setOnClickPendingIntent(android.R.id.background, open(context, TODAY));
@@ -244,10 +252,7 @@ final class Widgets {
     /** The Week widget, likewise. */
     static RemoteViews weekViews(Context context, WidgetLogic.Snapshot s, long now, Bundle options) {
         WidgetLogic.Week w = WidgetLogic.week(s, now, ZoneId.systemDefault());
-        String look = look(s);
-        // Marks drawn over the wallpaper itself are white; on a panel they take the theme's inks.
-        String on = "clear".equals(look) ? "_on" : "";
-        RemoteViews v = new RemoteViews(context.getPackageName(), res(context, "layout", "widget_week_" + look));
+        RemoteViews v = views(context, "widget_week_", look(s));
         float scale = textScale(context);
         int width = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int height = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
@@ -262,8 +267,10 @@ final class Widgets {
                 char c = w.marks[i];
                 String mark = c == WidgetLogic.MARK_DONE ? "widget_mark_done" : c == WidgetLogic.MARK_PLAN ? "widget_mark_plan"
                         : c == WidgetLogic.MARK_MISSED ? "widget_mark_missed" : "widget_mark_rest";
-                v.setImageViewResource(id(context, "w_m" + i), res(context, "drawable", mark + on));
-                v.setInt(id(context, "w_d" + i), "setBackgroundResource", i == w.today ? res(context, "drawable", "widget_today" + on) : 0);
+                // (A mark takes the look's colours from its theme, on whichever layout the home
+                // screen picked.)
+                v.setImageViewResource(id(context, "w_m" + i), res(context, "drawable", mark));
+                v.setInt(id(context, "w_d" + i), "setBackgroundResource", i == w.today ? res(context, "drawable", "widget_today") : 0);
             }
         } else {
             v.setTextViewText(id(context, "w_msg"), w.title);
@@ -280,6 +287,20 @@ final class Widgets {
 
     private static String look(WidgetLogic.Snapshot s) {
         return s == null ? "frosted" : s.look;
+    }
+
+    /**
+     * A widget's views in a look ("widget_next_" + "clear": res/layout/widget_next_clear.xml). Clear
+     * has a second layout with dark words, which the home screen uses in its place where it says the
+     * wallpaper is light (Android 10 and newer; Pixel's and other home screens built on Android's own
+     * do, and switch as the wallpaper changes). Everything set on the views applies to either.
+     */
+    private static RemoteViews views(Context context, String widget, String look) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), res(context, "layout", widget + look));
+        if ("clear".equals(look) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            v.setLightBackgroundLayoutId(res(context, "layout", widget + "clear_light"));
+        }
+        return v;
     }
 
     /** How much larger than usual the phone's text is set (1 or more). */

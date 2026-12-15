@@ -486,15 +486,23 @@ section('The Android sources');
   // Every resource Widgets.java asks for by name: ids, layouts and drawables, with the names it
   // builds (a look's layout, a day's mark, over the wallpaper or not).
   const looks = ['frosted', 'clear', 'solid'];
-  const wantIds = new Set([...WIDGETS.matchAll(/\bid\(context, "(\w+)"\)/g)].map((m) => m[1]));
+  // (By its name where it's set, or in a list of names it picks from: "w_title", "w_title_tall".)
+  const wantIds = new Set([...WIDGETS.matchAll(/"(w_[a-z0-9_]+)"(?! \+ i)/g)].map((m) => m[1]));
   for (const m of WIDGETS.matchAll(/\bid\(context, "(\w+)" \+ i\)/g)) for (let i = 0; i < 7; i++) wantIds.add(`${m[1]}${i}`);
   const missingIds = [...wantIds].filter((x) => !ids.has(x));
   check(`every view the code names is in a layout (${wantIds.size} ids; the build has no R class to say so)`, wantIds.size >= 25 && missingIds.length === 0, missingIds);
-  const wantLayouts = [...WIDGETS.matchAll(/res\(context, "layout", "(\w+)" \+ look/g)].flatMap((m) => looks.map((l) => `${m[1]}${l}`));
-  check('a layout for each widget in each look', wantLayouts.length === 6 && wantLayouts.every((l) => layoutText[l]), wantLayouts.filter((l) => !layoutText[l]));
+  // A layout per look, and Clear's second one with dark words, which the home screen draws in its
+  // place over a light wallpaper (Android 10 and newer).
+  const panels = looks.concat(['clear_light']);
+  const kinds = [...WIDGETS.matchAll(/views\(context, "(widget_\w+_)", look\(s\)\)/g)].map((m) => m[1]);
+  const wantLayouts = kinds.flatMap((k) => panels.map((l) => `${k}${l}`));
+  check('a layout for each widget in each look, and Clear\'s over a light wallpaper', kinds.length === 2 && wantLayouts.length === 8 && wantLayouts.every((l) => layoutText[l]), wantLayouts.filter((l) => !layoutText[l]));
+  check('which the home screen is offered for Clear only, on Android 10 and newer (the method is new there)', /if \("clear"\.equals\(look\) && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.Q\) \{\s*v\.setLightBackgroundLayoutId\(res\(context, "layout", widget \+ "clear_light"\)\);/.test(WIDGETS) && (WIDGETS.match(/setLightBackgroundLayoutId/g) || []).length === 1);
+  // The Week widget's marks take their colours from the look's theme: the same mark (set on the
+  // views once) suits a panel, the wallpaper and a light wallpaper.
   const marks = [...WIDGETS.matchAll(/"(widget_(?:mark_\w+|today))"/g)].map((m) => m[1]);
-  const wantDrawables = marks.flatMap((m) => [m, `${m}_on`]);
-  check('a mark for each kind of day, on a panel and over the wallpaper, and today\'s', marks.length === 5 && wantDrawables.every((d) => drawables.has(d)), wantDrawables.filter((d) => !drawables.has(d)));
+  const markText = marks.map((m) => (drawables.has(m) ? read(`android/res/drawable/${m}.xml`) : ''));
+  check('a mark for each kind of day and today\'s, each coloured by the look (no colour of its own)', marks.length === 5 && markText.every((t) => /\?attr\/w\w+/.test(t) && !/@color\//.test(t)), marks.filter((m, i) => !markText[i] || /@color\//.test(markText[i])));
   const refs = Object.entries(layoutText).flatMap(([n, t]) => [...t.matchAll(/@(drawable|layout|style)\/([\w.]+)/g)].map((m) => [n, m[1], m[2]]));
   const values = read('android/res/values/widget.xml'), night = read('android/res/values-night/widget.xml');
   const styles = new Set([...values.matchAll(/<style name="([\w.]+)"/g)].map((m) => m[1]));
@@ -505,17 +513,18 @@ section('The Android sources');
   const usedColors = res('drawable').filter((f) => /^widget_/.test(f)).flatMap((f) => [...read(`android/res/drawable/${f}`).matchAll(/@color\/(\w+)/g)].map((m) => m[1])).concat([...values.matchAll(/@color\/(\w+)/g)].map((m) => m[1]));
   check('colours: each one used is defined, and dark changes only ones light has', usedColors.length > 15 && usedColors.every((c) => colors.has(c)) && nightColors.length >= 8 && nightColors.every((c) => colors.has(c)), usedColors.filter((c) => !colors.has(c)).concat(nightColors.filter((c) => !colors.has(c))));
   const attrs = new Set([...values.matchAll(/<attr name="(\w+)"/g)].map((m) => m[1]));
-  const usedAttrs = [...new Set(Object.values(layoutText).concat([values]).flatMap((t) => [...t.matchAll(/\?attr\/(\w+)/g)].map((m) => m[1])))];
-  const lookStyles = looks.map((l) => (values.match(new RegExp(`<style name="WidgetLook\\.${l[0].toUpperCase()}${l.slice(1)}"([^>]*)>([\\s\\S]*?)</style>|<style name="WidgetLook\\.${l[0].toUpperCase()}${l.slice(1)}" parent="([\\w.]+)" />`)) || [''])[0]);
-  check('a look\'s inks: each one a layout or a style asks for is declared, and set by every look', usedAttrs.length >= 4 && usedAttrs.every((a) => attrs.has(a)) && lookStyles.every((s, i) => s && (/parent="WidgetLook\.Frosted" \/>/.test(s) || usedAttrs.every((a) => s.includes(`<item name="${a}">`)))), [usedAttrs, lookStyles.map((s) => s.slice(0, 60))]);
+  const drawableText = res('drawable').filter((f) => /^widget_/.test(f)).map((f) => read(`android/res/drawable/${f}`));
+  const usedAttrs = [...new Set(Object.values(layoutText).concat([values], drawableText).flatMap((t) => [...t.matchAll(/\?attr\/(\w+)/g)].map((m) => m[1])))];
+  const lookStyles = ['Frosted', 'Clear', 'ClearLight', 'Solid'].map((l) => (values.match(new RegExp(`<style name="WidgetLook\\.${l}"([^>]*)>([\\s\\S]*?)</style>|<style name="WidgetLook\\.${l}" parent="([\\w.]+)" />`)) || [''])[0]);
+  check('a look\'s inks: each one a layout, a style or a mark asks for is declared, and set by every look', usedAttrs.length >= 7 && usedAttrs.every((a) => attrs.has(a)) && lookStyles.every((s, i) => s && (/parent="WidgetLook\.Frosted" \/>/.test(s) || usedAttrs.every((a) => s.includes(`<item name="${a}">`)))), [usedAttrs, lookStyles.map((s) => s.slice(0, 60))]);
 
   // Only what a home screen can draw: a few layouts, TextView and ImageView (a plain View, a custom
   // view or a Space would leave the widget saying it can't load).
   const ALLOWED = new Set(['FrameLayout', 'LinearLayout', 'TextView', 'ImageView', 'include']);
   const tags = Object.entries(layoutText).flatMap(([n, t]) => [...t.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<([A-Za-z][\w.]*)/g)].map((m) => [n, m[1]]));
   check('layouts hold only views a home screen can draw', tags.length > 40 && tags.every(([, t]) => ALLOWED.has(t)), tags.filter(([, t]) => !ALLOWED.has(t)));
-  const roots = looks.flatMap((l) => ['next', 'week'].map((k) => layoutText[`widget_${k}_${l}`] || ''));
-  check('each look\'s layout: the widget\'s background as its root, its panel, its theme and what\'s in it', roots.every((t, i) => /android:id="@android:id\/background"/.test(t) && /android:clipToOutline="true"/.test(t) && new RegExp(`android:background="@drawable/widget_bg_${looks[Math.floor(i / 2)]}"`).test(t) && /android:theme="@style\/WidgetLook\.\w+"/.test(t) && /<include layout="@layout\/widget_(next|week)" \/>/.test(t)));
+  const roots = panels.flatMap((l) => ['next', 'week'].map((k) => layoutText[`widget_${k}_${l}`] || ''));
+  check('each look\'s layout: the widget\'s background as its root, its panel, its theme and what\'s in it', roots.length === 8 && roots.every((t, i) => /android:id="@android:id\/background"/.test(t) && /android:clipToOutline="true"/.test(t) && new RegExp(`android:background="@drawable/widget_bg_${panels[Math.floor(i / 2)]}"`).test(t) && /android:theme="@style\/WidgetLook\.\w+"/.test(t) && /<include layout="@layout\/widget_(next|week)" \/>/.test(t)));
   check('the corner is the home screen\'s own on Android 12 and newer', /<dimen name="widget_radius">@android:dimen\/system_app_widget_background_radius<\/dimen>/.test(read('android/res/values-v31/widget.xml')) && /<dimen name="widget_radius">\d+dp<\/dimen>/.test(values));
 
   const MAN = read('android/AndroidManifest.xml');

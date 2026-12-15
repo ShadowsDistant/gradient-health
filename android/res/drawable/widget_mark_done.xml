@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Week widget: a day done. -->
+<!-- The Week widget: a day done. Its colours are the look's (wDone, wDoneTick: res/values/widget.xml),
+     so the one mark suits a panel, the wallpaper and a light wallpaper. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18dp"
     android:height="18dp"
     android:viewportWidth="18"
     android:viewportHeight="18">
     <path
-        android:fillColor="@color/widget_done"
+        android:fillColor="?attr/wDone"
         android:pathData="M9,9 m-8,0 a8,8 0 1,1 16,0 a8,8 0 1,1 -16,0" />
     <path
         android:pathData="M5.5,9.3 L7.9,11.6 L12.5,6.7"
-        android:strokeColor="@color/widget_done_tick"
+        android:strokeColor="?attr/wDoneTick"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="1.8" />

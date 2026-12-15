@@ -12,36 +12,51 @@
 
     <!-- The panel. Frosted: the app's glass fill, see-through (a widget can't blur what's behind it,
          so 80% is what keeps secondary words at 4.5:1 over the darkest wallpaper). Solid: a card.
-         Clear: a faint shade and a light rim, with white words over the wallpaper itself. -->
+         Clear: a faint veil and a hairline rim, the words over the wallpaper itself: white with a
+         shadow, or dark where the home screen says the wallpaper is light (widget_*_clear_light). -->
     <color name="widget_frost">#ccf7f8fb</color>
     <color name="widget_solid">#ffffffff</color>
-    <color name="widget_clear">#2e000000</color>
+    <color name="widget_clear">#40000000</color>
     <color name="widget_rim">#1f0c0d12</color>
     <color name="widget_rim_on">#38ffffff</color>
+    <color name="widget_clear_light">#40ffffff</color>
+    <color name="widget_rim_light">#1a0c0d12</color>
 
-    <!-- Inks on a panel (label, glass-label-secondary), and on the wallpaper. -->
+    <!-- Inks on a panel (label, glass-label-secondary), and on the wallpaper: white, or dark over a
+         light one. Those over the wallpaper are the same in light and dark. -->
     <color name="widget_ink">#0c0d12</color>
     <color name="widget_ink2">#3f434e</color>
     <color name="widget_on">#ffffffff</color>
     <color name="widget_on2">#e6ffffff</color>
     <color name="widget_on_shadow">#a6000000</color>
+    <color name="widget_dk">#0c0d12</color>
+    <color name="widget_dk2">#2b2e36</color>
+    <color name="widget_dk_glow">#99ffffff</color>
 
     <!-- The streak's flame, a day done and its tick, today's day, and Start's gradient (the app's
          main call to action: blue into mint, white words at 4.5:1 or more across it). -->
     <color name="widget_flame">#b25e00</color>
+    <color name="widget_flame_dk">#a35200</color>
     <color name="widget_done">#0f8279</color>
+    <color name="widget_done_dk">#0f8279</color>
     <color name="widget_done_tick">#ffffffff</color>
+    <color name="widget_done_tick_on">#e60c0d12</color>
     <color name="widget_today">#170c0d12</color>
     <color name="widget_today_on">#3dffffff</color>
+    <color name="widget_today_dk">#1f0c0d12</color>
     <color name="widget_go_a">#0957cf</color>
     <color name="widget_go_b">#0c7871</color>
 
     <!-- A look is a theme over the widget (android:theme on its root, res/layout/widget_*_<look>):
-         the inks its words and icons take. -->
+         the inks its words, icons and the Week widget's marks take (res/drawable/widget_mark_*,
+         widget_today), so the same marks suit every look, and the layout the home screen picks. -->
     <attr name="wInk" format="color" />
     <attr name="wInk2" format="color" />
     <attr name="wShadow" format="color" />
     <attr name="wFlame" format="color" />
+    <attr name="wDone" format="color" />
+    <attr name="wDoneTick" format="color" />
+    <attr name="wToday" format="color" />
 
     <style name="WidgetLook" />
 
@@ -50,15 +65,35 @@
         <item name="wInk2">@color/widget_ink2</item>
         <item name="wShadow">@android:color/transparent</item>
         <item name="wFlame">@color/widget_flame</item>
+        <item name="wDone">@color/widget_done</item>
+        <item name="wDoneTick">@color/widget_done_tick</item>
+        <item name="wToday">@color/widget_today</item>
     </style>
 
     <style name="WidgetLook.Solid" parent="WidgetLook.Frosted" />
 
+    <!-- Clear, white words with a soft shadow: over most wallpapers, and wherever the home screen
+         doesn't say. -->
     <style name="WidgetLook.Clear">
         <item name="wInk">@color/widget_on</item>
         <item name="wInk2">@color/widget_on2</item>
         <item name="wShadow">@color/widget_on_shadow</item>
         <item name="wFlame">@color/widget_on</item>
+        <item name="wDone">@color/widget_on</item>
+        <item name="wDoneTick">@color/widget_done_tick_on</item>
+        <item name="wToday">@color/widget_today_on</item>
+    </style>
+
+    <!-- Clear over a light wallpaper (Android 10 and newer, on a home screen that tells widgets,
+         as Pixel's does): dark words with a faint light glow, as the home screen's own labels turn. -->
+    <style name="WidgetLook.ClearLight">
+        <item name="wInk">@color/widget_dk</item>
+        <item name="wInk2">@color/widget_dk2</item>
+        <item name="wShadow">@color/widget_dk_glow</item>
+        <item name="wFlame">@color/widget_flame_dk</item>
+        <item name="wDone">@color/widget_done_dk</item>
+        <item name="wDoneTick">@color/widget_done_tick</item>
+        <item name="wToday">@color/widget_today_dk</item>
     </style>
 
     <!-- The words. One line each unless said otherwise, cut with an ellipsis; over the wallpaper
@@ -102,10 +137,12 @@
         <item name="android:layout_marginTop">3dp</item>
     </style>
 
+    <!-- The streak's number, beside its flame: on the small line in Next workout, after the days in
+         Week. -->
     <style name="WidgetText.Streak">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:layout_marginStart">3dp</item>
     </style>
 
     <style name="WidgetText.Start">

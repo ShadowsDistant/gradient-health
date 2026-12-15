@@ -1633,7 +1633,7 @@ and a leap day, and its words. A day with no entry (the app not opened for 14 da
 back) says "Open to refresh" rather than what may no longer be true; no plan yet and workouts off
 have their own words, and so has a widget placed before the app has handed anything over (right
 after the update that brought widgets): "Open to see your plan", not "Set up your plan". With no
-workout to name, the small widget gives what it says both of its lines.
+workout to name, the small widget gives what it says both of its lines (13 sp in the narrowest).
 
 They're drawn again: when a snapshot comes; when one is added or resized; as the app's day turns
 over (one alarm, `setWindow` on `RTC`: inexact within ten minutes, no exact-alarm permission, and it
@@ -1644,36 +1644,62 @@ broadcasts reach them, and nothing else needs to.
 
 **The look.** RemoteViews can't blur what's behind them, so the three looks are alpha and shade:
 Frosted is the app's glass fill at 80% (78% in dark) with a hairline rim, which keeps secondary
-words at 4.5:1 over the darkest or brightest wallpaper; Clear is a faint shade and a light rim, with
-white words and marks and a soft shadow under the words; Solid is the app's card. Each look is a
-layout of its own (`res/layout/widget_next_frosted.xml` …) that is only its panel and a theme
+words at 4.5:1 over the darkest or brightest wallpaper; Clear is the words over the wallpaper
+itself, on a faint veil; Solid is the app's card. Each look is a layout of its own
+(`res/layout/widget_next_frosted.xml` …) that is only its panel and a theme
 (`android:theme="@style/WidgetLook.Frosted"`) over the shared content (`widget_next.xml`,
-`widget_week.xml`): the theme sets the inks (`?attr/wInk`, `wInk2`, `wShadow`, `wFlame`). Colours
-are the app's (`res/values/widget.xml`, dark in `values-night/`), read by the home screen as it
-draws, so a widget follows the phone's theme without being drawn again; nothing is coloured from
-code. The corner is the home screen's own on Android 12 and newer (`values-v31`), and the root is
+`widget_week.xml`): the theme sets the inks (`?attr/wInk`, `wInk2`, `wShadow`, `wFlame`) and the
+Week widget's mark colours (`wDone`, `wDoneTick`, `wToday`), which the marks (`widget_mark_*`,
+`widget_today`) take from it, so one set of marks suits every look. Colours are the app's
+(`res/values/widget.xml`, dark in `values-night/`), read by the home screen as it draws, so a
+widget follows the phone's theme without being drawn again; nothing is coloured from code. The
+corner is the home screen's own on Android 12 and newer (`values-v31`), and the root is
 `@android:id/background`. Start is the app's blue into mint.
+
+Clear has two layouts. Its words are white with a soft shadow on a 25% dark veil
+(`widget_*_clear.xml`), and dark with a faint light glow on a 25% light veil over a light wallpaper
+(`widget_*_clear_light.xml`, `WidgetLook.ClearLight`). The page can't see the wallpaper, so the home
+screen picks: `Widgets.views` offers it the second layout (`RemoteViews.setLightBackgroundLayoutId`,
+Android 10 and newer), and a home screen that knows its wallpaper wants dark text uses it
+(`AppWidgetHostView.setOnLightBackground`: Pixel's and others built on Android's Launcher3 do, from
+the wallpaper's own colour hints, and switch as the wallpaper changes, with nothing drawn again by
+the app). Everything `Widgets.java` sets applies to either layout, which is why the marks are
+coloured by the theme and not chosen from code. Where a home screen doesn't say (Android 8 and 9,
+and home screens that don't), Clear keeps its white words, which the veil and shadow keep readable
+over a light or busy wallpaper, if less crisply than Frosted.
 
 What a home screen can draw is narrow, and a mistake only shows when the widget is drawn, so two
 things stand in for a phone. `test/widget.mjs` reads the sources: layouts hold only `FrameLayout`,
 `LinearLayout`, `TextView` and `ImageView` (a plain `View` or a `Space` would leave the widget
 saying it can't load); every id, layout and drawable `Widgets.java` asks for by name is there (the
 build has no R class, so a misspelt one would only fail on the phone); the only method set by name
-is `setBackgroundResource`; pending intents are immutable; the receivers aren't exported. And
-`bash scripts/check-widgets.sh [26 31 34]` draws them with Android's own code: Robolectric runs the
+is `setBackgroundResource`; pending intents are immutable; the receivers aren't exported. And `bash
+scripts/check-widgets.sh [26 31 34]` draws them with Android's own code: Robolectric runs the
 framework's `RemoteViews`, `LayoutInflater` and resources from the android-all jars (Android 14's is
 the one the APK is compiled against; 26 and 31 fetch Android 8's and 12's), and
 `test/java/WidgetInflateTest.java` inflates each look's layout the way a home screen does
 (`RemoteViews.apply`, with its filter on what a widget may hold), in light and dark, applies what
-`Widgets.java` sets for each state and size, and reads back the words, the inks, what shows and the
-taps; then places both widgets through `AppWidgetManager` and checks the alarm and a tap's token.
-It needs Maven (for Robolectric, fetched once), so it isn't part of `npm test` or CI: run it after
-changing a widget's resources or `Widgets.java`. It is not a phone: how a real home screen sizes,
-clips and themes a widget still has to be looked at on one.
+`Widgets.java` sets for each state and size, and reads back the words, the inks, the marks' themed
+colours, what shows and the taps, and Clear's light-wallpaper layout as a home screen that asks for
+it draws it (`getDarkTextViews`); then places both widgets through `AppWidgetManager` and checks the
+alarm and a tap's token. It needs Maven (for Robolectric, fetched once), so it isn't part of `npm
+test` or CI: run it after changing a widget's resources or `Widgets.java`. It is not a phone: how a
+real home screen sizes, clips and themes a widget still has to be looked at on one.
 
 Sizes come from the widget's options (`OPTION_APPWIDGET_MIN_WIDTH`, `MAX_HEIGHT`, with the phone's
-text size): one line or the name on two with a third under it, Start with its word from 280 dp, the
-streak beside Start from 200 dp.
+text size). Next workout's small line has the day, the minutes and then the streak ("Today · 25
+min", the flame, "16"), so the name below it has all the widget's width but Start's: the small line
+is only as wide as it needs, and its words are what's cut when it's tight. From 104 dp high the
+name gets two lines and a third line comes under it; under 46 dp only the name shows. Start is round
+from 140 dp wide and has its word from 280 dp; narrower than 140 dp there's no Start (a tap still
+opens Today), and narrower than 200 dp no streak. The Week widget shows the streak from 220 dp and
+its line on the week from 104 dp high.
+
+To look at them, draw them over stand-in wallpapers: a scratch Robolectric test with
+`@GraphicsMode(NATIVE)` that applies `Widgets.nextViews`/`weekViews` into a `Bitmap` (as
+`WidgetInflateTest` applies them, plus `getDarkTextViews()` for Clear over a light wallpaper) gives
+a true picture of the layouts, inks and alpha; only the home screen's own sizing and clipping is
+missing.
 
 **A tap** is a `PendingIntent` for `MainActivity` (`Widgets.ACTION_OPEN`, with `today` or `start`
 and a token only this install's widgets carry, since the activity is exported and only a widget

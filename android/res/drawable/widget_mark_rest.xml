@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Week widget: a rest or light day. -->
+<!-- The Week widget: a rest or light day (a small dot in the look's second ink). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="18dp"
     android:height="18dp"
     android:viewportWidth="18"
     android:viewportHeight="18">
     <path
-        android:fillAlpha="0.5"
-        android:fillColor="@color/widget_ink2"
+        android:fillAlpha="0.6"
+        android:fillColor="?attr/wInk2"
         android:pathData="M9,9 m-2.25,0 a2.25,2.25 0 1,1 4.5,0 a2.25,2.25 0 1,1 -4.5,0" />
 </vector>
