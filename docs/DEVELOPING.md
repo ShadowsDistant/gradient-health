@@ -133,7 +133,8 @@ scripts/make-tiny-gguf.py  a tiny random-weight model for test/llm.mjs
 ```sh
 npm ci
 npm test          # simulations, insights, AI (mocked API), what a model is told about the person and the
-                  # plans it builds (person), coach, poses, persistence, food, health, gym,
+                  # plans it builds (person), coach, poses, persistence (and states from old
+                  # versions, thin ones and bent ones: states), food, health, gym,
                   # your plans, activities, release notes, the plan engine and every combination of
                   # answers (combos; --full before a release), badges, haptics, the controls' gesture
                   # rules, the calendar (dates: clock changes, the turn of the year, time zones),
