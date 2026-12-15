@@ -108,6 +108,7 @@
       <span class="rf-card-eyebrow done-eyebrow">${U.icon('check-circle', 'sm')} Done</span>
       <h2 class="t-title-2">${U.esc(log.title)}</h2>
       <p class="t-callout rf-muted">${log.kind ? `${log.min || mins || 0} min` : `${log.doneSets} of ${log.planned} sets${mins ? ` · ${mins} min` : ''}`}${log.checkin && log.checkin.rating ? ` · ${log.checkin.rating === 'easy' ? 'too easy' : log.checkin.rating === 'hard' ? 'too hard' : 'about right'}` : ''}</p>
+      ${log.kind ? aerobicLine(S, log.day) : ''}
       ${lines.length ? `<p class="t-headline done-next">Next time</p><ul class="plain-list">${lines.map((l) => `<li><span>${U.esc(l.text)}</span>${l.why ? `<span class="t-footnote rf-muted">${U.esc(U.cap(l.why))}</span>` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   }
@@ -130,8 +131,16 @@
         <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>'}</div></li>
         <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('leaf')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.flowTitle)}</span><span class="rf-list-sub">${U.plural(flow.length || 5, 'move')}, about ${mins} min</span></span>${l.mobility ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>'}</div></li>
       </ul>
+      ${aerobicLine(S, day)}
       ${next ? `<button type="button" class="rf-btn light-train" data-variant="plain" data-act="trainToday">Train today instead: ${U.esc((next.title || B().templateTitle(next.units)).toLowerCase())}</button>` : ''}
     </div>`;
+  }
+  // [kinds] 1.16 (R4): the week's active minutes toward 150, in a week planned with the other kinds.
+  function aerobicLine(S, day) {
+    const K = GH.kinds;
+    if (!K || !K.on(S, day)) return '';
+    const a = K.aerobic(S, day);
+    return `<p class="t-footnote rf-muted" data-key="aerobic">${U.esc(`This week: ${a.minutes} of ${a.goal} active minutes. Walks, intervals and tracked activity count, hard minutes twice.`)}</p>`;
   }
   function restCard(S, day, plan) {
     const next = plan.next;

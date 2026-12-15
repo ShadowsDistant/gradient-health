@@ -472,6 +472,13 @@
   // What a week's prediction reads beside the answers: the workouts done so far, and what the first
   // weeks' re-plan changed (kinds events up to the week).
   function ctxOf(S, ws) {
+    const oc = opCache(S);
+    if (oc && oc.ctx.has(ws)) return oc.ctx.get(ws);
+    const out = ctxOf0(S, ws);
+    if (oc) oc.ctx.set(ws, out);
+    return out;
+  }
+  function ctxOf0(S, ws) {
     const b = B();
     const from = S.kindsFrom != null ? S.kindsFrom : ws;
     const weeks = new Set(), kweeks = new Set(), walks = new Set();
@@ -493,27 +500,50 @@
   }
   // The week as predicted for a person (kept for the state and week it was worked out for).
   const memo = new WeakMap();
-  // (During one piece of the brain's work, op, the week asked for last is the week asked for next.)
-  let last = null;
+  // (During one piece of the brain's work, op, a week once worked out is the same week: kept for the
+  // piece of work by its settings, as is what came before each week, ctxOf.)
+  const opWeeks = new WeakMap();
+  function opCache(S) {
+    const tok = B().opToken();
+    if (!tok) return null;
+    let c = opWeeks.get(tok);
+    if (!c || c.S !== S) opWeeks.set(tok, (c = { S, weeks: new Map(), ctx: new Map() }));
+    return c;
+  }
   function base(S, ws, set) {
     const b = B();
-    const tok = b.opToken();
-    if (tok && last && last.tok === tok && last.S === S && last.ws === ws && last.set === (set || null)) return last.out;
-    const out = baseOf(S, ws, set);
-    last = tok ? { tok, S, ws, set: set || null, out } : null;
+    const st = set || b.weekSettings(S, ws);
+    const c = opCache(S);
+    const sk = `${ws}|${st.days}|${st.weekdays}|${st.minutes}`;
+    if (c && c.weeks.has(sk)) return c.weeks.get(sk);
+    const out = baseOf(S, ws, st);
+    if (c) c.weeks.set(sk, out);
     return out;
+  }
+  // (Kept by what the prediction reads, so a calendar worked out again after a workout plans only the
+  // weeks that workout changes: the profile as the plan reads it, worked out once a piece of work,
+  // the week's settings and answers, and what came before it.)
+  const profKeys = new WeakMap();
+  function profKey(S) {
+    const b = B(), tok = b.opToken();
+    const k = tok ? profKeys.get(tok) : null;
+    if (k && k.S === S) return k.v;
+    const v = JSON.stringify(b.planProfile(S.profile));
+    if (tok) profKeys.set(tok, { S, v });
+    return v;
   }
   function baseOf(S, ws, set) {
     const b = B();
     const st = set || b.weekSettings(S, ws);
-    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${b.stampOf(S)}`;
+    const x = ctxOf(S, ws);
+    const a = answersAt(S, ws);
+    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${S.kindsFrom}|${x.weeks}|${x.kweeks}|${x.walks}|${x.wk}|${JSON.stringify(x.ev)}|${JSON.stringify(a)}|${profKey(S)}`;
     let m = memo.get(S);
     if (m && m.has(key)) return m.get(key);
-    const x = ctxOf(S, ws);
-    const out = predict(Object.assign({}, S.profile, answersAt(S, ws)), st, x);
+    const out = predict(Object.assign({}, S.profile, a), st, x);
     out.ws = ws; out.x = { weeks: x.weeks, kweeks: x.kweeks, wk: x.wk };
     if (!m) memo.set(S, (m = new Map()));
-    if (m.size > 12) m.delete(m.keys().next().value);
+    if (m.size > 80) m.delete(m.keys().next().value);
     m.set(key, out);
     return out;
   }
@@ -528,22 +558,27 @@
   function week(S, ws, set, phase) {
     const wk = base(S, ws, set);
     if (!(wk.row === 'muscle' || wk.row === 'strength') || !wk.slots.some((s) => s.kind === 'I') || !GH.optimizer) return wk;
-    let m = legMemo.get(wk);
+    // (The leg day is the engine's, which reads the whole state: kept by its stamp.)
+    const st = B().stampOf(S);
+    let mm = legMemo.get(wk);
+    if (!mm) legMemo.set(wk, (mm = new Map()));
+    let m = mm.get(st);
     if (m) return m;
     if (!phase && !asking && !set) {
       asking = true;
       try { const c = B().calendar(S, ws + 6); phase = c && c.weeks[ws] ? c.weeks[ws].phase : null; } catch (e) { phase = null; } finally { asking = false; }
-      m = legMemo.get(wk);
+      m = mm.get(st);
       if (m) return m;
     }
-    legMemo.set(wk, wk); // (asking the engine's week plan comes back here for the strength days)
+    mm.set(st, wk); // (asking the engine's week plan comes back here for the strength days)
     const leg = legDay(S, ws, phase);
     m = wk;
     if (leg != null && wk.slots.some((s) => s.kind === 'I' && ((s.wd + 1) % 7) === leg)) {
       const o = optsOf(S, wk);
       m = Object.assign({}, wk, { slots: wk.slots.map((s) => { if (!(s.kind === 'I' && ((s.wd + 1) % 7) === leg)) return s; const w = Object.assign({}, s, { kind: 'W', tier: 'W-2', id: s.id.replace(':i:', ':w:') }); w.blocks = blocksFor(w, s.min, o); return w; }), rules: wk.rules.concat('F2') });
     }
-    legMemo.set(wk, m);
+    if (mm.size > 6) mm.delete(mm.keys().next().value);
+    mm.set(st, m);
     return m;
   }
   // What blocksFor reads of a person, for a week already predicted.
