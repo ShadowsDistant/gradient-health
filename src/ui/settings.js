@@ -1064,7 +1064,7 @@
     U.toast('Restored', 'positive');
   };
   U.act.resetAll = async () => {
-    const one = await U.confirm('Reset Gradient Health?', 'This deletes your plan, history, health and food logs, the AI key, the on-device model and saved maps from this phone.', 'Continue', 'critical', 'trash');
+    const one = await U.confirm('Reset Gradient Health?', 'This deletes your plan, history, health and food logs, progress photos, the AI key, the on-device model and saved maps from this phone.', 'Continue', 'critical', 'trash');
     if (!one) return;
     const two = await U.dialog({
       title: 'This can\'t be undone', message: 'Copy your data first if you might want it back.', icon: 'alert', tone: 'critical',

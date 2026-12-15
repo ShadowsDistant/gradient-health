@@ -158,8 +158,10 @@
         const n = pr.notify;
         if (!isObj(n)) delete pr.notify;
         else {
-          ['on', 'workout', 'move', 'badge', 'sleep', 'comeback'].forEach((k) => bool(n, k));
+          ['on', 'workout', 'move', 'badge', 'sleep', 'comeback', 'photo'].forEach((k) => bool(n, k));
           if (own(n, 'time') && n.time !== null) n.time = isNum(n.time) ? clamp(Math.round(n.time / 15) * 15, 480, 1200) : null;
+          // The weekly photo reminder's weekday and time (src/notify.js): both, or neither.
+          if (own(n, 'photoAt') && !(isObj(n.photoAt) && Number.isInteger(n.photoAt.wd) && n.photoAt.wd >= 0 && n.photoAt.wd <= 6 && isNum(n.photoAt.min))) delete n.photoAt;
         }
       }
     }
@@ -573,6 +575,10 @@
     if (GH.optimizer && GH.optimizer.clearCache) GH.optimizer.clearCache();
     // The 3D figure's stills kept on the phone (src/ui/stills.js): drawn in the person's look.
     if (GH.ui && GH.ui.stills) GH.ui.stills.clear();
+    // Progress photos (src/photos.js): the app's files, or a browser's database of them. They're
+    // never part of the state, so they're deleted here, whether or not their part has loaded.
+    try { const b = bridge(); if (b && typeof b.photoClear === 'function') b.photoClear(); } catch (e) { /* none kept */ }
+    try { if (GH.photos) GH.photos.forget(); if (GH.ui && GH.ui.photoReset) GH.ui.photoReset(); if (G.indexedDB) G.indexedDB.deleteDatabase('gh-photos'); } catch (e) { /* none kept */ }
     // Notifications' schedule on Android (src/ui/notify.js): handed over empty and off, which clears
     // it, and the nights it kept for the morning note, now rather than when the page next opens.
     try { const b = bridge(); if (b && typeof b.notifySchedule === 'function') b.notifySchedule('{"on":false,"items":[]}'); } catch (e) { /* nothing scheduled */ }

@@ -97,6 +97,13 @@ check('the summary has goals, averages, training and insights', /visible abs/.te
 check('no dates, day numbers or month names', !/\d{4}-\d{2}-\d{2}/.test(sum) && !/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(sum) && !sum.includes(String(D0)));
 check('age as a range, not the exact age', /18-24/.test(sum) && !/\b19\b/.test(sum));
 check('the preview is exactly the system text', AI.preview(S, D0).includes(sum) && AI.preview(S, D0).includes(AI.SYSTEM));
+{
+  // Progress photos are never in the state (test/photos.mjs); their weekly reminder's setting is,
+  // and it's no part of what's sent either.
+  const P2 = JSON.parse(JSON.stringify(S));
+  Object.assign(P2.profile.prefs.notify, { on: true, photo: true, photoAt: { wd: 6, min: 540 } });
+  check('nothing about progress photos, or their reminder, with it on', !/photo|picture|camera/i.test(AI.summary(P2, D0)) && !/photo|picture|camera/i.test(AI.preview(P2, D0)) && !/photo/i.test(AI.SYSTEM));
+}
 
 section('Consent');
 S.ai.enabled = true;

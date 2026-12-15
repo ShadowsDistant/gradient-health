@@ -8,7 +8,9 @@
  * - a tapped notification opens its screen (window.__gh.onNotifyTap while the app runs, or
  *   AndroidBridge.notifyTap() for the one the app was started from, as plan links do);
  * - Settings' Notifications rows (U.notifyRows) and Today's one-time card that asks (U.notifyCard),
- *   for someone with them off who hasn't answered it (set-up answers it for someone new).
+ *   for someone with them off who hasn't answered it (set-up answers it for someone new);
+ * - the weekly progress photo reminder, the one kind that's off until asked for: the Photos page's
+ *   switch turns it on by itself (U.notifyKindOn).
  * In a plain browser there's nothing to post with: Settings says they're in the Android app.
  */
 (function (G) {
@@ -64,11 +66,16 @@
     if (on) {
       const st = state();
       const bg = GH.health && GH.health.background ? GH.health.background() : null;
-      try { items = GH.notify.plan(S, Date.now(), { sent: st.sent, lastPosted: st.lastPosted, sleepSync: !!(bg && bg.supported && bg.granted && bg.on) }); } catch (e) { if (G.console) G.console.error(e); return; }
+      try { items = GH.notify.plan(S, Date.now(), { sent: st.sent, lastPosted: st.lastPosted, sleepSync: !!(bg && bg.supported && bg.granted && bg.on), photoLast: p.photo === true ? photoLast() : null }); } catch (e) { if (G.console) G.console.error(e); return; }
     }
     const sched = { on, items };
     if (why === 'open') sched.opened = true;
     try { bridge().notifySchedule(JSON.stringify(sched)); } catch (e) { /* the next one goes through */ }
+  }
+  // The day of the newest progress photo, from the names of the app's own files (each starts with
+  // its day, src/photos.js): the photos aren't in the state, and their part may not be loaded.
+  function photoLast() {
+    try { const b = bridge(); const l = b && typeof b.photoList === 'function' ? JSON.parse(b.photoList() || '[]') : []; return l.reduce((m, id) => Math.max(m, /^\d{5}[fsbx]/.test(id) ? Number(String(id).slice(0, 5)) : 0), 0) || null; } catch (e) { return null; }
   }
   // Opening plans once the page is quiet (the first frame and a touch come first), and not at all if
   // the app went away meanwhile (leaving planned already).
@@ -222,7 +229,28 @@
     ['badge', 'New badges', 'When one is waiting to be opened', 'badge achievement award'],
     ['sleep', 'Good nights', 'The morning after a good night\'s sleep', 'sleep night health connect'],
     ['comeback', 'After a few days away', 'A gentle note on day 3, then once a week for six weeks', 'away break comeback'],
+    ['photo', 'Progress photos', 'Once a week, on the day and time of your last photo', 'photo picture camera weekly progress'],
   ];
+  // The weekly photo reminder is the one kind that's off until it's asked for. Its day and time are
+  // those of the last photo (the Photos page sets them), else of the moment it's turned on.
+  const isOn = (p, k) => (k === 'photo' ? p[k] === true : p[k] !== false);
+  const DAYS = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+  const photoSlot = (p) => { if (!p.photoAt) { const t = new Date(); p.photoAt = { wd: (t.getDay() + 6) % 7, min: Math.max(480, Math.min(1200, quarter(t.getHours() * 60 + t.getMinutes()))) }; } return p.photoAt; };
+  // One kind turned on from its own page (the Photos page's switch). With notifications off, they
+  // come on for that kind alone: the person said yes to this one, not to the rest. Resolves with
+  // whether it can show (false when Android won't allow notifications).
+  U.notifyKindOn = async (k, on) => {
+    const S = U.S, p = prefs(S);
+    if (!KIND_ROWS.some((r) => r[0] === k)) return false;
+    if (on && !p.on) { for (const r of KIND_ROWS) p[r[0]] = false; p.on = true; U.markSeen('notifyAsk'); }
+    p[k] = !!on;
+    if (on && k === 'photo') photoSlot(p);
+    U.save();
+    const [st] = await Promise.all([on ? askPermission() : state(), on && GH.lazy ? GH.lazy('notify').catch(() => null) : null]);
+    sync('settings');
+    if (on && st.permission !== 'granted') { blockedToast(); return false; }
+    return true;
+  };
   const kw = (html, words) => html.replace(/^(\s*<(?:li|label)\b)/, `$1 data-keywords="${U.esc(words)}"`);
   // The rows under Settings' Notifications header (src/ui/settings.js).
   U.notifyRows = (S) => {
@@ -242,8 +270,9 @@
       if (k === 'workout' && !workouts) continue;
       let line = k === 'move' && !workouts ? 'On days you usually walk or run, twice a week at most' : sub;
       if (k === 'sleep' && !(bg && bg.supported && bg.granted && bg.on)) line = 'Needs Health Connect, with Sync in the background on';
+      if (k === 'photo' && p.photo === true && p.photoAt) line = `${DAYS[p.photoAt.wd] || 'Once a week'} at ${clock(p.photoAt.min)}, not in a week you've taken one`;
       if (blocked.has(k)) line = 'Off in Android\'s settings';
-      rows.push(kw(U.sw(title, p[k] !== false, `data-on="notifyKind" data-k="${k}"`, line), words));
+      rows.push(kw(U.sw(title, isOn(p, k), `data-on="notifyKind" data-k="${k}"`, line), words));
     }
     // The time workout reminders (and the walks and notes that follow a plan) come.
     if (!GH.notify && GH.lazy) GH.lazy('notify').then(() => { if (U.route && U.route.view === 'settings') U.render(); }, () => {});
@@ -271,6 +300,7 @@
     const k = el.dataset.k;
     if (!KIND_ROWS.some((r) => r[0] === k)) return;
     prefs(U.S)[k] = !!v;
+    if (k === 'photo') { if (v) photoSlot(prefs(U.S)); U.render(); }
     U.save();
     sync('settings');
   };

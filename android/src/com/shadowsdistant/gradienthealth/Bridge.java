@@ -338,6 +338,101 @@ public final class Bridge {
         });
     }
 
+    // ---------------------------------------------------------------- progress photos, saving a picture
+
+    /*
+     * Progress photos stay on the phone, in the app's own no-backup folder (PhotoStore): the page
+     * hands one over as two JPEGs in base64 (the photo and a small copy) and reads them back the
+     * same way. They're never part of the saved state. Only the app's own page gets them.
+     */
+
+    /** Keeps a photo under its id. True once both files are written. */
+    @JavascriptInterface
+    public boolean photoSave(String id, String fullB64, String thumbB64) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.save(activity, id, fullB64, thumbB64);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** A photo (thumb: its small copy) as base64, or "". */
+    @JavascriptInterface
+    public String photoRead(String id, boolean thumb) {
+        if (!trusted()) {
+            return "";
+        }
+        try {
+            return PhotoStore.read(activity, id, thumb);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** The ids of the photos kept, as a JSON array. */
+    @JavascriptInterface
+    public String photoList() {
+        if (!trusted()) {
+            return "[]";
+        }
+        try {
+            return PhotoStore.list(activity);
+        } catch (Throwable t) {
+            return "[]";
+        }
+    }
+
+    /** Deletes one photo. */
+    @JavascriptInterface
+    public boolean photoDelete(String id) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.delete(activity, id);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Deletes every photo (Delete all photos, and Reset everything). */
+    @JavascriptInterface
+    public boolean photoClear() {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.clear(activity);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Whether imageSave can put a picture in the phone's gallery (Android 10 and newer). */
+    @JavascriptInterface
+    public boolean imageSaveSupported() {
+        return PhotoStore.canSaveToGallery();
+    }
+
+    /**
+     * Saves a picture the person tapped Save on (a post, or a copy of a photo: a PNG or JPEG in
+     * base64) to Pictures/Gradient Health. True once it's there.
+     */
+    @JavascriptInterface
+    public boolean imageSave(String b64, String name) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return PhotoStore.saveToGallery(activity, b64, name);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     // ---------------------------------------------------------------- app state
 
     /**

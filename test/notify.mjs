@@ -3,8 +3,9 @@
 // walks and runs on rest days twice a week at most, badges, the sleep question and what goes instead,
 // the back-off (nothing everyday after 2 days, a note on day 3, then weekly to day 45, then nothing),
 // kinds switched off, notifications off, on from set-up for someone new (kept through a launch) and
-// off for a state from before, the reminder time from history and from Settings, and the words
-// (short, plain, no em dashes).
+// off for a state from before, the reminder time from history and from Settings, the weekly progress
+// photo (off until asked for, on its day at its time, not after a photo), and the words (short,
+// plain, no em dashes).
 // Usage: node test/notify.mjs (any time zone: TZ=America/New_York node test/notify.mjs)
 import { load, check, section, done } from './lib.mjs';
 
@@ -55,7 +56,7 @@ function rules(items, now, label) {
     if (x.alt && (minuteOf(x.alt.at) < 8 * 60 || minuteOf(x.alt.at) >= 21 * 60 + 30)) bad.push(`${x.alt.id}: quiet hours`);
     if (x.at < now + 15 * MIN) bad.push(`${x.id}: too soon`);
     if (x.at > now + 47 * DAY) bad.push(`${x.id}: after day 45`);
-    if (!['badge', 'workout', 'sleep', 'move', 'comeback'].includes(x.kind)) bad.push(`${x.id}: kind`);
+    if (!['badge', 'photo', 'workout', 'sleep', 'move', 'comeback'].includes(x.kind)) bad.push(`${x.id}: kind`);
     if (!/^[A-Za-z0-9:_.-]{1,64}$/.test(x.id)) bad.push(`${x.id}: id`);
     for (const w of [x, x.alt].concat(x.sleep ? x.sleep.tiers : []).filter(Boolean)) {
       if (!w.title || w.title.length > 40) bad.push(`title "${w.title}"`);
@@ -86,7 +87,8 @@ section('Off');
   for (const k of N.KINDS) U.profile.prefs.notify[k] = false;
   check('every kind off: nothing', N.plan(U, at(MON, 10)).length === 0);
   const def = B.defaultProfile().prefs.notify;
-  check('off in a state made without set-up (set-up turns them on for someone new), every kind on once they\'re on, the time worked out', def.on === false && N.KINDS.every((k) => def[k] === true) && def.time === null, def);
+  check('off in a state made without set-up (set-up turns them on for someone new), every kind on once they\'re on, the time worked out', def.on === false && N.KINDS.filter((k) => !N.OPT_IN.includes(k)).every((k) => def[k] === true) && def.time === null, def);
+  check('but the weekly photo, which is asked for by itself: off, and off in the planner\'s reading of any state', N.OPT_IN.join() === 'photo' && def.photo === false && N.prefs({ profile: { prefs: { notify: { on: true } } } }).photo === false && N.prefs({ profile: { prefs: {} } }).photo === false && N.prefs(person()).photo === false);
 }
 
 /* ------------------------------------------------------------------ a week */
@@ -337,6 +339,59 @@ section('The back-off, played out');
     if (new Set(days).size !== days.length || plan.some((x) => minuteOf(x.at) < 480 || minuteOf(x.at) >= 1290 || x.at < now + 15 * MIN)) { ok = false; console.log('   ', new Date(now).toString(), list(plan)); break; }
   }
   check('left at any hour of a week: still one a day, in the day, never right away', ok);
+}
+
+/* ------------------------------------------------------------------ the weekly progress photo */
+section('The weekly progress photo');
+{
+  // Sundays at 9:15: the day and time of their last photo (src/photos.js's slot).
+  const SUN = MON + 6;
+  const on = (S, at0) => { S.profile.prefs.notify.photo = true; S.profile.prefs.notify.photoAt = at0 || { wd: 6, min: 9 * 60 + 15 }; return S; };
+  const photos = (items) => items.filter((x) => x.kind === 'photo');
+  const S = person();
+  check('off until asked for: none in anyone\'s schedule', photos(N.plan(S, now0)).length === 0 && photos(N.plan(S, now0, { photoLast: MON - 7 })).length === 0);
+  S.profile.prefs.notify.photoAt = { wd: 6, min: 9 * 60 + 15 };
+  check('a day and time alone turn nothing on', photos(N.plan(S, now0)).length === 0);
+  on(S);
+  const items = rules(N.plan(S, now0, { photoLast: MON - 1 }), now0, 'with the photo reminder on');
+  const p = photos(items);
+  check('once a week: this Sunday at 9:15, with its own id, opening Photos', p.length === 1 && dayOf(p[0].at) === SUN && hhmm(p[0].at) === '09:15' && p[0].id === `photo:${SUN}` && p[0].route === 'photos', list(items));
+  check('"Photo day", same spot and light, nothing about what wasn\'t done', p[0].title === 'Photo day' && /same/i.test(p[0].body) && !/miss|forgot|haven\'t|overdue/i.test(p[0].body), p[0]);
+  check('it reaches a week ahead, past the two days the everyday ones get', dayOf(p[0].at) - MON === 6 && !items.some((x) => ['workout', 'move', 'sleep'].includes(x.kind) && dayOf(x.at) > MON + 2));
+  check('planned on its day before its time: today\'s and next week\'s', photos(N.plan(S, at(SUN, 8, 30), { photoLast: MON - 1 })).map((x) => dayOf(x.at) - SUN).join() === '0,7');
+  check('a photo taken that day: not that day again, next week\'s stays', photos(N.plan(S, at(SUN, 8, 30), { photoLast: SUN })).map((x) => dayOf(x.at) - SUN).join() === '7');
+  check('one taken up to four days early counts for the week', photos(N.plan(S, at(MON + 3, 10), { photoLast: MON + 2 })).length === 0 && photos(N.plan(S, at(MON + 3, 10), { photoLast: MON + 1 })).length === 1);
+  check('with no photo known, it still comes on its day', photos(N.plan(S, now0)).length === 1 && photos(N.plan(S, now0, { photoLast: null })).length === 1);
+  check('once Android has posted it, it isn\'t planned again', photos(N.plan(S, at(SUN, 8, 30), { photoLast: MON - 1, sent: [{ id: `photo:${SUN}`, at: at(SUN, 9, 15) }] })).map((x) => dayOf(x.at) - SUN).join() === '7');
+  // On a workout day (Monday, at 6 pm by this person's habit), it takes the reminder's place and
+  // says the workout's ready too.
+  const M = on(person(), { wd: 0, min: 17 * 60 });
+  const mon = rules(N.plan(M, now0, { photoLast: MON - 7 }), now0, 'photo day on a workout day');
+  const today = mon.filter((x) => dayOf(x.at) === MON);
+  check('on a workout day: the photo\'s note, one that day, saying the workout\'s ready too', today.length === 1 && today[0].kind === 'photo' && hhmm(today[0].at) === '17:00' && /workout is ready too/.test(today[0].body) && kindsOf(M, MON) === 'today', list(mon));
+  M.profile.prefs.notify.workout = false;
+  check('with workout reminders off, it doesn\'t speak for them', !/workout/.test(photos(N.plan(M, now0, { photoLast: MON - 7 }))[0].body));
+  const B2 = on(person());
+  B2.achievements.earned.first = { day: MON, at: now0, opened: false };
+  B2.profile.prefs.notify.photoAt = { wd: 0, min: 12 * 60 + 30 };
+  const withBadge = N.plan(B2, now0, { photoLast: MON - 7 });
+  check('a badge waiting that day goes first', withBadge.filter((x) => dayOf(x.at) === MON).map((x) => x.kind).join() === 'badge', list(withBadge));
+  S.profile.prefs.notify.photo = false;
+  check('switched off again: none', photos(N.plan(S, now0, { photoLast: MON - 1 })).length === 0);
+  on(S);
+  S.profile.prefs.notify.on = false;
+  check('and none with notifications off', N.plan(S, now0).length === 0);
+  S.profile.prefs.notify.on = true;
+  check('a time outside the day is held to 8 am and 8 pm; a weekday that isn\'t one is no reminder', hhmm(photos(N.plan(on(person(), { wd: 6, min: 23 * 60 }), now0))[0].at) === '20:00' && hhmm(photos(N.plan(on(person(), { wd: 6, min: 5 * 60 }), now0))[0].at) === '08:00' && photos(N.plan(on(person(), { wd: 9, min: 600 }), now0)).length === 0);
+  // The Android side knows the kind and the screen (Notifier.java checks both on every item).
+  const NT = (await import('node:fs')).readFileSync(new URL('../android/src/com/shadowsdistant/gradienthealth/Notifier.java', import.meta.url), 'utf8');
+  const kinds = ((/KINDS = \{([^}]*)\}/.exec(NT) || [])[1] || '').match(/[a-z]+/g) || [];
+  const names = ((/CHANNEL_NAMES = \{([^}]*)\}/.exec(NT) || [])[1] || '').split('",').length;
+  const info = ((/CHANNEL_INFO = \{([\s\S]*?)\};/.exec(NT) || [])[1] || '').split('",').filter((x) => /\S/.test(x)).length;
+  const levels = ((/IMPORTANCE = \{([\s\S]*?)\};/.exec(NT) || [])[1] || '').match(/IMPORTANCE_[A-Z]+/g) || [];
+  check('Android has every kind the page plans, each with a channel of its own (a name, a line, a level)', N.KINDS.every((k) => kinds.includes(k)) && kinds.length === N.KINDS.length && names === kinds.length && info === kinds.length && levels.length === kinds.length, { kinds, names, info, levels: levels.length });
+  const routes = ((/ROUTES = \{([^}]*)\}/.exec(NT) || [])[1] || '').match(/[a-z]+/g) || [];
+  check('and every screen one can open', N.plan(S, now0).concat(mon, withBadge).every((x) => routes.includes(x.route)) && routes.includes('photos'), routes);
 }
 
 done();

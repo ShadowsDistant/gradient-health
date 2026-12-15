@@ -65,6 +65,10 @@ public final class MainActivity extends Activity {
     static final int REQUEST_NOTIFY_PERMISSION = 4204;
     /** A camera request from the page, waiting on the runtime permission dialog. */
     private PermissionRequest pendingCamera;
+    // Progress photos: a picture being picked from the gallery for the page's file input
+    // (AppChromeClient.onShowFileChooser), until the picker answers.
+    static final int REQUEST_PICK_IMAGE = 4231;
+    private ValueCallback<Uri[]> pendingPick;
     static final String CLAUDE_PACKAGE = "com.anthropic.claude";
     /** The activity notification's tap: opens the app, and the page gets the route "activity". */
     static final String ACTION_OPEN_ACTIVITY = "com.shadowsdistant.gradienthealth.OPEN_ACTIVITY";
@@ -481,6 +485,26 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** The gallery's answer for the page's file input: the one picture picked, or nothing. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_IMAGE) {
+            return;
+        }
+        ValueCallback<Uri[]> callback = pendingPick;
+        pendingPick = null;
+        if (callback == null) {
+            return;
+        }
+        Uri[] picked = null;
+        try {
+            picked = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        } catch (Throwable ignored) {
+        }
+        callback.onReceiveValue(picked);
+    }
+
     /** The app's versionName, e.g. "1.2.0". */
     String versionName() {
         try {
@@ -492,8 +516,9 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Lets the page's own barcode scanner use the camera (and nothing else): video capture only,
-     * only for the app's own page, and only after Android's camera permission is granted.
+     * Lets the page's own barcode scanner and its progress photos use the camera (and nothing else):
+     * video capture only, only for the app's own page, and only after Android's camera permission is
+     * granted.
      */
     private final class AppChromeClient extends WebChromeClient {
         @Override
@@ -532,6 +557,38 @@ public final class MainActivity extends Activity {
             if (pendingCamera == request) {
                 pendingCamera = null;
             }
+        }
+
+        /**
+         * The page's file input (a progress photo from the gallery): Android's own picker, for one
+         * picture. The page gets only the picture picked there, through that pick's read grant: no
+         * storage permission is asked for and nothing else of the phone's files is reachable. Only
+         * for the app's own page; anything else gets nothing.
+         */
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (pendingPick != null) {
+                pendingPick.onReceiveValue(null);
+                pendingPick = null;
+            }
+            if (callback == null) {
+                return false;
+            }
+            if (view != webView || !pageTrusted()) {
+                callback.onReceiveValue(null);
+                return true;
+            }
+            try {
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("image/*");
+                pendingPick = callback;
+                startActivityForResult(pick, REQUEST_PICK_IMAGE);
+            } catch (Throwable t) {
+                pendingPick = null;
+                callback.onReceiveValue(null);
+            }
+            return true;
         }
     }
 

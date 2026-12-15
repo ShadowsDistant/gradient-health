@@ -153,7 +153,7 @@
     let cal = null;
     try { cal = B().calendar(S, Math.max(day, ws)); } catch (e) { cal = null; }
     const wk = cal && cal.weeks ? cal.weeks[ws] : null;
-    const logs = workouts(S).filter((l) => l.day >= ws && l.day < ws + 7);
+    const logs = workouts(S).filter((l) => l.day >= ws && l.day < ws + 7 && l.day <= day);
     const counted = logs.filter((l) => B().isDone(l));
     const planned = wk ? wk.sessions.filter((s) => !s.dropped || s.done).length : 0;
     const days = [];
@@ -191,11 +191,13 @@
 
   /* ---------------------------------------------------------------- a milestone */
   const KIND = { pr: 'Personal best', level: 'Level up', weight: 'Heavier weight' };
-  // The celebrations a workout brought, newest first: [{ day, kind, text, title (the session's) }].
+  // The celebrations the workouts brought, the newest workout's first and a personal best before
+  // the rest of its day: [{ day, kind, text, title (the session's) }].
   function milestones(S) {
     const out = [];
-    for (const l of (S && S.log) || []) if (l && l.type === 'workout' && num(l.day)) for (const c of l.celebrate || []) if (c && KIND[c.kind] && typeof c.text === 'string' && c.text) out.push({ day: l.day, kind: c.kind, text: c.text, title: l.title || '' });
-    return out.reverse();
+    for (const l of (S && S.log) || []) if (l && l.type === 'workout' && num(l.day)) for (const c of l.celebrate || []) if (c && KIND[c.kind] && typeof c.text === 'string' && c.text) out.push({ day: l.day, kind: c.kind, text: c.text, title: l.title || '', i: out.length });
+    out.sort((a, b) => b.day - a.day || (a.kind === 'pr' ? 0 : 1) - (b.kind === 'pr' ? 0 : 1) || a.i - b.i);
+    return out.map(({ i, ...x }) => x);
   }
   // A celebration's words without the weight in them: "Heavier: 25 lb goblet squat" becomes
   // "Heavier: goblet squat", "New best: bench press, 135 lb x 8" becomes "New best: bench press".
