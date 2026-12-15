@@ -302,6 +302,15 @@
   let speedRunning = false, speedAbort = false;
   const pct = (a, q) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(q * b.length))]; };
   const wait = (ms) => new Promise((r) => G.setTimeout(r, ms));
+  // Back to the top for the next look. A fling still running carries on past a plain reset (on a
+  // long page the last look's fling is still going), so wait for the page to come to rest first
+  // (three still 50 ms checks, 3 s at most).
+  async function toTop(sc) {
+    if (!sc) return;
+    let last = sc.scrollTop, still = 0;
+    for (let i = 0; i < 60 && still < 3; i++) { await wait(50); if (sc.scrollTop === last) still++; else { still = 0; last = sc.scrollTop; } }
+    sc.scrollTop = 0;
+  }
   // The page scroller back and forth at a medium fling's speed for ms, every frame timed.
   function scrollRun(ms) {
     return new Promise((resolve) => {
@@ -446,8 +455,7 @@
         const runT = async (id, label, attrs, count) => {
           for (const a of GX_ATTRS) html.removeAttribute(a);
           for (const k of Object.keys(attrs)) html.setAttribute(k, attrs[k]);
-          const sc2 = screen();
-          if (sc2) sc2.scrollTop = 0;
+          await toTop(screen());
           await wait(Math.max(settle, 500));
           if (speedAbort) return;
           const a0 = now();
@@ -462,8 +470,7 @@
         // the screen, each frame's steps and each fling's ticks, under the same flicks.
         if (!speedAbort && !touchNote && !(opts && opts.record === false) && bt.traceStart && !recording) {
           for (const a of GX_ATTRS) html.removeAttribute(a);
-          const sc2 = screen();
-          if (sc2) sc2.scrollTop = 0;
+          await toTop(screen());
           await wait(Math.max(settle, 500));
           let k = 0;
           try { touchTrace = await record(Math.max(2, flicks), (left) => { if (left > 0) flickAt(k++); return !speedAbort; }, { keep: false, glass: 'the glass as designed, under the test\'s flicks' }); } catch (e) { touchTrace = { error: String((e && e.message) || e) }; }
