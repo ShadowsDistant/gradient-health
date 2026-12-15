@@ -396,18 +396,18 @@
   "bytes": 329
  },
  "calfDB": {
-  "hash": "249gmlum8jv",
-  "inputs": "2e570alp3zy",
+  "hash": "1b16lhw8we3",
+  "inputs": "brlj0k8a8j",
   "form": "calfDB",
   "moves": [
    "calf_db"
   ],
-  "keys": "a>b:9",
+  "keys": "a>b:3",
   "off": [
-   0.05,
-   0.6
+   0.15,
+   0.9
   ],
-  "bytes": 392
+  "bytes": 286
  },
  "calfLoad": {
   "hash": "ca05rmtyod",

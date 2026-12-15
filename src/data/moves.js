@@ -1310,9 +1310,16 @@
   const STEP = { type: 'box', x: 10, w: 30, h: 10 };
   const ON_STEP = { joint: 'toN', at: [18, -13.5] };
   const calf = (fd) => ({ t: 0, lN: { h: 0, k: 0, fd }, aN: { s: 4, e: 6 } });
+  // The front of each foot stays on the step's back edge (the toes 1 in from it), the heels off it:
+  // level with the step at the bottom, high at the top. The ankles swing about the toes (the
+  // figure's foot doesn't bend, so it turns about its front), and the body leans just enough to keep
+  // the weight over them.
   F.calfDB = {
-    view: 'side', pin: ON_STEP, key: 'b', props: [STEP], equip: DB2S,
-    poses: { a: calf(112), b: calf(58) },
+    view: 'side', pin: { joint: 'anN', at: [-5.5, -17.6] }, key: 'b', props: [STEP], equip: DB2S,
+    poses: {
+      a: { at: [-5.5, -17.6], t: 11, lN: { h: 0, k: 2, fd: 90 }, aN: { s: -7, e: 6 } },
+      b: { at: [3.25, -26.4], t: 5.2, lN: { h: 0, k: 2, fd: 50 }, aN: { s: -1.2, e: 6 } },
+    },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
   };
   F.calfSmith = {

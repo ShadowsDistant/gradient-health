@@ -1239,5 +1239,50 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
     "notes": "At the bottom the elbows are out 63 degrees from the body with the forearms upright under the weights at the upper chest (the arm folded 150 degrees with the elbow tucked down at the ribs); the weights go down and up over the elbows through a halfway pose (the forearms tipped 42 degrees and the elbows swung 82 forward on the way), and the press ends with straight arms (bent 22). The flat figure's upper arms are drawn as short as they look from the side once the elbows are out. Timing kept: down 2 s, up 1 s."
+  },
+  "calfDB": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Standing calf (heel) raise (the balls of the feet on the edge of a step, the heels off it, the knees straight but not locked and the body upright; rise as high as possible, pause, and lower under control); ACE Exercise Library: Calf raise with dumbbells",
+    "rules": [
+      {
+        "say": "The front of each foot stays on the step: nothing sinks into it",
+        "m": "footHeight.N",
+        "lo": 9.5
+      },
+      {
+        "say": "At the bottom the heels come down to the step's level",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 11
+      },
+      {
+        "say": "Rise as high as you can",
+        "m": "heelLift.N",
+        "when": "b",
+        "lo": 20
+      },
+      {
+        "say": "onto the front of the feet, the ankles pointed",
+        "m": "ankleBend.N",
+        "when": "b",
+        "hi": -25
+      },
+      {
+        "say": "Knees nearly straight",
+        "m": "kneeFlex.N",
+        "hi": 20
+      },
+      {
+        "say": "The body stays in one line: no bending at the hips",
+        "m": "lineBody",
+        "hi": 5
+      },
+      {
+        "say": "The dumbbells hang at the sides",
+        "m": "elbowFlex.N",
+        "hi": 25
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The figure now stands on the step: the front of each foot on its back edge, heels off it, rising onto the toes with the knees nearly straight and the body leaning just enough to keep its weight over them (at the bottom it stood on the floor behind the step with its toes in it, then climbed onto the step, the knees bending 45 degrees on the way). Open: the heels stop level with the step instead of dropping below it, because the bake keeps a planted foot's whole sole above the surface its pivot is on (see the report); the figure's foot is rigid, so it turns about its toes rather than its balls."
   }
 }
