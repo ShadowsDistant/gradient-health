@@ -236,8 +236,11 @@ html:is([data-sheet-open], [data-sheet-moving]) .rf-progress-fill::after { anima
 #app[data-sheeted] { will-change: transform; }
 #app[data-set-back] { border-radius: 22px; }
 /* (The root's own data-set-back, src/ui/sheet.js: an html:has() here restyled the root and the body
-   at every element put into the page.) */
-:root[data-set-back], :root[data-set-back] > body { background: #08090c; }
+   at every element put into the page. And only the colour: as the background shorthand, in place of
+   the root's own background: var(--bg), it had Chrome restyle every element of the page, 430 of them
+   on Today, each time the page was set back and each time it came forward again, 4 to 17 ms at full
+   speed in the frame a sheet reaches large or has just closed. test/ui-sheet.mjs counts them.) */
+:root[data-set-back], :root[data-set-back] > body { background-color: #08090c; }
 /* Under a sheet at rest, the page's bottom glass is out of sight: hidden, the compositor doesn't
    redraw its blur and lens every frame the scrim changes (the engine uncovers it before a drag or a
    close would show it). */
