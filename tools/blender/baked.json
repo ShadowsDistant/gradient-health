@@ -3089,31 +3089,31 @@
  },
  "sitStandHands": {
   "hash": "4zc8onpmj9",
-  "inputs": "655rg7vrlk",
+  "inputs": "6xkou7ljq9",
   "form": "sitStandHands",
   "moves": [
    "sq_sts_hands"
   ],
   "keys": "#0:2 #1:9 #2:6 #3:4 #4:2",
   "off": [
-   0.32,
+   0.31,
    1.4
   ],
-  "bytes": 2030
+  "bytes": 2031
  },
  "sitStandHands:sq_sts_hands_power": {
   "hash": "1qwr6o66p5u",
-  "inputs": "1tb81h0vhwe",
+  "inputs": "23m0vi2plo8",
   "form": "sitStandHands",
   "moves": [
    "sq_sts_hands_power"
   ],
-  "keys": "#0:2 #1:9 #2:6 #3:4 #4:2",
+  "keys": "#0:2 #1:8 #2:6 #3:4 #4:2",
   "off": [
-   0.32,
+   0.31,
    1.4
   ],
-  "bytes": 2033
+  "bytes": 1945
  },
  "situp": {
   "hash": "1tgq1bilg38",
