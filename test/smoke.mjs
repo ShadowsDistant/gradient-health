@@ -379,7 +379,7 @@ await page.click('#topbar [data-act="openSettings"]');
 await page.waitForSelector('#screen[data-view="settings"]');
 check('the tab bar steps aside on pushed pages', await page.evaluate(() => document.getElementById('tabbar').hasAttribute('data-away')));
 await page.waitForTimeout(500);
-check('Settings opens on its parts, each with what\'s set', await page.evaluate(() => document.querySelectorAll('#screen .set-home [data-act="setPage"]').length === 10 && [...document.querySelectorAll('#screen .set-home .rf-list-sub')].every((s) => s.textContent.trim())));
+check('Settings opens on its parts, each with what\'s set', await page.evaluate(() => document.querySelectorAll('#screen .set-home [data-act="setPage"]').length === 11 && [...document.querySelectorAll('#screen .set-home .rf-list-sub')].every((s) => s.textContent.trim())));
 await shot(page, '14-settings');
 await page.click('#screen [data-act="setPage"][data-arg="data"]');
 await page.waitForSelector('#screen .set-page[data-page="data"]');

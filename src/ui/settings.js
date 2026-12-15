@@ -263,7 +263,8 @@
     },
     body(S) {
       if (U.livePage) return U.livePage(S, { form, menu, head, foot, kw });
-      if (GH.lazy) GH.lazy('live').then(() => { index = null; if (U.route.view === 'settings' && ['train', 'all'].includes(U.route.arg)) U.render(); }, () => {});
+      // (Its own page is drawn as soon as the part is in; every page on one, in a quiet moment.)
+      if (GH.lazy) GH.lazy('live').then(() => { index = null; if (U.route.view === 'settings' && U.route.arg === 'train') U.render(); else if (U.route.view === 'settings' && U.route.arg === 'all') U.renderSoon(); }, () => {});
       return '';
     },
   }, {

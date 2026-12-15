@@ -344,10 +344,17 @@ section('The lock-screen notification');
   c.event('rest', { secs: 30, next: 'Hammer curl', nextSide: 'R' }, T0 + 40000);
   const during = c.card(T0 + 50000), over = c.card(T0 + 71000);
   check('a rest that ran out while the page slept: "Rest over", what\'s next, no countdown', during.endAt === T0 + 70000 && during.text === 'Next: Hammer curl, right side' && over.endAt === 0 && over.title === 'Hammer curl' && over.text === 'Rest over' && over.main === 'Next' && over.end === null, over);
+  // Android said "Rest over. Hammer curl." at the end, the page being asleep: when the page wakes
+  // and the step comes, its line doesn't say the name a second time.
+  c.next(T0 + 70500);
+  c.ended(T0 + 71500);
   c.event('restEnd', { skipped: false }, T0 + 72000);
   check('the same once the player says so', c.card(T0 + 72000).title === 'Hammer curl' && c.card(T0 + 72000).text === 'Rest over');
+  const twin = L.coach({ prefs: ALL });
+  for (const x of [c, twin]) x.event('step', { i: 1, kind: 'set', name: 'Hammer curl', side: 'R', reps: 10, set: 2, of: 2 }, T0 + 72500);
+  const after = c.next(T0 + 72500).say.text, plain = twin.next(T0 + 72500).say.text;
+  check('a step whose name Android just said (the rest ran out with the page asleep) leaves the name out', after === 'Right arm, 10 reps.' && plain === 'Hammer curl, right arm, 10 reps.', [after, plain]);
   // A button the player turned down (it's at its check-in, which no event tells): open the app.
-  c.event('step', { i: 1, kind: 'set', name: 'Hammer curl', side: 'R', reps: 10, set: 2, of: 2 }, T0 + 73000);
   c.refused();
   check('a command the player turned down: "Open the app to go on", and no Done', c.card(T0 + 74000).text === 'Open the app to go on' && c.card(T0 + 74000).main === null);
   c.event('rest', { secs: 30, next: null }, T0 + 80000);
@@ -392,6 +399,10 @@ section('Events it doesn\'t expect');
   check('the other side straight after the first, with no switch sent: "Switch sides" is said with it', lines(play(sides, Object.assign({}, ALL, { counts: false }))).join('|') === 'Single-arm curl, left arm, 8 reps.|Switch sides. Right arm, 8 reps.', lines(play(sides, Object.assign({}, ALL, { counts: false }))));
   const rested = new Run().start('Arms', 2).step({ i: 0, name: 'Single-arm curl', side: 'L', reps: 8, set: 1, of: 1 }).wait(40).rest(30, 'Single-arm curl', 'R').wait(31).emit('restEnd', { skipped: false }).step({ i: 1, name: 'Single-arm curl', side: 'R', reps: 8, set: 1, of: 1 }).wait(3).emit('close');
   check('not after a rest, which said what\'s next', lines(play(rested, Object.assign({}, ALL, { counts: false }))).join('|') === 'Single-arm curl, left arm, 8 reps.|Rest 30 seconds. Next: right side.|Right arm, 8 reps.', lines(play(rested, Object.assign({}, ALL, { counts: false }))));
+  // A player that counts its 3-2-1 before a hold as a clock of its own: "Go" still comes with the hold.
+  const ready = new Run().start('Core', 1).step({ i: 0, name: 'Side plank', side: 'L', secs: 20, set: 1, of: 1 }).wait(5).clock(3).clock(20).emit('close');
+  const rd = play(ready);
+  check('a get-ready count before the hold says nothing itself, and "Go" comes as the hold starts', lines(rd).join('|') === 'Side plank, left arm, 20 seconds.|Go|10 seconds|3|2|1' && find(rd, 'Go').at === T0 + 8000, rd.said.map((x) => [secAt(x), x.text]));
   const e = L.coach({ prefs: ALL });
   e.event('start', { title: 'x', steps: 1 }, T0);
   e.event('done', { minutes: 3 }, T0 + 1000);

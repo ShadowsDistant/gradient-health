@@ -163,7 +163,12 @@
     if (name === 'next' || name === 'pause' || name === 'resume') command(name);
     else if (name === 'said') { const a = parse(arg) || {}; said(String(a.id || ''), a.ok !== false, a.why); }
     else if (name === 'tick') { try { if (U.player && U.player.command) U.player.command('sync'); } catch (e) { /* not a command it has */ } tick(); }
-    else if (name === 'ended') { shown = null; tick(); } // Android said the end itself: the notification is its own now
+    else if (name === 'ended') { // Android said or buzzed the end itself, and shows it: the notification is its own now
+      const was = parse(shown);
+      if (was && was.end && was.end.say) c.ended(now());
+      shown = null;
+      tick();
+    }
     else if (name === 'stopped') { shown = ''; sentEnd = 0; } // Android put the notification away (left alone a long while)
     return true;
   };

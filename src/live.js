@@ -178,10 +178,12 @@
 
     // A step's lines: the move and the amount, its one cue the first time, then the reps counted at
     // the move's pace. turn: the same move's other side, come straight after the first with no
-    // changeover of its own (a player that has one sends switch, and that says it).
-    function planStep(s, t, p, turn) {
+    // changeover of its own (a player that has one sends switch, and that says it). told: Android
+    // said this step's name a moment ago, as its rest ran out with the page asleep (see ended), so
+    // the line leaves the name out.
+    function planStep(s, t, p, turn, told) {
       let at = t;
-      if (p.moves) { const line = `${turn ? 'Switch sides. ' : ''}${intro(s, st.last, limb(s))}`; add(`intro:${sid(s)}`, at, line, KEEP.line, 'line'); at += est(line) + GAP; }
+      if (p.moves) { const line = `${turn ? 'Switch sides. ' : ''}${intro(s, told ? { name: s.name, set: s.set, load: null } : st.last, limb(s))}`; add(`intro:${sid(s)}`, at, line, KEEP.line, 'line'); at += est(line) + GAP; }
       if (p.cues && s.cue && s.first && !st.cued.has(s.name)) { const cue = stop(clean(s.cue)); add(`cue:${s.name}`, at, cue, KEEP.cue, 'cue', { name: s.name }); at += est(cue) + GAP; }
       const ms = p.counts && s.reps && !s.secs ? tempo(s) : null;
       if (!ms) return;
@@ -224,8 +226,9 @@
         drop();
         const s = stepOf(d);
         const turn = (st.phase === 'step' || st.phase === 'timed') && !!st.last && st.last.name === s.name && !!s.side && !!st.last.side && st.last.side !== s.side;
-        Object.assign(st, { open: true, step: s, phase: 'step', paused: false, stuck: false, timer: null, rest: null, sw: null });
-        if (p.voice) planStep(s, t, p, turn);
+        const told = !!st.told && st.told.name === s.name && t - st.told.at < 30000;
+        Object.assign(st, { open: true, step: s, phase: 'step', paused: false, stuck: false, timer: null, rest: null, sw: null, told: null });
+        if (p.voice) planStep(s, t, p, turn, told);
         st.last = s;
       } else if (type === 'count') {
         if (!st.open || st.paused) return;
@@ -236,7 +239,8 @@
         if (!d.rest && st.phase === 'step') st.phase = 'timed';
         const end = t + left * 1000;
         const tm = st.timer;
-        const first = !tm || tm.kind !== kind;
+        // (A clock of a few seconds before the real one is a get-ready count: the real one is a first.)
+        const first = !tm || tm.kind !== kind || (kind === 'step' && tm.of < 5 && of >= 5);
         // The same clock while its end holds within a second and a half; time added or taken off
         // (or a new clock) starts from this count. Of counts that agree, the earliest end is right:
         // a count can come late, never early.
@@ -322,6 +326,9 @@
     // A button's command didn't apply (the player is somewhere the events don't say, a check-in):
     // the notification says to open the app, until the next event.
     function refused() { if (st.open) st.stuck = true; }
+    // Android said a rest's end itself, with the name of what's next (the card's end.say): the step's
+    // own line, when the page catches up, doesn't say the name again.
+    function ended(t) { if (st.open && st.phase === 'rest' && st.rest && st.rest.next) st.told = { name: st.rest.next, at: t }; }
 
     // The notification at time t, or null when there's none to show: { title, text, sub, endAt (0:
     // no countdown), paused, main ('Done' | 'Next' | 'Skip rest' | null), pause ('pause' |
@@ -366,7 +373,7 @@
       if (st.stuck) { c.text = 'Open the app to go on'; c.main = null; c.end = null; }
       return c;
     }
-    return { event, next, done, card, refused, state: st };
+    return { event, next, done, card, refused, ended, state: st };
   }
 
   /* ---------------------------------------------------------------- a whole run */

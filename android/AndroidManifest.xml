@@ -67,7 +67,7 @@
          installer, which asks the person first. The Play bundle goes without it, since Play updates
          the app there (scripts/build-aab.sh takes it out, and the app reads its absence as that). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- While you train (LiveService): the workout's notification with the lock-screen controls is a
+    <!-- [live] While you train (LiveService): the workout's notification with the lock-screen controls is a
          foreground service of type specialUse (its reason is on the service, below), and a wake
          lock is held while one of its countdowns runs, so its end is said or buzzed on time with
          the screen off. Both are normal permissions: nothing is asked for them. -->
@@ -182,7 +182,7 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
-        <!-- While you train: the workout's notification with the lock-screen controls (the move, the
+        <!-- [live] While you train: the workout's notification with the lock-screen controls (the move, the
              countdown, Done and Pause), kept up while a workout is open in the app and started only
              while the app is in front. Its buttons come back through the receiver under it. Neither
              is exported: only the app's own PendingIntents reach them. -->

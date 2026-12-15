@@ -822,7 +822,8 @@ controls, sheets, menus and dialogs by themselves (a dialog's action can name it
 `src/ui/hapticsui.js` has the Settings rows (`U.hapticRows`), the Feel each one gallery and the
 haptics of menus Refract opens by itself (a popover a button points at). With the
 app out of sight, workout timer alerts fall back to alarm-class vibrations (`vibrate`,
-`vibratePattern`), the only kind Android lets through then.
+`vibratePattern`), the only kind Android lets through then; with the lock-screen controls on,
+Android buzzes a countdown's end itself, the page being asleep (`LiveService`, see While you train).
 
 **Health Connect.** The platform API needs Android 14 or newer. Gradient Health reads steps, sleep, weight,
 height, body fat, resting heart rate, HRV and exercise, and since 1.2 heart rate (30-minute averages,
@@ -889,7 +890,7 @@ back to where the stop or the move began, so the fixes it was unsure of are stor
 two agreeing fix for fix. A pause or resume by hand takes over. With `voice`, `ActivityVoice` says
 each km or mile ("2 kilometres. Time, 10 minutes 24 seconds. Pace, 5 minutes 12 seconds per
 kilometre.", speed for a ride) through Android's TextToSpeech, with transient audio focus that ducks
-other audio and no permission.
+other audio and no permission. The workout's voice coach speaks through it too (see While you train).
 
 `ActivityTrack` keeps the recording in `noBackupFilesDir/activity/`: `<key>.json` with its details
 (replaced atomically on every change and every 20 seconds) and `<key>.track`, one point a line,
@@ -1579,7 +1580,8 @@ of set-up and when they're turned on (`notifyRequest`, answered with `__gh.onNot
 after a no, Settings opens Android's settings for them. A tap opens its screen the way a plan link
 does: `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
 opens Badges with what's still sealed coming up over it, ready to be opened (`openRoute` in
-`src/ui/core.js`).
+`src/ui/core.js`). The workout's own notification, with the lock-screen controls, isn't one of
+these: it's `LiveService`'s, on a channel of its own (see While you train).
 `test/ui-notify.mjs` covers the card, Settings, taps and the hand-off against a stand-in
 (`test/fixtures.mjs`); compile the Java as `build-apk.sh` does.
 
@@ -1645,7 +1647,8 @@ list of events through it with a voice that takes `est(text)` to say each line. 
 - a clock: "Go" at its first count, "Halfway" from 28 s, "10 seconds" from 20 s, then "3", "2", "1".
   They're planned from where the end is, so they come on time even if the player's counts don't;
   each count can only bring the end earlier (a count can come late, never early), and a count more
-  than a second and a half off is a new end (time added, a pause);
+  than a second and a half off is a new end (time added, a pause). A clock of under 5 s before the
+  step's real one (a player's own get-ready 3-2-1) says nothing itself: "Go" comes with the real one;
 - "Switch sides" (at `switch`, or with the other side's line when a player sends that side as the
   very next step), a rest ("Rest 45 seconds. Next: incline push-up.", and "10 seconds" before it
   ends), "Paused" and "Back to it", and a short finish ("Workout done. 24 minutes. Nice work.").
@@ -1676,11 +1679,12 @@ when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
   page names when the next line is about to follow (between two counts, or within a second and a
   half: a count every few seconds would otherwise pump the music up and down). A line isn't said,
   and no focus is taken, while the media volume is at zero (`why: "muted"`). The engine starts as a
-  workout opens (`liveVoice(true)`) and is let go a minute after its last line. One thing not yet
-  checked on a phone: from Android 15, an app that isn't on screen is given audio focus only while
-  it runs a foreground service, and Android's audio focus guide says one of an audio type, which
-  `specialUse` isn't (nor `location`, for the spoken splits). If the request is refused, the line
-  is still said, over audio that isn't turned down.
+  workout opens (`liveVoice(true)`) and is let go a minute after its last line. From Android 15 an
+  app is given audio focus only while it's the top app or runs a foreground service, of any type
+  (neither the behavior change nor the audio focus guide names one). The player keeps the screen
+  on, so the app is the top app unless the person locks the phone; then the music is turned down
+  only while `LiveService` runs, that is with the lock-screen controls on. If the request is
+  refused, the line is still said, over audio that isn't turned down. (Not yet checked on a phone.)
 - *The notification.* One ongoing, public notification on its own quiet channel ("Workout in
   progress": no sound, on the lock screen in full): the move as its title, "Set 2 of 3 · 12 reps"
   and the side as its text, the step's place in the workout as its sub-text, and a hold's or a
@@ -1724,14 +1728,23 @@ when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
   nothing new a second and a half later Android says the line the page left for then ("Rest over.
   Incline push-up.", "Time"), or buzzes as an alarm when the voice is off or the volume is at zero
   and Vibration is on, shows "Rest over" or "Time is up" with no clock, and tells the page (`ended`).
-  A page that's awake gets there first, so nothing is said twice.
+  A page that's awake gets there first, so nothing is said twice; and when Android has said a
+  rest's end with the next move's name, the page tells the coach (`ended(t)`), so that step's own
+  line, when the player catches up within half a minute, leaves the name out ("Right arm, 10
+  reps.").
 
 `test/live.mjs` (in `npm test`) covers the coach on whole workouts with pauses, skips, time added, a
 workout closed and resumed, a sleeping page and a slow voice, each setting, the notification at
 every moment, and that the page, the bridge, `LiveService` and the manifest name the same methods,
 words and types. `test/ui-live.mjs` runs the page against a stand-in for the Android side: Settings'
 page, the permission, a workout driven from the notification's buttons, the player's menu, a plain
-browser. Neither runs Android: the service, the voice and the lock screen need a phone.
+browser; `test/sweep.d/live.mjs` adds Settings' page and the player's menu to the sweep. None runs
+Android: the service, the voice and the lock screen need a phone.
+
+The player's calls are the lines marked `[live]` in `src/ui/player.js` (with `live()`,
+`liveStep()` and `U.player` at the end of the file). It has no pause and no changeover between
+sides, so it never sends `pause`, `resume` or `switch`, and answers false to a `pause` from the
+notification (whose button then goes).
 
 ## Badges
 

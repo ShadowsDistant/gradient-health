@@ -46,8 +46,8 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // ships at 2,133,224 bytes and boots in 743 ms at 4x CPU, and the budget is 2,136,000. 1.16's voice
 // coach and lock-screen controls are a part of their own (the live chunk, 21 KB); the page carries
 // U.live, their rows in the player's menu and in Settings, the player's calls and the privacy
-// policy's lines for them (3,554 bytes), and the budget moves up by as much (3,600).
-const BUDGET = 2139600;
+// policy's lines for them (3,616 bytes), and the budget moves up by as much (3,700).
+const BUDGET = 2139700;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

@@ -1216,7 +1216,7 @@ public final class Bridge {
         return tap == null ? "" : tap;
     }
 
-    // ---------------------------------------------------------------- while you train (LiveService)
+    // ---------------------------------------------------------------- [live] while you train (LiveService)
 
     /** {"voice": ready|starting|none|off, "volume": 0 to 1 (the media volume), "notifications": granted|ask|denied}. */
     @JavascriptInterface
@@ -1301,6 +1301,7 @@ public final class Bridge {
         } catch (Throwable ignored) {
         }
     }
+    // [live] (end of while you train)
 
     // ---------------------------------------------------------------- on-device AI models (ModelStore)
 

@@ -74,10 +74,43 @@ async function open(o = {}) {
 const today = (page) => page.waitForSelector('#screen[data-view="today"] .session');
 const live = (ev) => ev(() => JSON.parse(JSON.stringify(window.__live)));
 const toasts = (ev) => ev(() => [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+// Waits (in real time, the page's clock being the test's) until the page says so: a tap's work can
+// land a moment after the tap on a busy machine.
+async function until(ev, fn, arg, ms = 8000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await ev(fn, arg)) return true;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+// The player's menu, open, then one of its rows tapped: done once the setting has changed. Returns
+// the menu's rows and the toast the tap raised (read at once: a toast's few seconds are real ones,
+// and a busy machine can use them up before a later check).
+async function menuTap(page, settle, ev, arg) {
+  await page.click('.player [data-act="plMenu"]');
+  await settle(600);
+  await until(ev, () => !!document.querySelector('.gh-menu .rf-menu-item'));
+  const items = await ev(() => [...document.querySelectorAll('.gh-menu .rf-menu-item')].map((b) => b.textContent.trim()));
+  const was = await ev((k) => !!(window.GH.ui.S.profile.prefs.live || {})[k], arg);
+  await page.click(`.gh-menu [data-act="liveToggle"][data-arg="${arg}"]`);
+  await until(ev, ([k, w]) => !!(window.GH.ui.S.profile.prefs.live || {})[k] !== w, [arg, was]);
+  await until(ev, () => !!document.querySelector('.rf-toast'), null, 3000);
+  const toast = await toasts(ev);
+  await settle(900);
+  return { items, toast };
+}
 const lastCard = (lv) => lv.cards[lv.cards.length - 1];
 const openTrain = async (page, settle, ev) => { await ev(() => window.GH.ui.open('settings', 'train')); await settle(900); await page.waitForSelector('#screen .set-page[data-page="train"] ul.rf-list'); await settle(300); };
 const rows = (ev) => ev(() => [...document.querySelectorAll('#screen .set-page[data-page="train"] .rf-list-title')].map((t) => t.textContent.trim()));
-const flip = async (page, settle, k) => { await page.evaluate((key) => document.querySelector(`#screen .set-page[data-page="train"] input[data-on="liveSet"][data-k="${key}"]`).click(), k); await settle(900); };
+// A switch on the page flipped; the toast it raised, if any, is kept as `flip.toast` (read at once).
+const flip = async (page, settle, k) => {
+  await page.evaluate((key) => { if (window.Refract.toast.dismissAll) window.Refract.toast.dismissAll(); document.querySelector(`#screen .set-page[data-page="train"] input[data-on="liveSet"][data-k="${key}"]`).click(); }, k);
+  await page.clock.runFor(200);
+  await until(page.evaluate.bind(page), () => !!document.querySelector('.rf-toast:not([data-leaving])'), null, 700);
+  flip.toast = await page.evaluate(() => [...document.querySelectorAll('.rf-toast:not([data-leaving])')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+  await settle(700);
+};
 // The player's first step, whatever today's workout starts with.
 const step = (ev) => ev(() => {
   const pl = document.querySelector('.player');
@@ -135,9 +168,11 @@ section('Settings: While you train');
   await settle(3000);
   await ev(() => { window.__live.volume = 0; });
   await page.click('#screen [data-act="liveTest"]');
+  await until(ev, () => !!document.querySelector('.rf-toast'), null, 3000);
+  const quiet = await toasts(ev);
   await settle(400);
   lv = await live(ev);
-  check('with the media volume off, Test says so and nothing is spoken', lv.said.length === 1 && /Your media volume is off/.test(await toasts(ev)), await toasts(ev));
+  check('with the media volume off, Test says so and nothing is spoken', lv.said.length === 1 && /Your media volume is off/.test(quiet), quiet);
   await ev(() => { window.__live.volume = 1; window.Refract.toast.dismissAll(); });
 
   // The lock-screen controls on: Android asks for notifications now, once.
@@ -164,7 +199,7 @@ section('Settings: a no to notifications');
   await flip(page, settle, 'lock');
   const r = await rows(ev);
   check('refused: the page says where to allow them, with a button', await ev(() => window.__notify.asked) === 1 && r.includes('Off in Android\'s settings') && await ev(() => !!document.querySelector('#screen [data-act="liveOpenSettings"]')), r);
-  check('and a toast says so too', /Notifications are off for Gradient Health/.test(await toasts(ev)), await toasts(ev));
+  check('and a toast says so too', /Notifications are off for Gradient Health/.test(flip.toast), flip.toast);
   await ev(() => window.GH.ui.act.startWorkout());
   await settle(1500);
   check('no notification is sent without the permission', (await live(ev)).cards.length === 0);
@@ -194,10 +229,7 @@ section('A workout with both on');
   const before = lv.said.length;
   await settle(120);
   check('one line at a time: nothing more is handed over while it\'s being said', (await live(ev)).said.length === before);
-  await settle(8000);
-  lv = await live(ev);
-  const times = lv.said.map((x) => x.at);
-  check('the next lines follow, each after the one before has ended', lv.said.length > before && times.every((t, i) => i === 0 || t >= times[i - 1] + 250 + lv.said[i - 1].text.length * 30), lv.said.map((x) => [x.at - times[0], x.text]));
+  await settle(6000);
 
   // Through the workout from the lock screen: each press of the main button comes back as a
   // command, until a rest is on.
@@ -220,6 +252,8 @@ section('A workout with both on');
   card = lastCard(lv);
   check(`the notification's button moves the workout on (${presses} presses${sawTimer ? ', a timed step among them' : ''}), to a rest`, !!sawRest && card.title === 'Rest' && card.main === 'Skip rest' && card.endAt > 0 && card.end.text === 'Rest over' && /^Rest over\./.test(card.end.say), { st, card });
   check('the rest is said', lv.said.some((x) => /^Rest \d+ (seconds|minute)/.test(x.text)), lv.said.slice(-4).map((x) => x.text));
+  const times = lv.said.map((x) => x.at);
+  check(`every line so far (${lv.said.length}) was handed over only after the one before had ended`, lv.said.length >= 3 && times.every((t, i) => i === 0 || t >= times[i - 1] + 250 + lv.said[i - 1].text.length * 30), lv.said.map((x) => [x.at - times[0], x.text]));
   // The countdown is the notification's own: a second passing sends nothing new.
   const n = lv.cards.length;
   await settle(5000);
@@ -243,14 +277,10 @@ section('A workout with both on');
   await settle(400);
   check('a Pause the player can\'t do takes the button away rather than leave it dead', lastCard(await live(ev)).pause === null, lastCard(await live(ev)));
   // The voice turned off in the player's menu: what's being said stops.
-  await page.click('.player [data-act="plMenu"]');
-  await settle(600);
-  const menu = await ev(() => [...document.querySelectorAll('.gh-menu .rf-menu-item')].map((b) => b.textContent.trim()));
-  check('the player\'s menu has both, saying what a tap does', menu.includes('Turn voice coach off') && menu.includes('Turn lock-screen controls off'), menu);
+  const off = await menuTap(page, settle, ev, 'voice');
   const saidBefore = (await live(ev)).said.length;
-  await page.click('.gh-menu [data-act="liveToggle"][data-arg="voice"]');
-  await settle(900);
-  check('Turn voice coach off: saved, and a toast says so', await ev(() => window.GH.ui.S.profile.prefs.live.voice === false) && /Voice coach off/.test(await toasts(ev)), await toasts(ev));
+  check('the player\'s menu has both, saying what a tap does', off.items.includes('Turn voice coach off') && off.items.includes('Turn lock-screen controls off'), off.items);
+  check('Turn voice coach off: saved, and a toast says so', await ev(() => window.GH.ui.S.profile.prefs.live.voice === false) && /Voice coach off/.test(off.toast), off.toast);
   await ev(() => window.__gh.onLive('next'));
   await settle(3000);
   lv = await live(ev);
@@ -277,19 +307,14 @@ section('Turned on in the middle of a workout');
   await ev(() => window.GH.ui.act.startWorkout());
   await settle(1500);
   const st = await step(ev);
-  await page.click('.player [data-act="plMenu"]');
+  const on = await menuTap(page, settle, ev, 'lock');
+  check('the menu offers both, off as they are', on.items.includes('Turn voice coach on') && on.items.includes('Turn lock-screen controls on'), on.items);
+  await until(ev, () => window.__live.cards.length > 0);
   await settle(600);
-  const menu = await ev(() => [...document.querySelectorAll('.gh-menu .rf-menu-item')].map((b) => b.textContent.trim()));
-  check('the menu offers both, off as they are', menu.includes('Turn voice coach on') && menu.includes('Turn lock-screen controls on'), menu);
-  await page.click('.gh-menu [data-act="liveToggle"][data-arg="lock"]');
-  await settle(1500);
   let lv = await live(ev);
-  check('Turn lock-screen controls on: the step already on screen is on the notification at once', await ev(() => window.GH.ui.S.profile.prefs.live.lock === true) && lv.cards.length === 1 && lv.cards[0].title === st.name.trim() && /Lock-screen controls on/.test(await toasts(ev)), { cards: lv.cards, toast: await toasts(ev) });
+  check('Turn lock-screen controls on: the step already on screen is on the notification at once', await ev(() => window.GH.ui.S.profile.prefs.live.lock === true) && lv.cards.length === 1 && lv.cards[0].title === st.name.trim() && /Lock-screen controls on/.test(on.toast), { cards: lv.cards, toast: on.toast });
   await ev(() => window.Refract.toast.dismissAll());
-  await page.click('.player [data-act="plMenu"]');
-  await settle(600);
-  await page.click('.gh-menu [data-act="liveToggle"][data-arg="voice"]');
-  await settle(600);
+  await menuTap(page, settle, ev, 'voice');
   lv = await live(ev);
   check('Turn voice coach on: it says so, and doesn\'t start counting a set already under way', lv.said.length === 1 && lv.said[0].text === 'Voice coach on.' && lv.voice.includes(true), lv.said);
   await settle(6000);
@@ -316,7 +341,7 @@ section('A plain browser');
   await b.settle(2500);
   await openTrain(b.page, b.settle, b.ev);
   await flip(b.page, b.settle, 'voice');
-  check('a browser that can\'t speak: the voice stays off, and says why', await b.ev(() => window.GH.ui.S.profile.prefs.live === undefined || window.GH.ui.S.profile.prefs.live.voice !== true) && /No voice here/.test(await toasts(b.ev)) && await b.ev(() => !document.querySelector('#screen input[data-k="voice"]').checked), await toasts(b.ev));
+  check('a browser that can\'t speak: the voice stays off, and says why', await b.ev(() => window.GH.ui.S.profile.prefs.live === undefined || window.GH.ui.S.profile.prefs.live.voice !== true) && /No voice here/.test(flip.toast) && await b.ev(() => !document.querySelector('#screen input[data-k="voice"]').checked), flip.toast);
   await b.ctx.close();
 }
 
