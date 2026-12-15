@@ -1250,7 +1250,7 @@
  },
  "hollow": {
   "hash": "1npvpt58y3i",
-  "inputs": "u17x4h2srx",
+  "inputs": "125vma8tma9",
   "form": "hollow",
   "moves": [
    "ab_hollow"
@@ -1260,7 +1260,7 @@
    0.04,
    0.8
   ],
-  "bytes": 143
+  "bytes": 141
  },
  "inclineBB": {
   "hash": "sldn8ty5p1",
@@ -2201,7 +2201,7 @@
  },
  "proneY": {
   "hash": "1f1n1yn56mk",
-  "inputs": "2crgkrd9zf6",
+  "inputs": "1a19we6g2r5",
   "form": "proneY",
   "moves": [
    "raise_prone_y"
@@ -2209,9 +2209,9 @@
   "keys": "a>b:4",
   "off": [
    0.04,
-   0.9
+   1.1
   ],
-  "bytes": 294
+  "bytes": 292
  },
  "pullApart": {
   "hash": "5mzlpmca9k",
@@ -3516,7 +3516,7 @@
  },
  "superman": {
   "hash": "85m2aalhl9",
-  "inputs": "28j1cqsjf5c",
+  "inputs": "22ws6afpuhu",
   "form": "superman",
   "moves": [
    "back_superman"
@@ -3526,7 +3526,7 @@
    0.04,
    0.7
   ],
-  "bytes": 147
+  "bytes": 145
  },
  "supermanPull": {
   "hash": "q65ncj5esb",

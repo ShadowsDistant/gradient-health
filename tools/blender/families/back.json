@@ -153,5 +153,120 @@
     "open": {
       "ankle": "the ankle goes past its range: anF -68°@3333ms (1.1 past)"
     }
+  },
+  "superman": {
+    "source": "ACE Exercise Library: Superman (lying face down, arms reached long overhead; arms, chest and legs lift a little off the floor and are held, the neck long)",
+    "rules": [
+      {
+        "say": "Arms reach long overhead",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Arms reach long overhead",
+        "m": "upperArmLift.N",
+        "lo": 155
+      },
+      {
+        "say": "The chest lifts a little off the floor",
+        "m": "trunkRise",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "The hips stay on the floor",
+        "m": "hipHeight",
+        "hi": 12
+      },
+      {
+        "say": "The neck stays long: eyes to the floor",
+        "m": "headTilt",
+        "hi": 20
+      },
+      {
+        "say": "Held still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms reach overhead in line with the body, about shoulder-width apart",
+        "m": "handsApart",
+        "lo": 25,
+        "hi": 60
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.1,
+            1,
+            0.12
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Face down, arms long overhead a little wider than the shoulders, chest and legs a little off the floor, held still, eyes to the floor."
+  },
+  "proneY": {
+    "source": "ACE Exercise Library: Prone Y raise (lying face down, the arms long in a Y overhead, thumbs up; the arms lift with the shoulder blades, the neck long)",
+    "rules": [
+      {
+        "say": "Arms long in a Y",
+        "m": "elbowFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "Arms long in a Y",
+        "m": "upperArmLift.N",
+        "lo": 115,
+        "hi": 160
+      },
+      {
+        "say": "The arms lift off the floor",
+        "m": "wristHeight.N",
+        "when": "b",
+        "lo": 12
+      },
+      {
+        "say": "and come back down to rest on the floor between reps",
+        "m": "wristHeight.N",
+        "when": "a",
+        "hi": 5
+      },
+      {
+        "say": "The chest stays down: the arms do the lifting",
+        "m": "trunkRise",
+        "hi": 6
+      },
+      {
+        "say": "The neck stays long: eyes to the floor",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Face down, arms long in a Y, they lift off the floor and come back down to rest; the chest stays down."
   }
 }

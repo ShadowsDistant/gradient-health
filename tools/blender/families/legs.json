@@ -259,5 +259,80 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Arms now flat on the floor by the sides (they were raised off it); hips lift to a line."
+  },
+  "calfBW": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Standing calf (heel) raise (up onto the balls of the feet as high as possible, the knees straight, the body upright); ACE Exercise Library: Calf raise",
+    "rules": [
+      {
+        "say": "Up onto the balls of the feet, heels high",
+        "m": "heelLift.N",
+        "when": "b",
+        "lo": 7
+      },
+      {
+        "say": "Heels all the way down between reps",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 0.6
+      },
+      {
+        "say": "Knees straight: the calves do the work",
+        "m": "kneeFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "The body stays upright",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "The front of the foot stays on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Knees straight, body upright, heels up high and all the way back down, the front of the foot stays planted."
+  },
+  "sitStand": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: 30-second chair stand (arms across the chest, feet flat, standing fully and sitting back down); ACE Exercise Library: Sit to stand",
+    "rules": [
+      {
+        "say": "Feet flat on the floor all the way",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Heels stay down",
+        "m": "heelLift.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Lean forward to bring the weight over the feet before rising",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 25
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "trunkLean",
+        "when": "c",
+        "hi": 5
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "c",
+        "hi": 25
+      },
+      {
+        "say": "Knees over the feet, not falling in",
+        "m": "kneeOffToes.N",
+        "hi": 5
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Feet flat, lean forward over the feet, stand all the way up, then sit back down under control."
   }
 }

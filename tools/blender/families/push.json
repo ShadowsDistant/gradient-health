@@ -342,5 +342,50 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Soft elbows held, out to the sides to shoulder height; no change needed."
+  },
+  "kneePushClose": {
+    "source": "ACE Exercise Library: Knee push-up and Close-grip push-up (hands narrower than the shoulders, elbows close to the sides); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Push-up",
+    "rules": [
+      {
+        "say": "One straight line from shoulders to knees: the hips don't pike",
+        "m": "lineHip",
+        "hi": 10
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      },
+      {
+        "say": "Hands a hand's width apart",
+        "m": "handsApart",
+        "lo": 12,
+        "hi": 26
+      },
+      {
+        "say": "At the top the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Down until the elbows are past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 100
+      },
+      {
+        "say": "The elbows brush the ribs: they stay in close to the sides",
+        "m": "upperArmOut.N",
+        "hi": 25
+      },
+      {
+        "say": "Knees stay on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Knees down, hands a hand-width apart, elbows back by the sides, one line from shoulders to knees, chest toward the floor."
   }
 }

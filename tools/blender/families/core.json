@@ -303,5 +303,59 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "Arms flat on the floor (they floated 8 cm up); legs straight to vertical and down to just above the floor."
+  },
+  "hollow": {
+    "source": "ACE Exercise Library: Hollow hold (lying face up, the low back pressed down, arms reached overhead and legs long, both lifted off the floor and held)",
+    "rules": [
+      {
+        "say": "Arms reach long overhead",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "Arms reach long overhead",
+        "m": "upperArmLift.N",
+        "lo": 155
+      },
+      {
+        "say": "The shoulders lift off the floor",
+        "m": "trunkRise",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "The low back stays down",
+        "m": "hipHeight",
+        "hi": 12
+      },
+      {
+        "say": "Legs long and off the floor",
+        "m": "kneeFlex.N",
+        "hi": 12
+      },
+      {
+        "say": "Legs long and off the floor",
+        "m": "footHeight.N",
+        "lo": 5
+      },
+      {
+        "say": "Held still",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 4,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, after, at the start, middle and end of the rep",
+    "notes": "Face up, arms long overhead, shoulders and straight legs off the floor, the low back down, held still."
   }
 }
