@@ -1573,5 +1573,104 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and three larger side frames each of the slow raise and the heel drops",
     "notes": "Up 9 cm onto the front of the foot and all the way down, hands on the wall; but the knees bent 13° at the top (15° on the way). The hips now rise 1.3 cm more at the top, so the knees stay at a soft 6° (12° at most between keys), soft too as the heels drop."
+  },
+  "pullApart": {
+    "source": "ACE Exercise Library: Band pull-apart (standing tall, the arms straight in front at shoulder height holding the band about shoulder-width; the band pulled apart by moving the straight arms out to the sides until it touches the chest, the shoulder blades squeezed and the shoulders kept down; returned slowly)",
+    "rules": [
+      {
+        "say": "Arms straight",
+        "m": "elbowFlex.N",
+        "hi": 10
+      },
+      {
+        "say": "At shoulder height all the way",
+        "m": "upperArmLift.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Start with the arms in front",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "lo": 75
+      },
+      {
+        "say": "and the hands about shoulder-width apart",
+        "m": "handsApart",
+        "when": "a",
+        "hi": 50
+      },
+      {
+        "say": "Pull the band out to the chest",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "lo": 0,
+        "hi": 20
+      },
+      {
+        "say": "Pull the band out to the chest",
+        "m": "handsApart",
+        "when": "b",
+        "lo": 120
+      },
+      {
+        "say": "No shrugging: the shoulders stay down",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "Standing tall, no arching back",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 3
+      },
+      {
+        "say": "Wrists straight",
+        "m": "wristBend.N",
+        "hi": 10
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            1,
+            0,
+            0.07
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.25,
+            0,
+            1
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and larger front and three-quarter frames",
+    "notes": "The elbows stayed bent 20°, the start had the hands 72 cm apart and angled out instead of shoulder-width in front, and at the end the arms went 5° behind the body so the band ran through the chest instead of across it. Now the straight arms start in front at shoulder width and sweep out at shoulder height until the band lies across the front of the chest (the arms 14° in front of the shoulders' line). The shoulder blades' squeeze can't show: the figure's shoulders don't slide back."
   }
 }
