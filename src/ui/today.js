@@ -81,7 +81,7 @@
         ${notes.map((x) => `<p class="t-footnote session-note">${U.esc(x.text)}</p>`).join('')}
         ${where === 'both' ? `<div class="place-row">${U.seg('place', [['home', 'At home'], ['gym', 'At the gym']], s.place, 'Where you train today', ' data-on="setPlace"')}</div>` : ''}
         ${s.flare ? '' : `<div class="td-opts">${U.chip('Short on time', isShort(day), 'data-on="toggleShort" data-key="short"')}</div>`}
-        ${U.more('See the exercises', `${groups ? `<p class="t-footnote rf-muted">${groups}</p>` : ''}${sessionRows(S, s)}
+        ${U.more('See the exercises', `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
           ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
           ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
           ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`)}
