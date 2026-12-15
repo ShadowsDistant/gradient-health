@@ -290,6 +290,9 @@ const connected = await page.waitForFunction(() => /Connected/.test((document.qu
 check('Connect asks Health Connect, then says it\'s connected', connected && await page.evaluate(() => window.__hcStatus === 'granted'));
 await page.waitForTimeout(300);
 await page.click('.player [data-act="plClose"]');
+// A finger lifts; a mouse stays put. Park it off the page so the toast that comes up where Done
+// was isn't held by a hover no phone has (Refract pauses a toast's countdown under the pointer).
+await page.mouse.move(1, 1);
 await page.waitForSelector('#screen .session.done');
 check('Today shows the workout as done', /Done/.test(await page.locator('#screen .session.done').innerText()));
 check('screen no longer kept awake', await page.evaluate(() => window.__awake === false));
