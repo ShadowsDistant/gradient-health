@@ -326,18 +326,18 @@
   "bytes": 4508
  },
  "cableCrunch": {
-  "hash": "1ck8w320so5",
-  "inputs": "f50bq0a2w5",
+  "hash": "14rumjcxqvl",
+  "inputs": "26nj91wku8q",
   "form": "cableCrunch",
   "moves": [
    "cable_crunch"
   ],
   "keys": "a>b:2",
   "off": [
-   0.06,
+   0.03,
    0.9
   ],
-  "bytes": 214
+  "bytes": 201
  },
  "cableFly": {
   "hash": "1xo6a280z32",
@@ -1291,18 +1291,18 @@
   "bytes": 204
  },
  "inclineDB": {
-  "hash": "1c2wok8awdg",
-  "inputs": "1v5xvelsket",
+  "hash": "euwydwpnzh",
+  "inputs": "1pm4ocrm1cm",
   "form": "inclineDB",
   "moves": [
    "incline_db"
   ],
-  "keys": "a>b:4",
+  "keys": "#0:4 #1:3 #2:3 #3:4",
   "off": [
    0.04,
-   0.1
+   0.6
   ],
-  "bytes": 274
+  "bytes": 696
  },
  "inclinePush": {
   "hash": "201g9vzw434",

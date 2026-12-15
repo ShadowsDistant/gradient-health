@@ -1153,10 +1153,14 @@
   const INCLINE = { type: 'bench', x: -87.4, w: 116, h: BENCH_H, incline: 40, back: -1, seat: 36 };
   const ON_INCLINE = { joint: 'hip', at: [0, -54] };
   const inc = (hand, ua) => ({ t: -50, n: -6, lN: { flat: true }, sc: { uaN: ua, uaF: ua }, ik: { anN: [58, -8], hdN: hand } });
+  // The upper arms drawn as short as they look from the side once the elbows are out (b, and
+  // halfway at m), so the weights travel straight down and up over the elbows.
   F.inclineDB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: DB2, props: [INCLINE],
-    poses: { a: inc([-37, -143.5], 1), b: inc([-26, -94], 0.72) },
-    rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
+    poses: { a: inc([-37, -143.5], 1), m: inc([-29.3, -128.6], 0.56), b: inc([-31.8, -103.8], 0.45) },
+    rep: [{ to: 'm', ms: 1000, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 1000, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 500, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 500, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'frontDelts', 'triceps'],
   };
   F.inclineBB = {
     view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'rack', x: -52, h: 138, d: 0, top: 160 }],
@@ -1477,7 +1481,9 @@
     props: [{ type: 'cable', x: 64, y: -196, to: 'both' }],
     poses: {
       a: { t: 28, n: 6, aN: { s: 45, e: 150 }, lN: { h: 28, k: 90, flat: false, a: 90 } },
-      b: { t: 72, ts: 0.9, n: 24, aN: { s: 45, e: 150 }, lN: { h: 62, k: 90, flat: false, a: 90 } },
+      // The thighs stay upright and the shins on the floor: only the trunk curls down (leg angles
+      // are taken from the trunk's line, so h follows t).
+      b: { t: 72, ts: 0.9, n: 24, aN: { s: 45, e: 150 }, lN: { h: 72, k: 90, flat: false, a: 90 } },
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['abs'],
   };

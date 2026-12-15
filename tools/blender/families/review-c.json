@@ -1066,5 +1066,178 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
     "notes": "The free hand now rests on the hip: it reached toward the tower and stopped in the air 22 cm short of it, palm up (the tower is beyond reach where the figure stands). The working arm needed no change: from across the front of the body out to shoulder height with a soft elbow, the trunk still."
+  },
+  "cableCrunch": {
+    "source": "ACE Exercise Library: Kneeling cable crunch (kneeling facing a high pulley, the rope held beside the head; the ribs curl down toward the hips while the hips stay still, the arms don't pull, then the trunk rolls back up slowly); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Abdominal crunch",
+    "rules": [
+      {
+        "say": "Kneeling: the knees and shins stay on the floor",
+        "m": "kneeHeight.N",
+        "hi": 9
+      },
+      {
+        "say": "The shins don't lift",
+        "m": "kneeFlex.N",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "The hips stay still: no sitting back",
+        "m": "thighDrop.N",
+        "when": "range",
+        "hi": 2
+      },
+      {
+        "say": "and no rising or sinking",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Start nearly upright",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 35
+      },
+      {
+        "say": "Curl down until the ribs come toward the hips",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 60
+      },
+      {
+        "say": "The hands stay beside the head: the arms don't pull",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "The head follows the curl, chin tucked",
+        "m": "headTilt",
+        "when": "b",
+        "lo": 15,
+        "hi": 35
+      }
+    ],
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
+    "notes": "The thighs now stay upright and the hips still as the trunk curls down (the hips slid 7 cm forward and the shins and feet lifted 7 cm off the floor). The figure's trunk is one rigid piece, so the curl shows as the trunk tipping 28 to 72 degrees, a little shorter (ts 0.9), with the chin tucked."
+  },
+  "inclineDB": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Incline dumbbell press (bench at 30 to 45 degrees, head, back and hips on it, feet flat; the dumbbells lowered with the forearms vertical, the elbows out, to the upper chest, then pressed up until the elbows are fully extended over the shoulders); ACE Exercise Library: Incline dumbbell chest press",
+    "rules": [
+      {
+        "say": "Press until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 8
+      },
+      {
+        "say": "over the shoulders",
+        "m": "wristOverShoulder.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Lower to the upper chest",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "b",
+        "lo": 5,
+        "hi": 20
+      },
+      {
+        "say": "the elbows bent past a right angle",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 90
+      },
+      {
+        "say": "and out from the body",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 45,
+        "hi": 75
+      },
+      {
+        "say": "The forearms stay upright under the weights",
+        "m": "forearmTilt.N",
+        "hi": 25
+      },
+      {
+        "say": "right under them at the bottom",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 8
+      },
+      {
+        "say": "The back stays on the bench: no arching",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.56,
+            0.065,
+            0.82
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0,
+            1,
+            0
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.15,
+            -0.42,
+            0.89
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0,
+            1,
+            0
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, a third and two thirds of the way through the rep",
+    "notes": "At the bottom the elbows are out 63 degrees from the body with the forearms upright under the weights at the upper chest (the arm folded 150 degrees with the elbow tucked down at the ribs); the weights go down and up over the elbows through a halfway pose (the forearms tipped 42 degrees and the elbows swung 82 forward on the way), and the press ends with straight arms (bent 22). The flat figure's upper arms are drawn as short as they look from the side once the elbows are out. Timing kept: down 2 s, up 1 s."
   }
 }
