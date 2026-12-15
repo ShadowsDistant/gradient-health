@@ -394,6 +394,11 @@ await repeat('100 ms after a drag of the sheet, a tap on its switch toggles', 19
   const hd = await page.evaluate(() => { const h = document.querySelector('dialog[open] .rf-sheet-header').getBoundingClientRect(); return { x: h.x + 60, y: h.y + h.height / 2 }; });
   await gesture(line(hd.x, hd.y, hd.x + between(r, -3, 3), hd.y + Math.round(between(r, 40, 70)), 6), { hold: 30, stepMs: 20 });
   await wait(100);
+  // 100 ms by the sheet's own clock too. On a busy machine its settle (150 to 250 ms) could start
+  // late, 30 ms in at 100: the switch was read still 40 px down, where the finger had left it, and
+  // the tap landed after the sheet had settled, on the words under the row. On a phone the settle
+  // starts with the next frame.
+  await page.waitForFunction(() => { const p = document.querySelector('dialog[open] .gh-sheet-panel'); return !p || p.getAnimations().every((a) => !a.pending && (a.playState !== 'running' || a.currentTime >= 100)); }, null, { polling: 16, timeout: 3000 }).catch(() => {});
   const b = await where(DSL);
   await clear();
   await gesture([[b.x + between(r, -8, 8), b.y + between(r, -3, 3)]], { hold: 30 });
