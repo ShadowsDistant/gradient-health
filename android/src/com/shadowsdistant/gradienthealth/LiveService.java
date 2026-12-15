@@ -51,10 +51,12 @@ import java.util.regex.Pattern;
  * shortService ends after three minutes. Where Android won't let the service start (the app isn't in
  * front, Android 12 and newer), the notification is posted without it and still shows and counts.
  * The service isn't sticky, and it stops when the page says the workout closed or finished, when the
- * page or the app's task goes away, and after 45 minutes with nothing happening.
+ * page or the app's task goes away, and after 45 minutes with nothing happening. A notification
+ * posted without the service also has a time to go by itself, and a new launch of the app clears
+ * any that's left (no workout is open in a page that has just started).
  *
  * A countdown's end is kept here, because the page's timers stall when it's out of sight: a partial
- * wake lock is held until then (20 minutes at most), the page is woken at the end
+ * wake lock is held until then (an hour at most), the page is woken at the end
  * (onLive("tick")), and if it has said nothing new a moment later this says the end itself, the
  * line the page left for it, or buzzes, and shows it. The page can also ask to be woken at a time
  * (liveWake), for a line of its own that's due.
@@ -72,7 +74,8 @@ public final class LiveService extends Service {
     private static final int BRAND = 0xFF3E95F9; // the logo's blue, its gradient's first colour
     /** After a countdown's end, how long the page has to say what's next before this does. */
     private static final long GRACE_MS = 1500;
-    private static final long MAX_AWAKE_MS = 20 * 60000L;
+    /** The longest the wake lock is held for one countdown (an easy cardio block runs 30 minutes). */
+    private static final long MAX_AWAKE_MS = 60 * 60000L;
     /** A countdown's end is at most this far ahead. */
     private static final long MAX_AHEAD_MS = 2 * 3600000L;
     private static final long IDLE_MS = 45 * 60000L;
@@ -364,7 +367,8 @@ public final class LiveService extends Service {
             NotificationManager nm = app.getSystemService(NotificationManager.class);
             if (nm != null) {
                 channel(app);
-                nm.notify(NOTIFICATION_ID, build(app, c, System.currentTimeMillis()));
+                LiveService s = running;
+                nm.notify(NOTIFICATION_ID, build(app, c, System.currentTimeMillis(), s != null && s.foreground));
             }
         } catch (Throwable ignored) {
         }
@@ -501,8 +505,8 @@ public final class LiveService extends Service {
     }
 
     /**
-     * The wake lock, held until the later of the countdown's end and the page's wake time (20
-     * minutes at most), and let go when there's neither. Without it the phone sleeps with the screen
+     * The wake lock, held until the later of the countdown's end and the page's wake time (an hour
+     * at most), and let go when there's neither. Without it the phone sleeps with the screen
      * off and neither comes on time.
      */
     private static void awake(Context app) {
@@ -652,7 +656,7 @@ public final class LiveService extends Service {
         Card c = card;
         // startForegroundService() must be followed by startForeground(), whatever comes next.
         channel(this);
-        Notification n = build(this, c != null ? c : new Card(), System.currentTimeMillis());
+        Notification n = build(this, c != null ? c : new Card(), System.currentTimeMillis(), true);
         boolean ok = goForeground(n);
         if (c == null) {
             shutDown(); // taken away while the service was coming up
@@ -739,7 +743,12 @@ public final class LiveService extends Service {
         }
     }
 
-    private static Notification build(Context context, Card c, long now) {
+    /**
+     * service: shown by the foreground service, which takes it away when it stops. Without one
+     * (Android wouldn't start it) the notification would outlive the app if Android ended the app's
+     * process, so it's given a time to go by itself, moved on by every update.
+     */
+    private static Notification build(Context context, Card c, long now, boolean service) {
         Notification.Builder b = new Notification.Builder(context, CHANNEL)
                 .setSmallIcon(drawable(context, "ic_stat_activity"))
                 .setContentTitle(c.title)
@@ -780,7 +789,9 @@ public final class LiveService extends Service {
             }
             b.setStyle(new Notification.MediaStyle().setShowActionsInCompactView(compact));
         }
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (!service) {
+            b.setTimeoutAfter(Math.max(IDLE_MS, c.endAt - now + 5 * 60000L));
+        } else if (Build.VERSION.SDK_INT >= 31) {
             b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         }
         return b.build();

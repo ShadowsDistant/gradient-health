@@ -36,14 +36,17 @@
     const m = Math.floor(s / 60), r = s % 60;
     return !r ? plural(m, 'minute') : r === 30 ? `${m} and a half minutes` : `${plural(m, 'minute')} ${plural(r, 'second')}`;
   }
+  // A step's time as the notification writes it: "30 s", "30 min" (not 1800 s), "2:30".
+  const short = (s) => (s < 120 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
   // 0:45, 1:30 (the notification's "left" while paused).
   const clock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  // What the screen writes, as it's said: "10 lb dumbbells" is "10 pounds dumbbells", "30 s" is
-  // "30 seconds", and signs a voice would spell out or trip on are words or pauses.
+  // What the screen writes, as it's said: "25 lb" is "25 pounds", "10 lb dumbbells" is "10 pound
+  // dumbbells" (a weight before what it weighs), "30 s" is "30 seconds", and signs a voice would
+  // spell out or trip on are words or pauses.
   function clean(text) {
     const unit = (u, one) => (u === 'lb' ? 'pound' : u === 'kg' ? 'kilogram' : u === 's' ? 'second' : 'minute') + (one ? '' : 's');
     return String(text == null ? '' : text)
-      .replace(/(\d+(?:\.\d+)?)(½?)\s?(lb|kg|s|min)\b/g, (m, n, half, u) => `${n}${half ? ' and a half' : ''} ${unit(u, Number(n) === 1 && !half)}`)
+      .replace(/(\d+(?:\.\d+)?)(½?)\s?(lb|kg|s|min)\b(\s+[A-Za-z])?/g, (m, n, half, u, noun) => `${n}${half ? ' and a half' : ''} ${unit(u, (Number(n) === 1 && !half) || (!!noun && (u === 'lb' || u === 'kg')))}${noun || ''}`)
       .replace(/½/g, ' and a half')
       .replace(/(\d)\s?[x×]\s?(?=\d)/g, '$1 times ')
       .replace(/(\d)\/(?=\d)/g, '$1 ')
@@ -81,9 +84,12 @@
     if (s.load && !(same && last.load === s.load)) parts.push(clean(s.load));
     return stop(cap(parts.filter(Boolean).join(', ')));
   }
-  // "Rest 45 seconds. Next: incline push-up." (nothing about what's next when it's the same move).
+  // "Rest 45 seconds. Next: incline push-up." When the same move is next, nothing about it, or only
+  // its side when that changes ("Next: right side.").
   function restLine(d, cur, limb) {
-    const next = d.next && !(cur && cur.name === d.next) ? `Next: ${inline(d.next)}${d.nextSide ? `, ${sideOf(d.nextSide, limb)}` : ''}.` : '';
+    const side = d.nextSide ? sideOf(d.nextSide, limb) : '';
+    const same = !!cur && cur.name === d.next;
+    const next = !d.next ? '' : !same ? `Next: ${inline(d.next)}${side ? `, ${side}` : ''}.` : side && cur.side !== d.nextSide ? `Next: ${side}.` : '';
     return `${d.secs > 0 ? `Rest ${secs(d.secs)}.` : 'Rest.'}${next ? ` ${next}` : ''}`;
   }
   // "Workout done. 24 minutes. Nice work."
@@ -171,10 +177,11 @@
     const sid = (s) => `${s.i == null ? st.n : s.i}:${s.name}:${s.side || ''}:${s.set || ''}`;
 
     // A step's lines: the move and the amount, its one cue the first time, then the reps counted at
-    // the move's pace.
-    function planStep(s, t, p) {
+    // the move's pace. turn: the same move's other side, come straight after the first with no
+    // changeover of its own (a player that has one sends switch, and that says it).
+    function planStep(s, t, p, turn) {
       let at = t;
-      if (p.moves) { const line = intro(s, st.last, limb(s)); add(`intro:${sid(s)}`, at, line, KEEP.line, 'line'); at += est(line) + GAP; }
+      if (p.moves) { const line = `${turn ? 'Switch sides. ' : ''}${intro(s, st.last, limb(s))}`; add(`intro:${sid(s)}`, at, line, KEEP.line, 'line'); at += est(line) + GAP; }
       if (p.cues && s.cue && s.first && !st.cued.has(s.name)) { const cue = stop(clean(s.cue)); add(`cue:${s.name}`, at, cue, KEEP.cue, 'cue', { name: s.name }); at += est(cue) + GAP; }
       const ms = p.counts && s.reps && !s.secs ? tempo(s) : null;
       if (!ms) return;
@@ -216,8 +223,9 @@
       } else if (type === 'step') {
         drop();
         const s = stepOf(d);
+        const turn = (st.phase === 'step' || st.phase === 'timed') && !!st.last && st.last.name === s.name && !!s.side && !!st.last.side && st.last.side !== s.side;
         Object.assign(st, { open: true, step: s, phase: 'step', paused: false, stuck: false, timer: null, rest: null, sw: null });
-        if (p.voice) planStep(s, t, p);
+        if (p.voice) planStep(s, t, p, turn);
         st.last = s;
       } else if (type === 'count') {
         if (!st.open || st.paused) return;
@@ -277,7 +285,7 @@
     }
 
     // The mouth. { say: { key, text, hold }, wake, hush }: a line to say now (hold: how long after
-    // it the next one comes, when that's soon: the music can stay down till then), else when to ask
+    // it the next one comes, when that's soon: the music stays down till then), else when to ask
     // again (null: at the next event), and whether what's being said should stop first.
     function next(t) {
       const out = { say: null, wake: null, hush: false };
@@ -299,8 +307,11 @@
       if (head.kind === 'cue') st.cued.add(head.name);
       const ms = est(head.text);
       st.speaking = { key: head.key, until: t + ms * 2 + 1500 };
-      const after = st.plan[0] ? st.plan[0].at - (t + ms) : Infinity;
-      out.say = { key: head.key, text: head.text, hold: after <= 4500 ? Math.max(0, Math.round(after)) + 300 : 0 };
+      // (Between two counts the music stays down, up to five seconds; otherwise only when the next
+      // line follows within a second and a half.)
+      const nx = st.plan[0];
+      const after = nx ? nx.at - (t + ms) : Infinity;
+      out.say = { key: head.key, text: head.text, hold: nx && after <= (head.kind === 'count' && nx.kind === 'count' ? 5000 : 1500) ? Math.max(0, Math.round(after)) + 300 : 0 };
       return out;
     }
     function done(t, key) {
@@ -341,7 +352,7 @@
         const parts = [];
         if (s.set && s.of > 1) parts.push(`${s.kind === 'interval' ? 'Round' : 'Set'} ${s.set} of ${s.of}`);
         else if (s.kind !== 'set') parts.push({ warmup: 'Warm-up', cooldown: 'Cool-down', interval: 'Finisher', test: 'Left and right test' }[s.kind]);
-        if (!timed || st.paused) parts.push(s.secs ? `${s.secs} s` : s.reps ? plural(s.reps, 'rep') : '');
+        if (!timed || st.paused) parts.push(s.secs ? short(s.secs) : s.reps ? plural(s.reps, 'rep') : '');
         if (s.side) parts.push(cap(sideOf(s.side, limb(s))));
         if (s.load) parts.push(s.load);
         c.title = s.name;

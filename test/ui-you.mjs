@@ -312,8 +312,8 @@ const parts = () => ev(() => [...document.querySelectorAll('#screen .set-home > 
 })));
 const lines = async () => Object.fromEntries((await parts()).flat().map((x) => [x.id, x.line]));
 let tops = await parts();
-check('three groups: what you train and track, how the app behaves, and the app itself', JSON.stringify(tops.map((g) => g.map((x) => x.id))) === JSON.stringify([['workouts', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']]), tops.map((g) => g.map((x) => x.id).join()).join(' | '));
-check('named Workouts, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data, About', tops.flat().map((x) => x.title).join() === 'Workouts,Tracking,Health Connect,Notifications,AI coach,Sound and haptics,Appearance,General,Your data,About', tops.flat().map((x) => x.title).join());
+check('three groups: what you train and track, how the app behaves, and the app itself', JSON.stringify(tops.map((g) => g.map((x) => x.id))) === JSON.stringify([['workouts', 'train', 'track', 'hc'], ['notify', 'coach', 'feel', 'look', 'general'], ['data', 'about']]), tops.map((g) => g.map((x) => x.id).join()).join(' | '));
+check('named Workouts, While you train, Tracking, Health Connect, Notifications, AI coach, Sound and haptics, Appearance, General, Your data, About', tops.flat().map((x) => x.title).join() === 'Workouts,While you train,Tracking,Health Connect,Notifications,AI coach,Sound and haptics,Appearance,General,Your data,About', tops.flat().map((x) => x.title).join());
 check('each a row with its icon, its name, a line on what\'s set and a chevron, that opens its page', tops.flat().every((x) => x.act === 'setPage' && x.icon && x.chevron && x.title && x.line), JSON.stringify(tops.flat().filter((x) => !(x.act === 'setPage' && x.icon && x.chevron && x.title && x.line))));
 let line = await lines();
 check('the lines: days and time, what\'s tracked, Health Connect syncing, notifications off', line.workouts === '4 days a week · 25 min' && line.track === 'Workouts and calories' && line.hc === 'On · syncs every 15 minutes' && line.notify === 'Off', line);
@@ -347,7 +347,7 @@ await ev(() => window.GH.ui.render());
 await settle(600);
 
 section('Settings: a page for each part');
-const NAMES = { workouts: 'Workouts', track: 'Tracking', hc: 'Health Connect', notify: 'Notifications', coach: 'AI coach', feel: 'Sound and haptics', look: 'Appearance', general: 'General', data: 'Your data', about: 'About' };
+const NAMES = { workouts: 'Workouts', train: 'While you train', track: 'Tracking', hc: 'Health Connect', notify: 'Notifications', coach: 'AI coach', feel: 'Sound and haptics', look: 'Appearance', general: 'General', data: 'Your data', about: 'About' };
 const pageNow = () => ev(() => {
   const s = document.getElementById('screen'), p = s.querySelector('.set-page');
   return { view: window.GH.ui.route.view, arg: window.GH.ui.route.arg, page: p ? p.dataset.page : null, title: (s.querySelector('.rf-large-title') || {}).textContent, bar: (document.querySelector('#topbar .rf-navbar-title') || {}).textContent, rows: p ? p.querySelectorAll('.rf-list > *').length : 0, back: !!document.querySelector('#topbar [data-act="back"]'), search: !!s.querySelector('#setQ') };
@@ -367,6 +367,8 @@ for (const [id, name] of Object.entries(NAMES)) {
   await page.click(`#screen [data-act="setPage"][data-arg="${id}"]`);
   const pushed = await ev(() => window.__exitDone() && window.__haptics.includes('nav'));
   await settle(900);
+  // (While you train's lists are a part of their own, loaded as its page is first drawn.)
+  if (id === 'train') { await page.waitForSelector('#screen .set-page[data-page="train"] ul.rf-list'); await settle(300); }
   const w = await pageNow();
   if (!(pushed && w.view === 'settings' && w.arg === id && w.page === id && w.title === name && w.bar === name && w.rows > 0 && w.back && !w.search)) opened.push({ id, pushed, w });
   await page.click('#topbar [data-act="back"]');
@@ -402,7 +404,7 @@ const kinds = await ev(() => {
   }
   return { bad, lists: lists.length, pages: document.querySelectorAll('#screen .set-page[data-page]').length };
 });
-check(`rows of a kind look the same on every page (${kinds.lists} lists): controls on one inset with no icons, an icon on each place to go, a hairline under each row`, kinds.pages === 10 && !kinds.bad.length, kinds.bad);
+check(`rows of a kind look the same on every page (${kinds.lists} lists): controls on one inset with no icons, an icon on each place to go, a hairline under each row`, kinds.pages === 11 && !kinds.bad.length, kinds.bad);
 await home();
 await go('you');
 await page.click('#screen [data-act="openSettings"]');
@@ -517,7 +519,7 @@ await settle(900);
 check('Back again leaves Settings', (await where()).tab === 'you' && !(await where()).view);
 await page.click('#screen [data-act="openSettings"]');
 await settle(900);
-check('a new visit starts with an empty search and every part', await ev(() => document.getElementById('setQ').value === '' && !!document.querySelector('#screen .set-home').offsetParent && document.querySelectorAll('#screen .set-home li').length === 10));
+check('a new visit starts with an empty search and every part', await ev(() => document.getElementById('setQ').value === '' && !!document.querySelector('#screen .set-home').offsetParent && document.querySelectorAll('#screen .set-home li').length === 11));
 await home();
 
 section('Settings: links into a page');
@@ -544,7 +546,7 @@ for (const [arg, id, title] of [['feel', 'feel', 'Sound and haptics'], ['hc', 'h
 }
 await link('\'food\': Tracking, opened at Food, clear of the bar', () => ev(() => window.GH.ui.open('settings', 'food')), 'track', 'Tracking', 'today', () => { const h = document.getElementById('set-food').getBoundingClientRect(), bar = document.getElementById('topbar').getBoundingClientRect(); return document.getElementById('screen').scrollTop > 0 && h.top >= bar.bottom && h.top < bar.bottom + 60; });
 await link('\'figure\': Appearance, at the exercise figure', () => ev(() => window.GH.ui.open('settings', 'figure')), 'look', 'Appearance', 'today', () => document.getElementById('screen').scrollTop > 0);
-await link('\'all\': every part on one page, long enough to flick (the scroll diagnostics)', () => ev(() => window.GH.ui.open('settings', 'all')), 'workouts', 'All settings', 'today', () => { const s = document.getElementById('screen'); return document.querySelectorAll('#screen .set-page[data-page]').length === 10 && s.scrollHeight > 4 * s.clientHeight; });
+await link('\'all\': every part on one page, long enough to flick (the scroll diagnostics)', () => ev(() => window.GH.ui.open('settings', 'all')), 'workouts', 'All settings', 'today', () => { const s = document.getElementById('screen'); return document.querySelectorAll('#screen .set-page[data-page]').length === 11 && s.scrollHeight > 4 * s.clientHeight; });
 await link('an id it doesn\'t know: the top page', () => ev(() => window.GH.ui.open('settings', 'nope')), null, 'Settings', 'today', () => !!document.getElementById('setQ'));
 await link('the shell\'s #settings: the top page', () => ev(() => { location.hash = '#settings'; }), null, 'Settings', 'today', () => !!document.getElementById('setQ'));
 await ev(() => { history.replaceState(null, '', location.pathname); });

@@ -94,6 +94,9 @@
   // ends). With the page out of sight its own timers run late or not at all, so while the
   // notification is up Android wakes it at that time too.
   let timer = 0, pumping = false, wokeFor = 0;
+  let shown = ''; // the notification Android has, as it was sent ('' for none; null: Android's own)
+  let sentEnd = 0; // the countdown's end as sent: one that moves by a few tenths isn't sent again
+  let noPause = false; // the player said it can't pause: the button goes
   function pump() {
     if (pumping) return;
     pumping = true;
@@ -119,11 +122,15 @@
     if (forAndroid !== wokeFor && has('liveWake')) { wokeFor = forAndroid; call('liveWake', forAndroid); }
   }
   function tick() { sync(); pump(); }
+  // Once for all the events of one moment (a rest's end and the next step come together).
+  let due = false;
+  function soon() {
+    if (due) return;
+    due = true;
+    Promise.resolve().then(() => { due = false; tick(); });
+  }
 
   /* ---------------------------------------------------------------- the notification */
-  let shown = ''; // what Android has, as it was sent ('' for none)
-  let sentEnd = 0; // the countdown's end as sent: one that moves by a few tenths isn't sent again
-  let noPause = false; // the player said it can't pause: the button goes
   function sync() {
     if (!canLock()) return;
     let card = c.card(now());
@@ -166,7 +173,7 @@
     c.event(type, data, t || now());
     if (type === 'start' && prefs().voice) warm(true);
     if (type === 'done' || type === 'close') warm(false);
-    tick();
+    soon();
   };
   // Turned on in the middle of a workout: the workout and the step on screen, as the player last
   // sent them (U.live keeps them), are followed from here without being said.
@@ -219,7 +226,7 @@
     setPref(k, on);
     if (k === 'voice') {
       if (on) {
-        warm(true);
+        if (c.state.open) warm(true); // (with no workout open, the engine starts with the next one)
         if (!quiet) { U.toast('Voice coach on', 'positive', 'It speaks from the next move.'); sayNow('Voice coach on.'); }
       } else {
         if (!quiet) U.toast('Voice coach off', 'neutral');
@@ -286,7 +293,7 @@
     const pr = S.profile.prefs;
     const feel = `${pr.sound !== false ? 'Beeps on' : 'Beeps off'} · ${pr.vibrate !== false ? 'buzzes on' : 'buzzes off'}`;
     return voice + says + k.form('train', lock, 'train-lock')
-      + k.menu('train', k.kw(U.row({ key: 'lv-feel', icon: 'volume', tone: 'sky', title: 'Timer beeps and buzzes', sub: U.esc(feel), act: 'setPage', arg: 'feel', chevron: true }), 'sound vibration beep buzz timer countdown'))
+      + k.menu('train', k.kw(U.row({ key: 'lv-feel', icon: 'volume', tone: 'sky', title: 'Timer beeps and buzzes', sub: U.esc(feel), act: 'setPage', arg: 'feel', chevron: true }), 'beep buzz timer countdown alert'))
       + k.foot('train', 'The voice is your phone\'s own text-to-speech, so nothing leaves the phone. It turns your music down while it speaks and stays quiet when your media volume is off. With the lock-screen controls on, a timer that ends while the phone is locked still says so, or buzzes.');
   };
   // (For the tests: the coach behind the page, and what the notification was last sent as.)

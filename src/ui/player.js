@@ -1289,7 +1289,8 @@
   }
   function liveStep(st) {
     const it = st.item, timed = isTimed(st), w = st.kind === 'set' ? weightOf(it) : null, nx = stepsLeft()[0];
-    const before = (U.S.log || []).some((l) => l.type === 'workout' && (l.items || []).some((x) => x.moveId === it.moveId));
+    // (first: a set of a move no saved workout has. Warm-ups and stretches aren't logged, so never.)
+    const before = st.kind !== 'set' || (U.S.log || []).some((l) => l.type === 'workout' && (l.items || []).some((x) => x.moveId === it.moveId));
     live('step', {
       i: A().idx, kind: st.kind, name: it.name, side: st.side || null,
       reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st) : parseInt(st.target || it.target, 10) || null,

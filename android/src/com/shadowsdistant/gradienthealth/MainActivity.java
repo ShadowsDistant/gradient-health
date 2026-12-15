@@ -146,6 +146,7 @@ public final class MainActivity extends Activity {
 
         bridge = new Bridge(this);
         current = new WeakReference<MainActivity>(this);
+        LiveService.stop(this); // a page just starting has no workout open: no notification of one is left
         diagnostics.start(getWindow());
         diagnostics.traceDone(); // a recording the last run left half read
         String url = APP_URL;

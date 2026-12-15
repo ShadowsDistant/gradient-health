@@ -52,7 +52,7 @@ function rules(out, pace = 1) {
 
 section('Words');
 check('seconds as they\'re said: 45 seconds, 1 minute, 90 seconds, 2 minutes, 2 and a half minutes', [45, 60, 90, 120, 150, 200, 1].map(L.secs).join('|') === '45 seconds|1 minute|90 seconds|2 minutes|2 and a half minutes|3 minutes 20 seconds|1 second', [45, 60, 90, 120, 150, 200, 1].map(L.secs));
-check('what the screen abbreviates is said in full: lb, kg, s, min, a half, a slash between numbers', L.clean('10 lb dumbbells') === '10 pounds dumbbells' && L.clean('about 7.5 kg') === 'about 7.5 kilograms' && L.clean('1 lb') === '1 pound' && L.clean('90/90 switches · 30 s') === '90 90 switches, 30 seconds' && L.clean('2½ min') === '2 and a half minutes', [L.clean('10 lb dumbbells'), L.clean('about 7.5 kg'), L.clean('90/90 switches · 30 s'), L.clean('2½ min')]);
+check('what the screen abbreviates is said in full: lb, kg, s, min, a half, a slash between numbers', L.clean('10 lb dumbbells') === '10 pound dumbbells' && L.clean('25 lb') === '25 pounds' && L.clean('about 7.5 kg') === 'about 7.5 kilograms' && L.clean('1 lb') === '1 pound' && L.clean('90/90 switches · 30 s') === '90 90 switches, 30 seconds' && L.clean('2½ min') === '2 and a half minutes', [L.clean('10 lb dumbbells'), L.clean('about 7.5 kg'), L.clean('90/90 switches · 30 s'), L.clean('2½ min')]);
 check('signs a voice would spell out are gone, letters of any language stay', L.clean('Café – curl <b>') === 'Café, curl b' && L.clean('  Row  &  press ') === 'Row and press', [L.clean('Café – curl <b>'), L.clean('  Row  &  press ')]);
 const CURL = { kind: 'set', name: 'Single-arm curl', side: 'L', reps: 12, set: 1, of: 3, load: null };
 check('a move the first time: "Single-arm curl, left arm, 12 reps."', L.intro(CURL, null, 'arm') === 'Single-arm curl, left arm, 12 reps.', L.intro(CURL, null, 'arm'));
@@ -61,7 +61,7 @@ check('its next set: "Set 2, left arm, 12 reps.", and the last one "Last set, ..
 check('a weight is said once, in words: "Goblet squat, 1 rep, 25 pounds."', L.intro({ kind: 'set', name: 'Goblet squat', reps: 1, set: 1, of: 2, load: '25 lb' }, null, 'leg') === 'Goblet squat, 1 rep, 25 pounds.' && L.intro({ kind: 'set', name: 'Goblet squat', reps: 8, set: 2, of: 2, load: '25 lb' }, { name: 'Goblet squat', set: 1, load: '25 lb' }, 'leg') === 'Last set, 8 reps.', L.intro({ kind: 'set', name: 'Goblet squat', reps: 1, set: 1, of: 2, load: '25 lb' }, null, 'leg'));
 check('a hold says its time, a test has no number', L.intro({ kind: 'set', name: 'Side plank', side: 'R', secs: 20 }, null, 'arm') === 'Side plank, right arm, 20 seconds.' && L.intro({ kind: 'test', name: 'Left vs right curl test', side: 'L' }, null, 'side') === 'Left vs right curl test, left side, as many good reps as you can.');
 check('a rest: "Rest 45 seconds. Next: incline push-up."', L.restLine({ secs: 45, next: 'Incline push-up' }, { name: 'Band curl' }, 'side') === 'Rest 45 seconds. Next: incline push-up.', L.restLine({ secs: 45, next: 'Incline push-up' }, { name: 'Band curl' }, 'side'));
-check('with its side, and nothing about what\'s next when it\'s the same move', L.restLine({ secs: 60, next: 'Single-arm curl', nextSide: 'L' }, { name: 'Band curl' }, 'side') === 'Rest 1 minute. Next: single-arm curl, left side.' && L.restLine({ secs: 90, next: 'Band curl' }, { name: 'Band curl' }, 'side') === 'Rest 90 seconds.');
+check('with its side, and nothing about what\'s next when it\'s the same move (but its side, when that changes)', L.restLine({ secs: 60, next: 'Single-arm curl', nextSide: 'L' }, { name: 'Band curl' }, 'side') === 'Rest 1 minute. Next: single-arm curl, left side.' && L.restLine({ secs: 90, next: 'Band curl' }, { name: 'Band curl' }, 'side') === 'Rest 90 seconds.' && L.restLine({ secs: 30, next: 'Single-arm curl', nextSide: 'R' }, { name: 'Single-arm curl', side: 'L' }, 'side') === 'Rest 30 seconds. Next: right side.' && L.restLine({ secs: 30, next: 'Single-arm curl', nextSide: 'L' }, { name: 'Single-arm curl', side: 'L' }, 'side') === 'Rest 30 seconds.');
 check('a short finish', L.finishLine({ minutes: 24 }) === 'Workout done. 24 minutes. Nice work.' && L.finishLine({}) === 'Workout done. Nice work.');
 check('the settings: both off until turned on, everything it says on until turned off, whatever is saved', JSON.stringify(L.prefs({ profile: { prefs: {} } })) === JSON.stringify({ voice: false, moves: true, counts: true, cues: true, lock: false }) && L.prefs({ profile: { prefs: { live: { voice: 1, lock: 'yes', cues: false } } } }).voice === false && L.prefs({ profile: { prefs: { live: { voice: true, lock: true, cues: false } } } }).cues === false && L.prefs({ profile: { prefs: { live: 'x' } } }).lock === false && L.prefs(null).voice === false);
 
@@ -146,7 +146,7 @@ section('A whole workout, as it\'s said');
     'Rest 45 seconds.', '10 seconds',
     'Last set, 12 reps.', '1', '2', '3', '4', '5',
     'Rest 45 seconds. Next: single-arm curl, left side.',
-    'Single-arm curl, left arm, 12 reps, 10 pounds dumbbell.', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12',
+    'Single-arm curl, left arm, 12 reps, 10 pound dumbbell.', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12',
     'Switch sides',
     'Right arm, 12 reps.', '1',
     'Paused', 'Back to it',
@@ -252,6 +252,14 @@ section('The mouth: one line at a time, late lines dropped');
   d.event('rest', { secs: 45, next: 'Hammer curl' }, T0 + 20000);
   const two = d.next(T0 + 20000);
   check('a line whose end was never reported is given up on, and the next one is said', one.say.text === 'Band curl, 12 reps.' && two.say && two.say.text === 'Rest 45 seconds. Next: hammer curl.', two);
+  const cnt = L.coach({ prefs: Object.assign({}, ALL, { moves: false }) });
+  cnt.event('start', { title: 'x', steps: 1 }, T0);
+  cnt.event('step', { i: 0, kind: 'set', name: 'Band curl', reps: 3, set: 1, of: 1 }, T0);
+  const c1 = cnt.next(T0 + L.LEAD + 3550).say;
+  cnt.done(T0 + L.LEAD + 3550 + 400, c1.key);
+  cnt.next(T0 + L.LEAD + 7100); cnt.done(T0 + L.LEAD + 7500);
+  const c3 = cnt.next(T0 + L.LEAD + 10650).say;
+  check('between two counts the music stays down; after the last it comes back', c1.text === '1' && c1.hold > 2500 && c1.hold <= 5300 && c3.text === '3' && c3.hold === 0, [c1, c3]);
   check('the next line coming soon is told to the voice (the music stays down between them)', one.say.hold === 0 && (() => { const e = L.coach({ prefs: ALL }); e.event('start', { title: 'x', steps: 1 }, T0); e.event('step', { i: 0, kind: 'set', name: 'Band curl', reps: 3, set: 1, of: 1, cue: 'Elbows pinned to your sides.', first: true }, T0); const s = e.next(T0).say; return s.hold > 0 && s.hold < 1000; })());
 }
 
@@ -346,6 +354,11 @@ section('The lock-screen notification');
   check('until the next event', c.card(T0 + 80000).title === 'Rest' && c.card(T0 + 80000).main === 'Skip rest' && c.card(T0 + 80000).text === '');
   c.event('close', {}, T0 + 81000);
   check('and none once the player has closed', c.card(T0 + 81000) === null);
+  const cardio = L.coach({ prefs: ALL });
+  cardio.event('start', { title: 'Legs', steps: 9 }, T0);
+  cardio.event('step', { i: 8, kind: 'cooldown', name: 'Easy cardio', secs: 1800 }, T0);
+  const said = cardio.next(T0).say.text;
+  check('a long block is minutes, shown and said: "Cool-down · 30 min", "Easy cardio, 30 minutes."', cardio.card(T0).text === 'Cool-down · 30 min' && said === 'Easy cardio, 30 minutes.', [cardio.card(T0).text, said]);
   check('every text is plain: no dash, at most 60 characters', out.cards.every((x) => !x.card || [x.card.title, x.card.text, x.card.sub].every((s) => s.length <= 60 && !/[–—]/.test(s))));
 }
 
@@ -374,6 +387,11 @@ section('Events it doesn\'t expect');
   check('the same step sent again isn\'t said again', d.next(T0 + 9000).say === null);
   d.event('step', { i: 0, kind: 'set', name: 'Hammer curl', reps: 10, set: 1, of: 1 }, T0 + 12000);
   check('a swap (another move at the same step) is', d.next(T0 + 12000).say.text === 'Hammer curl, 10 reps.');
+  // A player with no changeover of its own sends the other side as the very next step.
+  const sides = new Run().start('Arms', 2).step({ i: 0, name: 'Single-arm curl', side: 'L', reps: 8, set: 1, of: 1 }).wait(40).step({ i: 1, name: 'Single-arm curl', side: 'R', reps: 8, set: 1, of: 1 }).wait(3).emit('close');
+  check('the other side straight after the first, with no switch sent: "Switch sides" is said with it', lines(play(sides, Object.assign({}, ALL, { counts: false }))).join('|') === 'Single-arm curl, left arm, 8 reps.|Switch sides. Right arm, 8 reps.', lines(play(sides, Object.assign({}, ALL, { counts: false }))));
+  const rested = new Run().start('Arms', 2).step({ i: 0, name: 'Single-arm curl', side: 'L', reps: 8, set: 1, of: 1 }).wait(40).rest(30, 'Single-arm curl', 'R').wait(31).emit('restEnd', { skipped: false }).step({ i: 1, name: 'Single-arm curl', side: 'R', reps: 8, set: 1, of: 1 }).wait(3).emit('close');
+  check('not after a rest, which said what\'s next', lines(play(rested, Object.assign({}, ALL, { counts: false }))).join('|') === 'Single-arm curl, left arm, 8 reps.|Rest 30 seconds. Next: right side.|Right arm, 8 reps.', lines(play(rested, Object.assign({}, ALL, { counts: false }))));
   const e = L.coach({ prefs: ALL });
   e.event('start', { title: 'x', steps: 1 }, T0);
   e.event('done', { minutes: 3 }, T0 + 1000);
