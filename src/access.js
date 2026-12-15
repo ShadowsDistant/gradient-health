@@ -834,6 +834,116 @@
     return `${around}. ${lines.join(' ')}${doc.length ? ` ${doc.join(' ')}` : ''} If a move hurts, stop, and say so after your workout: moves that load that joint are swapped out.`;
   }
 
+  /* ================================================================== the other kinds of session (1.16) */
+  // Who gets a gentler version of a kind of session, or none: table A10 of the 1.16 research, one
+  // rule a row (R14). src/kinds.js asks before it plans a week or builds a session, and chooses only
+  // among what's allowed here; no model ever decides one. ctx: { weeks (weeks with a workout done
+  // so far), day }. Returns what each kind may be for this person:
+  //   rows       the rows of A10 that apply (for Why this plan, and the tests)
+  //   intervals  max: the hardest tier ('I-2' standard, 'I-1' the low-impact circuit, 'I-3' the
+  //              interval walk, null none yet); effort 'hard', 'moderate', 'easy' (5 to 6 of 10) or
+  //              'brisk'; top: the furthest step of the 20/40, 30/30, 40/20 ladder; standing (no
+  //              floor stations), noLunge, noFloor (no squat thrusts or climbers), seated, support
+  //   walk       own (your own pace is fine), support, seated (a seated steady circuit), cap
+  //              (minutes a walk at most), meal (after the main meal)
+  //   flow       standing (the standing flow only), seated, wall (a hand on the wall), noKneel
+  //   core       tiers allowed of 'C-1', 'C-2', 'C-3', 'P-1'; hold (seconds a hold at most), breathe
+  //   snacks     effort 'hard', 'brisk' or 'easy'; stairs; tiers of 'S-1' to 'S-4'; seated
+  //   balance    tiers of 'B-1', 'B-2', 'B-3'; support (always within reach of one)
+  //   doctor     the "check with your doctor" lines every new kind shows too
+  // Which moves a body can do is still why()'s to say (head-down, weight on the hands, bending the
+  // spine, kneeling): the kinds' sessions pass every move through it, as the strength ladders do.
+  // Pregnancy isn't adapted, as before (ACOG 2020 asks for a provider's check an app can't give):
+  // there is no row for it, and its notice (PREGNANCY) shows where the new kinds are chosen.
+  const PREGNANCY = 'Pregnant? This plan isn\'t built for pregnancy. Ask your midwife or doctor what\'s right for you.';
+  const KIND_ROWS = ['new', 'joints', 'bp', 'heart', 'diabetes', 'osteoFragile', 'osteo', 'back', 'balance', 'seated', 'hands', 'minor'];
+  // Efforts, hardest first: an interval session's, and a snack's.
+  const EFFORT = ['hard', 'moderate', 'easy', 'brisk'], SNACK = ['hard', 'brisk', 'easy'];
+  const TIER = ['I-2', 'I-1', 'I-3', null];
+  function kindGate(p, ctx) {
+    const r = rulesOf(p || {});
+    const c = r.c, x = ctx || {};
+    const age = ageOf(p);
+    const weeks = Number(x.weeks) || 0;
+    const prog = B() ? B().programFor(p) : { level: 0, impactOk: false };
+    const careful = (p && p.careful) || [];
+    const g = {
+      rows: [],
+      intervals: { max: 'I-2', effort: 'hard', top: 2, standing: false, noLunge: false, noFloor: false, seated: false, support: false },
+      walk: { own: false, support: false, seated: false, cap: null, meal: false },
+      flow: { standing: false, seated: false, wall: false, noKneel: false },
+      core: { tiers: ['C-1', 'C-2', 'C-3', 'P-1'], hold: 60, breathe: false },
+      snacks: { effort: 'hard', stairs: true, tiers: ['S-1', 'S-2', 'S-3'], seated: false },
+      balance: { tiers: ['B-1', 'B-2', 'B-3'], support: false },
+      doctor: doctorLines(p || {}),
+    };
+    const I = g.intervals;
+    const row = (id) => g.rows.push(id);
+    // The gentler of two: a lower tier, an easier effort.
+    const max = (t) => { if (TIER.indexOf(t) > TIER.indexOf(I.max)) I.max = t; };
+    const effort = (o, e) => { const scale = o === I ? EFFORT : SNACK; if (scale.indexOf(e) > scale.indexOf(o.effort)) o.effort = e; };
+    const only = (o, list) => { o.tiers = o.tiers.filter((t) => list.includes(t)); };
+    // New or coming back, the first 4 weeks: the low-impact circuit at effort 5 to 6 or the interval
+    // walk, a walk at your own pace, the no-bend core first, snacks brisk not hard (inactive people
+    // start at light to moderate intensity, Riebe et al. 2015; a harder prescription lowered
+    // adherence, Perri et al. 2002).
+    if (prog.level === 0 && weeks < 4) { row('new'); max('I-1'); effort(I, 'easy'); g.walk.own = true; only(g.core, ['C-1', 'C-3', 'P-1']); effort(g.snacks, 'brisk'); }
+    // From 60, with jumping off, careful knees, hips or ankles, or osteoarthritis: the low-impact
+    // circuit (no lunges for sore knees) or the interval walk, no deep kneeling for knees, a higher
+    // chair for sit to stands (exercise is a core treatment for knee and hip osteoarthritis, OARSI
+    // 2019; no trial shows impact harms arthritic knees, so the no-jump rule is caution).
+    const soreKnee = careful.includes('knee') || r.oa.has('knee');
+    if (age >= 60 || !prog.impactOk || ['knee', 'hip', 'ankle'].some((j) => careful.includes(j)) || c.has('oa')) {
+      row('joints'); max('I-1');
+      if (soreKnee) { I.noLunge = true; g.flow.noKneel = true; }
+      g.snacks.chair = true;
+    }
+    // High blood pressure: the circuit with 20 s on and 40 s easy kept longer (30/30 at most) and
+    // standing stations only, or the interval walk; the standing flow, nothing head-down; holds of
+    // 20 to 30 s with a breathing cue; snacks brisk (every mode lowers resting blood pressure,
+    // Edwards et al. 2023; progress gradually and never hold the breath, ACSM).
+    if (c.has('bp')) { row('bp'); max('I-1'); I.top = Math.min(I.top, 1); I.standing = true; effort(I, 'moderate'); g.flow.standing = true; g.core.hold = Math.min(g.core.hold, 30); g.core.breathe = true; effort(g.snacks, 'brisk'); }
+    // A heart condition: nothing harder than brisk, so the interval walk at brisk and easy only; a
+    // walk at your own pace; the standing flow; the no-bend and standing core with short holds;
+    // snacks easy (interval training's safety record is from supervised rehabilitation, Wewege et
+    // al. 2018, which an app isn't).
+    if (c.has('heart')) { row('heart'); max('I-3'); effort(I, 'brisk'); g.walk.own = true; g.flow.standing = true; only(g.core, ['C-1', 'C-3']); g.core.hold = Math.min(g.core.hold, 20); g.core.breathe = true; effort(g.snacks, 'easy'); }
+    // Type 2 diabetes: intervals only after 4 weeks of moderate sessions done, then the circuit or
+    // the interval walk; a walk after the main meal; sitting breaks among the snacks. With diabetic
+    // eye disease (or not sure): no vigorous effort, so the interval walk at brisk (Colberg et al.
+    // 2016, the ADA's position).
+    if (c.has('diabetes')) {
+      row('diabetes'); max(weeks < 4 ? null : 'I-1'); g.walk.meal = true; g.core.breathe = true; g.snacks.tiers.push('S-4');
+      if (r.retino) { max(weeks < 4 ? null : 'I-3'); effort(I, 'brisk'); effort(g.snacks, 'brisk'); }
+    }
+    // Osteoporosis with a break in the spine or several in minor falls, or not sure: impact up to
+    // brisk walking, so the interval walk only and about 20 minutes a walk; the standing flow and
+    // the Pilates-style mat (why() takes out what bends or twists the spine); snacks: the sit to
+    // stand minute and marching. Without such a break: the low-impact circuit (Brooke-Wavell et al.
+    // 2022; Sinaki 2013).
+    if (r.fragile) { row('osteoFragile'); max('I-3'); g.walk.cap = 20; only(g.core, ['C-1', 'C-3', 'P-1']); only(g.snacks, ['S-1', 'S-2']); g.snacks.stairs = false; } else if (c.has('osteo')) { row('osteo'); max('I-1'); only(g.core, ['C-1', 'C-3', 'P-1']); }
+    // Ongoing low back pain: the circuit without squat thrusts or climbers (off the floor) for the
+    // first 8 weeks, or the interval walk; the Pilates-style mat or the no-bend core (Owen et al.
+    // 2020; walking cut recurrence, Pocovi et al. 2024).
+    if (c.has('back') || r.oa.has('back')) { row('back'); max('I-1'); if (r.oa.has('back') || backEarly(p, x.day)) I.noFloor = true; only(g.core, ['P-1', 'C-1']); }
+    // Balance problems, or from 75: circuit stations with a support (or seated), the interval walk
+    // with support, the standing flow at a wall, the standing core, no stairs, and only the first
+    // balance session, always within reach of a support (Sherrington et al. 2019).
+    if (c.has('balance') || age >= 75) { row('balance'); max('I-1'); I.support = true; I.standing = true; g.walk.support = true; g.flow.standing = true; g.flow.wall = true; only(g.core, ['C-3']); g.snacks.stairs = false; only(g.balance, ['B-1']); g.balance.support = true; }
+    // A seated plan: seated circuit stations (marches, punches, seated jacks), a seated steady
+    // circuit for the walk, the seated stretches and core, seated snacks. No trial of seated
+    // intervals was found: this is the cautious reading.
+    if (r.seated) { row('seated'); max('I-1'); I.seated = true; I.top = Math.min(I.top, 1); g.walk.seated = true; g.flow.seated = true; only(g.core, ['C-3']); g.snacks.seated = true; g.snacks.stairs = false; only(g.snacks, ['S-1']); only(g.balance, ['B-1']); g.balance.support = true; }
+    // Hand or wrist pain, rheumatoid arthritis: nothing with weight on the hands (why() rules those
+    // moves out); forearm or standing versions.
+    if (c.has('hands') || c.has('ra') || r.oa.has('hand')) row('hands');
+    // Under 18: no standard intervals until youth guidance is sourced (the earlier report's D12).
+    if (age != null && age < 18) { row('minor'); max('I-1'); }
+    // Nothing on the floor: the standing and seated versions.
+    if (r.noFloor && !r.seated) { g.flow.standing = true; only(g.core, ['C-3']); I.standing = true; }
+    return g;
+  }
+
   GH.access = {
     BANDS, CONDITIONS, OA_JOINTS, STAND_IN, BACK_WEEKS,
     band, conditions, rulesOf, why, moveOk, program, filterRungs, famFor, startRung, repStep, testsOk,
@@ -842,6 +952,8 @@
   };
   // 1.13: the questions a condition brings, when the new rules start, power, bones, rep ranges and
   // strength days (boneLoad is what the reps-left target asks).
+  // 1.16: who gets a gentler version of a kind of session, or none (the research's table A10).
+  Object.assign(GH.access, { kindGate, KIND_ROWS, PREGNANCY, backEarly, sore, spares });
   Object.assign(GH.access, {
     FOLLOW_UPS, ANSWERS, ageOf, oldRules, newRules, rulesKey, powerPlan, impactOn, impactCount, postureOn, rampedUp, repRange, strengthDays, boneLoad, afterFit,
   });

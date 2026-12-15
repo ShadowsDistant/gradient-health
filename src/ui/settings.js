@@ -353,7 +353,7 @@
           + kw(U.row({ key: 'claude-spend', icon: 'card', tone: 'teal', title: 'Spending and usage', sub: U.esc(SP().todayLine(S, U.today())), act: 'claudePage', chevron: true }), 'budget spending limit cost usage money dollars price tokens bill monthly daily') : '')
         + (key ? (S.ai.consentAt ? U.row({ key: 'consent', icon: 'check-circle', tone: 'green', title: 'You allowed Claude to get your summary', sub: 'Turn it off by picking another coach, or withdraw it', act: 'claudeWithdraw', chevron: true }) : U.row({ key: 'consent', icon: 'alert', tone: 'amber', title: 'Claude is waiting for your OK', sub: 'Review what it gets before it turns on', act: 'claudeReview', chevron: true }))
           // (The list grew in 1.15: someone who allowed the older one is asked before the rest goes.)
-          + (S.ai.consentAt && !AI().wide(S) ? kw(U.row({ key: 'consent-more', icon: 'sparkle', tone: 'violet', title: 'Let Claude know more about you', sub: 'How you eat, what your weights mean for you, what you do', act: 'claudeMore', chevron: true }), 'personal plans eating protein weights') : '')
+          + (S.ai.consentAt && (S.ai.consentV || 1) < AI().CONSENT ? kw(U.row({ key: 'consent-more', icon: 'sparkle', tone: 'violet', title: 'Let Claude know more about you', sub: AI().wide(S) ? 'How you like to train' : 'How you eat, what your weights mean for you, what you do', act: 'claudeMore', chevron: true }), 'personal plans eating protein weights train') : '')
           + kw(U.row({ key: 'delkey', icon: 'trash', tone: 'rose', title: 'Delete key', act: 'deleteKey' }), 'api key remove') : '')
         + U.row({ key: 'claudeapp', icon: 'share', tone: 'violet', title: 'Ask in the Claude app', sub: 'Uses your own Claude plan, no key needed', act: 'askClaudeApp', chevron: true })
         + kw(U.row({ key: 'sent', icon: 'eye', tone: 'sky', title: 'What gets sent', sub: 'The exact summary Claude sees', act: 'previewSheet', chevron: true }), 'privacy data summary');
@@ -791,7 +791,9 @@
     };
     const food = GH.food && GH.food.full(S);
     // (Each thing src/person.js sends Claude with the newer OK, and nothing else: keep them in step.)
-    const fresh = ['How you eat (not much, some or plenty of protein, fruit and veg, if you said), and how often you reach your protein goal', 'Whether you\'re lean for your height, and what your weights mean for your size', 'Muscles you asked the plan to lean toward, the days you train and whether at home or a gym, and how long you\'ve used the app', 'How many workouts you really do, how long they take and how many you cut short, and which exercises move up or stall', 'What you\'ve picked, hidden, pinned, asked for, taken or turned down'].map((x) => `<li>${x}</li>`).join('');
+    // (1.16: How you like to train, new since 1.15's list; someone who allowed that one is asked for this alone.)
+    const TRAIN = 'How you like to train: the kinds of workout you\'d look forward to, how you feel about getting out of breath, what usually gets in the way and how sure you are of two workouts next week';
+    const fresh = (again && AI().wide(S) ? [TRAIN] : ['How you eat (not much, some or plenty of protein, fruit and veg, if you said), and how often you reach your protein goal', 'Whether you\'re lean for your height, and what your weights mean for your size', 'Muscles you asked the plan to lean toward, the days you train and whether at home or a gym, and how long you\'ve used the app', 'How many workouts you really do, how long they take and how many you cut short, and which exercises move up or stall', 'What you\'ve picked, hidden, pinned, asked for, taken or turned down', TRAIN]).map((x) => `<li>${x}</li>`).join('');
     const ctl = U.sheet({
       title: again ? 'Let Claude know more about you?' : 'Share your data with Claude?', size: 'full', cls: 'consent-sheet',
       body: `<div class="sheet-prose">

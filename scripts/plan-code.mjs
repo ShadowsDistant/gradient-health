@@ -26,7 +26,7 @@ const words = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')}
 // The app's plain scripts in this process, the way test/lib.mjs loads them: the moves, the brain
 // (a day's title comes from its muscles' names), the plans and the plan code.
 export function app() {
-  for (const f of ['src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/customplan.js', 'src/data/plancode-moves.js', 'src/plancode.js']) require(join(root, f));
+  for (const f of ['src/data/moves.js', 'src/data/moves-access.js', 'src/data/moves-kinds.js', 'src/brain.js', 'src/customplan.js', 'src/data/plancode-moves.js', 'src/plancode.js']) require(join(root, f));
   return globalThis.GH;
 }
 

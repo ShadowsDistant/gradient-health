@@ -62,8 +62,11 @@
   // makes a plan personal: how they eat, their build, what their weights mean for them, how long
   // they've used the app, what they actually do and what they've chosen. Someone who allowed the
   // list before that keeps sending only what it named until they allow the new one (wide).
-  const CONSENT = 2;
-  const wide = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= CONSENT);
+  // 3 (1.16) adds set-up's "How you like to train": what they'd look forward to, how they feel about
+  // getting out of breath, what gets in the way and how sure they are of two workouts a week (train).
+  const CONSENT = 3;
+  const wide = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= 2);
+  const train = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= 3);
   function coachError(code, detail) {
     const e = new Error(detail || MESSAGES[code] || MESSAGES.other);
     e.code = code;
@@ -400,7 +403,7 @@
 
   GH.ai = {
     KEY_URL, hasKey, checkKey, setKey, deleteKey, summary, preview, report, reportFor, readReport, reportParts, needsReport, ask, suggest, tailor, json, stop, clearChat, explain, MESSAGES, SYSTEM, REPORT_SCHEMA,
-    fits, budgetError, isBudget, modelName, CONSENT, wide, who,
+    fits, budgetError, isBudget, modelName, CONSENT, wide, train, who,
     // For src/claude.js.
     getKey, needConsent, coachError, systemBlocks,
   };

@@ -47,9 +47,12 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // the browser share page (5,003 bytes less) and adds parts of their own whose stand-ins, rows and
 // privacy lines the page carries: the voice coach and lock-screen controls (the live chunk; 3,616
 // bytes on the page), progress photos and posts (5,351), the widgets and the fixes (about 1,400);
-// and the workout player saying sides, counts and one cue in words and giving every one-sided move
-// both sides (about 12,500 on the page; the how-to words load as a part of their own).
-const BUDGET = 2148000;
+// the workout player saying sides, counts and one cue in words and giving every one-sided move
+// both sides (about 12,500; the how-to words load as a part of their own); and the other kinds of
+// session at launch, as the calendar plans every week with them: src/kinds.js (about 46 KB), their
+// 42 moves (about 24 KB) and their hooks in the engine, the screens and Tailor my plan (about 15 KB;
+// their words and set-up's new screen are in the setup and review parts). It ships at 2,231,611.
+const BUDGET = 2232500;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

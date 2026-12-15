@@ -50,11 +50,16 @@
     warmHow();
     show();
   };
-  U.openMobility = () => {
-    P = { mode: 'mobility', phase: 'step', openedAt: Date.now(), mob: { steps: B().mobilitySteps(U.S), idx: 0 } };
+  // [kinds] 1.16: o.items plays another flow the same way: an exercise snack (src/kinds.js
+  // snackFlow, U.openSnack below), which logs as a snack when it's done. One-sided moves get both
+  // sides, the weaker first, as the day's own flow does.
+  U.openMobility = (o) => {
+    const steps = B().mobilitySteps(U.S, undefined, o && o.items ? o.items : null);
+    P = { mode: 'mobility', phase: 'step', openedAt: Date.now(), mob: { steps, idx: 0 }, snack: (o && o.snack) || null };
     warmHow();
     show();
   };
+  U.openSnack = (id) => { const f = GH.kinds.snackFlow(U.S, U.today(), id); U.openMobility({ items: f.items, snack: { id, title: f.title } }); };
   U.act.resumeWorkout = () => { U.haptic('go'); U.openPlayer(); };
   // An unfinished workout from an earlier day goes straight to its check-in.
   U.openCheckin = () => { if (!A()) return; P = { mode: 'workout', phase: 'checkin' }; show(); };
@@ -725,7 +730,8 @@
     const it = st.item;
     if (st.kind === 'warmup') return 'Warm-up';
     if (st.kind === 'test') return 'Left vs right test';
-    if (st.kind === 'interval') return `Finisher · round ${st.round + 1} of ${st.of}`;
+    // [kinds] (A session of another kind names its block: "Intervals · round 2 of 8".)
+    if (st.kind === 'interval') return `${st.item.kind === 'kind' ? st.label || 'Round' : 'Finisher'} · round ${st.round + 1} of ${st.of}`;
     if (st.kind === 'cooldown') return P.mode === 'mobility' ? `Mobility · ${P.mob.idx + 1} of ${P.mob.steps.length}` : it.cardio ? 'Easy cardio' : 'Cool-down';
     if (st.leadOnly) return `Extra ${U.side(st.side).toLowerCase()} set`;
     return `${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
@@ -1012,7 +1018,7 @@
     const rirQ = P.askRir ? `<div class="pl-rir">
         <p class="t-headline">How many more could you have done?</p>
         ${U.seg('plRir', [['0', '0'], ['12', '1-2'], ['3', '3'], ['4', '4+']], P.rirAnswered || '', 'Reps left in the tank', ' data-on="plRir" data-sync')}
-        <p class="t-footnote rf-muted">${P.askRir.kind === 'finisher' ? 'For the whole finisher.' : `For ${U.esc(P.askRir.name.toLowerCase())}. This sets next time.`}${((U.S.seen || {}).rirCount || 0) < 3 ? ' Only count reps with good form. A rough guess is fine.' : ''}</p>
+        <p class="t-footnote rf-muted">${P.askRir.kind === 'finisher' ? 'For the whole finisher.' : P.askRir.kind === 'kind' ? 'For the whole block. This sets next time.' : `For ${U.esc(P.askRir.name.toLowerCase())}. This sets next time.`}${((U.S.seen || {}).rirCount || 0) < 3 ? ' Only count reps with good form. A rough guess is fine.' : ''}</p>
       </div>` : '';
     const logged = done && done.kind === 'set' ? loggedLine(done) : '';
     // The rest ran out (or was skipped) with the question still waiting: the ring stays where it was,
@@ -1529,7 +1535,8 @@
   function finishMobility(byTimer) {
     const S = U.S;
     const day = U.today();
-    B().logLight(S, day, 'mobility', true);
+    if (P.snack) GH.kinds.logSnack(S, day, P.snack.id); // [kinds]
+    else B().logLight(S, day, 'mobility', true);
     U.save(true);
     sayDone('Mobility flow', P.openedAt);
     P.phase = 'mobdone';
@@ -1544,6 +1551,11 @@
     if (U.badgeCheck) setTimeout(() => U.badgeCheck('mobility'), 900);
   }
   function viewMobDone() {
+    // [kinds] (An exercise snack says so.)
+    if (P.snack) return `${top('Snack')}
+      <div class="pl-scroll"><h1 class="rf-large-title">Snack done</h1>
+        <p class="t-callout pl-pad">${U.esc(`${P.snack.title} done. A minute or two, a few times a day, adds up.`)}</p></div>
+      <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
     return `${top('Mobility')}
       <div class="pl-scroll"><h1 class="rf-large-title">Mobility done</h1>
         <p class="t-callout pl-pad">${P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>

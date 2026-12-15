@@ -725,7 +725,7 @@ section('Set-up for food and health only');
     if (t === 'Your daily targets') break;
     await next();
   }
-  check('workout screens are skipped', !seen.some((t) => ['What do you want most?', 'How much time do you have?', 'Where do you train?', 'Goals', 'Experience', 'Schedule', 'Equipment'].includes(t)), seen.join(' → '));
+  check('workout screens are skipped', !seen.some((t) => ['What do you want most?', 'How much time do you have?', 'How you like to train', 'Where do you train?', 'Goals', 'Experience', 'Schedule', 'Equipment'].includes(t)), seen.join(' → '));
   check('a goal, then the daily targets', seen.includes('What\'s your goal?') && seen[seen.length - 1] === 'Your daily targets', seen.join(' → '));
   check('the targets: calories, protein and steps, and where the food is', await p2.evaluate(() => { const t = document.querySelector('.onboard').textContent; return /calories a day/.test(t) && /protein a day/.test(t) && /steps a day/.test(t) && /from Health/.test(t); }));
   // Health Connect (granted here) is the optional last screen; then the app.

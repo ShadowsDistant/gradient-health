@@ -262,11 +262,13 @@ export const APP_SCRIPTS = [
   'src/data/privacy.js',
   'src/data/moves.js',
   'src/data/moves-access.js',
+  'src/data/moves-kinds.js', // 1.16's moves for the other kinds of session (src/kinds.js)
   'src/data/changelog.js',
   'src/engine/pose.js',
   'src/brain.js',
   'src/access.js',
   'src/optimizer.js',
+  'src/kinds.js', // 1.16's other kinds of session and the week predicted from set-up (the calendar plans with it)
   'src/planweek.js',
   'src/insights.js',
   'src/body.js',
@@ -337,10 +339,12 @@ export const APP_CHUNKS = [
   // as the player or a move's sheet opens, and warmed after launch.
   { name: 'howto', scripts: ['src/data/howto.js', 'src/ui/howto.js'] },
   // Set-up: only someone who isn't set up yet, or who edits their answers, needs it.
-  // (Why this plan's words, src/explain.js, come with it and with the review: either loads them.)
-  { name: 'setup', scripts: ['src/explain.js', 'src/ui/onboarding.js'] },
+  // (Why this plan's words, src/explain.js, come with it and with the review: either loads them.
+  // So do 1.16's words for the other kinds of session, src/kindswhy.js, which the person's facts
+  // load too.)
+  { name: 'setup', scripts: ['src/explain.js', 'src/kindswhy.js', 'src/ui/onboarding.js'] },
   // The AI check of the plan, and Why this plan.
-  { name: 'review', scripts: ['src/explain.js', 'src/planreview.js', 'src/ui/review.js'] },
+  { name: 'review', scripts: ['src/explain.js', 'src/kindswhy.js', 'src/planreview.js', 'src/ui/review.js'] },
   // How it works: the rules behind the plan and their research.
   { name: 'science', scripts: ['src/data/science.js', 'src/ui/science.js'] },
   // A badge's share image, and the ready-made posts built on it (a workout, a week, a milestone, a
@@ -373,7 +377,7 @@ export const APP_CHUNKS = [
   // Who this is, for a model (GH.person): what the app knows about the person and what they do, in
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
-  { name: 'person', scripts: ['src/person.js'] },
+  { name: 'person', scripts: ['src/kindswhy.js', 'src/person.js'] },
   // Home-screen widgets (GH.widget): what they show, worked out a moment after launch and after each
   // saved change, and handed to the Android app (src/ui/lazy.js loads it there, nowhere else).
   { name: 'widget', scripts: ['src/widget.js'] },

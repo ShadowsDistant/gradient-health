@@ -47,6 +47,7 @@
     'wu_march wu_heel mob_quad curl_self tri_self chest_palm raise_bw press_reach bk_stand_squeeze ab_stand_crunch',
     'side_stand sq_sts_power sq_bw_power sq_goblet_power sq_sts_hands_power sq_stepup_power leg_press_power',
     'curl_hammer_slow tri_oh_one tri_close_incline tri_close_knee sq_split_slow row_door_slow', // 1.15
+    'cir_sts cir_squat_calf cir_lunge cir_reach_squat cir_march cir_knee_elbow cir_side_reach cir_skater cir_skater_hop cir_box cir_incline_push cir_push_press cir_thruster cir_seat_jack st_heel_dig snack_stairs snack_sts mob_fig4 mob_knee_chest mob_neck mob_seat_fig4 mob_chair_ext mob_breathe flow_mountain flow_half_fold flow_chair flow_warrior2 flow_side_angle flow_side_lunge flow_breathe flow_down_dog flow_half_split flow_sphinx pil_heel_slide pil_toe_tap pil_clam pil_swim core_plank core_bridge_march core_hinge_reach bal_narrow bal_back_walk', // 1.16
     // New moves go here, each release's in a line of its own, in the order they were added.
   ].join(' ').split(' ');
 })(typeof window !== 'undefined' ? window : globalThis);

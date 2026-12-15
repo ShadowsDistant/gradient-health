@@ -52,7 +52,7 @@
 
   // The first run's screens, by path. The welcome isn't counted in "2 of 5".
   const PATHS = {
-    core: ['welcome', 'want', 'time', 'where', 'you', 'reveal'],
+    core: ['welcome', 'want', 'time', 'train', 'where', 'you', 'reveal'],
     food: ['welcome', 'fabout', 'fgoal', 'ftargets', 'fhealth'],
     friend: ['welcome', 'want', 'where', 'friend'],
   };
@@ -60,6 +60,7 @@
     welcome: { id: 'welcome', bare: true },
     want: { id: 'want', title: 'What do you want most?' },
     time: { id: 'time', title: 'How much time do you have?' },
+    train: { id: 'train', title: 'How you like to train' },
     where: { id: 'where', title: 'Where do you train?' },
     you: { id: 'you', title: 'A little about you' },
     reveal: { id: 'reveal', bare: true },
@@ -102,6 +103,7 @@
     p._strongArm = p.lead && p.lead.arm ? (p.lead.arm === 'L' ? 'R' : 'L') : 'same';
     p._strongLeg = p.lead && p.lead.leg ? (p.lead.leg === 'L' ? 'R' : 'L') : 'same';
     p._pain = [];
+    p._goals0 = JSON.stringify(p.goals || []);
     if (!Array.isArray(p.weekdays)) p.weekdays = [];
     if (!Array.isArray(p.conditions)) p.conditions = [];
     if (!Array.isArray(p.oaJoints)) p.oaJoints = [];
@@ -142,6 +144,13 @@
     // A condition's follow-up answer (A().FOLLOW_UPS) goes with it; undefined so a save clears it.
     for (const [id, f] of Object.entries((A() && A().FOLLOW_UPS) || {})) if (!p.conditions.includes(id)) p[f.key] = undefined;
     if (p.food && p.food.mode) p.protein = Object.assign({}, p.protein, { track: p.food.mode !== 'off' });
+    // 1.16: what was tapped on "What do you want most?", in order (Build muscle "all over" saves no
+    // muscle among the goals; src/kinds.js reads its row from this). Goals changed elsewhere since:
+    // the goals alone decide.
+    if (Array.isArray(Q._want) && Q._want.length) p.wants = Q._want.slice();
+    else if (p.wants && JSON.stringify(p.goals) !== Q._goals0) delete p.wants;
+    // "How you like to train" seen: its defaults stand for what wasn't tapped. Skipped: unanswered.
+    if (Q._train) for (const t of U.answers.TRAIN) if (p[t.key] == null) p[t.key] = t.multi ? [t.def] : t.def;
     for (const k of Object.keys(p)) if (k[0] === '_') delete p[k];
     return p;
   }
@@ -750,6 +759,47 @@
     draw();
   };
   U.on.obMins = (el, ev, v) => { if (!Q) return; Q.minutes = Number(v) || 30; draw(); };
+
+  // How you like to train (1.16): four one-tap questions, each with its default and each skippable,
+  // in the words of the research (B4); src/kinds.js plans the week from them. A first run can skip the
+  // screen (the defaults plan then); Your answers opens it too.
+  VIEW.train = () => {
+    Q._train = true;
+    const val = (t) => (Q[t.key] != null ? Q[t.key] : t.multi ? [t.def] : t.def);
+    const chips = (t) => `<div class="ob-chips" data-key="tr-${t.key}">${t.opts.map(([v, label]) => {
+      const cur = val(t);
+      const on = t.multi ? cur.includes(v) : cur === v;
+      return U.chip(label, on, `data-on="obTrain" data-k="${t.key}" data-v="${v}"`);
+    }).join('')}</div>`;
+    const qs = U.answers.TRAIN;
+    return lead('Four quick taps. Your week adds the kinds of workout you\'d enjoy. Strength stays twice a week whatever you pick.')
+      + qs.map((t, i) => group(t.q, chips(t), i === 0 ? 'Pick any.' : null)).join('')
+      + `<p class="t-footnote rf-muted ob-note">${U.esc(A() && A().PREGNANCY ? A().PREGNANCY : 'Pregnant? This plan isn\'t built for pregnancy. Ask your midwife or doctor what\'s right for you.')}</p>`;
+  };
+  ACT.train = () => ({ hint: `${U.icon('sparkle', 'sm')}<span>You can change these any time in Your answers.</span>`, secondary: ['obTrainSkip', 'Skip'] });
+  U.on.obTrain = (el) => {
+    if (!Q) return;
+    const k = el.dataset.k, v = el.dataset.v;
+    const t = U.answers.TRAIN.find((x) => x.key === k);
+    if (!t) return;
+    if (t.multi) {
+      // "You choose for me" clears the others; picking another clears it.
+      let cur = Array.isArray(Q[k]) ? Q[k].filter((x) => x !== 'auto') : [];
+      if (v === 'auto') cur = ['auto'];
+      else cur = cur.includes(v) ? cur.filter((x) => x !== v) : cur.concat(v);
+      Q[k] = cur.length ? cur : ['auto'];
+    } else Q[k] = v;
+    U.haptic('toggleOn');
+    draw();
+  };
+  U.act.obTrainSkip = () => {
+    if (!Q) return;
+    for (const t of U.answers.TRAIN) delete Q[t.key];
+    Q._train = false;
+    U.haptic('nav');
+    go(1);
+    Q._train = false;
+  };
   U.act.obDay = (el) => {
     if (!Q) return;
     const wd = Number(el.dataset.arg);
@@ -1011,16 +1061,21 @@
       const x = GH.optimizer.explainProfile(p, day);
       const S0 = B().newState(p, null, day);
       const ws = B().weekStart(day);
-      const next = GH.optimizer.weekPlan(S0, ws + 7);
-      // The next seven days from today: this week's sessions as planned, then next week's.
+      // The next seven days from today: this week's sessions as planned, then next week's, with the
+      // other kinds of session the answers predict (1.16, src/kinds.js) among them.
+      const cal0 = B().calendar(S0, day);
+      const next = B().weekTemplate(S0, ws + 7);
+      const kindOf = (tpl) => (GH.kinds && GH.kinds.owns(tpl) ? String(tpl).split(':')[1].toUpperCase() : null);
       const days = [];
       for (let d = day; d < day + 7; d++) {
         const wd = B().weekday(d);
-        let title = null;
-        if (d <= ws + 6) { const s = x.week.find((w) => w.day === d); title = s ? s.title : null; }
-        else { const t = next.days.find((w) => w.offset === d - ws - 7); title = t ? B().templateTitle(t.units) : null; }
-        days.push({ day: d, wd, kind: title ? 'work' : p.lightDays !== false ? 'light' : 'rest', title, today: d === day });
+        let title = null, k = null;
+        if (d <= ws + 6) { const s = x.week.find((w) => w.day === d); title = s ? s.title : null; const c = (cal0.weeks[ws] ? cal0.weeks[ws].sessions : []).find((z) => z.day === d && !z.dropped); k = c ? kindOf(c.tpl) : null; }
+        else { const t = next.find((w) => w.offset === d - ws - 7); title = t ? t.title || B().templateTitle(t.units) : null; k = t ? kindOf(t.idx) : null; }
+        days.push({ day: d, wd, kind: title ? 'work' : p.lightDays !== false ? 'light' : 'rest', title, today: d === day, k });
       }
+      // Which answer led to which choice (B7), and what a short week can't do (R18).
+      const kinds = GH.kindsWhy ? GH.kindsWhy.facts(S0, day) : [];
       let first = x.today;
       // Nothing left this week (days picked that skip today, late in the week): next week's first.
       if (!first) { const d = days.find((z) => z.kind === 'work'); if (d) first = GH.optimizer.explain(S0, d.day).today; }
@@ -1030,7 +1085,7 @@
       // The coach's review, when there's a coach to ask (GH.planReview says; a promise counts as no).
       const can = GH.planReview && GH.planReview.available ? GH.planReview.available(S0) : false;
       const review = !!can && typeof can.then !== 'function';
-      return { key, day, p, x, days, first, reasons, around, startable: plan.type === 'workout', review, eq: B().eqFor(S0, day) };
+      return { key, day, p, x, days, first, reasons: reasons.filter((t) => !kinds.some((f) => f.text === t)), kinds, around, startable: plan.type === 'workout', review, eq: B().eqFor(S0, day) };
     } catch (e) {
       if (G.console) G.console.error(e);
       return { key, day, p, error: true, days: [], reasons: [] };
@@ -1042,7 +1097,10 @@
     const lean = Q._want.length ? leanLine() : 'A balanced plan for every muscle.';
     const n = r.days.filter((d) => d.kind === 'work').length;
     const rest = r.days.filter((d) => d.kind === 'light').length;
-    const dayCell = (d) => `<li class="rv-day is-${d.kind}${d.today ? ' is-today' : ''}" aria-label="${U.esc(`${d.today ? 'Today' : DAY_NAMES[d.wd]}: ${d.kind === 'work' ? d.title : d.kind === 'light' ? 'walk and stretch' : 'rest'}`)}"><span class="rv-wd">${d.today ? 'Today' : DAYS[d.wd]}</span><span class="rv-dot">${d.kind === 'work' ? U.icon('dumbbell') : d.kind === 'light' ? U.icon('leaf') : ''}</span></li>`;
+    // (A session of another kind shows its own glyph: intervals, a walk, a flow, core, balance.)
+    const KIND_ICON = { I: 'conditioning', W: 'mobility', F: 'mobility', C: 'abs', B: 'balance' };
+    const dot = (d) => (d.kind !== 'work' ? (d.kind === 'light' ? U.icon('leaf') : '') : d.k === 'W' ? U.icon('act-walk') : d.k ? U.groupIcon(KIND_ICON[d.k]) : U.icon('dumbbell'));
+    const dayCell = (d) => `<li class="rv-day is-${d.kind}${d.today ? ' is-today' : ''}" aria-label="${U.esc(`${d.today ? 'Today' : DAY_NAMES[d.wd]}: ${d.kind === 'work' ? d.title : d.kind === 'light' ? 'walk and stretch' : 'rest'}`)}"><span class="rv-wd">${d.today ? 'Today' : DAYS[d.wd]}</span><span class="rv-dot">${dot(d)}</span></li>`;
     return `<div class="ob-reveal" data-key="reveal" data-ready>
       <div class="rv-hero">
         <span class="rv-badge" aria-hidden="true">${U.icon('check')}</span>
@@ -1054,6 +1112,7 @@
         <p class="rv-week-foot">${U.esc(`Next 7 days: ${U.plural(n, 'workout')}${rest ? ', with a walk and a stretch on the days between' : ''}. Miss one and the week moves forward.`)}</p></div>
       ${firstCard(r)}
       ${whyBlock(r)}
+      ${kindsBlock(r)}
       ${r.around ? aroundCard(r) : ''}
       ${r.review ? linkRow('obReview', 'sparkle', 'violet', 'Ask the coach to check it', 'It suggests changes for you to approve.', 'review') : ''}
     </div>`;
@@ -1077,6 +1136,15 @@
     </div>`;
   }
   const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  // 1.16: the week the answers predict, each choice with the answer behind it (src/kindswhy.js).
+  function kindsBlock(r) {
+    const list = (r.kinds || []).slice(0, 6);
+    if (!list.length) return '';
+    return `<section class="rv-why rv-kinds" data-key="kinds">
+      <h2 class="rv-h">Your week, from your answers</h2>
+      <ul class="rv-reasons">${list.map((f) => `<li>${U.icon(f.id === 'kinds-limits' ? 'info' : 'check-circle', 'sm')}<span>${U.esc(f.text)}</span></li>`).join('')}</ul>
+    </section>`;
+  }
   function whyBlock(r) {
     const n = r.x.considered || 0;
     return `<section class="rv-why" data-key="why">
@@ -1726,7 +1794,14 @@
     delete patch.equipment; delete patch.startDay; delete patch.onboarded;
     // A weight changed here is logged as today's weigh-in; an unchanged one isn't.
     const changedW = Q._w != null && Q._w !== Q._w0;
+    // 1.16: "How you like to train" answered or changed: a state from before 1.16 gets the kinds from
+    // the Monday after (the week under way keeps its plan); what the re-plan swapped is forgotten.
+    const trained = GH.kinds && U.answers.TRAIN.some((t) => JSON.stringify(p[t.key]) !== JSON.stringify(S.profile[t.key]));
+    const wasOff = S.kindsFrom == null;
+    const prev = Object.assign({}, S.profile);
     B().reprogram(S, patch, day);
+    const kindsFrom = trained ? GH.kinds.optIn(S, day, prev) : null;
+    if (kindsFrom != null && wasOff) lines.push({ text: kindsFrom > day ? `Your new week starts ${U.fmtDay(kindsFrom)}` : 'Your new week starts now' });
     if (changedW && p.weightKg) B().addWeight(S, day, p.weightKg, 'manual');
     for (const kind of ['arm', 'leg']) {
       const side = p.lead[kind];

@@ -96,8 +96,10 @@
   U.on.setPlace = (el, ev, v) => { B().setPlace(U.S, U.today(), v); U.save(); U.render(); };
   function activeCard(S, day) {
     const a = S.active;
-    const doneN = a.steps.slice(0, a.idx).filter((x) => x.kind === 'set').length;
-    const total = a.steps.filter((x) => x.kind === 'set').length;
+    // [kinds] (A session of another kind counts its timed rounds as steps, src/kinds.js.)
+    const counts = (x) => x.kind === 'set' || (a.session.kind && x.kind === 'interval');
+    const doneN = a.steps.slice(0, a.idx).filter(counts).length;
+    const total = a.steps.filter(counts).length;
     if (a.day < day) {
       return `<div class="card session" data-key="main"><span class="rf-card-eyebrow">Unfinished</span><h2 class="t-title-2">${U.esc(a.session.title)}</h2>
         <p class="t-callout rf-muted">From ${U.esc(U.fmtDay(a.day))}: ${doneN} of ${total} sets. Check in to save it.</p>
@@ -106,7 +108,7 @@
     // (Cancel is here, by what it cancels: the one floating button is Resume.)
     return `<div class="card session" data-key="main"><span class="rf-card-eyebrow">In progress</span><h2 class="t-title-2">${U.esc(a.session.title)}</h2>
       ${U.progress(doneN / Math.max(1, total), 'Workout progress')}
-      <div class="td-active"><span class="t-callout rf-muted">${doneN} of ${total} sets done</span><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-tone="critical" data-act="cancelWorkout">Cancel workout</button></div></div>`;
+      <div class="td-active"><span class="t-callout rf-muted">${doneN} of ${total} ${a.session.kind ? 'steps' : 'sets'} done</span><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-tone="critical" data-act="cancelWorkout">Cancel workout</button></div></div>`;
   }
   function doneCard(S, log) {
     const mins = log.startedAt && log.endedAt ? Math.round((log.endedAt - log.startedAt) / 60000) : null;
@@ -114,7 +116,8 @@
     return `<div class="card session done" data-key="main">
       <span class="rf-card-eyebrow done-eyebrow">${U.icon('check-circle', 'sm')} Done</span>
       <h2 class="t-title-2">${U.esc(log.title)}</h2>
-      <p class="t-callout rf-muted">${log.doneSets} of ${log.planned} sets${mins ? ` · ${mins} min` : ''}${log.checkin && log.checkin.rating ? ` · ${log.checkin.rating === 'easy' ? 'too easy' : log.checkin.rating === 'hard' ? 'too hard' : 'about right'}` : ''}</p>
+      <p class="t-callout rf-muted">${log.kind ? `${log.min || mins || 0} min` : `${log.doneSets} of ${log.planned} sets${mins ? ` · ${mins} min` : ''}`}${log.checkin && log.checkin.rating ? ` · ${log.checkin.rating === 'easy' ? 'too easy' : log.checkin.rating === 'hard' ? 'too hard' : 'about right'}` : ''}</p>
+      ${log.kind ? aerobicLine(S, log.day) : ''}
       ${lines.length ? U.more(`What changes next time (${lines.length})`, `<ul class="plain-list">${lines.map((l) => `<li><span>${U.esc(l.text)}</span>${l.why ? `<span class="t-footnote rf-muted">${U.esc(U.cap(l.why))}</span>` : ''}</li>`).join('')}</ul>`, 'next') : ''}
     </div>`;
   }
@@ -127,17 +130,27 @@
     const walkSub = l.walk ? (l.walkSrc === 'health-steps' ? 'Ticked from your steps' : l.walkSrc === 'health-walk' ? 'Ticked from Health Connect' : l.walkSrc === 'activity' ? 'Ticked from the activity you tracked' : 'Logged') : h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
     // The flow as the player gives it (a balance hold from 65, an impact block for bones), timed as Plan times it.
     const flow = B().mobilityFlow ? B().mobilityFlow(S, day) : [];
-    const mins = flow.length ? Math.max(1, Math.round(flow.reduce((a, m) => a + (m.target || 30) * (m.uni ? 2 : 1), 0) / 60)) : 5;
+    const mins = flow.length ? Math.max(1, Math.round(flow.reduce((a, m) => a + (m.uni && B().sideSecs ? 2 * B().sideSecs(m.target || 30) : (m.target || 30) * (m.uni ? 2 : 1)), 0) / 60)) : 5;
+    // [kinds] (1.16: a week planned with the other kinds names its light day's parts, brain.js lightPlan.)
+    const lp = B().lightPlan ? B().lightPlan(S, day) : { title: 'Walk and mobility', walkTitle: `Walk ${prog.walkMin}+ min`, flowTitle: 'Mobility flow' };
     return `<div class="card light" data-key="main">
       <span class="rf-card-eyebrow">Light day</span>
-      <h2 class="t-title-2">Walk and mobility</h2>
+      <h2 class="t-title-2">${U.esc(lp.title)}</h2>
       <p class="t-callout rf-muted">Do both and today counts for your streak.</p>
       <ul class="rf-list check-list">
-        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">Walk ${prog.walkMin}+ min</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>'}</div></li>
-        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('leaf')}</span><span class="rf-list-text"><span class="rf-list-title">Mobility flow</span><span class="rf-list-sub">${U.plural(flow.length || 5, 'move')}, about ${mins} min</span></span>${l.mobility ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>'}</div></li>
+        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>'}</div></li>
+        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('leaf')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.flowTitle)}</span><span class="rf-list-sub">${U.plural(flow.length || 5, 'move')}, about ${mins} min</span></span>${l.mobility ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>'}</div></li>
       </ul>
+      ${aerobicLine(S, day)}
       ${trainToday(plan.next)}
     </div>`;
+  }
+  // [kinds] 1.16 (R4): the week's active minutes toward 150, in a week planned with the other kinds.
+  function aerobicLine(S, day) {
+    const K = GH.kinds;
+    if (!K || !K.on(S, day)) return '';
+    const a = K.aerobic(S, day);
+    return `<p class="t-footnote rf-muted" data-key="aerobic">${U.esc(`This week: ${a.minutes} of ${a.goal} active minutes. Walks, intervals and tracked activity count, hard minutes twice.`)}</p>`;
   }
   // A rest day says when the next workout is, and a new person can start it today instead.
   function restCard(S, day, plan) {
@@ -214,6 +227,37 @@
     return `<li class="td-prot" data-key="protein"><button type="button" class="rf-list-row" data-act="addProtein" aria-label="Protein: ${got} of ${goal} g. Add another amount"><span class="rf-list-icon" data-tone="green">${U.icon('food')}</span><span class="rf-list-text"><span class="rf-list-title">Protein</span><span class="rf-list-sub rf-num">${U.roll(got)} of ${goal} g</span>${U.progress(got / goal, 'Protein today', got >= goal ? 'positive' : '')}</span></button><button type="button" class="rf-btn td-quick" data-variant="soft" data-size="sm" data-act="addQuick" aria-label="Add ${U.esc(pr.quickName || 'a shake')}, ${g} g">${U.icon('plus')}${g} g</button></li>`;
   }
 
+  /* ---------------------------------------------------------------- 1.16: the other kinds */
+  // One quiet card at most, in this order: a note from the first weeks' re-plan (src/kinds.js
+  // review: what changed and why, never silently), the four questions offered to someone whose plan
+  // is from before 1.16 (until answered or put off), then today's exercise snacks.
+  function kindsCard(S, day) {
+    const K = GH.kinds;
+    if (!K) return '';
+    const note = K.notes(S).slice(-1)[0];
+    if (note) {
+      return `<div class="card" data-key="kinds"><span class="rf-card-eyebrow">Your plan changed</span>
+        <p class="t-callout">${U.esc(note.text)}</p>
+        <div class="btn-row"><button type="button" class="rf-btn" data-size="sm" data-act="kindsNoteSeen">Got it</button>${note.offer === 'easier' && U.act.tailorPlan ? '<button type="button" class="rf-btn" data-size="sm" data-variant="plain" data-act="tailorPlan">Make it easier</button>' : ''}</div></div>`;
+    }
+    if (K.offer(S) && !(S.seen && S.seen.kindsOffer)) {
+      return `<div class="card" data-key="kinds"><span class="rf-card-eyebrow">New</span>
+        <h2 class="t-headline">Walks, intervals, flows and more</h2>
+        <p class="t-callout rf-muted">Four quick questions, and your plan can add the kinds of workout you'd enjoy from next Monday. Strength stays twice a week.</p>
+        <div class="btn-row"><button type="button" class="rf-btn" data-size="sm" data-variant="tinted" data-act="kindsAsk">Answer</button><button type="button" class="rf-btn" data-size="sm" data-variant="plain" data-act="kindsLater">Not now</button></div></div>`;
+    }
+    const sn = K.snacks(S, day);
+    if (sn && sn.done < sn.max) {
+      const next = sn.list[0];
+      return `<ul class="rf-list" data-key="kinds">${U.row({ icon: 'bolt', tone: 'amber', title: sn.rescue ? 'Missed yesterday? A strength snack' : `Exercise snack ${sn.done + 1} of ${sn.max}`, sub: `${next.title}, about ${next.min} min${sn.effort === 'hard' ? ', hard for you' : ''}`, act: 'startSnack', arg: next.id, chevron: true })}</ul>`;
+    }
+    return '';
+  }
+  U.act.kindsNoteSeen = () => { const n = GH.kinds.notes(U.S).slice(-1)[0]; if (n) n.seen = true; U.commit(); U.haptic('tap'); };
+  U.act.kindsAsk = () => { U.haptic('nav'); U.editAnswers('train'); };
+  U.act.kindsLater = () => { U.S.seen = U.S.seen || {}; U.S.seen.kindsOffer = true; U.commit(); U.haptic('dismiss'); };
+  U.act.startSnack = (el) => { const id = el && el.dataset ? el.dataset.arg : null; if (!id || !U.openSnack) return; U.haptic('start'); U.openSnack(id); };
+
   /* ---------------------------------------------------------------- the screen */
   // The streak, quiet on the date's line: a tap opens Progress, which has its card.
   const streakChip = (st) => (st.current > 0 ? `<button type="button" class="td-streak" data-key="streak" data-act="openProgress" aria-label="${st.current}-day streak. Open Progress">${U.icon('flame', 'sm')}<span>${U.roll(st.current)}&nbsp;day streak</span>${U.icon('chevron-right', 'sm')}</button>` : '');
@@ -258,6 +302,7 @@
         <div class="section">
           ${!ck && U.tip ? U.tip('today') : ''}
           ${main}
+          ${workouts && !S.active ? kindsCard(S, day) : ''}
           ${U.notifyCard ? U.notifyCard(S, day) : ''}
           ${U.updateCard ? U.updateCard(S, day) : ''}
           ${ck}

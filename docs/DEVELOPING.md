@@ -23,6 +23,10 @@ src/optimizer.js         the plan engine (GH.optimizer): the best weekly split, 
                          filled to the time set, the plan's score and its "Why this plan" lines
 src/access.js            age and health (GH.access): the age bands, the health conditions and the
                          questions they bring, what each changes in the plan, and its words
+src/kinds.js             1.16's other kinds of session (GH.kinds): the week predicted from set-up's
+                         answers, intervals, walks, flows, core, balance, snacks, and the re-plan
+src/kindswhy.js          the answer behind each of those choices, in words (GH.kindsWhy, lazy)
+src/data/moves-kinds.js  the moves those sessions need (circuits, flows, Pilates-style mat, balance)
 src/achievements.js      the badges (GH.achievements): what each takes, earned for good with a date,
                          sealed until opened
 src/notify.js            notifications' planner (GH.notify, a lazy chunk): what to send and when;
@@ -1574,6 +1578,62 @@ line read from the week's sessions (`[{ id, fields, text }]`, id 'goals', 'time'
 'eating' or 'abs'); Why this plan leads with them, and the AI's plans can quote them. The coach
 (`src/coach.js`) offers a day fewer or shorter sessions after two weeks of missed workouts, and the
 eating steps once each.
+
+**1.16's other kinds of session and the predicted week** (the rules and their sources are in the 1.16
+research, sections A and B, recommendations R1 to R20; `src/kinds.js` cites each). A week can hold,
+beside strength, intervals (I-1 the low-impact circuit with its 20/40, 30/30, 40/20 ladder, I-2 standard
+intervals, I-3 the interval walk), walks (W-1 brisk, W-2 = I-3, W-3 the indoor steady circuit, W-4 after
+the main meal), mobility flows (M-1 the daily five, M-2 hips and back, M-3 the desk reset, Y-1 standing,
+Y-2 floor, P-1 the Pilates-style mat), core (C-1 to C-3), balance and posture (B-1 to B-3), snacks (S-1
+to S-4) and easy days. Templates are lists of moves in `T` (`a|b` is a station's choices, easiest
+first); their 42 moves are in `src/data/moves-kinds.js` (`since: 16`, on a 1.16 line of
+`GH.PLAN_CODE_MOVES`). `GH.kinds.predict(p, set, x)` is the decision table (B5) as rules, pure: the
+first goal picks the row (`ROWS`; `profile.wants`, what set-up's "What do you want most?" tapped in
+order, tells Build muscle all over from consistency), days and minutes the size (Z1 "not sure" a day
+fewer and a step down until two kept weeks or a tap, never under 45 a week when chosen at 45 or more;
+Z2 time; Z3 under 45 minutes a week, strength and walks; Z4 45 or 60 minutes, strength to 35 or 50 and
+a 10-minute block of another kind), age and conditions the overlays (O1 to O8), the four answers the
+rest (P1 to P12), the strength floor of two exposures last (R2). The conflict order (B6) is applied
+lowest first so a higher rule has the last word. Gates are `GH.access.kindGate(p, ctx)`, one rule a
+row of table A10 (R14): no model decides one. A week's slots are calendar sessions with tpl
+`k:<kind>:<n>` beside the engine's strength days (`brain.weekTemplate`; a day the kinds hold is theirs
+alone; `brain.weekInputs` gives the engine only the strength days, with the minutes their sets have,
+`brain.budgetAt`), built by `kinds.buildSession` from the step kinds the player already plays
+(`interval` rounds, `set`s for strength snacks, warm-up and cool-down steps; `brain.steps` and
+`brain.estimate` hand a kind's session to `kinds.steps` and `kinds.minutes`). A strength day's block
+of another kind (`slot.addon`: hips and back, a walk, balance first from 65, the lite format of P8) is
+added by `kinds.addOn` after the fit; `s.setBudget` is what the sets had. Finishing one logs `kind`,
+`tier`, `min`, `aerobic` and `hard` minutes and moves its ladder (`S.kindProg`); `kinds.aerobic(S, day)`
+counts the week's aerobic minutes toward 150 (R4, hard minutes double, the longer of the app's and
+Health Connect's or a tracked walk's). Light days in such a week take their walk and flow from the week
+(`brain.lightPlan`, `kinds.lightFlow`: a balance session, a standing flow); snacks show on Today
+(`kinds.snacks`, played by the flow player, logged as `{ type: 'snack' }`, 4 a day at most).
+`kinds.review(S, day)` is the first weeks' re-plan (B7, R19): T1 a kind skipped two weeks running is
+swapped, T2 two interval sessions at 9 to 10 or cut short step the tier back (in `finish`), T3 two kept
+weeks at the "not sure" size bring the chosen size back, T4 under half done for two weeks points to the
+coach's easier plan. Each is a `{ type: 'kinds' }` event the prediction reads and a note on Today
+(`S.kindNotes`), never silent; answering the questions again (`kinds.optIn`) forgets the swaps.
+`S.kindLog` keeps each week's answers, plan and what was done (R20).
+They start from `S.kindsFrom`: a new state's first week. A state saved before 1.16 has none (the
+migration sets null) and plans exactly as 1.15 did until its person answers "How you like to train"
+(set-up's new screen after "How much time do you have?", Your answers' step of the same name, or the
+quiet card Today shows them); the kinds then start the Monday after. A custom plan's weeks keep their
+sessions. `test/kinds.mjs` checks the table row by row, each Z, O and P rule, the conflict order, each
+gate row, every combination of goal, days, minutes, age, conditions and answers, the triggers, a
+session end to end, and that the eleven people of `test/kindsfixture.mjs` replay as 1.15.0 planned
+them; `test/combos.mjs` builds the sessions for its profiles with the answers dealt to each, and
+`test/ui-kinds.mjs` checks the quiet card, the questions in Your answers, a session of another kind on
+Today and Plan and in the player. Today's light day and a finished session of another kind say the
+week's active minutes toward 150 (`kinds.aerobic`); a walk tracked in the app on a walk session's day
+logs that session (`kinds.logWalk`). Tailor my plan reads "more walks", "yoga", "no intervals" and the
+like into the four answers (`likes`, `breath`); Build me a plan's rules say its days are strength days
+and the app plans the other kinds. Each change of the answers is a `{ type: 'kinds', answers, was }`
+event, so earlier weeks replay with the answers they were planned with (`kinds.answersAt`). The words
+(which answer led to which choice, and under 45 minutes a week what the plan can't do and the one
+change that would add most, R18) are `src/kindswhy.js`, which loads with set-up, the review and the
+person's facts; `optimizer.personalFacts` adds them when it's in. The four answers go to Claude only
+with consent version 3 (`GH.ai.train`), and a plan line that reads them follows the same rule
+(`person.engineFactOk`).
 
 **Reps left and rests.** Each set has an aim for the reps left in the tank (`effortFor` in
 `src/brain.js`, one rule for the hint, the progression and the coach): 2-3 on the 4-8 rep strength
