@@ -219,5 +219,99 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the hands close up",
     "notes": "The arms were right (the working elbow at a right angle by the side, palm down, the other hand under its wrist), but the feet were tucked far back under the chair, the shins slanting back 58° and the ankles bent 58° (past their range). The legs are now seated properly: thighs along the seat, shins upright, feet flat under the knees."
+  },
+  "tandem": {
+    "source": "CDC STEADI 4-Stage Balance Test: tandem stance (one foot right in front of the other, the heel of the front foot touching the toes of the back foot, held without moving the feet); Otago Exercise Programme (ACC New Zealand): tandem stand near a wall or counter",
+    "rules": [
+      {
+        "say": "One foot right in front of the other, heel touching toe",
+        "m": "feetApart",
+        "lo": 24.5,
+        "hi": 28
+      },
+      {
+        "say": "The front foot flat",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The back foot flat",
+        "m": "footHeight.F",
+        "hi": 0.6
+      },
+      {
+        "say": "Soft knees, not locked",
+        "m": "kneeFlex.N",
+        "lo": 3,
+        "hi": 15
+      },
+      {
+        "say": "Soft knees, not locked",
+        "m": "kneeFlex.F",
+        "lo": 3,
+        "hi": 15
+      },
+      {
+        "say": "Standing tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 4
+      },
+      {
+        "say": "Holding still: only a small sway",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Arms relaxed by the sides",
+        "m": "elbowFlex.N",
+        "hi": 30
+      },
+      {
+        "say": "Arms relaxed by the sides",
+        "m": "upperArmTilt.N",
+        "hi": 25
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "reach",
+          "limb": "anN",
+          "by": [
+            2.9,
+            0,
+            1
+          ]
+        },
+        {
+          "op": "reach",
+          "limb": "anF",
+          "by": [
+            -2.9,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "move",
+          "by": [
+            0,
+            0.5,
+            0
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 18,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the feet close up",
+    "notes": "The ankles were 20 cm apart (as the flat picture's shorter foot needs), so the back shoe ran 5.6 cm into the front heel. They are now 25.8 cm apart, heel just touching toe, in one line (4 cm apart side to side). The knees were bent 19°; now soft at 6 to 11°. The arms hung relaxed instead of held out with the elbows bent 55°."
   }
 }

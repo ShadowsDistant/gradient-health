@@ -3632,17 +3632,17 @@
  },
  "tandem": {
   "hash": "1r37pjqu81p",
-  "inputs": "4zxmlv0af",
+  "inputs": "1rgr61riuit",
   "form": "tandem",
   "moves": [
    "bal_tandem"
   ],
   "keys": "a>a2:2",
   "off": [
-   0.03,
-   0.8
+   0.1,
+   0.9
   ],
-  "bytes": 218
+  "bytes": 206
  },
  "tandemWall": {
   "hash": "2cz3g85qhnr",
