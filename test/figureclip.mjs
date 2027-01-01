@@ -72,6 +72,8 @@ ok(lum(px(lookOf({}), [0, 0, 0], 0.4, 0, 0, 0, 0, 1)) < 0.7, 'a shadow darkens t
 const off = px(plain, [0.3, 0.3, 0.3], 1, 0, 1, 0, 0, 1), lit = px(plain, [0.3, 0.3, 0.3], 1, 0, 1, 1, 0, 1), dim = px(plain, [0.3, 0.3, 0.3], 1, 0, 1, 1, 0, 0.3);
 ok(lit[0] > off[0] * 2 && lit[0] > lit[2] && dim[0] < lit[0], 'a working muscle glows, harder when it works harder');
 sum('skin tones, shirt colors, theme and glow each change what they should and nothing else');
+ok(near(px(plain, [0, 0, 0], 0, 0, 0, 1, 0, 1), [1, 1, 1], 1e-6), 'the glow never lights the card past his edge');
+sum('the glow stays inside his outline');
 // On a packed picture: the color tile's place, the outline's, the flip.
 const W = 8, H = 8, src = Buffer.alloc(2 * W * H * 1.5 * 3);
 for (let y = 0; y < H; y++) { const o = (y * 2 * W + 1) * 3; src[o] = src[o + 1] = src[o + 2] = 200; src.fill(255, (y * 2 * W + W + 1) * 3, (y * 2 * W + W + 2) * 3); }

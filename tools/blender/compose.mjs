@@ -41,7 +41,7 @@ export function shade(L, c0, c1, c2, a, sk, sh, gl, sp, level, out) {
   // cloth than through skin.
   const cloth = Math.min(1, sh + rest), g = gl * (0.42 + 0.58 * level), k = g * (0.82 - 0.09 * cloth);
   // How lit this spot is, against its own color (the shirt is darker than the skin, the shorts darker still).
-  const light = Math.min(1.2, lum * (1 + 1.9 * sh + 8 * rest)), lamp = k * (0.24 + 0.14 * cloth + 1.06 * light);
+  const light = Math.min(1.2, lum * (1 + 1.9 * sh + 8 * rest)), lamp = k * ((0.24 + 0.14 * cloth) * a * a + 1.06 * light);
   let r = Math.max(0, c0 - s) * (sk * L.skin[0] + sh * L.shirt[0] + rest) + keep;
   let gr = Math.max(0, c1 - s) * (sk * L.skin[1] + sh * L.shirt[1] + rest) + keep;
   let b = Math.max(0, c2 - s) * (sk * L.skin[2] + sh * L.shirt[2] + rest) + keep;
