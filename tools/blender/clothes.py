@@ -9,7 +9,7 @@ them; otherwise it settles the top over a few poses across the rep (about 20 sec
 finds what's wrong with a pose but not every picture of it. Run it before a move's pictures are
 rendered: the clothes cost a tenth of them. It looks for
 
-  torn     a stitch pulled past TORN mm, or over 1.8 times its length: LOOSE of them on the belly and
+  torn     a stitch that shows pulled past TORN mm, or over 1.8 times its length: LOOSE of them on the belly and
            the back, or SLEEVE of them round the sleeves and armpits, where a knit top does stretch
            when the arms go up. They're counted apart so a stretched sleeve can't hide a torn belly.
   collar   the back of the collar standing more than COLLAR mm off the neck, a dark gap behind it
@@ -79,6 +79,13 @@ class Top:
         X = render.iron(self.m, X)
         L = np.linalg.norm(X[self.E[:, 0]] - X[self.E[:, 1]], axis=1)
         bvh = BVHTree.FromPolygons([tuple(p) for p in body], faces)
+        # Only the part of a long stitch that's outside him shows: in the crease of a deep bend the cloth
+        # folds in between belly and thigh.
+        whole = L.max()
+        for k in np.nonzero(L * 1000 > TORN / 2)[0]:
+            a, b = X[self.E[k]]
+            hits = [(p, *bvh.find_nearest(Vector(p))[:2]) for p in a + (b - a) * np.linspace(0, 1, 9)[:, None]]
+            L[k] *= np.mean([(Vector(p) - at).dot(n) > -0.003 for p, at, n in hits])
         c = X[self.neck].mean(0)
         gap = []
         for p in X[self.neck][self.back]:
@@ -96,10 +103,18 @@ class Top:
         over = 1 - (N * unit(self.m.smooth(N, 10))).sum(1)
         over[self.m.rim] = 0
         return {
-            'torn': float(L.max() * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
+            'torn': float(L.max() * 1000), 'hidden': float(whole * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
             'collar': float(np.percentile(gap, 90) * 1000),
             'spike': sharp, 'folded': int((over > 1).sum()),
         }
+
+
+MEASURES = ('torn', 'hidden', 'loose', 'sleeve', 'collar', 'spike', 'folded')  # hidden: the longest stitch, seen or not
+
+
+def table(got):
+    """The numbers behind the verdicts, a line a move, so that another limit can be tried on them."""
+    return ''.join(f"{n},{','.join(f'{r[k]:.0f}' for k in MEASURES)}\n" for n, r in got.items())
 
 
 def faults(r):

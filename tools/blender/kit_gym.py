@@ -109,14 +109,15 @@ def bench_up(p, lift=0.0, seat_lift=0.0, floor=0.0, gap=2.0):
     hinge = np.array([hx, h, 0.0]) + nb * lift
     under = top - PAD_T
     # Seat and back.
-    P += pad((seat - 1.5, PAD_T, PAD_W), (hx + sd * (1.5 + (seat - 1.5) / 2), top - PAD_T / 2, 0))
+    free = 1.5 if back < 0 else 7.0  # (chest down on it, his thighs pass between the seat and the back)
+    P += pad((seat - free, PAD_T, PAD_W), (hx + sd * (free + (seat - free) / 2), top - PAD_T / 2, 0))
     R = np.stack([db, nb, np.cross(db, nb)], 1)
     P += pad((L - gap, PAD_T, PAD_W), hinge + db * (gap + (L - gap) / 2) - nb * PAD_T / 2, R)
     # A spine on two feet, a post under the seat, the back's own rail and its strut.
     tail = hx + back * max(26.0, L * math.cos(D(inc)) * 0.72 + 8)
-    nose = hx + sd * (seat - 9)
+    nose = hx + sd * (seat - (9 if back < 0 else 23))  # (chest down on it, his feet are back there)
     P.append(box((abs(tail - nose), 6.5, 6.5), 0.9, ((tail + nose) / 2, floor + 9.5, 0), mat='frame'))
-    P += foot(tail, -26, 26, floor=floor) + foot(nose, -17, 17, floor=floor)
+    P += foot(tail, -26, 26, floor=floor) + foot(nose, *((-17, 17) if back < 0 else (-7, 7)), floor=floor)
     for fx in (tail, nose):
         P.append(box((6.5, 6, 6.5), 0.8, (fx, floor + 7.5, 0), mat='frame'))
     P.append(beam((hx + sd * 8, floor + 10, 0), (hx + sd * 8, under - 1, 0), 7.0, 7.0))
@@ -342,9 +343,7 @@ def ball(r):
         # Three great circles make eight panels; each seam dips.
         k = np.min(np.abs(v), 1)
         rows.append(v * (r - 0.34 * np.exp(-(k * r / 0.34) ** 2))[:, None])
-    v, f = grid(rows)
-    d = np.linalg.norm(v, axis=1)
-    return [(v, f, 'ball')]
+    return [(*grid(rows), 'ball')]
 
 
 # ------------------------------------------------------------------------------------ cable towers
@@ -397,7 +396,7 @@ def door(x, edge, far, h=200.0, floor=0.0, lever_at=True):
             P.append(box((0.5, ph, 1.5), 0.24, (x - 0.02, py, c + dz * pw / 2), mat='groove'))
         P.append(box((1.2, ph - 7, pw - 7), 0.5, (x + 0.1, py, c), mat='door'))
     # The frame round it.
-    for z, sz in ((hi + 3.6, 1), (lo - 3.6, -1)):
+    for z in (hi + 3.6, lo - 3.6):
         P.append(box((11, h + 6.5, 6.6), 0.5, (x + 3.6, (h + 6.5) / 2, z), mat='trim'))
     P.append(box((11, 6.6, w + 13.8), 0.5, (x + 3.6, h + 3.9, c), mat='trim'))
     if lever_at:

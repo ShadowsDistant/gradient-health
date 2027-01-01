@@ -45,7 +45,7 @@ def mat(k):
         'trim': lambda: P('kit trim', (0.40, 0.405, 0.42), 0.45, spec=0.35),
         'groove': lambda: P('kit groove', (0.34, 0.345, 0.36), 0.5, spec=0.3),
         # What stretches moves through its own space, so it has no grain to swim over it.
-        'band': lambda: P('kit band', (0.150, 0.155, 0.168), 0.50, spec=0.4, sheen=0.15),
+        'band': lambda: P('kit band', (0.220, 0.226, 0.242), 0.50, spec=0.4, sheen=0.15),
         'strap': lambda: P('kit strap', (0.060, 0.062, 0.070), 0.80, spec=0.25, sheen=0.3),
         'rope': lambda: P('kit rope', (0.085, 0.085, 0.090), 0.85, spec=0.25, sheen=0.5),
         'cable': lambda: P('kit cable', (0.022, 0.023, 0.026), 0.35, spec=0.5, coat=0.2),
@@ -223,6 +223,28 @@ def chair(p):
     return piece('chair', parts)
 
 
+def chair_for(p, d):
+    """The chair under him. When his thighs slope down from the seat (a leg stretched out) he sits on its
+    front edge, so the chair stands that much further back."""
+    a, h, back = (2 if d['view'] == 'front' else 0), p.get('h', 45), 0.0
+    for u in d['unique']:
+        j = u['j']
+        hip = j['hip']
+        front = 22 if a == 2 else p['x'] + p['w']
+        if not (48 < hip[1] < 60 and p['x'] < hip[0] < p['x'] + p['w']):
+            continue
+        for k in ('knN', 'knF'):
+            drop = (hip[1] - j[k][1]) / max(j[k][a] - hip[a], 1.0)  # cm down for each cm ahead
+            if drop > 0.15:
+                back = max(back, front - hip[a] - (hip[1] - 9.8 - (h - 1.0)) / drop)
+    back = min(back, 19.0)
+    # One hand on it, a weight hanging from the other: it stands on the free hand's side.
+    down = {k for u in d['unique'] for k in u['held'] if k in ('hdN', 'hdF')}
+    if len(down) == 1 and a == 0 and 'z' not in p and p['x'] < d['unique'][0]['j'][min(down)][0] < p['x'] + p['w']:
+        p = {**p, 'z': d['unique'][0]['j'][min(down)][2]}
+    return chair({**p, 'z': p.get('z', 0) - back} if a == 2 else {**p, 'x': p['x'] - back})
+
+
 def wall(p, front):
     s = 1 if p.get('side', 1) > 0 else -1
     return piece('wall', [(*rbox(8, 236, 190, 0.8, (p['x'] + s * 4, 118, -20)), 'wall')])
@@ -246,5 +268,6 @@ def gear(spec, d, stage):
 
 
 MAKERS = {'db': dumbbell, 'kb': kettlebell}
+PROPS = {'chair': chair_for}
 # Everything he holds on to, lies on or pulls at is worked out together, for the whole move (kit_gear.py).
 MOVING = {k: gear for k in ('db', 'kb', 'bb', 'ez', 'bar', 'dip', 'rack', 'smith', 'bench', 'box', 'table', 'door', 'band', 'towel', 'cable', 'rope', 'handle', 'latbar', 'machine', 'ball', 'bike', 'rower', 'treadmill')}

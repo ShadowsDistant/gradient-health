@@ -22,7 +22,7 @@ import kit_machines as gym_m
 import kit_soft as soft
 import posing
 import render
-from kit_parts import X, Y, Z, fillet, lathe, lay, moved, pipe, rod, set_points, torus, unit
+from kit_parts import X, Y, Z, lathe, lay, moved, rod, set_points, torus, unit
 
 C3I = np.array(posing.C3I)
 GRIP = np.array([0.0, *posing.GRIP])
@@ -72,6 +72,11 @@ class Skin:
         self.leg = np.isin(top, ['th', 'sn'])
         self.foot = np.isin(top, ['foot', 'toe'])
         self.head = np.isin(top, ['head', 'neck'])
+
+    @classmethod
+    def of(cls, B):
+        """Of the figure in the open file."""
+        return cls(bpy.data.objects['body'], [bpy.data.objects[n] for n in ('shoe.L', 'shoe.R')], B)
 
     def at(self, S):
         M = np.array([[v for r in S[b] for v in r] for b in self.names])
@@ -143,9 +148,9 @@ class Gear:
         self.pieces, self.hold = [], [{} for _ in d['unique']]
         self.on = bool(set(self.kinds) & NEW)
         self._skins, self._solids = {}, {}
+        self.n = len(d['unique'])
         if not self.on:
             return
-        self.n = len(d['unique'])
         self.hands = [{s: dict(h[s]) for s in 'NF'} for h in hands]
         self.floor = floor  # what the kit stands on: under a mat's top where there is one
         self.props = {}
@@ -374,7 +379,6 @@ class Gear:
         rail = self.props.get('smith')
         C = []
         for i in range(self.n):
-            P = self.body(i)
             c = self.mean_grip(i)
             if where:
                 c = self.bar_on(i, where)
@@ -456,7 +460,7 @@ class Gear:
             c = self.off(i, c, 1.44 + CLOTH + 0.5)
             place.append((R, c))
             m = math.tan(math.radians(gym.EZ_RISE))
-            for s, sg in (('N', 1), ('F', -1)):
+            for s in 'NF':
                 sz = math.copysign(1, g[s][0][2])
                 self.close(i, s, c + R @ np.array([0, h, sz * at]), R @ np.array([0, m * sz, 1.0]))
         self.ez = place
@@ -590,7 +594,7 @@ class Gear:
             # With his hands while he has it (the spine's source may have moved them); free in the air.
             k = held[i] = 1 - posing.smoothstep(13.0, 19.0, held[i])
             if k > 0:
-                c = (1 - k) * c + k * np.mean([0.1 * (self.grips[i][s][0] - self.grips[i][s][1] @ GRIP) + 0.9 * self.grips[i][s][0] for s in 'NF'], 0)
+                c = (1 - k) * c + k * np.mean([self.grips[i][s][0] + 0.8 * self.grips[i][s][1][:, 1] for s in 'NF'], 0)
             c = self.off(i, c, r + CLOTH, 0)
             c[1] = max(c[1], r + 0.1)
             C.append(c)
@@ -606,7 +610,7 @@ class Gear:
             back = unit(back - across * (back @ across))
             for s, q in (('N', 1), ('F', -1)):
                 out = unit(across * q + back * 0.38)
-                f = -back + 0.25 * g[s][1][:, 1]
+                f = -back + 0.8 * g[s][1][:, 1]
                 f = unit(f - out * (f @ out))
                 self.hands[i][s] = {'ball': 1.0}
                 self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i])
@@ -715,8 +719,7 @@ class Gear:
             for k, s in enumerate('NF'):
                 p, a = at[s]
                 if feet:
-                    o, n, m, _ = self.under(i, s)
-                    end = o
+                    end = self.under(i, s)[0]
                 else:
                     x, y = src[0], -src[1]
                     q = math.copysign(1, self.grips[i][s][0][2 if self.d['view'] == 'side' else 1]) if not both else (1 if s == 'N' else -1)
@@ -734,7 +737,7 @@ class Gear:
                 d[1][s] = (d[1][s][0], d[1][s][1], Q[i][2:])
 
         def shape(i):
-            at, lines, un = data[i]
+            _, lines, un = data[i]
             P, run = [], {}
             for s in 'NF':
                 p, a, L = lines[s]
@@ -1118,15 +1121,20 @@ class Gear:
     def prop_box(self, p):
         x, w, h = p['x'], p['w'], p['h']
         # Its top meets the soles of the feet that are on it.
-        low = []
+        low, tips = [], []
         for i in range(self.n):
             for s in 'NF':
-                P = self.body(i)[self.skin.foot & (self.skin.side == self.side(s))]
-                P = P[(P[:, 0] > x + 1) & (P[:, 0] < x + w - 1)]
+                F = self.body(i)[self.skin.foot & (self.skin.side == self.side(s))]
+                P = F[(F[:, 0] > x + 1) & (F[:, 0] < x + w - 1)]
                 if len(P) > 40 and abs(P[:, 1].min() - h) < 4:
                     low.append(P[:, 1].min() - h)
+                    tips.append((self.joint(i, 'an' + s)[1], F[F[:, 1] < P[:, 1].min() + 0.8][:, 0].min()))
         if low:
             h += float(np.percentile(low, 30)) + 0.3
+            if h < 14:
+                # A step for his calves reaches back under the balls of his feet, where they are when he's highest.
+                edge = min(x, max(tips)[1])
+                x, w = edge, w + x - edge
         else:
             h += min(0.0, self.rest_on(np.array([x + w / 2, h, 0]), Y, 30, (6 - w / 2, w / 2 - 6), self.skin.trunk, press=1.0))
         if h >= 14:
@@ -1169,7 +1177,7 @@ class Gear:
             sd = -back
             us = unit(np.cross(Z, Y))
             sg2 = math.copysign(1, us[0] * sd)
-            low = self.rest_on(o, Y, 14, (sg2 * 4, sg2 * (seat - 1)), self.skin.trunk | self.skin.leg)
+            low = self.rest_on(o, Y, 14, (sg2 * 4, sg2 * (seat - 1)), self.skin.trunk | self.skin.leg) if back < 0 else 0.0
             # Chest down on it, his thighs pass the pad's lower end: it starts above them.
             gap = 2.0
             if back > 0:
@@ -1281,7 +1289,6 @@ class Gear:
 
     def prop_table(self, p):
         """He hangs from its edge: fingers over the top, thumbs under."""
-        G = np.array([self.grips[i][s][0] for i in range(self.n) for s in 'NF'])
         for s in 'NF':
             self.shape(s, 'edge')
         t = 3.5
@@ -1369,7 +1376,6 @@ class Gear:
         for i in range(self.n):
             d = (self.joint(i, 'anN') + self.joint(i, 'anF')) / 2 - pv
             d = unit(d - Z * d[2])
-            f = np.cross(Z, -d)  # ahead of the shin
             T.append(np.stack([np.cross(-d, Z), -d, Z], 1))
             P = (self.body(i) - pv) @ T[-1]
             m = (self.skin.leg | self.skin.foot) & (np.abs(P[:, 2]) < 19) & (np.abs(P[:, 1] + reach) < r + 3)
@@ -1447,7 +1453,7 @@ class Gear:
         for s in 'NF':
             self.shape(s, 'foam')
         # Each arm swings on an upright axle: the one the hand's own path goes round.
-        dx, G = p['dx'], {s: self.smooth(np.array([self.grips[i][s][0] for i in range(self.n)]), 1.0) for s in 'NF'}
+        G = {s: self.smooth(np.array([self.grips[i][s][0] for i in range(self.n)]), 1.0) for s in 'NF'}
         y = float(np.mean([G[s][:, 1].mean() for s in 'NF']))
         q = {s: math.copysign(1, G[s][:, 0].mean()) for s in 'NF'}
         flat = np.concatenate([np.c_[G[s][:, 0] * q[s], G[s][:, 2]] for s in 'NF'])
@@ -1470,7 +1476,7 @@ class Gear:
             m = (np.abs(P[:, 0]) < 14) & (np.abs(P[:, 1] - pad_y) < tall - 2) & self.skin.trunk
             face.append((P[m, 2] * sg).max())
         at = sg * (float(np.median(face)) + CLOTH - GIVE)
-        R, T = {}, {}
+        T = {}
         for s in 'NF':
             T[s] = []
             for i in range(self.n):
@@ -1584,12 +1590,27 @@ class Gear:
         self.pieces.append(Piece('treadmill', gym_m.treadmill(p, float(np.percentile(low, 35)), self.floor)))
 
 
+class Entry:
+    """What render.Stage needs of an entry to choose its hands, without a figure loaded."""
+
+    def __init__(self, d):
+        self.d = d
+
+
+def alone(d, B, skin):
+    """An entry's gear with nothing rendered, for the checks: its pose(i) is him in picture i as render.py
+    would have him, his hands on what they hold. B: a posing.Body. skin: a Skin of his."""
+    render.ease_joints(d)
+    st = Entry(d)
+    return Gear(d, B, render.Stage._hands(st), skin, -0.8 if render.Stage._lying(st) else 0.0)
+
+
 def on_stage(d, st):
     """Builds an entry's gear in the render's scene (render.Stage) and returns what moves it. All of it is
     made the first time one of its kinds is asked for."""
     if getattr(st, 'gear', None):
         return lambda st, i: None
-    g = st.gear = Gear(d, st.B, st.hands, Skin(st.body, [bpy.data.objects[n] for n in ('shoe.L', 'shoe.R')], st.B), -0.8 if st.lying else 0.0)
+    g = st.gear = Gear(d, st.B, st.hands, Skin.of(st.B), -0.8 if st.lying else 0.0)
     st.hands = g.hands
     obs = [(p, lay(p.name, p.shape(0) if p.shape else p.rest)) for p in g.pieces]
 
