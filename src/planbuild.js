@@ -89,7 +89,9 @@
   function sandbox(S, w) {
     const b = B();
     const S2 = copy({ profile: S.profile, vol: S.vol, prog: S.prog, complexity: S.complexity || 0, pain: S.pain || {}, excluded: S.excluded || [], catchup: S.catchup, place: S.place || {}, lastPlace: S.lastPlace || null });
-    Object.assign(S2, { v: S.v, events: [], log: [], weights: [], protein: {}, health: { days: {}, hc: {}, manual: {} }, feel: {}, sleepChip: {}, celebrated: {}, customPlans: [], activePlan: null, planProg: {}, active: null });
+    // (past: what they've lifted and trained so far still says which weights and bars are theirs,
+    // brain.js notFor, though the copy's own weeks start empty.)
+    Object.assign(S2, { past: S.past || S.log, v: S.v, events: [], log: [], weights: [], protein: {}, health: { days: {}, hc: {}, manual: {} }, feel: {}, sleepChip: {}, celebrated: {}, customPlans: [], activePlan: null, planProg: {}, active: null });
     const p = S2.profile;
     const before = b.programFor(S.profile);
     p.days = clampInt(w.days || p.days, 2, 6, 3);
@@ -506,13 +508,14 @@
     const S2 = sandbox(S, w);
     const ctx = context(S2, day);
     const ids = [];
-    const push = (id) => { if (id && !ids.includes(id) && check(ctx, id).ok) ids.push(id); };
+    const can = (id) => check(ctx, id).ok && !B().notFor(S2, id, day);
+    const push = (id) => { if (id && !ids.includes(id) && can(id)) ids.push(id); };
     for (const d of draft.days) for (const it of d.items) push(it.move);
     const used = new Set(ids.map((id) => M().MOVES[id].family));
     const special = new Set(PRACTICE.concat(Object.values((GH.access && GH.access.STAND_IN) || {})));
     for (const [fam, lad] of Object.entries(M().LADDERS)) {
       if (special.has(fam) && !used.has(fam)) continue;
-      const list = lad.rungs.filter((id) => check(ctx, id).ok);
+      const list = lad.rungs.filter(can);
       if (!list.length) continue;
       const st = S2.prog[fam];
       const at = Math.max(0, st ? list.indexOf(st.rung) : 0);

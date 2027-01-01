@@ -30,7 +30,7 @@
     const rows = [];
     const lead = S.catchup.arm.side || 'L';
     if (s.warmup.length) rows.push(`<li class="ex ex-muted"><span class="ex-tag is-art">${U.art('sun')}</span><span class="ex-name">Warm-up</span><span class="ex-meta">${s.warmup.map((w) => U.esc(w.name.toLowerCase())).join(', ')}</span></li>`);
-    for (const t of s.tests || []) rows.push(`<li class="ex is-lead"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
+    for (const t of s.tests || []) rows.push(`<li class="ex${B().weakSide(S, t.test) ? ' is-lead' : ''}"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
     for (const it of s.items) {
       const pair = U.pairLabel(s, it);
       rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.nw(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);

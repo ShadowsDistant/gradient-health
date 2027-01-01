@@ -780,7 +780,7 @@
     if (m.impact && (f.noImpact || !(o && o.jumps))) return false;
     if ((m.impact || m.complex) && joints.some((j) => f.careful.includes(j))) return false;
     const ac = A();
-    if (ac && ac.why(S.profile, m, day)) return false;
+    if ((ac && ac.why(S.profile, m, day)) || B().notFor(S, id, day)) return false;
     if (f.skip && f.skip.includes(id)) return false;
     if (gate) {
       const I = gate.intervals, fl = gate.flow;
@@ -1140,13 +1140,13 @@
     for (const w of s.warmup || []) out.push({ kind: 'warmup', item: w, target: w.target, timed: w.timed });
     const count = {}, seen = {};
     for (const o of s.order || []) count[o[4]] = (count[o[4]] || 0) + 1;
-    const lead = (S.catchup && S.catchup.arm && S.catchup.arm.side) || 'L';
     for (const [i, set, side, rest, blk] of s.order || []) {
       const it = s.items[i];
       if (!it) continue;
       const n = seen[blk] = (seen[blk] || 0);
       seen[blk]++;
-      const sd = side ? (side === 'L' ? lead : lead === 'L' ? 'R' : 'L') : null;
+      const lead = B().leadSide(S, it);
+      const sd = side ? (side === 'L' ? lead : B().otherSide(lead)) : null;
       if (it.play === 'set') out.push(Object.assign({ kind: 'set', item: it, set, of: it.sets, rest }, sd ? { side: sd, first: side === 'L' } : null));
       else out.push({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set });
     }

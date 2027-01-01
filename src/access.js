@@ -73,7 +73,7 @@
       plan: 'Strength on 2 or 3 days a week, not back to back, with walks between. Breathe out on every effort.',
       doctor: 'If you take insulin or a medicine that can cause low blood sugar, ask your doctor about timing, and keep some fast-acting sugar with you.' },
     { id: 'balance', name: 'Balance problems or falls', short: 'balance',
-      plan: 'Balance practice every session with a hand on the wall, seated and supported moves, and no quick footwork.' },
+      plan: 'Balance practice every session with a hand on the wall, seated and supported moves, and no quick footwork, head-down moves or bar on your back.' },
     { id: 'seated', name: 'Wheelchair, or can\'t stand for long', short: 'a seated plan',
       plan: 'Every exercise seated. Skip any leg move your legs don\'t do.' },
     { id: 'hands', name: 'Hand or wrist pain', short: 'hand and wrist pain',
@@ -146,6 +146,7 @@
     if ((c.has('ra') || r.oa.has('hand')) && (m.grip === 'hang' || m.grip === 'pull')) return 'A hard grip on small joints';
     if (m.quick && ['ra', 'oa', 'balance', 'osteo', 'heart', 'seated'].some((x) => c.has(x))) return 'Quick footwork';
     if (c.has('balance') && m.oneLeg && !m.support) return 'Balancing with nothing to hold';
+    if (c.has('balance') && m.barBack) return 'A bar on your back';
     if (c.has('osteo') && spine.some((s) => s === 'flex' || s === 'flexLoad' || s === 'twist' || s === 'twistLoad')) return 'Bends or twists your spine';
     if (spineBack && spine.some((s) => s === 'flexLoad' || s === 'twistLoad')) return 'Bends or twists your spine under load';
     if (spineBack && spine.includes('load') && (r.oa.has('back') || backEarly(p, day))) return 'Heavy load on your back, for now';
@@ -153,7 +154,7 @@
     if (m.deep && (r.oa.has('knee') || r.oa.has('hip'))) return 'Deep knee and hip bend';
     if (m.pos === 'kneel' && r.oa.has('knee')) return 'Kneeling on your knees';
     if (m.overhead && m.load && r.oa.has('shoulder')) return 'Weight overhead';
-    if (m.headDown && (c.has('bp') || c.has('heart') || r.retino)) return 'Head below your heart';
+    if (m.headDown && (c.has('bp') || c.has('heart') || c.has('balance') || r.retino)) return 'Head below your heart';
     return null;
   }
   const moveOk = (p, id, day) => !why(p, M().MOVES[id], day);
@@ -356,7 +357,7 @@
     if (!legs.length) return null;
     const eq = B().eqFor(S, day);
     const avoid = sore(S, day);
-    const usable = (id) => !!id && !!M().MOVES[id] && M().allowed(M().MOVES[id], eq) && moveOk(p, id, day) && spares(M().MOVES[id], avoid) && !s.items.some((x) => x.moveId === id);
+    const usable = (id) => !!id && !!M().MOVES[id] && M().allowed(M().MOVES[id], eq) && moveOk(p, id, day) && !B().notFor(S, id, day) && spares(M().MOVES[id], avoid) && !s.items.some((x) => x.moveId === id);
     const fast = (it, id) => { const m = M().MOVES[id]; Object.assign(it, { moveId: id, name: m.name, power: true, load: B().loadInfo(S, m, day, it.fam) }); };
     if (plan.safest) {
       const it = legs.find((x) => x.moveId === M().MOVES[SAFEST].powerOf);
@@ -656,7 +657,7 @@
       for (const it of s.items) {
         if (it.fam !== 'squat' || !FAST_BEFORE.includes(it.moveId)) continue;
         const pw = Object.values(M().MOVES).find((m) => m.powerOf === it.moveId);
-        if (pw && M().allowed(pw, B().eqFor(S, day)) && moveOk(p, pw.id, day)) { it.moveId = pw.id; it.name = pw.name; it.power = true; it.load = B().loadInfo(S, pw, day, it.fam); }
+        if (pw && M().allowed(pw, B().eqFor(S, day)) && moveOk(p, pw.id, day) && !B().notFor(S, pw.id, day)) { it.moveId = pw.id; it.name = pw.name; it.power = true; it.load = B().loadInfo(S, pw, day, it.fam); }
       }
     }
     // A little more rest from 50 (auto rest only), marked on each move (agePlus): when a session is

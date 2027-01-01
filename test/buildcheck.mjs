@@ -61,8 +61,11 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // rule, which the insights and the coach read at launch, and its answers), the lines both models are
 // told about a crisis and health settings, and the hooks that read what's typed before a model is
 // asked. What they read it with (src/safety.js, 22 KB) is a part of its own. Logging what was really
-// done and how long it took (skips, walks stopped early, Finish now taken back) adds 5,126 more.
-const BUDGET = 2246500;
+// done and how long it took (skips, walks stopped early, Finish now taken back) adds 5,126 more; and
+// the plan's own safety rules, in the engine the calendar plans with at launch, 7,941: which weights
+// are too heavy for a person, the moves that aren't for them yet, the weaker side and saved tests read
+// again, and the order groups take turns in when a week is short.
+const BUDGET = 2255600;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

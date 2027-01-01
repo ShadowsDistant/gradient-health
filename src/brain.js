@@ -383,12 +383,15 @@
   function startPrefs(S, fam) {
     const p = S.profile;
     const sturdy = !(p.age >= 50) && !p.gentle;
-    return ((sturdy && STURDY15[fam]) || START15[fam] || DEFAULT_START[fam] || [[]])[programFor(p).level] || [];
+    const list = ((sturdy && STURDY15[fam]) || START15[fam] || DEFAULT_START[fam] || [[]])[programFor(p).level] || [];
+    // (Careful knees do no deep squats, so they start on the plain one.)
+    return fam === 'squat' && sparesKnees(S) ? list.concat('sq_bw') : list;
   }
-  // A rung that isn't the right exercise for this person: its weight is too light to count (and so
-  // is its one-arm version's), or it's the dead bug when abs are a top goal (a posture drill, with
-  // no evidence that it grows the muscle).
+  // A rung that isn't the right exercise for this person: one that isn't for them yet (notFor), its
+  // weight is too light to count (and so is its one-arm version's), or it's the dead bug when abs are
+  // a top goal (a posture drill, with no evidence that it grows the muscle).
   function weak(S, id, day) {
+    if (notFor(S, id, day)) return true;
     if (id === 'ab_deadbug') return programFor(S.profile).tiers.abs === 1;
     const f = weightFit(S, id, day);
     if (!f || f.fit !== 'light') return false;
@@ -432,23 +435,146 @@
   // 1.5-rep version counts the weight as half as heavy again (about half the load became an 8-rep
   // weight at 3 s up and down, Tanimoto & Ishii 2006). One leg at a time, the body is the load.
   // weightFit(S, move or id[, day[, kg]]): { fit: 'light' | 'right' | 'heavy', pct, kg, high } for
-  // the heaviest weight they have for it where the day is trained (or for kg), null if no weight of
-  // theirs loads it.
+  // the heaviest weight they have for it where the day is trained that isn't too heavy (or for kg),
+  // null if no weight of theirs loads it. Heavy is tooHeavy's answer, below.
   const ONE_RM = { curl: 0.15, hammer: 0.15, triceps: 0.12, raise: 0.09, rear: 0.09, press: 0.24, chestDb: 0.3, row: 0.35, squat: 0.9, hinge: 1, glute: 1, calf: 1, absLoad: 0.15, coreRot: 0.15, coreSide: 0.5 };
   function weightFit(S, id, day, kg) {
     const m = typeof id === 'string' ? M().MOVES[id] : id;
     const r = m && !m.gym && ONE_RM[m.family];
     if (!r) return null;
-    const p = S.profile;
     const eq = day == null ? eqAt(S, 'home') : eqFor(S, day);
     const key = M().loadFor(m, eq);
     if (key !== 'db' && key !== 'kb') return null;
-    const w = kg != null ? kg : fromUnit(Math.max(...eq[key]), unitsOf(S));
+    const w = kg != null ? kg : fromUnit(heaviestFit(S, m, key, eq[key]), unitsOf(S));
+    const heavy = tooHeavy(S, m, key, w);
     const legs = r >= 0.9;
-    if (legs && m.uni) return { fit: 'right', pct: 0.5, kg: w, high: false };
-    const max = (p.weightKg || 70) * r * [1, 1.15, 1.3][programFor(p).level] * (p.sex === 'female' ? (legs ? 0.75 : 0.6) : 1) * (p.age >= 60 || p.gentle ? 0.8 : 1);
-    const pct = Math.round((w * (m.two ? 0.5 : 1) * (m.tempo ? 1.5 : 1) / max) * 100) / 100;
-    return { fit: pct < 0.3 ? 'light' : pct > 0.85 ? 'heavy' : 'right', pct, kg: w, high: pct < 0.5 };
+    if (legs && m.uni) return { fit: heavy ? 'heavy' : 'right', pct: 0.5, kg: w, high: false };
+    const pct = Math.round((w * (m.two ? 0.5 : 1) * (m.tempo ? 1.5 : 1) / maxFor(S, r, legs)) * 100) / 100;
+    return { fit: heavy ? 'heavy' : pct < 0.3 ? 'light' : 'right', pct, kg: w, high: pct < 0.5 };
+  }
+  // A one-rep max in kg from an untrained man's share of body weight.
+  function maxFor(S, r, legs) {
+    const p = S.profile;
+    return (p.weightKg || 70) * r * [1, 1.15, 1.3][programFor(p).level] * (p.sex === 'female' ? (legs ? 0.75 : 0.6) : 1) * (p.age >= 60 || p.gentle ? 0.8 : 1);
+  }
+  // 1.16.1: whether a weight is more than this person can do a set with: over about 85% of their
+  // one-rep max for the move. The plan never asks for one: a move whose lightest weight here is too
+  // heavy gives way to another rung or exercise (rungs), a ladder doesn't move up to one (levelUp),
+  // and the weight a move shows is never one (loadInfo). HEAVY has the moves whose own limit isn't
+  // their ladder's ([kettlebell, dumbbell in each hand] where they differ): a goblet squat is held up
+  // by the arms, two dumbbells are lifted in a deadlift, a fly is done with long arms, a swing is
+  // learned light, and the seated ladders use the weights the standing ones do. These are estimates,
+  // set to rule out only what's out of reach. A halo passes the bell round the head, so its limit is
+  // a tenth of body weight, whoever it is. (Each guess leans the careful way: a slow or paused
+  // version is a quarter harder here, not half as hard again as above, and a year or more of training
+  // counts for more, TRAINED.)
+  const TRAINED = { '1to3': 1.2, '3plus': 1.4 };
+  const HEAVY = {
+    sq_goblet: 0.45, sq_goblet_pause: 0.45, sq_goblet_power: 0.35, sq_goblet_lunge: 0.35, cir_thruster: 0.27, cir_push_press: 0.18,
+    hg_deadlift: [1, 0.45], hg_rdl: [0.8, 0.4], hg_sldl: 0.4, hg_sldl_slow: 0.4, hg_swing: 0.35, fin_swing: 0.35, hg_swing1: 0.2, fin_swing1: 0.2,
+    row_db: [0.5, 0.35], row_slow: [0.5, 0.35], row_pause: [0.5, 0.35], row_half: [0.5, 0.35], chest_fly: 0.2, rear_high_pull: 0.35,
+    abl_kb: 0.3, abl_kb_slow: 0.3, abl_situp: 0.2, rot_chop: 0.23, rot_kneel_chop: 0.23,
+    cu_seat: 0.15, cu_seat_hammer: 0.15, cu_seat_slow: 0.15, tr_seat_oh: 0.12, tr_seat_oh_slow: 0.12, tr_seat_kick: 0.08, sh_seat_raise: 0.09, sh_seat_press: 0.24, bk_seat_db_row: 0.3,
+  };
+  function strain(S, m, key, kg) {
+    const own = HEAVY[m.id];
+    const r = own ? (Array.isArray(own) ? own[key === 'db' ? 1 : 0] : own) : ONE_RM[m.family];
+    if (!r) return 0;
+    const held = m.id.startsWith('sq_goblet'); // (by the arms, whatever the legs do)
+    return kg * (m.two ? 0.5 : 1) * (m.tempo && !held ? 1.25 : 1) / maxFor(S, r, !held && (m.group === 'legs' || m.family === 'finisher')) / (TRAINED[S.profile.experience] || 1);
+  }
+  const tooHeavy = (S, m, key, kg) => (m.id === 'wu_halo' ? kg > 0.105 * (S.profile.weightKg || 70) : !m.gym && Math.round((strain(S, m, key, kg) / shown(S, m)) * 100) > 85);
+  // The heaviest of these weights (their units) that isn't too heavy for the move, or the lightest.
+  const heaviestFit = (S, m, key, list) => list.slice().sort((a, b) => b - a).find((v, i, all) => i === all.length - 1 || !tooHeavy(S, m, key, fromUnit(v, unitsOf(S))));
+  // A gym's bar with nothing on it, where that's already more than they can do a set with: over 1.6
+  // times the weight a man their size and level would start on (suggestLoad), less for a woman, or
+  // over 85% of the best they've shown on it. (45 lb is a barbell's least, which no small beginner
+  // curls.)
+  function barHeavy(S, m, key) {
+    if (key !== 'bb' && key !== 'ez' && key !== 'smith') return false;
+    const e = (((S.prog && S.prog[m.family]) || {}).e1rm || {})[m.id];
+    return snapLoad(S, key, 0, 0) > Math.max(1.6 * maxFor(S, m.ratio || RATIO[key], m.group === 'legs') * [0.8, 0.87, 0.92][programFor(S.profile).level], e ? 0.85 * e.best : 0);
+  }
+  // How much stronger than the estimate they've shown they are on a kind of lift, from 1 (no
+  // stronger) to 2: their best set of the last half year by weight and reps (Epley, with the reps
+  // left), and the curls of their latest left vs right test. So a weight someone does sets with is
+  // theirs to keep, whatever the estimate says.
+  // (S.past: the workouts a copy of a state with no log of its own goes by, src/planbuild.js.)
+  const shownMemo = new WeakMap();
+  // (A lift with a limit of its own stands for itself: light flies say little about a high pull.)
+  const liftOf = (m) => (HEAVY[m.id] && m.family !== 'row' ? m.id.split('_', 2).join('_') : m.family === 'hammer' ? 'curl' : m.family);
+  function shown(S, m0) {
+    const om = opMap(S);
+    let k = om && om.get('shown');
+    if (k) return k.by[liftOf(m0)] || 1;
+    const p = S.profile, log = S.past || S.log || [];
+    const tests = (S.catchup && S.catchup.arm && S.catchup.arm.tests) || [];
+    // (A workout being finished counts too, as its exercises move on from it: finishWorkout.)
+    const live = S.active && S.active.finishing ? [{ type: 'workout', day: S.active.day, items: S.active.logs }] : [];
+    const key = [log.length, tests.length, live.length, p.weightKg, p.sex, p.age, p.experience, p.gentle, (p.equipment || {}).db].join();
+    k = shownMemo.get(S);
+    if (!k || k.key !== key || k.log !== log) {
+      const by = {};
+      const eq = eqAt(S, 'home');
+      const note = (m, kg, reps) => {
+        const f = liftOf(m);
+        if (reps >= 3) by[f] = Math.max(by[f] || 1, Math.min(2, strain(S, m, M().loadFor(m, eq) || 'db', kg) * (1 + reps / 30)));
+      };
+      const last = log.length ? log[log.length - 1].day : 0;
+      for (const l of log.concat(live)) {
+        if (!l || l.type !== 'workout' || l.day < last - 183) continue;
+        for (const it of l.items || []) {
+          const m = M().MOVES[it.moveId];
+          if (!m || m.gym || !m.load) continue;
+          for (const x of it.sets || []) if (x.load > 0) note(m, x.load, (it.timed ? x.amount / 3 : x.amount) + (RIR_NUM[it.rir] || 0));
+        }
+      }
+      const t = tests[tests.length - 1];
+      if (t && eq.db && eq.db.length) note(M().MOVES.curl_std, fromUnit(Math.min(...eq.db), unitsOf(S)), Math.min(t.left, t.right));
+      shownMemo.set(S, (k = { key, log, by }));
+    }
+    if (om) om.set('shown', k);
+    return k.by[liftOf(m0)] || 1;
+  }
+
+  /* ---------------------------------------------------------------- moves that aren't for them yet */
+  const sparesKnees = (S) => (S.profile.careful || []).includes('knee');
+  // 1.16.1: why a move isn't one to give this person for now, or null when it's fine (beside their
+  // kit and their body's rules, src/access.js):
+  //   'heavy'  their lightest weight for it is too heavy (tooHeavy), or a gym's bar is with nothing
+  //            on it (barHeavy)
+  //   'deep'   careful knees, and it bends them deep under load (a leg press goes only as deep as
+  //            they let it)
+  //   'bar'    they've never trained, and it's a barbell (or EZ bar) or has any bar on the back: machines,
+  //            dumbbells and the leg press come first, for the first 12 weeks they train. (Not one
+  //            they've done four times or more; and where the gym has nothing but a barbell for a
+  //            muscle they learn on that, starting with the bar alone, but never on their back.)
+  // NOT_FOR has them in words, for the Moves tab.
+  const NOT_FOR = { heavy: 'Your lightest weight for it is too heavy for now', deep: 'Too deep for careful knees', bar: 'After 12 weeks of training' };
+  function notFor(S, id, day, place) {
+    const om = opMap(S);
+    if (!om) return whyNot(S, id, day, place);
+    const k = `n|${id}|${day}|${place || ''}`;
+    let v = om.get(k);
+    if (v === undefined) om.set(k, (v = whyNot(S, id, day, place)));
+    return v;
+  }
+  function whyNot(S, id, day, place) {
+    const m = M().MOVES[id];
+    if (!m) return null;
+    if (m.deep && sparesKnees(S) && !id.startsWith('leg_press')) return 'deep';
+    const eq = place ? eqAt(S, place) : day == null ? eqAt(S, 'home') : eqFor(S, day);
+    const key = M().loadFor(m, eq);
+    if ((key === 'db' || key === 'kb') && tooHeavy(S, m, key, fromUnit(Math.min(...eq[key]), unitsOf(S)))) return 'heavy';
+    if (m.gym && barHeavy(S, m, key)) return 'heavy';
+    const bar = (x) => /^(bb|ez)$/.test(M().loadFor(x, eq)) || !!x.barBack;
+    if (m.gym && S.profile.experience === 'never' && bar(m)) {
+      const e = ((S.prog && S.prog[m.family]) || {}).e1rm || {};
+      const times = e[id] && Array.isArray(e[id].hist) ? e[id].hist.length : 0;
+      if (!m.barBack && !M().LADDERS[m.family].rungs.some((x) => M().allowed(M().MOVES[x], eq) && !bar(M().MOVES[x]))) return null;
+      if (times < 4 && new Set((S.past || S.log || []).filter(isDone).map((l) => weekStart(l.day))).size < 12) return 'bar';
+    }
+    return null;
   }
   // Which of the person's weights a ladder starts on: the lightest that's about half the move's
   // one-rep max or more (sets of 20 or fewer), never one that's heavy.
@@ -472,7 +598,7 @@
   function oneArm(S, m, day) {
     const o = M().MOVES[M().ONE_ARM15[m.id]];
     if (!o || !M().allowed(o, eqFor(S, day)) || (GH.access && !GH.access.moveOk(S.profile, o.id, day))) return null;
-    if ((o.joints || []).some((j) => filtersFor(S, day).avoidJoints.includes(j))) return null;
+    if (notFor(S, o.id, day) || (o.joints || []).some((j) => filtersFor(S, day).avoidJoints.includes(j))) return null;
     const f = weightFit(S, m, day);
     return S.catchup.arm.active || (f && f.fit === 'light') ? o : null;
   }
@@ -563,7 +689,7 @@
     const om = opMap(S);
     if (!om) return rungsOf(S, family, day, opts);
     const o = opts || {};
-    const k = `r|${family}|${day}|${o.place || ''}|${o.noImpact == null ? '' : +o.noImpact}|${o.simple == null ? '' : +o.simple}|${o.noRules ? 1 : 0}`;
+    const k = `r|${family}|${day}|${o.place || ''}|${o.noImpact == null ? '' : +o.noImpact}|${o.simple == null ? '' : +o.simple}|${o.noRules ? 1 : 0}${o.own ? 1 : 0}`;
     let v = om.get(k);
     if (!v) om.set(k, (v = deepFreeze(rungsOf(S, family, day, opts))));
     return v;
@@ -576,6 +702,10 @@
     if (!personal(S, day)) list = M().LADDERS[family].since ? [] : list.filter((id) => !M().MOVES[id].since);
     if (f.careful.length) list = list.filter((id) => { const m = M().MOVES[id]; return !((m.impact || m.complex) && (m.joints || []).some((j) => f.careful.includes(j))); });
     list = list.filter((id) => !(S.excluded || []).includes(id));
+    // Moves that aren't for them for now: every weight they have is too heavy, deep bends with careful
+    // knees, a barbell in someone's first weeks. (opts.own skips this: what a person puts in a plan of
+    // their own stays theirs to pick, src/customplan.js.)
+    if (!o.own) list = list.filter((id) => !notFor(S, id, day, o.place));
     // Moves a plan tweak leaves out (Make it yours, or a suggestion you accepted).
     const tw = tweaksOf(S);
     if (tw.avoid.length) list = list.filter((id) => !tw.avoid.includes(id));
@@ -671,25 +801,42 @@
   }
 
   /* ================================================================== left/right catch-up */
+  // What a test says: the weaker side is the one that did fewer, whichever set-up named. A gap of 15%
+  // opens the catch-up (10% on a first test), one under 10% closes it, and in between it stays as it
+  // was, if it's the same side. c.side keeps the side that goes first when neither is weaker.
+  function judgeTest(c, left, right) {
+    const hi = Math.max(left, right) || 0;
+    const gap = hi > 0 ? (hi - Math.min(left, right)) / hi : 0;
+    const low = left < right ? 'L' : 'R';
+    c.active = gap >= (c.tests.length ? 0.15 : 0.1) || (gap >= 0.1 && c.active && c.side === low);
+    if (c.active) c.side = low;
+    return { gap, low };
+  }
   function recordTest(S, day, kind, left, right) {
     const c = S.catchup[kind];
-    const lead = c.side || 'L';
-    const weak = lead === 'L' ? left : right;
-    const strong = lead === 'L' ? right : left;
-    const gap = strong > 0 ? Math.max(0, (strong - weak) / strong) : 0;
-    const was = c.active;
-    if (gap < 0.10) c.active = false;
-    else if (gap >= 0.15) c.active = true;
-    else if (!c.tests.length) c.active = true;
+    const was = weakSide(S, kind);
+    const { gap, low } = judgeTest(c, left, right);
     c.tests.push({ day, left, right, gap: Math.round(gap * 1000) / 1000 });
     const pct = Math.round(gap * 100);
-    const sideName = lead === 'L' ? 'Left' : 'Right';
+    const word = (side) => (side === 'L' ? 'left' : 'right');
     const limb = kind === 'arm' ? 'arm' : 'leg';
+    const who = `${cap(word(low))} ${limb}`;
     let line;
-    if (was && !c.active) line = `${sideName} ${limb} within ${pct}%: extra ${sideName.toLowerCase()} set dropped`;
-    else if (!was && c.active) line = `${sideName} ${limb} gap is ${pct}%: extra ${sideName.toLowerCase()} set added`;
-    else line = `${sideName} ${limb} gap: ${pct}%`;
+    if (c.active) line = was === low ? `${who} gap: ${pct}%` : `${who} gap is ${pct}%: extra ${word(low)} set added`;
+    else if (was) line = `${gap < 0.1 ? `${cap(limb)}s within ${pct}% of each other` : `${who} gap: ${pct}%`}: extra ${word(was)} set dropped`;
+    else line = gap < 0.1 ? `${cap(limb)}s within ${pct}% of each other` : `${who} gap: ${pct}%`;
     return { gap, active: c.active, line };
+  }
+  // A saved state's tests read again (src/store.js). Until 1.16.1 a test was scored for the side set-up
+  // named, left when it named none, so a weaker right arm read as no gap at all.
+  function retest(S, kind) {
+    const c = S.catchup && S.catchup[kind];
+    const num = (t) => !!t && Number.isFinite(t.left) && Number.isFinite(t.right);
+    if (!c || !Array.isArray(c.tests) || !c.tests.length || !c.tests.every(num)) return;
+    const lead = ((S.profile || {}).lead || {})[kind];
+    const r = { side: lead || c.side || 'L', active: !!lead, tests: [] };
+    for (const t of c.tests) { t.gap = Math.round(judgeTest(r, t.left, t.right).gap * 1000) / 1000; r.tests.push(t); }
+    c.side = r.side; c.active = r.active;
   }
   function testDue(S, day, kind) {
     if (GH.access && !GH.access.testsOk(S, kind, day)) return false;
@@ -1284,6 +1431,9 @@
     const kept = keep && keep.get(k2);
     if (kept) { om.set(k, kept); return kept; }
     let list = (atGym ? GYM_ANGLES[g] : []).concat(ANGLES[g]);
+    // (A gym with no squat for them, a barbell's only, or all too deep for careful knees: the home
+    // squats come first in its place, so the knees still have their exercise.)
+    if (g === 'legs' && atGym && !rungs(S, 'squatG', day).length && rungs(S, 'squatG', day, { own: true }).length) list = ['squat'].concat(list.filter((f) => f !== 'squat' && f !== 'squatG'));
     // Calves get sets of their own when they're a focus or legs are a top goal.
     if (g === 'legs' && (focus.includes('calves') || tier === 1)) list = list.slice(0, 2).concat(atGym ? 'calfG' : [], 'calf', list.slice(2));
     const out = [];
@@ -1703,6 +1853,8 @@
     const bw = p.weightKg || 70;
     const lvl = programFor(p).level;
     let kg = bw * (m.ratio || RATIO[key] || 0.25) * [0.8, 1, 1.2][lvl];
+    // (Someone who has never trained meets a barbell with nothing on it.)
+    if (key === 'bb' && p.experience === 'never') kg = 0;
     if (p.age >= 60 || p.gentle) kg *= 0.8;
     return snapLoad(S, key, kg, 0, day);
   }
@@ -1736,7 +1888,8 @@
       // (1.15's second-exercise ladders keep a weight of their own, even on a rung they share.)
       const st = S.prog[M().LADDERS[f] && M().LADDERS[f].since ? f : m.family];
       const w = st ? Math.min(st.w || 0, list.length - 1) : 0;
-      const value = list[Math.max(0, w)];
+      // (Never one that's too heavy for this move, whatever the ladder's other moves are done with.)
+      const value = heaviestFit(S, m, key, list.slice(0, Math.max(0, w) + 1));
       return { key, value, kg: fromUnit(value, unit), unit, label: `${fmtNum(value)} ${unit} ${key === 'db' ? (m.uni || /^(curl_conc|tri_oh1|row_chair|chest_press1|raise_lean)/.test(m.id) ? 'dumbbell' : 'dumbbells') : 'kettlebell'}` };
     }
     if (key === 'ball') return { key, value: eq.ballLb, unit, label: eq.ballLb ? `${fmtNum(eq.ballLb)} ${unit} ball` : 'Ball' };
@@ -1874,14 +2027,15 @@
     const uni = list.filter((x) => M().MOVES[x].uni);
     let id = cur;
     const oneArm = M().ONE_ARM[cur];
-    if (!M().MOVES[cur].uni && oneArm && M().allowed(M().MOVES[oneArm], eqFor(S, day)) && (!GH.access || GH.access.moveOk(S.profile, oneArm, day))) id = oneArm;
+    if (!M().MOVES[cur].uni && oneArm && M().allowed(M().MOVES[oneArm], eqFor(S, day)) && (!GH.access || GH.access.moveOk(S.profile, oneArm, day)) && !notFor(S, oneArm, day)) id = oneArm;
     else if (!M().MOVES[cur].uni && uni.length) id = uni.sort((a, b) => Math.abs(all.indexOf(a) - all.indexOf(cur)) - Math.abs(all.indexOf(b) - all.indexOf(cur)))[0];
     const avoid = filtersFor(S, day).avoidJoints;
-    if ((M().MOVES[id].joints || []).some((j) => avoid.includes(j))) return null;
+    // (For the weaker side only, and only with a move that works one side at a time.)
+    const side = weakSide(S, kind);
+    if (!side || !M().MOVES[id].uni || (M().MOVES[id].joints || []).some((j) => avoid.includes(j))) return null;
     const m = M().MOVES[id];
     const st = S.prog[fam] || {};
     const target = clampInt(M().MOVES[cur].timed === m.timed ? (st.reps || m.start) : m.start, m.range[0], m.range[1]);
-    const side = S.catchup[kind].side || 'L';
     return {
       kind: 'extra', fam, moveId: id, name: m.name, group: m.group, sets: 1, target, timed: !!m.timed, uni: true,
       leadOnly: side, rest: restFor(S, fam), load: loadInfo(S, m, day), superset: null, extraKind: kind,
@@ -1898,7 +2052,7 @@
     const id = kind === 'arm' ? (list.includes('curl_std') ? 'curl_std' : list.find((x) => M().MOVES[x].load)) : (list.includes('sq_split') ? 'sq_split' : list[0]);
     if (!id) return null;
     const m = M().MOVES[id];
-    return { kind: 'test', test: kind, fam, moveId: id, name: kind === 'arm' ? 'Left vs right curl test' : 'Left vs right leg test', load: loadInfo(S, m, day), side: S.catchup[kind].side || 'L' };
+    return { kind: 'test', test: kind, fam, moveId: id, name: kind === 'arm' ? 'Left vs right curl test' : 'Left vs right leg test', load: loadInfo(S, m, day), side: leadSide(S, kind) };
   }
 
   function finisherItem(S, day) {
@@ -1955,12 +2109,12 @@
     const skip = tweaksOf(S).avoid;
     const ids = (M().WARMUP.all || M().WARMUP.kb).filter((id) => {
       const m = M().MOVES[id];
-      return m && M().allowed(m, eq) && !(m.joints || []).some((j) => avoid.includes(j)) && (id !== 'wu_halo' || upper) && !skip.includes(id);
+      return m && M().allowed(m, eq) && !(m.joints || []).some((j) => avoid.includes(j)) && (id !== 'wu_halo' || upper) && !skip.includes(id) && !notFor(S, id, day);
     });
     const w = musclesOf(items);
     // (No exercises to go by: the usual whole-body three.)
     const moves = Object.keys(w).length ? pickFor(ids, w, 3, { wu_halo: 1000 })
-      : [eq.kb && eq.kb.length ? 'wu_halo' : 'wu_circles', 'wu_angels', 'wu_squat'].filter((id) => ids.includes(id));
+      : [ids.includes('wu_halo') ? 'wu_halo' : 'wu_circles', 'wu_angels', 'wu_squat'].filter((id) => ids.includes(id));
     // Upper-body moves first, then the legs (the list's order).
     moves.sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
     const pick = minutes <= 1 ? moves.slice(0, 2) : moves;
@@ -1972,7 +2126,7 @@
     const kit = eq || eqFor(S, day);
     const avoid = Object.entries(S.pain || {}).filter(([, until]) => until >= day).map(([j]) => j);
     const skip = tweaksOf(S).avoid;
-    return M().MOBILITY.filter((id) => { const m = M().MOVES[id]; return m && M().allowed(m, kit) && !(m.joints || []).some((j) => avoid.includes(j)) && !skip.includes(id); });
+    return M().MOBILITY.filter((id) => { const m = M().MOVES[id]; return m && M().allowed(m, kit) && !(m.joints || []).some((j) => avoid.includes(j)) && !skip.includes(id) && !notFor(S, id, day); });
   }
   // The cool-down: two or three stretches for the muscles the day worked.
   function cooldownItems(S, day, items, short) {
@@ -2101,16 +2255,24 @@
   // Which limb a one-sided move works, 'leg' or 'arm': the one its figure leads with, else its
   // family's (squats, hinges and bridges are leg work).
   function sideKind(it) {
+    if (it === 'arm' || it === 'leg') return it;
     const m = moveOf(it);
     const limb = m && m.leadLimbs && m.leadLimbs[0];
     if (limb) return limb[0] === 'l' ? 'leg' : 'arm';
     return LEG_FAMS.includes((it && it.fam) || (m && m.family)) ? 'leg' : 'arm';
   }
-  // The side that goes first: the weaker one, where a left vs right test or set-up said which
-  // (S.catchup), for that limb; left otherwise.
+  // The side that goes first, for a limb ('arm', 'leg') or the limb an item works: the weaker one, or
+  // left where neither is. It's only the order: it doesn't make that side weaker (weakSide).
   function leadSide(S, it) {
     const c = (S && S.catchup) || {};
     return (c[sideKind(it)] || {}).side || 'L';
+  }
+  // The weaker side of a limb, 'L' or 'R', or null when neither is: set-up named none, and the last
+  // left vs right test leaves no gap. Whatever calls a side weaker, marks it, gives it the extra set
+  // or holds the other side to what it did asks this.
+  function weakSide(S, it) {
+    const c = ((S && S.catchup) || {})[sideKind(it)];
+    return c && c.active ? c.side || 'L' : null;
   }
   const otherSide = (side) => (side === 'L' ? 'R' : 'L');
   // A timed one-sided warm-up, stretch or finisher round keeps its length: each side gets half of
@@ -2460,7 +2622,7 @@
     if (st.kind === 'set') {
       const i = itemIndex(A, st.item);
       const log = A.logs[i];
-      const target = currentTarget(A, st);
+      const target = currentTarget(A, st, S);
       // (A second side skipped in the changeover: none done on it, and nothing learned from that.)
       const amount = r.skipped ? 0 : st.item.timed ? (r.secs != null ? r.secs : target) : (r.reps != null ? r.reps : target);
       // The weight used, when the move is loaded: what the person picked, else the planned load.
@@ -2468,8 +2630,8 @@
       const L = st.item.load;
       const load = st.item.curLoad != null ? st.item.curLoad : L && L.kg != null && L.key !== 'band' && L.key !== 'ball' ? L.kg : null;
       log.sets.push(load != null ? { set: st.set, side: st.side || null, amount, target, load } : { set: st.set, side: st.side || null, amount, target });
-      // Fewer reps than asked lowers what follows; the second side never does more than the first.
-      if (amount < target && !r.skipped) st.item.curTarget = Math.min(st.item.curTarget || target, amount + (st.item.timed ? 5 : 1));
+      // Fewer reps than asked lowers what follows (on that side alone, with no weaker one: lowerTarget).
+      if (amount < target && !r.skipped) lowerTarget(S, st, target, amount);
     } else if (st.kind === 'test') {
       A.tests[st.item.test] = A.tests[st.item.test] || {};
       A.tests[st.item.test][st.side] = r.value || 0;
@@ -2480,11 +2642,7 @@
         if (!was[st.item.test]) was[st.item.test] = JSON.parse(JSON.stringify(S.catchup[st.item.test]));
         const res = recordTest(S, A.day, st.item.test, t.L, t.R);
         A.testLines = (A.testLines || []).concat(res.line);
-        // A closed gap drops the extra lead set from this session too.
-        if (!res.active) {
-          const drop = new Set(A.session.extras.filter((x) => x.extraKind === st.item.test));
-          A.steps = A.steps.filter((x, k) => k <= A.idx || !drop.has(x.item));
-        }
+        sidesAfterTest(S, A, st.item.test);
       }
     } else if (st.kind === 'interval') {
       // (A one-sided round is done once its second side is.)
@@ -2501,17 +2659,35 @@
     return A.steps[A.idx] || null;
   }
 
-  // Target for a step: the item's (possibly lowered) target; the second side matches the first.
-  function currentTarget(A, st) {
+  // Target for a step: the item's (possibly lowered) target. With a weaker side, which goes first,
+  // the other never does more than it did; with two equal sides each has its own.
+  function currentTarget(A, st, S) {
     if (st.kind !== 'set') return st.target || (st.item && st.item.target);
     const it = st.item;
-    let t = it.curTarget || it.target;
-    if (it.uni && st.first === false) {
-      const i = itemIndex(A, it);
-      const prev = A.logs[i].sets.filter((x) => x.set === st.set);
-      if (prev.length) t = Math.min(t, prev[prev.length - 1].amount);
-    }
-    return t;
+    const t = Math.min(it.curTarget || it.target, (it.curBy && it.curBy[st.side]) || Infinity);
+    if (!it.uni || !heldToFirst(S, st)) return t;
+    const prev = A.logs[itemIndex(A, it)].sets.filter((x) => x.set === st.set);
+    return prev.length ? Math.min(t, prev[prev.length - 1].amount) : t;
+  }
+  // Whether a step is the stronger side's, done after the weaker one's.
+  const heldToFirst = (S, st) => st.first === false && weakSide(S, st.item) === otherSide(st.side);
+  // Fewer reps than asked lowers what follows: for both sides where one is held to the other, else
+  // for the side that fell short.
+  function lowerTarget(S, st, target, amount) {
+    const it = st.item, to = amount + (it.timed ? 5 : 1);
+    if (st.side && !st.leadOnly && !weakSide(S, it)) { const by = it.curBy || (it.curBy = {}); by[st.side] = Math.min(by[st.side] || target, to); }
+    else it.curTarget = Math.min(it.curTarget || target, to);
+  }
+  // What a test just found is how the rest of the workout goes: the weaker side first and its extra
+  // set on that side, or no extra set when neither is.
+  function sidesAfterTest(S, A, kind) {
+    const weak = weakSide(S, kind), lead = leadSide(S, kind);
+    A.steps = A.steps.filter((st, k) => {
+      if (k <= A.idx || !st.side || st.kind === 'test' || sideKind(st.item) !== kind) return true;
+      if (st.leadOnly) { if (weak) st.side = st.item.leadOnly = weak; return !!weak; }
+      if (typeof st.first === 'boolean') st.side = st.first ? lead : otherSide(lead);
+      return true;
+    });
   }
 
   // Correct the amount logged on the step just finished (the rest screen's "Change").
@@ -2525,7 +2701,7 @@
     if (!last) return false;
     if (amount != null) last.amount = Math.max(0, Math.round(amount));
     if (load != null && load > 0) { last.load = load; st.item.curLoad = load; }
-    if (last.amount < last.target) st.item.curTarget = Math.min(st.item.curTarget || last.target, last.amount + (st.item.timed ? 5 : 1));
+    if (last.amount < last.target) lowerTarget(S, st, last.target, last.amount);
     return true;
   }
   // The weight for the rest of this exercise (the player's weight picker).
@@ -2552,7 +2728,7 @@
     const st = S.prog[fam] || {};
     item.moveId = newMoveId; item.name = m.name;
     item.target = clampInt(st.rung === newMoveId ? st.reps : m.start, m.range[0], m.range[1]);
-    item.curTarget = null; item.curLoad = null;
+    item.curTarget = null; item.curBy = null; item.curLoad = null;
     item.timed = !!m.timed; item.uni = !!m.uni; item.load = loadInfo(S, m, A ? A.day : null, fam); item.swapped = true;
     if (A) {
       const i = itemIndex(A, item);
@@ -2623,6 +2799,7 @@
     const celebrate = [];
     const { planned, doneSets, pct } = doneOf(A);
     // 1. Reps and rungs from the per-exercise answers.
+    A.finishing = true;
     for (let i = 0; i < A.logs.length; i++) {
       const log = A.logs[i];
       if (log.kind !== 'move' || !log.sets.length) continue;
@@ -2811,7 +2988,14 @@
           const list = rungs(S, fam, day);
           const all = M().LADDERS[fam].rungs;
           const lower = list.filter((x) => all.indexOf(x) < all.indexOf(st.rung)).pop();
-          if (lower) {
+          // (1.16.1: a lighter weight first, where they have one, then an easier move.)
+          const L = loadInfo(S, m, day, fam);
+          const weights = L && (L.key === 'db' || L.key === 'kb') ? eqFor(S, day)[L.key].slice().sort((a, b) => a - b) : [];
+          const lighter = weights.indexOf(L && L.value) - 1;
+          if (lighter >= 0) {
+            st.w = lighter; st.reps = clampInt(Math.round((lo + hi) / 2), lo, hi); st.short = 0; st.cooldown = 2;
+            res.line = { text: `${name} → ${fmtNum(weights[lighter])} ${unitsOf(S)}`, why: 'below the rep range twice' };
+          } else if (lower) {
             const lm = M().MOVES[lower];
             st.rung = lower; st.reps = clampInt(Math.round((lm.range[0] + lm.range[1]) / 2), lm.range[0], lm.range[1]); st.short = 0; st.cooldown = 2;
             res.line = { text: `${name} → ${lm.name}`, why: 'below the rep range twice' };
@@ -2840,11 +3024,13 @@
   }
 
   // 1.15: a ladder standing on a rung that isn't the right exercise (weak) moves onto the one the
-  // plan gave in its place the first time that's done, and progresses from there.
+  // plan gave in its place the first time that's done, and progresses from there. (1.16.1: and one
+  // standing on a rung that's no longer for them, notFor, or that their body's rules leave out.)
   function reseat(S, fam, log, day) {
     const st = S.prog[fam];
     const m = M().MOVES[log.moveId];
-    if (!st || !m || st.rung === log.moveId || !personal(S, day) || !M().LADDERS[fam] || !M().LADDERS[fam].rungs.includes(log.moveId) || !weak(S, st.rung, day)) return;
+    if (!st || !m || st.rung === log.moveId || !M().LADDERS[fam] || !M().LADDERS[fam].rungs.includes(log.moveId)) return;
+    if (!notFor(S, st.rung, day) && !(personal(S, day) && weak(S, st.rung, day)) && !(GH.access && !GH.access.moveOk(S.profile, st.rung, day))) return;
     const [lo, hi] = rangeFor(S, m, fam);
     Object.assign(st, { rung: log.moveId, reps: clampInt(log.target || m.start, lo, hi), short: 0, cooldown: 0 });
   }
@@ -3010,19 +3196,20 @@
       }
     }
     if (st.cooldown > 0) st.cooldown--;
-    if (log.moveId !== st.rung || deload) return res;
+    // (A fast-up version counts as its own exercise, src/access.js, with a weight of its own.)
+    if ((log.moveId !== st.rung && m.powerOf !== st.rung) || deload) return res;
     // Three sessions in a row with no gain on this exercise: switch to the next option in the pool
     // (a different bar, angle or machine). Some variation can help, rotating constantly doesn't
     // (Kassiano et al. 2022), so it happens at most once every three weeks per muscle slot.
     const hist = (st.e1rm[m.id] && st.e1rm[m.id].hist) || [];
-    if (hist.length >= 4 && !(st.rotatedAt > day - 21) && !isPinned(S, m.id)) {
+    if (hist.length >= 4 && !(st.rotatedAt > day - 21) && !isPinned(S, st.rung)) {
       const recent = hist.slice(-3).map((x) => x[1]);
       const before = hist[hist.length - 4][1];
       if (Math.max(...recent) <= before * 1.005) {
         const list = rungs(S, fam, day);
-        const at = list.indexOf(m.id);
+        const at = list.indexOf(st.rung);
         const next = list.length > 1 ? list[(at + 1) % list.length] : null;
-        if (next && next !== m.id) {
+        if (next && next !== st.rung) {
           const nm = M().MOVES[next];
           const [nlo, nhi] = rangeFor(S, nm, fam);
           st.rung = next; st.reps = clampInt(nm.start, nlo, nhi); st.short = 0; st.rotatedAt = day;
@@ -3089,8 +3276,14 @@
     const key = M().loadFor(m, eq);
     const weights = key === 'db' || key === 'kb' ? (eq[key] || []).slice().sort((a, b) => a - b) : [];
     const unit = S.profile.units || 'lb';
-    if (weights.length > 1 && (st.w || 0) < weights.length - 1) {
-      st.w = (st.w || 0) + 1;
+    // (1.16.1: never up to a weight that's too heavy for the move: a harder version comes first, and
+    // at the top of the ladder the weight goes up on the hardest version it isn't too heavy for.)
+    const fits = (id, i) => !tooHeavy(S, M().MOVES[id], key, fromUnit(weights[i], unitsOf(S)));
+    let w = Math.max(0, Math.min(st.w || 0, weights.length - 1));
+    while (w > 0 && !fits(st.rung, w)) w--;
+    const heavier = w < weights.length - 1;
+    if (heavier && fits(st.rung, w + 1)) {
+      st.w = w + 1;
       st.reps = clampInt(m.range[0] + 2, m.range[0], m.range[1]);
       return { line: { text: `${m.name} → ${fmtNum(weights[st.w])} ${unit}`, why: 'top of the range with 3 or more left' }, celebrate: { kind: 'weight', text: `Heavier: ${fmtNum(weights[st.w])} ${unit} ${m.name.toLowerCase()}` } };
     }
@@ -3103,16 +3296,27 @@
     // 1.15 research.)
     const now = personal(S, day);
     const ahead = at < 0 ? [] : list.slice(at + 1).filter((x) => !now || !weak(S, x, day));
-    const up = at < 0 ? null : !now ? list[at + 1] : (KEEP15[fam] && KEEP15[fam].test(st.rung) && ahead.find((x) => KEEP15[fam].test(x))) || ahead[0];
-    if (up && !(st.cooldown > 0) && !isPinned(S, st.rung)) {
+    const same = (x) => !KEEP15[fam] || !KEEP15[fam].test(st.rung) || KEEP15[fam].test(x);
+    const up = at < 0 ? null : !now ? list[at + 1] : ahead.find(same) || ahead[0];
+    const held = st.cooldown > 0 || isPinned(S, st.rung);
+    if (up && !held) {
       const nextId = up;
       const nm = M().MOVES[nextId];
       st.rung = nextId;
       st.reps = clampInt(nm.start, nm.range[0], nm.range[1]);
-      if (weights.length > 1) st.w = Math.max(0, (st.w || 0) - 1);
+      if (weights.length > 1) st.w = Math.max(0, w - 1);
       const all = M().LADDERS[fam].rungs.filter((x) => list.includes(x));
       return { line: { text: `${m.name} → ${nm.name}`, why: 'top of the range with 3 or more left' }, celebrate: { kind: 'level', text: `${M().LADDERS[fam].name}: level ${all.indexOf(nextId) + 1} of ${all.length}` } };
     }
+    const back = heavier && !held ? list.slice(0, Math.max(0, at)).reverse().find((x) => same(x) && M().loadFor(M().MOVES[x], eq) === key && fits(x, w + 1)) : null;
+    if (back) {
+      const nm = M().MOVES[back];
+      st.rung = back; st.w = w + 1; st.reps = clampInt(nm.range[0] + 2, nm.range[0], nm.range[1]);
+      const kg = `${fmtNum(weights[w + 1])} ${unit}`;
+      return { line: { text: `${m.name} → ${nm.name}, ${kg}`, why: 'top of the range with 3 or more left' }, celebrate: { kind: 'weight', text: `Heavier: ${kg} ${nm.name.toLowerCase()}` } };
+    }
+    // (Still too heavy for now: they stay here until they've shown more.)
+    if (heavier || rungs(S, fam, day, { own: true }).some((x) => notFor(S, x, day) === 'heavy')) return null;
     if (!st.maxed && key && (key === 'db' || key === 'kb')) {
       st.maxed = true;
       const next = nextWeight(key, weights[weights.length - 1], unit);
@@ -3404,14 +3608,15 @@
   function setEquipment(S, eq, day) {
     const old = S.profile.equipment;
     const lines = [];
-    const maxOf = (k, e) => (e[k] && e[k].length ? Math.max(...e[k]) : 0);
+    // (The heaviest that isn't too heavy for the move: one they can't use yet changes nothing.)
+    const maxOf = (k, e, m) => (e[k] && e[k].length ? heaviestFit(S, m, k, e[k]) : 0);
     S.profile.equipment = Object.assign({}, old, eq);
     for (const [fam, st] of Object.entries(S.prog)) {
       if (isGymFam(fam)) continue;
       const m = M().MOVES[st.rung];
       const key = m && M().loadFor(m, S.profile.equipment);
       if (key === 'db' || key === 'kb') {
-        if (maxOf(key, S.profile.equipment) > maxOf(key, old)) {
+        if (maxOf(key, S.profile.equipment, m) > maxOf(key, old, m)) {
           const list = rungs(S, fam, day, { place: 'home' });
           const at = Math.max(0, list.indexOf(st.rung) - 2);
           st.rung = list[at] || st.rung; st.reps = M().MOVES[st.rung].start; st.maxed = false;
@@ -3479,7 +3684,7 @@
   // For src/access.js, which builds balance and floor-practice slots like any other.
   Object.assign(GH.brain, { itemFor, famFor, restFor, tierOf, cooldownItems });
   // One-sided moves: both sides, the weaker first (the player, src/customplan.js and the tests).
-  Object.assign(GH.brain, { isUni, sideKind, leadSide, otherSide, sideSecs, switchSecs, mobilitySteps });
+  Object.assign(GH.brain, { isUni, sideKind, leadSide, weakSide, heldToFirst, retest, otherSide, sideSecs, switchSecs, mobilitySteps });
   // 1.16, for src/kinds.js and the screens: a week's sessions of every kind, a day's minutes, and
   // what a light day holds.
   Object.assign(GH.brain, { weekTemplate, budgetAt, lightPlan, kindsOn, stampOf });
@@ -3490,7 +3695,8 @@
   Object.assign(GH.brain, { AIMS, effortFor, effortStep, effortWords, aimWords, RIR_NUM });
   // 1.15: whether a weight is light, right or heavy for the person on a move (for the plan, Why this
   // plan and the AI's plans).
-  Object.assign(GH.brain, { weightFit, weak, oneArm });
+  // (1.16.1: and the moves that aren't for them for now.)
+  Object.assign(GH.brain, { weightFit, weak, oneArm, notFor, NOT_FOR });
   // For src/optimizer.js, which plans the weeks and fits sessions to their time.
   Object.assign(GH.brain, {
     UNIT_GROUPS, UNIT_OF, COMPOUND, MAIN_LIFTS, HOME_COMPOUND, FAM_FOCUS, MERGE_MAX, SET_MAX,

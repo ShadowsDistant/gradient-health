@@ -1005,9 +1005,19 @@ side first:
   change sides from round to round, and an odd number of rounds gave one side more). The light
   day's flow keeps each side's whole time. The first step of the two has `first: true`, the second
   `first: false`.
-- The lead side is `leadSide(S, item)`: `S.catchup`'s weaker side for the limb that works
+- The side that goes first is `leadSide(S, item)`: `S.catchup`'s side for the limb that works
   (`sideKind`: the limb the figure leads with, `leadLimbs[0]`, else the family), left when neither
-  is weaker.
+  is weaker. It's the order and nothing more.
+- The weaker side is `weakSide(S, item or 'arm' or 'leg')`: 'L', 'R', or null when neither is (1.16.1:
+  until then a limb with no weaker side counted as a weaker left). Whatever calls a side weaker,
+  colours it (`is-lead`, the figure's `lead`), gives it the extra set (`extraItem`) or holds the other
+  side to what it did (`currentTarget(A, step, S)`, "Match the first side, never more", both through
+  `heldToFirst`) asks it. With two equal sides each has its own target, and one that falls short lowers
+  only its own (`item.curBy`). A left vs right test (`recordTest`) finds the weaker side from the lower
+  score, whichever one set-up named: open from a 15% gap (10% on a first test), closed under 10%. What
+  it finds is how the rest of that workout goes (`sidesAfterTest`). `brain.retest` reads a saved
+  state's tests again on every load (`src/store.js` migrate), since 1.16.0 scored them for the side
+  set-up named.
 - The time estimate (`estimate`) counts both sides (`flowSecs`) and a one-sided finisher's
   changeover; a plan of your own is summed by the same function.
 - The player says the side in words under the number (`sideLine`): "Left leg first", then "Switch
@@ -1021,7 +1031,8 @@ side first:
   rep is one side: a dead bug's reaches, "Alternating sides") or `'each'` (the count is for each
   side: a standing side bend), with a cue that says what one rep is (`GH.moves.countWords`).
 - `test/sides.mjs` walks every move through every kind of step and fails if a one-sided move
-  doesn't get both sides, lead side first; it also holds the times, the estimate and the words.
+  doesn't get both sides, lead side first; it also holds the times, the estimate, the words, and the
+  weaker side: none, either, one found by a test, one that closes, and states 1.16.0 saved.
 
 **How to do it.** The first time someone meets a move, its walk-through comes before its first step
 (`viewHowTo`, phase `howto`): where to start, the move and where it ends, each with a still of the
@@ -1666,6 +1677,31 @@ week in their first 12 training weeks. `profile.eats` (`{ protein, produce }`, e
 `'most'` or null) is asked in set-up's About you and in Your answers; `brain.eatsOf` reads it (the food
 log stands in for protein, `profile.eats.logged`; nothing under 18), and little protein keeps a normal
 week's sets, holds growth at 2 past the start and spaces a muscle's days (`programFor().lowProtein`).
+
+**Weights and moves that fit (1.16.1).** Safety rules, so they apply to every week at once, for
+everyone: there's no start date, and the older weeks' replays changed with them. `brain.notFor(S, id,
+day)` says why a move isn't one to give this person for now, and `rungs` leaves those out like kit
+they don't have, so the rest of the engine (another rung, another ladder, a stand-in) does what it
+always did. `NOT_FOR` has the reasons in words for the Moves tab:
+- `heavy`: their lightest weight for it is over about 85% of their one-rep max (`tooHeavy`). `HEAVY`
+  has the moves whose own limit isn't their ladder's `ONE_RM` (a goblet squat is held up by the arms,
+  a dumbbell deadlift lifts two), `TRAINED` allows more after a year of training, and `shown` raises
+  the estimate, up to double, to what their logged sets prove, so a weight someone trains with stays
+  theirs. `loadInfo` never shows a heavier weight than fits, `levelUp` never moves up to one (a harder
+  version first, then the heavier weight on the hardest version it fits), and two sessions under the
+  range step the weight down before the exercise. For a gym's bars it's the empty bar (`barHeavy`).
+  The kettlebell halo's limit is a tenth of body weight.
+- `deep`: careful knees and a move tagged `deep`, the deep squat hold among them; the leg press stays,
+  as they set its depth. At a gym with no other squat the home squats take its place (`cands15`).
+- `bar`: someone who has never trained, a barbell, an EZ bar or any bar on the back (`barBack`), in the
+  first 12 weeks they train, unless they've done it four times already. Where a gym has only a barbell
+  for a muscle they learn on that, empty (`suggestLoad`), but not on their back.
+`src/access.js` `why` adds balance trouble: no bar on the back, nothing head down. A ladder left on a
+move that's no longer for them moves onto the one given in its place the first time it's done
+(`reseat`). What a person puts in a plan of their own stays as they put it (`rungs`' `own`).
+`test/fit.mjs` plays people through 12 weeks and looks at everything they're given; it also keeps what
+1.16.0 gave four people whose weights fit, and `test/combos.mjs` checks `notFor` over every combination.
+
 `GH.optimizer.personalFacts(S, day)` says which of the person's answers the week's plan used, each
 line read from the week's sessions (`[{ id, fields, text }]`, id 'goals', 'time', 'kit', 'side',
 'eating' or 'abs'); Why this plan leads with them, and the AI's plans can quote them. The coach

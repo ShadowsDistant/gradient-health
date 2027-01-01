@@ -309,9 +309,11 @@
     const t = S.catchup && S.catchup.arm && S.catchup.arm.tests || [];
     if (t.length >= 2) {
       const a = t[0], b = t[t.length - 1];
-      const side = S.catchup.arm.side === 'R' ? 'Right' : 'Left';
-      if (b.gap < a.gap - 0.03) out.push({ id: `goal:lr:${b.day}`, cat: 'goal', metric: 'lr', icon: 'layers', tone: 'good', n: t.length, full: 3, effect: clamp((a.gap - b.gap) / 0.05, 0.5, 2),
-        title: `${side} arm gap: ${Math.round(a.gap * 100)}% → ${Math.round(b.gap * 100)}%`, body: b.gap < 0.1 ? 'Under 10% now, so the extra set is off. The test still runs every two weeks.' : 'The extra set is doing its job.', evidence: `${t.length} curl tests` });
+      // (The arm that was behind in the first test, while it's still the one behind, or they're even.)
+      const low = (x) => (x.right < x.left ? 'Right' : 'Left');
+      const side = low(a);
+      if (b.gap < a.gap - 0.03 && (b.gap < 0.1 || low(b) === side)) out.push({ id: `goal:lr:${b.day}`, cat: 'goal', metric: 'lr', icon: 'layers', tone: 'good', n: t.length, full: 3, effect: clamp((a.gap - b.gap) / 0.05, 0.5, 2),
+        title: `${side} arm gap: ${Math.round(a.gap * 100)}% → ${Math.round(b.gap * 100)}%`, body: !S.catchup.arm.active ? `${b.gap < 0.1 ? 'Under 10%' : 'Under 15%'} now, so the extra set is off. The test still runs every two weeks.` : 'The extra set is doing its job.', evidence: `${t.length} curl tests` });
     }
     // Level-ups and heavier weights in the last four weeks.
     const ups = [];

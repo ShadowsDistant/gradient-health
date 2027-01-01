@@ -1807,7 +1807,8 @@
     for (const kind of ['arm', 'leg']) {
       const side = p.lead[kind];
       const c = S.catchup[kind];
-      if (side && side !== c.side) { c.side = side; c.active = true; c.tests = []; }
+      // (A new answer starts the catch-up on that side; the same one leaves what the tests have found.)
+      if (side && side !== (prev.lead || {})[kind]) { c.side = side; c.active = true; c.tests = []; }
       else if (!side && !c.tests.length) c.active = false;
     }
     for (const j of Q._pain || []) S.pain[j] = day + 14;

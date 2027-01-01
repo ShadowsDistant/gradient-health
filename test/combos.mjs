@@ -226,6 +226,8 @@ function notAllowed(S, m, day, place, kind) {
   if ((m.joints || []).some((j) => pain.includes(j))) return 'pain';
   if (kind === 'work' && (m.impact || m.complex) && (m.joints || []).some((j) => (p.careful || []).includes(j))) return 'careful';
   if (kind === 'work' && (S.excluded || []).includes(m.id)) return 'excluded';
+  // 1.16.1: a weight they can't lift, a deep bend on careful knees, a barbell in someone's first weeks.
+  if (B.notFor(S, m.id, day, place)) return `not for them: ${B.notFor(S, m.id, day, place)}`;
   if (kind === 'work' && S.complexity > 0 && m.complex) return 'simple mode';
   return null;
 }
