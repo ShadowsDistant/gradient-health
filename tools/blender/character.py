@@ -170,6 +170,36 @@ def tidy(body, names, W, lost, pair, R):
     return W
 
 
+def shoulders(co, names, W, R):
+    """What's trunk and what's arm round the shoulder. Bone heat lets the chest's and the back's own skin
+    follow the arm as far down as the ribs, so with the arms up he'd swell like a balloon. Here the arm
+    takes over across a band a few centimeters wide at the armpit; the skin beside it goes partly with
+    the shoulder blade, which comes up with the arm, and the rest stays on the ribs."""
+    ix = {n: i for i, n in enumerate(names)}
+    W = W.copy()
+    step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    for s, sg in (('.L', 1), ('.R', -1)):
+        x, y, z = co[:, 0] * sg, co[:, 1], co[:, 2]
+        top, pit, el = R.J['shoulder' + s], R.J['shoulder' + s] + Vector((-0.016 * sg, 0, -0.085)), R.J['elbow' + s]
+        # Where trunk meets arm, as the arms hang: up from the armpit to the shoulder's tip, and down
+        # from it in the gap between the ribs and the arm.
+        slope = 0.55 * (abs(el.x) - abs(top.x)) / (top.z - el.z)
+        line = np.where(z > pit.z, abs(pit.x) + (z - pit.z) * (abs(top.x) - 0.004 - abs(pit.x)) / (top.z - pit.z), abs(pit.x) + (pit.z - z) * slope)
+        wide = np.interp(z, [pit.z - 0.12, pit.z, top.z, top.z + 0.05], [0.014, 0.024, 0.034, 0.04])
+        most = step(-1, 1, (x - line) / wide)
+        arms = [ix[f'ua{k}{s}'] for k in (1, 2, 3)]
+        have = W[:, arms].sum(1)
+        keep = np.minimum(have, most)
+        W[:, arms] *= (keep / np.maximum(have, 1e-9))[:, None]
+        loose = have - keep
+        # The blade's share: whatever's near the armpit, more behind (the blade itself) than in front.
+        near = step(0.13, 0.0, line - x) * step(pit.z - 0.13, pit.z + 0.02, z)
+        blade = loose * near * np.interp(y, [-0.08, 0.02, 0.10], [0.45, 0.5, 0.75])
+        W[:, ix['clav' + s]] += blade
+        W[:, ix['ribs']] += loose - blade
+    return W / W.sum(1, keepdims=True)
+
+
 def write_weights(ob, names, W):
     for g in list(ob.vertex_groups):
         ob.vertex_groups.remove(g)
@@ -417,7 +447,8 @@ def build(bundle):
     for e in eyes:
         m = R.maps['head']
         e.data.transform(m)
-    write_weights(body, names, W)
+    near = neighbours(body.data)
+    write_weights(body, names, smooth_field(near, shoulders(verts(body.data), names, W, R), 2, 0.5))
     rig = build_rig(R)
     body.name = 'body'
     a = skin_modifiers(body, rig)
