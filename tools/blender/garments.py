@@ -501,9 +501,9 @@ class Wardrobe:
             slack = np.full(n, 1.0)
             if kind == 'shirt':
                 a = get('arm')
-                slack = 1.012 + 0.022 * np.clip((get('from_neck') - 0.10) / 0.2, 0, 1)
+                slack = 1.010 + 0.013 * np.clip((get('from_neck') - 0.10) / 0.2, 0, 1)
                 masks = [('trunk', a <= 0.5), ('armL', (a > 0.5) & (P[:, 0] > 0)), ('armR', (a > 0.5) & (P[:, 0] < 0))]
-                c = Cloth(polys(me), P, get('pin'), slack, bend=0.10)
+                c = Cloth(polys(me), P, get('pin'), slack, bend=0.14, stiff=0.15)
             else:
                 masks = [('legL', P[:, 0] >= 0), ('legR', P[:, 0] < 0)]
                 c = Cloth(polys(me), P, get('pin'), 1.015, bend=0.16)

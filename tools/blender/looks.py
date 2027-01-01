@@ -124,7 +124,7 @@ def face_paint(size=1024):
     lips = s(0, 0.16, hi - Z) * s(0, 0.18, Z - lo) * s(3.15, 2.7, A)
     warm = 0.8 * g(4.6, 154.6, 1.9, 1.5) + 0.75 * g(0, 154.0, 1.5, 1.2) + 0.25 * g(0, 147.2, 1.6, 1.0) + 0.9 * s(7.2, 7.9, A) * s(152, 153, Z) * s(159, 158, Z)
     cheek = np.interp(A, [0, 2.6, 3.4, 5.0, 6.4, 7.2], [152.3, 152.2, 151.2, 151.6, 153.4, 156.0])
-    beard = s(0.5, -0.5, Z - cheek) * s(144.2, 146.0, Z) * (1 - 0.95 * s(0.0, 0.3, np.minimum(hi - Z + 0.12, Z - lo + 0.14)) * s(3.2, 2.7, A))
+    beard = s(1.5, -1.5, Z - cheek) * s(144.2, 146.0, Z) * (1 - 0.95 * s(0.0, 0.3, np.minimum(hi - Z + 0.12, Z - lo + 0.14)) * s(3.2, 2.7, A))
     beard *= 1 - 0.55 * s(2.0, 1.1, A) * s(149.1, 148.9, Z) * s(148.0, 148.4, Z)
     import hair
     brow = np.exp(-((Z - np.interp(A, *hair.BROW)) / 0.42) ** 2) * s(1.0, 1.6, A) * s(6.1, 5.3, A)
@@ -158,7 +158,7 @@ def skin():
     col = n.mix(n.ramp(blotch, 0.35, 0.68), tuple(c * 0.93 for c in SKIN), tuple(c * k for c, k in zip(SKIN, (1.05, 1.06, 1.07))))
     warmth = n.math('MAXIMUM', n.attr('warm'), warm)
     col = n.mix(n.mul(warmth, 0.50), col, n.mix(1.0, col, (1.02, 0.74, 0.66), 'MULTIPLY'))
-    stub = n.mul(beard, n.ramp(n.noise(raw, 9.0, 1.0), 0.30, 0.75, 0.30, 0.62))
+    stub = n.mul(beard, n.ramp(n.noise(raw, 9.0, 1.0), 0.30, 0.75, 0.22, 0.46))
     col = n.mix(stub, col, n.mix(1.0, col, (0.40, 0.42, 0.46), 'MULTIPLY'))
     col = n.mix(n.mul(shade, 0.42), col, n.mix(1.0, col, (0.30, 0.25, 0.22), 'MULTIPLY'))
     col = n.mix(n.mul(lips, 0.66), col, tuple(c * k for c, k in zip(SKIN, (0.70, 0.49, 0.50))))
@@ -323,8 +323,8 @@ def studio(az, el, target, size, floor=0.0):
         return o
     area('key', -50, 44, 2.6, 1.3, 1.3, 92, (1.0, 0.955, 0.90))
     area('fill', 48, 14, 3.0, 2.2, 2.0, 9, (0.90, 0.95, 1.0))
-    area('rim', 152, 34, 2.6, 0.7, 1.7, 50, (0.93, 0.96, 1.0))
-    area('rim2', -128, 22, 2.8, 0.6, 1.6, 30, (1.0, 0.97, 0.93))
+    area('rim', 152, 34, 2.6, 0.7, 1.7, 36, (0.93, 0.96, 1.0))
+    area('rim2', -150, 30, 2.8, 0.7, 1.6, 26, (1.0, 0.97, 0.93))
     w = sc.world or bpy.data.worlds.new('world')
     sc.world = w
     t = w.node_tree
