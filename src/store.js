@@ -41,7 +41,7 @@
   // The top-level fields the app knows, by type ('?': or null). A field of the wrong type goes, and
   // migrate() puts back its default.
   const TOP = {
-    v: 'number', createdAt: 'number', updatedAt: 'number', complexity: 'number', noStreak: 'number', hardStreak: 'number', rulesFrom: 'number', personalFrom: 'number',
+    v: 'number', createdAt: 'number', updatedAt: 'number', complexity: 'number', noStreak: 'number', hardStreak: 'number', rulesFrom: 'number', personalFrom: 'number', sessionsFrom: 'number',
     profile: 'object', vol: 'object', prog: 'object', pain: 'object', catchup: 'object', protein: 'object', health: 'object', feel: 'object',
     sleepChip: 'object', celebrated: 'object', insightsDismissed: 'object', insightsShown: 'object', ai: 'object', seen: 'object', place: 'object',
     planProg: 'object', food: 'object', coachDismissed: 'object',
@@ -137,7 +137,7 @@
     const eq = p.equipment;
     if (eq) {
       for (const k of ['db', 'kb']) if (own(eq, k)) eq[k] = Array.isArray(eq[k]) ? [...new Set(eq[k].filter((x) => isNum(x) && x > 0 && x <= 500))].slice(0, 40) : [];
-      for (const k of ['ball', 'ballSlam', 'band', 'bar', 'chair', 'wall', 'towel', 'table', 'door']) bool(eq, k);
+      for (const k of ['ball', 'ballSlam', 'band', 'bar', 'chair', 'wall', 'towel', 'table', 'door', 'pair']) bool(eq, k);
       orNull(eq, 'ballLb', 1, 100);
     }
     if (p.gym) {

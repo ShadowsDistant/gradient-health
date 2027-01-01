@@ -86,7 +86,7 @@
   // rest of the state. (In the state rather than in localStorage, where src/insights.js keeps its finds:
   // plans are worked out from the state alone, so they go where it goes, a backup or a copy
   // included.) Only the app keeps them (the build sets GH.BUILD); tests switch it on with keep(true).
-  const ENGINE = 2; // bump when the engine's answers change in a way GH.BUILD can't see (a dev page)
+  const ENGINE = 3; // bump when the engine's answers change in a way GH.BUILD can't see (a dev page)
   const KEEP = { splits: 4, weeks: 3, sessions: 3, sets: 2 };
   let keepOn = null; // null: as GH.BUILD says
   const keeping = () => (keepOn != null ? keepOn : !!GH.BUILD);
@@ -193,13 +193,15 @@
     // 1.15: a top goal trains on 2 days or more (goal2), and eating little protein doubles what
     // back-to-back days for the same muscles cost (adj, see planWeek).
     else { out.goal2 = 1; if (prog && prog.lowProtein) out.adj = 2; }
+    // And whether it's from before 1.17's sessions (brain.js from17), whose trial weeks differ.
+    if (p.plan16 && !p.legacyPlan) out.s16 = 1;
     return out;
   }
   // Which units this body and kit can train at all (any of their ladders, or the stand-in a
   // condition or an empty room opens), at home and at the gym as the person trains.
   const feasMemo = lru(32);
   function feasibleUnits(p) {
-    const key = JSON.stringify([p.equipment, p.gym, p.where, p.conditions, p.oaJoints, p.floorOk, p.careful, p.impactOk, p.jumpsOk, p.gentle, p.age, p.conditionsSince, p.startDay, (p.planTweaks || {}).avoid, p.fractures, p.retinopathy, !!p.legacyPlan, p.weightKg, p.sex, p.experience]);
+    const key = JSON.stringify([p.equipment, p.gym, p.where, p.conditions, p.oaJoints, p.floorOk, p.careful, p.impactOk, p.jumpsOk, p.gentle, p.age, p.conditionsSince, p.startDay, (p.planTweaks || {}).avoid, p.fractures, p.retinopathy, !!p.legacyPlan, !!p.plan16, p.weightKg, p.sex, p.experience]);
     const hit = feasMemo.get(key);
     if (hit !== undefined) return hit;
     const b = B();
@@ -772,9 +774,11 @@
   }
   // 1.15: how many of the week's days before day k train each of its arm and ab groups, for which
   // of a top goal's exercises leads that day (brain.js slots15), as the week's sets x give them out.
-  function goccOf(x, k) {
+  // (1.17: every group's, so the legs' first day with sets has the knee bend, whatever days its split
+  // could have used: all.)
+  function goccOf(x, k, all) {
     const out = {};
-    for (const g of ['biceps', 'triceps', 'abs']) if ((x[k] || {})[g] > 0) out[g] = x.slice(0, k).filter((xs) => xs[g] > 0).length;
+    for (const g of all ? GROUPS : ['biceps', 'triceps', 'abs']) if ((x[k] || {})[g] > 0) out[g] = x.slice(0, k).filter((xs) => xs[g] > 0).length;
     return out;
   }
   // A day's sets as the session they make (brain.realize, the parts round the sets shrunk as the fit
@@ -1084,10 +1088,13 @@
         if (!floorPass(turn) && !repair(turn) && now) {
           // (1.16.1: a group still left out: instead, the ones owed least go first and take just
           // the sets they're owed, if that leaves fewer out.)
-          const out = () => { const e = effective(); return trainable.filter((g) => e[g] < turn(g) - 1e-9).length; };
+          // (1.17: above all, none of those that had nothing of their own last week goes without again.)
+          const s17 = !!days[0].s17, bare = (g) => s17 && !(G[g].prevOwn > 0);
+          const out = () => { const e = effective(); return trainable.filter((g) => e[g] < turn(g) - 1e-9).length + 10 * trainable.filter((g) => bare(g) && !(X[g] > 0)).length; };
           const was = out(), kept = x.map((o) => Object.assign({}, o));
           clear();
-          for (const g of trainable.slice().sort((a, c) => turn(a) - turn(c) || G[c].w - G[a].w)) while (effective()[g] < turn(g) - 1e-9 && one(g));
+          for (const g of trainable) if (bare(g)) one(g);
+          for (const g of trainable.slice().sort((a, c) => turn(a) - turn(c) || (s17 ? G[a].prev - G[c].prev : 0) || G[c].w - G[a].w)) while (effective()[g] < turn(g) - 1e-9 && one(g));
           if (out() >= was) { clear(); kept.forEach((o, k) => { if (!days[k].done) for (const g of Object.keys(o)) if (o[g]) add(k, g, o[g]); }); }
         }
         // (And its turn is a set of its own, not one counted from other groups' exercises.)
@@ -1192,7 +1199,10 @@
       // (And every other group that had its 2 effective sets a week before a change still has them
       // after it: a set given up takes the half-credit it gave others with it, as a chest press
       // gives the shoulders.)
-      const keepsTwo = (was) => { const e = effective(); return trainable.every((q) => was[q] < Math.min(2, G[q].floor) - 1e-9 || e[q] >= Math.min(2, G[q].floor) - 1e-9); };
+      // (1.17: and one with sets of its own keeps some: bird dogs and a deadlift's half-credit don't
+      // stand in for the week's only squat.)
+      const had = days[0].s17 ? Object.assign({}, X) : {};
+      const keepsTwo = (was) => { const e = effective(); return trainable.every((q) => (was[q] < Math.min(2, G[q].floor) - 1e-9 || e[q] >= Math.min(2, G[q].floor) - 1e-9) && !(had[q] > 0 && !(X[q] > 0))); };
       const tryOut = (k, q, g) => { const was = effective(); add(k, q, -1); add(k, g, 1); if (keepsTwo(was)) return true; add(k, g, -1); add(k, q, 1); return false; };
       for (let k = 0; k < D; k++) {
         if (days[k].done) continue;
@@ -1227,6 +1237,9 @@
         if (on.length !== 1 || days[hi].done || x[hi][g] < 4) continue;
         let moved = false;
         for (const lo of days.filter((d, k) => k !== hi && !d.done && d.per[g] != null && own(k, g) && d.maxSets[g] >= 2 && !absNear(k, g)).sort((a, c) => left[c.k] - left[a.k]).map((d) => d.k)) {
+          // (1.17: a first day that runs over already may stay about as full as it was.)
+          const wasLeft = left[hi];
+          const fitsHi = () => fits(hi) || (days[0].s17 && exOn(hi) <= days[hi].groupCap && left[hi] >= Math.min(0, wasLeft) - 0.3);
           add(hi, g, -2); add(lo, g, 2);
           if (fits(lo)) { moved = true; break; }
           // (A group that must train twice a week itself, from 60, only while it still does.)
@@ -1236,11 +1249,21 @@
             const n = x[lo][q];
             if (days[hi].per[q] == null || !own(hi, q) || (x[hi][q] || 0) + n > days[hi].maxSets[q]) continue;
             add(lo, q, -n); delete x[lo][q]; add(hi, q, n);
-            if (fits(lo) && fits(hi)) { moved = true; break; }
+            if (fits(lo) && fitsHi()) { moved = true; break; }
             add(hi, q, -n); add(lo, q, n);
             if (!(x[hi][q] > 0)) delete x[hi][q];
           }
           if (moved) break;
+          // (1.17: or one that trains on another day as well leaves this one to the goal.)
+          if (days[0].s17) {
+            for (const q of lesser.filter((h) => x[lo][h] > 0 && days.some((d, j) => j !== lo && x[j][h] > 0))) {
+              const n = x[lo][q], was = effective();
+              add(lo, q, -n); delete x[lo][q];
+              if (fits(lo) && keepsTwo(was)) { moved = true; break; }
+              add(lo, q, n);
+            }
+            if (moved) break;
+          }
           const cut = [];
           for (const q of lesser) {
             while (!fits(lo) && x[lo][q] > 2 && effective()[q] - 1 >= G[q].floor - 1e-9) {
@@ -1254,6 +1277,45 @@
           for (const q of cut) add(lo, q, 1);
           add(lo, g, -2); add(hi, g, 2);
           if (!(x[lo][g] > 0)) delete x[lo][g];
+        }
+      }
+      // 1.17: a top goal still on one day, with too few sets there to share out, gets a set or two on
+      // another of its days: in the time there is, or in place of up to two sets of lesser groups that
+      // keep their 2 a week without them.
+      // (Not in a week too full for every group: they take turns then, above.)
+      for (const g of days[0].s17 && !short ? trainable : []) {
+        if (G[g].tier !== 1 || days.filter((d, k) => x[k][g] > 0).length !== 1) continue;
+        const room = (k) => X[g] < Math.min(G[g].B, capEff(g)) && days[k].per[g] <= left[k] + 1e-9 && roomFor(k, g);
+        for (const lo of days.filter((d, k) => !d.done && !(x[k][g] > 0) && d.per[g] != null && own(k, g) && !absNear(k, g)).sort((a, c) => left[c.k] - left[a.k]).map((d) => d.k)) {
+          const was = effective(), cut = [];
+          while (!room(lo) && cut.length < 2) {
+            const q = Object.keys(x[lo]).filter((h) => x[lo][h] > 0 && G[h].tier > 1).sort((a, c) => x[lo][a] - x[lo][c] || G[a].w - G[c].w || GROUPS.indexOf(c) - GROUPS.indexOf(a))
+              .find((h) => { add(lo, h, -1); const ok = keepsTwo(was); add(lo, h, 1); return ok; });
+            if (!q) break;
+            add(lo, q, -1); cut.push(q);
+            if (!(x[lo][q] > 0)) delete x[lo][q];
+          }
+          if (!room(lo)) { for (const q of cut) add(lo, q, 1); continue; }
+          add(lo, g, 1);
+          if (room(lo)) add(lo, g, 1);
+          break;
+        }
+      }
+      // 1.17: legs and back always have a set of their own in the week, on a day that trains them, in
+      // place of one of that day's largest group where there's no room.
+      for (const g of days[0].s17 && !short ? ['legs', 'back'] : []) {
+        if (!trainable.includes(g) || X[g] > 0) continue;
+        for (const lo of days.filter((d, k) => !d.done && d.per[g] != null && own(k, g)).sort((a, c) => left[c.k] - left[a.k]).map((d) => d.k)) {
+          const was = effective(), cut = [];
+          const room = () => days[lo].per[g] <= left[lo] + 1e-9 && roomFor(lo, g);
+          while (!room() && cut.length < 2) {
+            const q = Object.keys(x[lo]).filter((h) => x[lo][h] > 1).sort((a, c) => x[lo][c] - x[lo][a] || G[a].w - G[c].w || GROUPS.indexOf(c) - GROUPS.indexOf(a))
+              .find((h) => { add(lo, h, -1); const ok = keepsTwo(was); add(lo, h, 1); return ok; });
+            if (!q) break;
+            add(lo, q, -1); cut.push(q);
+          }
+          if (room()) { add(lo, g, 1); break; }
+          for (const q of cut) add(lo, q, 1);
         }
       }
       // The weaker arm's catch-up sets as the sessions will have them: one counted on a day its sets
@@ -1307,6 +1369,17 @@
         both: prog.tiers[g] === 1 || (p.age >= 60 && p.age <= 110),
       };
     }
+    // 1.17: in a strength goal's week at a gym (brain.js heavyDay) the time goes to the main lifts. A
+    // set of curls costs under half the minutes a squat with its rest does, so by the minute the week
+    // filled with arm work; the arms, which every press and row trains too, keep a few sets of their own
+    // and no more, unless they're a goal.
+    if (b.heavyDay && b.heavyDay(S, ws, false)) {
+      for (const g of ['biceps', 'triceps']) {
+        if ((p.goals || []).includes('arms') || focusGroups.has(g)) continue;
+        const q = G[g];
+        q.T = Math.min(q.T, 5); q.B = Math.min(q.B, q.T);
+      }
+    }
     // A finisher every session for a conditioning goal (or when a tweak asks); otherwise the fit
     // adds one when there's time.
     const plannedFin = tw.finisher === 'on' || (tw.finisher === 'auto' && prog.finisherPerWeek >= 7);
@@ -1321,7 +1394,7 @@
       const day = ws + t.offset;
       const budget = b.budgetAt ? b.budgetAt(S, day) : clamp(Math.round(Number(b.settingsAt(S, day).minutes) || Number(p.minutes) || 25), 10, 60);
       const kf = K ? K.finisher(S, day) : undefined;
-      return { k, tpl: t.idx, idx: t.idx, offset: t.offset, day, budget, units: t.units.slice(), planUnits: t.units.slice(), occ: b.occurrences(tpl, t), legIdx, tplLen: tpl.length, freq, finisher: kf === undefined ? plannedFin : tw.finisher === 'on' || (kf === true && tw.finisher !== 'off'), now: now15 && !legacy, cap: now15 && !legacy ? exCap(budget, p) : 0 };
+      return { k, tpl: t.idx, idx: t.idx, offset: t.offset, day, budget, units: t.units.slice(), planUnits: t.units.slice(), occ: b.occurrences(tpl, t), legIdx, tplLen: tpl.length, freq, finisher: kf === undefined ? plannedFin : tw.finisher === 'on' || (kf === true && tw.finisher !== 'off'), now: now15 && !legacy, s17: now15 && !legacy && b.from17(S, ws), cap: now15 && !legacy ? exCap(budget, p) : 0 };
     });
     // Workouts already done this week, by template day: the sets done per group (not for the normal
     // week a lighter one is measured against).
@@ -1414,7 +1487,7 @@
             for (const [g, v] of Object.entries(indOf(S, d, al.x[k]))) if (!same(v, d.ind[g])) { d.ind[g] = v; changed = true; }
             return;
           }
-          const real = realDay(S, d, al.x[k], phase, d.now ? goccOf(al.x, k) : null);
+          const real = realDay(S, d, al.x[k], phase, d.now ? goccOf(al.x, k, d.s17) : null);
           // What a group's sets do for others only ever goes down here: it is counted as far as
           // every session measured for it so far does it (a group's exercises change with its sets,
           // and help that comes and goes isn't counted on), so the measuring settles.
@@ -1515,7 +1588,7 @@
       // (1.15: the exercises the day holds beside its balance practice, ex, and the arms' and abs'
       // turns, goccOf: brain.js slots15.)
       return {
-        tpl: d.tpl, idx: d.idx, offset: d.offset, day: d.day, budget: d.budget, cap: d.cap, ex: d.now ? d.groupCap : 0, gocc: d.now ? goccOf(x, k) : null, occ: d.occ, legIdx: d.legIdx, tplLen: d.tplLen,
+        tpl: d.tpl, idx: d.idx, offset: d.offset, day: d.day, near: d.s17 ? GROUPS.filter((g) => days.some((e, j) => j !== k && Math.min((e.offset - d.offset + 7) % 7, (d.offset - e.offset + 7) % 7) === 1 && x[j][g] > 0)) : [], budget: d.budget, cap: d.cap, ex: d.now ? d.groupCap : 0, gocc: d.now ? goccOf(x, k, d.s17) : null, occ: d.occ, legIdx: d.legIdx, tplLen: d.tplLen,
         units: d.fallback ? d.units.filter((u) => UNIT_GROUPS[u].some((g) => groupSets[g] > 0))
           : d.units.concat(UNITS.filter((u) => !d.units.includes(u) && UNIT_GROUPS[u].some((g) => groupSets[g] > 0)).sort((a, x2) => ORDER.indexOf(a) - ORDER.indexOf(x2))),
         planUnits: d.fallback || d.units, noExtras: !!d.noExtras,
@@ -1657,7 +1730,7 @@
       reduced: !!(o.short || ready.minus),
       legsTired: !!ready.legsMinus,
       cond: tw.finisher === 'on' || (tw.finisher !== 'off' && (kf === undefined ? prog.finisherPerWeek >= 7 : kf === true)),
-      finisherOk: tw.finisher !== 'off' && kf !== false && !ready.noFinisher && !ready.minus && !phase.deload && S.complexity < 2 && !o.short,
+      finisherOk: tw.finisher !== 'off' && kf !== false && !(b.heavyDay && b.heavyDay(S, s.day, o.short) && tw.finisher !== 'on' && !(kf === undefined ? prog.finisherPerWeek >= 7 : kf === true)) && !ready.noFinisher && !ready.minus && !phase.deload && S.complexity < 2 && !o.short,
       coolOk: tw.mobility !== 'off' && !o.short,
       autoRest: b.autoRest(S),
       // The extra rest from 50 (src/access.js restPlus), and whether muscle size is a goal (the 90 s
@@ -1665,6 +1738,9 @@
       plus: A() ? A().restPlus(p) : 0,
       sizeGoal: (p.goals || []).some((g) => UNIT_GROUPS[g]),
       need: budget >= 15 && !o.short ? 2 : 1,
+      // 1.17: a strength session at a gym (brain.js heavyDay): its main lifts rest 2 to 2.5 minutes and
+      // take up to 5 sets where there's the time, and what comes after the lifting stays short.
+      strength: !!(b.heavyDay && b.heavyDay(S, s.day, o.short)),
       w: (g) => (dp.weights && dp.weights[g]) || tierW(prog.tiers[g] || 3) + (focusGroups.has(g) ? 0.5 : 0),
       est: () => b.estimate(S, s),
       added: {},
@@ -1672,6 +1748,9 @@
     };
   }
   const isMain = (it) => !it.skill && it.kind === 'move';
+  // The most sets an exercise takes: 4 in 1.15's weeks, and 5 for a strength session's main lifts where
+  // it has 45 minutes or more (1.17).
+  const mostSets = (it, c) => (it.heavy && c.strength && c.budget >= 45 ? c.setMax + 1 : c.setMax);
   // The most exercises a session may hold, practice at its start included: simpler sessions' 5 or 4
   // (cx), and in 1.15's weeks what its minutes hold (exCap). 0: no limit.
   function itemCap(S, s, most, cx) {
@@ -1721,7 +1800,7 @@
     const b = c.b;
     const sets = (g) => s.items.reduce((a, it) => a + (isMain(it) && it.group === g ? it.sets : 0), 0);
     // No more than 10 sets for a group in a session, nor 6 for an exercise, whatever merged.
-    for (const it of s.items) if (isMain(it) && it.sets > c.setMax) it.sets = c.setMax;
+    for (const it of s.items) if (isMain(it) && it.sets > mostSets(it, c)) it.sets = mostSets(it, c);
     for (const g of GROUPS) {
       for (let guard = 0; guard < 20 && sets(g) > (c.now ? 8 : 10); guard++) {
         const it = s.items.filter((x) => isMain(x) && x.group === g && x.sets > 1).sort((a, x) => x.sets - a.sets)[0];
@@ -1734,6 +1813,9 @@
     // 0. The extra rest from 50 goes first: short of time, sets come before rest. Past that, what's
     // cut is the session's own, so no longer rests are added back in its place (c.tight).
     dropPlus(s);
+    if (!over()) return;
+    // (1.17: then a main lift's rests come down to 2 minutes, the last ones first.)
+    for (const it of s.items.slice().reverse()) if (it.heavy && it.rest > 120 && c.autoRest && over()) it.rest = 120;
     if (!over()) return;
     c.tight = true;
     if (c.budget < COMPACT || c.dp.compact) compact(s, c.budget, c);
@@ -1875,8 +1957,10 @@
     const have = new Set(s.items.filter(isMain).map((it) => it.group));
     const allow = (g) => ((c.dp.room[g] || 0) + (c.dp.spare[g] || 0)) - (c.added[g] || 0);
     const short = (g) => ((c.dp.short || {})[g] > 0 ? 1 : 0);
+    // (1.17: what it trains the day before or after comes last: every muscle gets its day off.)
+    const near = (g) => ((c.dp.near || []).includes(g) ? 1 : 0);
     const order = GROUPS.filter((g) => !have.has(g) && allow(g) > 0)
-      .sort((a, x) => short(x) - short(a) || (s.units.includes(UNIT_OF[x]) ? 1 : 0) - (s.units.includes(UNIT_OF[a]) ? 1 : 0) || c.w(x) - c.w(a) || GROUPS.indexOf(a) - GROUPS.indexOf(x));
+      .sort((a, x) => near(a) - near(x) || short(x) - short(a) || (s.units.includes(UNIT_OF[x]) ? 1 : 0) - (s.units.includes(UNIT_OF[a]) ? 1 : 0) || c.w(x) - c.w(a) || GROUPS.indexOf(a) - GROUPS.indexOf(x));
     for (const g of order) {
       for (const f of famsOfGroup(S, s, g, 2)) {
         const nit = b.itemFor(S, { fam: f, sets: Math.min(2, allow(g)), group: g }, s.day);
@@ -2008,7 +2092,7 @@
         if (room[g] <= 0) continue;
         const its = s.items.filter((it) => isMain(it) && it.group === g);
         const total = its.reduce((a, it) => a + it.sets, 0);
-        const it = its.filter((x) => x.sets < c.setMax).sort((a, x) => a.sets - x.sets)[0];
+        const it = its.filter((x) => x.sets < mostSets(x, c)).sort((a, x) => a.sets - x.sets || (x.heavy ? 1 : 0) - (a.heavy ? 1 : 0))[0];
         if (!it || total >= (c.now ? 8 : 10)) { room[g] = 0; continue; }
         it.sets++;
         if (!fits()) { it.sets--; room[g] = 0; continue; }
@@ -2027,7 +2111,7 @@
     const b = c.b;
     if (!(S.profile.goals || []).slice(0, 2).includes('strength')) return;
     const plus = c.plus;
-    const order = s.items.filter((it) => isMain(it) && !it.superset && (b.MAIN_LIFTS.includes(it.fam) || b.HOME_COMPOUND.includes(it.fam)))
+    const order = s.items.filter((it) => isMain(it) && !it.superset && !it.circuit && (b.MAIN_LIFTS.includes(it.fam) || b.HOME_COMPOUND.includes(it.fam)))
       .sort((a, x) => b.tierOf(S, a.group) - b.tierOf(S, x.group));
     for (const it of order) {
       if (!under()) return;
@@ -2066,7 +2150,7 @@
     const b = c.b, plus = c.plus;
     // (1.15: not an arm exercise done one arm at a time, whose arms each rest through the other's
     // set: brain.js itemFor.)
-    const order = s.items.map((it, i) => [it, i]).filter(([it]) => isMain(it) && !it.superset && it.rest - (it.agePlus || 0) <= 60 && !(c.now && it.uni && (it.group === 'biceps' || it.group === 'triceps')))
+    const order = s.items.map((it, i) => [it, i]).filter(([it]) => isMain(it) && !it.superset && !it.circuit && it.rest - (it.agePlus || 0) <= 60 && !(c.now && it.uni && (it.group === 'biceps' || it.group === 'triceps')))
       .sort((x, y) => b.tierOf(S, x[0].group) - b.tierOf(S, y[0].group) || x[1] - y[1]).map(([it]) => it);
     for (const it of order) {
       if (!under()) return;
@@ -2106,6 +2190,8 @@
       return m && !used.has(id) && M().allowed(m, eq) && (!ac || ac.moveOk(p, id, day)) && !(m.joints || []).some((j) => sore.includes(j)) && !skip.includes(id) && !(m.impact && noImpact);
     }) || null;
   }
+  // (1.17: 8 minutes of it at most after a strength session at a gym, more only where a lighter week's
+  // sets leave the time well short.)
   function addCardio(S, s, c, fits) {
     const gap = c.budget - c.est();
     if (gap < 3.2) return;
@@ -2113,7 +2199,7 @@
     // (The finisher's move at an easy pace when nothing else suits, sore legs and hips, say.)
     const id = cardioMove(S, s.day, s.place, used) || (s.finisher && cardioMove(S, s.day, s.place, new Set(s.items.map((it) => it.moveId))));
     if (!id) return;
-    const item = { kind: 'mobility', moveId: id, name: CARDIO_NAME[id] || M().MOVES[id].name, timed: true, target: Math.min(30, Math.floor(gap - 0.1)) * 60, uni: false, cardio: true };
+    const item = { kind: 'mobility', moveId: id, name: CARDIO_NAME[id] || M().MOVES[id].name, timed: true, target: Math.min(c.strength ? Math.max(8, Math.ceil(0.86 * c.budget - c.est())) : 30, Math.floor(gap - 0.1)) * 60, uni: false, cardio: true };
     s.mobility = [item].concat(s.mobility);
     while (!fits() && item.target > 180) item.target -= 60;
     if (!fits()) s.mobility = s.mobility.filter((x) => x !== item);
@@ -2212,7 +2298,7 @@
   // The bigger moves a light weight is checked on (too light: the plan uses body weight for them),
   // and what each family's loaded exercises are called in a line.
   const KIT_HEAVY = [['row_db', 'rows'], ['sq_goblet', 'squats'], ['hg_deadlift', 'deadlifts'], ['press_db', 'presses']];
-  const KIT_WORD = { curl: 'curls', hammer: 'curls', triceps: 'extensions', raise: 'raises', rear: 'rear raises', absLoad: 'crunches', coreRot: 'twists', coreSide: 'carries', press: 'presses', chestDb: 'floor presses', row: 'rows', squat: 'squats', hinge: 'deadlifts', glute: 'bridges', calf: 'calf raises' };
+  const KIT_WORD = { curl: 'curls', hammer: 'curls', triceps: 'extensions', raise: 'raises', rear: 'rear raises', absLoad: 'crunches', coreRot: 'twists', coreSide: 'carries', press: 'presses', chestDb: 'floor presses', row: 'rows', squat: 'squats', hinge: 'deadlifts', glute: 'bridges', calf: 'calf raises', curlAlt: 'curls', triAlt: 'extensions', rowAlt: 'rows', shoulderAlt: 'raises', legSeat: 'leg work' };
   const AB_WORD = [[/^abl_/, 'crunches'], [/^ab_revcrunch/, 'reverse crunches'], [/^ab_legraise/, 'leg raises'], [/^ab_vup/, 'V-ups'], [/^ab_hollow/, 'hollow holds'], [/^ab_deadbug/, 'dead bugs'], [/^side_/, 'side work'], [/^rot_/, 'twists']];
   function personalFacts(S, day, ctx) {
     const b = B(), p = S.profile;
@@ -2234,6 +2320,7 @@
     const out = [];
     const add = (id, fields, text) => out.push({ id, fields, text });
     const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
+    const strength = sessions.filter((x) => !x.kind);
     const items = sessions.flatMap((x) => x.items.filter(isMain));
     const onDays = (gs) => sessions.filter((x) => x.items.some((it) => isMain(it) && gs.includes(it.group))).length;
     const setsOf = (gs) => items.reduce((a, it) => a + (gs.includes(it.group) ? it.sets : 0), 0);
@@ -2248,11 +2335,14 @@
       add('goals', ['goals'], `Your goals come first: ${joinList(parts)} this week.`);
     }
     // Time: how many exercises its minutes hold.
-    const counts = sessions.map((x) => x.items.filter((it) => !it.skill).length).filter((n) => n > 0);
+    const counts = strength.map((x) => x.items.filter((it) => !it.skill).length).filter((n) => n > 0);
     if (counts.length) {
       const lo = Math.min(...counts), hi = Math.max(...counts);
-      const minutes = clamp(Math.round(Number(b.settingsAt(S, day).minutes) || Number(p.minutes) || 25), 10, 60);
-      add('time', ['days', 'minutes'], `Your ${days(wp.days.length)} of ${minutes} minutes hold ${lo === hi ? lo : `${lo} to ${hi}`} exercises a session, so each gets enough sets to count.`);
+      // (The week's own minutes: a smaller start's, while it lasts.)
+      const kw = b.kindsOn(S, day) ? GH.kinds.week(S, ws) : null;
+      const minutes = clamp(Math.round((kw && kw.M) || Number(b.settingsAt(S, day).minutes) || Number(p.minutes) || 25), 10, 60);
+      const mine = strength.flatMap((x) => x.items.filter(isMain)), few = mine.filter((it) => it.sets < 2).length;
+      add('time', ['days', 'minutes'], `Your ${strength.length < sessions.length ? `${strength.length} strength day${strength.length === 1 ? '' : 's'}` : days(strength.length)} of ${minutes} minutes ${strength.length === 1 ? 'holds' : 'hold'} ${lo === hi ? lo : `${lo} to ${hi}`} exercises a session${few <= mine.length * 0.2 ? ', so each gets enough sets to count' : ''}.`);
     }
     // Kit: what their heaviest weight is right for in this plan, and what it's too light for at
     // their size (brain.js weightFit).
@@ -2263,11 +2353,14 @@
       // (What this weight itself is right for: with others to hand, some moves use a lighter one.)
       const ownKg = b.fromUnit(own[0], u);
       const loaded = items.filter((it) => it.load && (it.load.key === 'db' || it.load.key === 'kb') && (b.weightFit(S, it.moveId, day, ownKg) || {}).fit !== 'heavy');
+      const does = [...new Set(items.filter((it) => it.load && (it.load.key === 'db' || it.load.key === 'kb')).map((it) => KIT_WORD[it.fam] || KIT_WORD[(M().MOVES[it.moveId] || {}).family]).filter(Boolean))];
       const fine = [...new Set(loaded.map((it) => KIT_WORD[it.fam] || KIT_WORD[(M().MOVES[it.moveId] || {}).family]).filter(Boolean))].slice(0, 3);
       const one = loaded.some((it) => it.uni && (it.group === 'biceps' || it.group === 'triceps'));
-      const light = KIT_HEAVY.filter(([id]) => M().MOVES[id] && (b.weightFit(S, id, day) || {}).fit === 'light').map((x) => x[1]).slice(0, 3);
+      // (Of the moves their body does: a bent-over row means nothing to someone who plans seated.)
+      const can = (id) => M().MOVES[id] && !(A() && A().why && A().why(p, M().MOVES[id], day));
+      const light = KIT_HEAVY.filter(([id]) => can(id) && (b.weightFit(S, id, day) || {}).fit === 'light').map((x) => x[1]).filter((w) => !does.includes(w)).slice(0, 3);
       // (1.16.1: and what even the lightest they have is too heavy for.)
-      const tough = [['curl_std', 'curls'], ['raise', 'raises'], ['row_db', 'rows'], ['press_db', 'presses'], ['sq_goblet', 'goblet squats']].filter(([id]) => b.notFor(S, id, day) === 'heavy').map((x) => x[1]).slice(0, 3);
+      const tough = [['curl_std', 'curls'], ['raise', 'raises'], ['row_db', 'rows'], ['press_db', 'presses'], ['sq_goblet', 'goblet squats']].filter(([id]) => can(id) && b.notFor(S, id, day) === 'heavy').map((x) => x[1]).slice(0, 3);
       const size = p.weightKg > 0 ? `At ${Math.round(p.units === 'kg' ? p.weightKg : p.weightKg * 2.20462)} ${u}` : 'For an average build';
       const what = `Your heaviest weight is a ${own[0]} ${u} ${own[1]}`;
       const right = fine.length ? `it's right for ${joinList(fine)}${one ? ', one arm at a time' : ''}` : '';
@@ -2319,7 +2412,7 @@
     }
     // 1.16: the week's other kinds of session and the answer behind each (src/kindswhy.js, which
     // loads with Why this plan, set-up and the coaches' facts; without it, these lines wait).
-    if (GH.kindsWhy) for (const f of GH.kindsWhy.facts(S, day)) out.push(f);
+    if (GH.kindsWhy) for (const f of GH.kindsWhy.facts(S, day, sessions)) out.push(f);
     return out;
   }
   // (Copies keep plans of their own: what's tried on one never takes the place of the state's.)
@@ -2428,6 +2521,15 @@
     if (!S || typeof S !== 'object' || S.personalFrom != null || !S.profile || !b) return;
     const prefs = S.profile.prefs || {};
     S.personalFrom = b.weekStart(b.dayOf(Date.now(), prefs.rollHour != null ? prefs.rollHour : 4)) + 7;
+  });
+
+  // And for 1.17's sessions (src/brain.js from17): a state saved before them keeps 1.16.1's weeks to
+  // the end of the one it's first loaded in, and gets them from the Monday after.
+  GH.migrations.push(function sessionsEpoch(S) {
+    const b = B();
+    if (!S || typeof S !== 'object' || S.sessionsFrom != null || !S.profile || !b) return;
+    const prefs = S.profile.prefs || {};
+    S.sessionsFrom = b.weekStart(b.dayOf(Date.now(), prefs.rollHour != null ? prefs.rollHour : 4)) + 7;
   });
 
   const self = GH.optimizer = {

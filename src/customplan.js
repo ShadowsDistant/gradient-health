@@ -726,7 +726,8 @@
       if (pick.id !== it.move) swaps.push({ from: it.move, to: pick.id, why: whyText(pick.why) });
       const m = M().MOVES[pick.id];
       let sets = Math.max(1, Math.round(it.sets * mult));
-      if (ready0.minus) sets = Math.max(1, sets - 1);
+      // (Very sore on its own leaves a plan of their own as they wrote it; a bad night doesn't.)
+      if (ready0.minus && !ready0.sore) sets = Math.max(1, sets - 1);
       if (ready0.legsMinus && m.group === 'legs') sets = Math.max(1, sets - 1);
       const base = baseFor(it, m);
       const key = keyOf(m.id, base);
@@ -845,7 +846,7 @@
         if (next != null && next > work + 1e-6) { st.kg = next; return b.fmtLoad(S, next, lkey, m); }
       } else if (home && st.w < list.length - 1) {
         st.w++;
-        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : m.uni ? 'dumbbell' : 'dumbbells'}`;
+        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : mv.dbWord(m, eq)}`;
       }
       return null;
     };
@@ -856,7 +857,7 @@
         if (down != null && down < work - 1e-6) { st.kg = down; return b.fmtLoad(S, down, lkey, m); }
       } else if (home && st.w > 0) {
         st.w--;
-        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : m.uni ? 'dumbbell' : 'dumbbells'}`;
+        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : mv.dbWord(m, eq)}`;
       }
       return null;
     };

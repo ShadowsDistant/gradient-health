@@ -919,10 +919,13 @@
     return want.filter((t) => !g.includes(t));
   }
 
-  // Light days: a walk from Health Connect ticks itself.
+  // Light days: a walk from Health Connect ticks itself. And a day whose session is a walk (or, for a
+  // seated plan, steady cardio in the chair: a wheelchair session) is done by one, once most of its
+  // minutes are (1.17, src/kinds.js logWalk).
   function afterSync(S, day) {
     const plan = B().todayPlan(S, day);
     if (plan.type === 'light' && !(plan.light && plan.light.walk)) return B().autoWalk(S, day);
+    if (plan.type === 'workout' && GH.kinds && GH.kinds.owns(plan.tpl) && B().from17(S, day)) return GH.kinds.logWalk(S, day, B().walkedMin(S, day), 'health-walk') || false;
     return false;
   }
 
