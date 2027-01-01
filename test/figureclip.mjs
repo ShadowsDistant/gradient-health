@@ -74,6 +74,15 @@ ok(lit[0] > off[0] * 2 && lit[0] > lit[2] && dim[0] < lit[0], 'a working muscle 
 sum('skin tones, shirt colors, theme and glow each change what they should and nothing else');
 ok(near(px(plain, [0, 0, 0], 0, 0, 0, 1, 0, 1), [1, 1, 1], 1e-6), 'the glow never lights the card past his edge');
 sum('the glow stays inside his outline');
+const eye = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), chroma = (c) => eye(Math.max(...c)) - eye(Math.max(0, Math.min(...c)));
+const skinNow = px(plain, BASE.skin.map((v) => v * 0.9), 1, 1, 0, 0, 0, 1);
+for (const shirt of ['#3b5bdb', '#c92a2a', '#2b8a3e', '#0c8599', '#7048e8', '#f4f5f7', '#16181d']) {
+  const L = lookOf({ shirt }), at = (g) => px(L, [0.24, 0.24, 0.24], 1, 0, 1, g, 0, 1), core = at(1);
+  ok([245, 160, 46].every((v, i) => Math.abs(eye(Math.max(0, core[i])) - v) < 16), `${shirt}: the glow's core isn't amber: ${core.map((v) => Math.round(eye(Math.max(0, v))))}`);
+  ok(chroma(core) > chroma(skinNow) * 1.5, `${shirt}: the glow's core looks like skin`);
+  for (let g = 0.05; g < 1; g += 0.05) ok(chroma(at(g)) > (chroma(at(0)) < 20 ? 0 : 28), `${shirt}: the glow fades through grey (${g.toFixed(2)})`);
+}
+sum('through any color of top the glow is amber, and never fades through grey');
 // On a packed picture: the color tile's place, the outline's, the flip.
 const W = 8, H = 8, src = Buffer.alloc(2 * W * H * 1.5 * 3);
 for (let y = 0; y < H; y++) { const o = (y * 2 * W + 1) * 3; src[o] = src[o + 1] = src[o + 2] = 200; src.fill(255, (y * 2 * W + W + 1) * 3, (y * 2 * W + W + 2) * 3); }
