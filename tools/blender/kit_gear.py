@@ -595,7 +595,7 @@ class Gear:
             # With his hands while he has it (the spine's source may have moved them); free in the air.
             k = held[i] = 1 - posing.smoothstep(13.0, 19.0, held[i])
             if k > 0:
-                c = (1 - k) * c + k * np.mean([0.1 * (self.grips[i][s][0] - self.grips[i][s][1] @ GRIP) + 0.9 * self.grips[i][s][0] for s in 'NF'], 0)
+                c = (1 - k) * c + k * np.mean([self.grips[i][s][0] + 0.8 * self.grips[i][s][1][:, 1] for s in 'NF'], 0)
             c = self.off(i, c, r + CLOTH, 0)
             c[1] = max(c[1], r + 0.1)
             C.append(c)
@@ -611,7 +611,7 @@ class Gear:
             back = unit(back - across * (back @ across))
             for s, q in (('N', 1), ('F', -1)):
                 out = unit(across * q + back * 0.38)
-                f = -back + 0.25 * g[s][1][:, 1]
+                f = -back + 0.8 * g[s][1][:, 1]
                 f = unit(f - out * (f @ out))
                 self.hands[i][s] = {'ball': 1.0}
                 self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i])
@@ -1123,15 +1123,20 @@ class Gear:
     def prop_box(self, p):
         x, w, h = p['x'], p['w'], p['h']
         # Its top meets the soles of the feet that are on it.
-        low = []
+        low, tips = [], []
         for i in range(self.n):
             for s in 'NF':
-                P = self.body(i)[self.skin.foot & (self.skin.side == self.side(s))]
-                P = P[(P[:, 0] > x + 1) & (P[:, 0] < x + w - 1)]
+                F = self.body(i)[self.skin.foot & (self.skin.side == self.side(s))]
+                P = F[(F[:, 0] > x + 1) & (F[:, 0] < x + w - 1)]
                 if len(P) > 40 and abs(P[:, 1].min() - h) < 4:
                     low.append(P[:, 1].min() - h)
+                    tips.append((self.joint(i, 'an' + s)[1], F[F[:, 1] < P[:, 1].min() + 0.8][:, 0].min()))
         if low:
             h += float(np.percentile(low, 30)) + 0.3
+            if h < 14:
+                # A step for his calves reaches back under the balls of his feet, where they are when he's highest.
+                edge = min(x, max(tips)[1])
+                x, w = edge, w + x - edge
         else:
             h += min(0.0, self.rest_on(np.array([x + w / 2, h, 0]), Y, 30, (6 - w / 2, w / 2 - 6), self.skin.trunk, press=1.0))
         if h >= 14:
@@ -1174,7 +1179,7 @@ class Gear:
             sd = -back
             us = unit(np.cross(Z, Y))
             sg2 = math.copysign(1, us[0] * sd)
-            low = self.rest_on(o, Y, 14, (sg2 * 4, sg2 * (seat - 1)), self.skin.trunk | self.skin.leg)
+            low = self.rest_on(o, Y, 14, (sg2 * 4, sg2 * (seat - 1)), self.skin.trunk | self.skin.leg) if back < 0 else 0.0
             # Chest down on it, his thighs pass the pad's lower end: it starts above them.
             gap = 2.0
             if back > 0:

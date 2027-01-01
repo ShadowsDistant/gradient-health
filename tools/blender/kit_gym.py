@@ -109,14 +109,15 @@ def bench_up(p, lift=0.0, seat_lift=0.0, floor=0.0, gap=2.0):
     hinge = np.array([hx, h, 0.0]) + nb * lift
     under = top - PAD_T
     # Seat and back.
-    P += pad((seat - 1.5, PAD_T, PAD_W), (hx + sd * (1.5 + (seat - 1.5) / 2), top - PAD_T / 2, 0))
+    free = 1.5 if back < 0 else 7.0  # (chest down on it, his thighs pass between the seat and the back)
+    P += pad((seat - free, PAD_T, PAD_W), (hx + sd * (free + (seat - free) / 2), top - PAD_T / 2, 0))
     R = np.stack([db, nb, np.cross(db, nb)], 1)
     P += pad((L - gap, PAD_T, PAD_W), hinge + db * (gap + (L - gap) / 2) - nb * PAD_T / 2, R)
     # A spine on two feet, a post under the seat, the back's own rail and its strut.
     tail = hx + back * max(26.0, L * math.cos(D(inc)) * 0.72 + 8)
-    nose = hx + sd * (seat - 9)
+    nose = hx + sd * (seat - (9 if back < 0 else 23))  # (chest down on it, his feet are back there)
     P.append(box((abs(tail - nose), 6.5, 6.5), 0.9, ((tail + nose) / 2, floor + 9.5, 0), mat='frame'))
-    P += foot(tail, -26, 26, floor=floor) + foot(nose, -17, 17, floor=floor)
+    P += foot(tail, -26, 26, floor=floor) + foot(nose, *((-17, 17) if back < 0 else (-7, 7)), floor=floor)
     for fx in (tail, nose):
         P.append(box((6.5, 6, 6.5), 0.8, (fx, floor + 7.5, 0), mat='frame'))
     P.append(beam((hx + sd * 8, floor + 10, 0), (hx + sd * 8, under - 1, 0), 7.0, 7.0))
