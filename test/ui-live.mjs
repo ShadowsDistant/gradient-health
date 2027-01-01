@@ -329,9 +329,9 @@ section('Offered once, after the first workout finished');
   const { ctx, page, settle, ev } = await open();
   await today(page);
   // Today's workout done up to its check-in, then saved there.
-  // (best: a few reps over on everything, so it brings new bests whatever the plan holds.)
+  // (best: more on everything than the last time, so it brings new bests whatever the plan holds.)
   const finish = async (day, best) => {
-    await ev(([d, more]) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : more && st.kind === 'set' ? { [st.item.timed ? 'secs' : 'reps']: st.item.target + 5 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, [day, best]);
+    await ev(([d, more]) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); if (more) for (const it of S.active.session.items) { const p = S.prog[it.fam]; if (p) (p.best = p.best || {})[it.moveId] = 1; } for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : more && st.kind === 'set' ? { [st.item.timed ? 'secs' : 'reps']: st.item.target + 5 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, [day, best]);
     await until(ev, () => !!document.querySelector('#player [data-act="plSaveCheckin"]'));
     await settle(600);
     await page.click('#player [data-act="plSaveCheckin"]');
