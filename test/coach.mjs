@@ -398,6 +398,9 @@ section('The on-device coach keeps to the app\'s numbers');
   // up every time, somebody whose stayed put, and somebody back from two weeks off.)
   const P = people(GH), strong = (k) => [C.verdict(P[k].S, P[k].day, 'Am I getting stronger?'), C.ask(P[k].S, P[k].day, 'Am I getting stronger?').text];
   check('"Am I getting stronger?" agrees with the app\'s answer', strong('main')[0] === 'Yes' && /^Yes\./.test(strong('main')[1]) && strong('flat')[0] === 'Mostly steady' && /^Mostly steady\. \d of \d+ lifts held the same/.test(strong('flat')[1]) && strong('back')[0] === null && /can't tell right now/.test(strong('back')[1]), [strong('main'), strong('flat'), strong('back')]);
+  // The card under it is the lift the answer names first, not another one.
+  const shown = await GH.coachAsk.answer(P.main.S, P.main.day, 'Am I getting stronger?', { chat: null }), lift = ((shown.embeds || [])[0] || '').split(':')[1];
+  check('and its chart is of the lift it names first', !!lift && shown.text.split(/since [^:]*: /)[1].toLowerCase().startsWith(GH.moves.MOVES[lift].name.toLowerCase()), [shown.text, shown.embeds]);
   check('a question asked the other way round, or not yes-or-no, gets none', [
     C.verdict(S, D0, 'Am I getting weaker?'), C.verdict(walker, D0, 'Am I walking too much?'), C.verdict(walker, D0, 'Why aren\'t I doing enough steps?'),
     C.verdict(walker, D0, 'How are my steps?'), C.verdict(S, D0, 'Is my heart rate OK?'),
