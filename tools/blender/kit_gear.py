@@ -22,7 +22,7 @@ import kit_machines as gym_m
 import kit_soft as soft
 import posing
 import render
-from kit_parts import X, Y, Z, fillet, lathe, lay, moved, pipe, rod, set_points, torus, unit
+from kit_parts import X, Y, Z, lathe, lay, moved, rod, set_points, torus, unit
 
 C3I = np.array(posing.C3I)
 GRIP = np.array([0.0, *posing.GRIP])
@@ -374,7 +374,6 @@ class Gear:
         rail = self.props.get('smith')
         C = []
         for i in range(self.n):
-            P = self.body(i)
             c = self.mean_grip(i)
             if where:
                 c = self.bar_on(i, where)
@@ -456,7 +455,7 @@ class Gear:
             c = self.off(i, c, 1.44 + CLOTH + 0.5)
             place.append((R, c))
             m = math.tan(math.radians(gym.EZ_RISE))
-            for s, sg in (('N', 1), ('F', -1)):
+            for s in 'NF':
                 sz = math.copysign(1, g[s][0][2])
                 self.close(i, s, c + R @ np.array([0, h, sz * at]), R @ np.array([0, m * sz, 1.0]))
         self.ez = place
@@ -715,8 +714,7 @@ class Gear:
             for k, s in enumerate('NF'):
                 p, a = at[s]
                 if feet:
-                    o, n, m, _ = self.under(i, s)
-                    end = o
+                    end = self.under(i, s)[0]
                 else:
                     x, y = src[0], -src[1]
                     q = math.copysign(1, self.grips[i][s][0][2 if self.d['view'] == 'side' else 1]) if not both else (1 if s == 'N' else -1)
@@ -734,7 +732,7 @@ class Gear:
                 d[1][s] = (d[1][s][0], d[1][s][1], Q[i][2:])
 
         def shape(i):
-            at, lines, un = data[i]
+            _, lines, un = data[i]
             P, run = [], {}
             for s in 'NF':
                 p, a, L = lines[s]
@@ -1286,7 +1284,6 @@ class Gear:
 
     def prop_table(self, p):
         """He hangs from its edge: fingers over the top, thumbs under."""
-        G = np.array([self.grips[i][s][0] for i in range(self.n) for s in 'NF'])
         for s in 'NF':
             self.shape(s, 'edge')
         t = 3.5
@@ -1374,7 +1371,6 @@ class Gear:
         for i in range(self.n):
             d = (self.joint(i, 'anN') + self.joint(i, 'anF')) / 2 - pv
             d = unit(d - Z * d[2])
-            f = np.cross(Z, -d)  # ahead of the shin
             T.append(np.stack([np.cross(-d, Z), -d, Z], 1))
             P = (self.body(i) - pv) @ T[-1]
             m = (self.skin.leg | self.skin.foot) & (np.abs(P[:, 2]) < 19) & (np.abs(P[:, 1] + reach) < r + 3)
@@ -1452,7 +1448,7 @@ class Gear:
         for s in 'NF':
             self.shape(s, 'foam')
         # Each arm swings on an upright axle: the one the hand's own path goes round.
-        dx, G = p['dx'], {s: self.smooth(np.array([self.grips[i][s][0] for i in range(self.n)]), 1.0) for s in 'NF'}
+        G = {s: self.smooth(np.array([self.grips[i][s][0] for i in range(self.n)]), 1.0) for s in 'NF'}
         y = float(np.mean([G[s][:, 1].mean() for s in 'NF']))
         q = {s: math.copysign(1, G[s][:, 0].mean()) for s in 'NF'}
         flat = np.concatenate([np.c_[G[s][:, 0] * q[s], G[s][:, 2]] for s in 'NF'])
@@ -1475,7 +1471,7 @@ class Gear:
             m = (np.abs(P[:, 0]) < 14) & (np.abs(P[:, 1] - pad_y) < tall - 2) & self.skin.trunk
             face.append((P[m, 2] * sg).max())
         at = sg * (float(np.median(face)) + CLOTH - GIVE)
-        R, T = {}, {}
+        T = {}
         for s in 'NF':
             T[s] = []
             for i in range(self.n):

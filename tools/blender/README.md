@@ -233,13 +233,13 @@ Everything he uses is made in code, at the sizes and places the app's own figure
 `pose.js`): the hands and feet were baked against those.
 
 - `equipment.py`: the materials, the dumbbell, kettlebell, chair and wall, and the tables `render.py`
-  reads (`MAKERS`, `MOVING`) by the app's type names.
+  reads (`MAKERS`, `PROPS`, `MOVING`) by the app's type names.
 - `kit_parts.py`: the shapes the rest is made of (rounded boxes and beams, lathed parts, pipes, pads).
   `kit_gym.py`, `kit_machines.py` and `kit_soft.py` build the kit from them.
 - `kit_gear.py`: `Gear(d, …)` works out one move's kit for all its pictures before any is drawn. Bodies and
   hands differ a little from the app's figure, so it measures his own skin: his fists close on the bar
   (through the same `hold` a spine source uses), a pad comes to where his back is, a bar lies on his chest
-  and not in it, a dumbbell at his side is clear of his thigh, a taut band goes round him. Every picture
+  and not in it, a dumbbell goes past his hip and not through it, a taut band goes round him. Every picture
   has its own answer, eased along the way he moves.
 
 A new type needs a `hold_<type>` or `prop_<type>` there (`machine_<kind>` for a machine), a maker in one
@@ -250,7 +250,7 @@ cut down to what the move needs.
     python tools/blender/kit_check.py figure.blend in [name …] --all
 
 measures every move with nothing rendered: how far each palm is from what it holds and each planted foot
-from what it stands on, and how deep any kit is inside him. `gates.py` runs it, so a move that fails isn't
+from what it stands on, and how deep any kit is inside him, or he in it. `gates.py` runs it, so a move that fails isn't
 rendered.
 
 ### Rendering on GitHub

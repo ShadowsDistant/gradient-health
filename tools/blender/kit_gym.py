@@ -343,9 +343,7 @@ def ball(r):
         # Three great circles make eight panels; each seam dips.
         k = np.min(np.abs(v), 1)
         rows.append(v * (r - 0.34 * np.exp(-(k * r / 0.34) ** 2))[:, None])
-    v, f = grid(rows)
-    d = np.linalg.norm(v, axis=1)
-    return [(v, f, 'ball')]
+    return [(*grid(rows), 'ball')]
 
 
 # ------------------------------------------------------------------------------------ cable towers
@@ -398,7 +396,7 @@ def door(x, edge, far, h=200.0, floor=0.0, lever_at=True):
             P.append(box((0.5, ph, 1.5), 0.24, (x - 0.02, py, c + dz * pw / 2), mat='groove'))
         P.append(box((1.2, ph - 7, pw - 7), 0.5, (x + 0.1, py, c), mat='door'))
     # The frame round it.
-    for z, sz in ((hi + 3.6, 1), (lo - 3.6, -1)):
+    for z in (hi + 3.6, lo - 3.6):
         P.append(box((11, h + 6.5, 6.6), 0.5, (x + 3.6, (h + 6.5) / 2, z), mat='trim'))
     P.append(box((11, 6.6, w + 13.8), 0.5, (x + 3.6, h + 3.9, c), mat='trim'))
     if lever_at:
