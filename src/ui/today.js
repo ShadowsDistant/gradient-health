@@ -20,12 +20,17 @@
   /* ---------------------------------------------------------------- session list */
   // Two moves done back to back ("A1" and "A2" in the plan) are a pair, in plain words; numbered when
   // a session has more than one. Plan's day card says it the same way.
+  // (1.17: a circuit's moves go round in turn, and a strength session's main lifts have lighter sets
+  // first: src/brain.js.)
   U.pairLabel = (s, it) => {
+    if (it.circuit) return 'Circuit';
     if (!it.superset) return '';
     const all = [...new Set(s.items.filter((x) => x.superset).map((x) => x.superset[0]))];
     return all.length > 1 ? `Pair ${all.indexOf(it.superset[0]) + 1}` : 'Pair';
   };
   U.PAIR_NOTE = 'A pair is two moves back to back: one, then the other, then you rest.';
+  U.pairNote = (s) => (s.circuit ? 'A circuit is one set of each move in turn, then a rest, then round again.' : s.items.some((it) => it.superset) ? U.PAIR_NOTE : '');
+  U.rampText = (it) => (it.ramp && it.ramp.length ? `&nbsp;· ${it.ramp.length > 1 ? `${it.ramp.length} lighter sets` : 'a lighter set'} first` : '');
   function sessionRows(S, s) {
     const rows = [];
     const lead = S.catchup.arm.side || 'L';
@@ -33,7 +38,7 @@
     for (const t of s.tests || []) rows.push(`<li class="ex${B().weakSide(S, t.test) ? ' is-lead' : ''}"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
     for (const it of s.items) {
       const pair = U.pairLabel(s, it);
-      rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.nw(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);
+      rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.nw(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${U.rampText(it)}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);
       for (const x of s.extras || []) if (x.fam === it.fam) rows.push(`<li class="ex is-lead"><span class="ex-tag">+1</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${x.moveId}">${U.esc(x.name)}</button><span class="ex-meta rf-num">${U.side(x.leadOnly || lead).toLowerCase()} only · ${U.esc(U.target(x))}</span></li>`);
     }
     for (const x of s.extras || []) if (!s.items.some((it) => it.fam === x.fam)) rows.push(`<li class="ex is-lead"><span class="ex-tag">+1</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${x.moveId}">${U.esc(x.name)}</button><span class="ex-meta rf-num">${U.side(x.leadOnly || lead).toLowerCase()} only · ${U.esc(U.target(x))}</span></li>`);
@@ -57,6 +62,7 @@
     const b = [];
     if (week && week.phase.deload) b.push(U.badge('Lighter week', 'accent'));
     else if (week && week.phase.onramp) b.push(U.badge('Easing in', 'accent'));
+    if (s && s.comeback && s.comeback.did) b.push(U.badge('Easing back', 'accent'));
     if (s && s.short) b.push(U.badge('Short', 'neutral'));
     if (s && s.readiness && (s.readiness.minus || s.readiness.legsMinus)) b.push(U.badge('Lighter today', 'caution'));
     return b.join('');
@@ -81,7 +87,7 @@
       const groups = s.groups.map((g) => U.esc(B().GROUP_NAME[g] || g)).join('&nbsp;· ');
       const around = GH.access ? GH.access.plannedAround(S.profile) : null;
       return `${groups ? `<p class="t-footnote rf-muted session-groups">${groups}</p>` : ''}${sessionRows(S, s)}
-          ${s.items.some((it) => it.superset) ? `<p class="t-footnote rf-muted">${U.PAIR_NOTE}</p>` : ''}
+          ${U.pairNote(s) ? `<p class="t-footnote rf-muted">${U.pairNote(s)}</p>` : ''}
           ${around ? `<button type="button" class="around-line t-footnote" data-act="planAround">${U.icon('heart', 'sm')}<span>${U.esc(around)}</span>${U.icon('chevron-right', 'sm')}</button>` : ''}
           ${s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}
           ${s.trimmed && s.trimmed.length ? `<p class="t-footnote rf-muted">Trimmed to fit ${U.esc(budget)} min: ${U.esc(s.trimmed.map((x) => x.toLowerCase()).join(', '))}.</p>` : ''}`;
@@ -143,18 +149,19 @@
     const prog = B().programFor(S.profile);
     const h = S.health.days[day] || {};
     const l = plan.light || {};
-    const walkSub = l.walk ? (l.walkSrc === 'health-steps' ? 'Ticked from your steps' : l.walkSrc === 'health-walk' ? 'Ticked from Health Connect' : l.walkSrc === 'activity' ? 'Ticked from the activity you tracked' : 'Logged') : h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
+    // [kinds] (1.16: a week planned with the other kinds names its light day's parts, brain.js lightPlan.
+    // 1.17: and a seated plan's is never a walk.)
+    const lp = B().lightPlan ? B().lightPlan(S, day) : { title: 'Walk and mobility', walkTitle: `Walk ${prog.walkMin}+ min`, flowTitle: 'Mobility flow' };
+    const walkSub = l.walk ? (l.walkSrc === 'health-steps' ? 'Ticked from your steps' : l.walkSrc === 'health-walk' ? 'Ticked from Health Connect' : l.walkSrc === 'activity' ? 'Ticked from the activity you tracked' : 'Logged') : lp.seated ? 'Any pace: seated marches, boxing, or a push outside.' : h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
     // The flow as the player gives it (a balance hold from 65, an impact block for bones), timed as Plan times it.
     const flow = B().mobilityFlow ? B().mobilityFlow(S, day) : [];
     const mins = flow.length ? Math.max(1, Math.round(flow.reduce((a, m) => a + (m.uni && B().sideSecs ? 2 * B().sideSecs(m.target || 30) : (m.target || 30) * (m.uni ? 2 : 1)), 0) / 60)) : 5;
-    // [kinds] (1.16: a week planned with the other kinds names its light day's parts, brain.js lightPlan.)
-    const lp = B().lightPlan ? B().lightPlan(S, day) : { title: 'Walk and mobility', walkTitle: `Walk ${prog.walkMin}+ min`, flowTitle: 'Mobility flow' };
     return `<div class="card light" data-key="main">
       <span class="rf-card-eyebrow">Light day</span>
       <h2 class="t-title-2">${U.esc(lp.title)}</h2>
       <p class="t-callout rf-muted">Do both and today counts for your streak.</p>
       <ul class="rf-list check-list">
-        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>'}</div></li>
+        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${lp.seated ? U.icon('heart') : U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log ' + (lp.seated ? 'it' : 'walk') + '</button>'}</div></li>
         <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('leaf')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.flowTitle)}</span><span class="rf-list-sub">${U.plural(flow.length || 5, 'move')}, about ${mins} min</span></span>${l.mobility ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>'}</div></li>
       </ul>
       ${aerobicLine(S, day)}
@@ -205,7 +212,7 @@
       <div class="feel-row"><span class="t-subhead">Soreness</span>${U.seg('feelSore', [['none', 'None'], ['some', 'Some'], ['very', 'Very']], f.sore || '', 'Soreness', ' data-on="feelSore"')}</div>
       ${hasSleep ? '' : `<div class="feel-row"><span class="t-subhead">Sleep</span>${U.seg('sleepChip', [['<5', '<5 h'], ['5-6', '5-6'], ['6-7', '6-7'], ['7-8', '7-8'], ['8+', '8+']], chip || '', 'Sleep last night', ' data-on="sleepChip"')}</div>`}
       ${flare ? `<ul class="rf-list feel-flare">${flare}</ul>` : ''}
-      ${S.profile.workouts !== false ? '<p class="t-footnote rf-muted">Very sore with low energy, or under 5 h of sleep: one less set per exercise today.</p>' : ''}
+      ${S.profile.workouts !== false ? `<p class="t-footnote rf-muted">Very sore${B().from17(S, day) ? '' : ' with low energy'}, or under 5 h of sleep: one less set per exercise today.</p>` : ''}
     </div>`;
   }
   // With workouts off, Today leads with the day's movement and last night's sleep.
@@ -277,7 +284,13 @@
 
   /* ---------------------------------------------------------------- the screen */
   // The streak, quiet on the date's line: a tap opens Progress, which has its card.
-  const streakChip = (st) => (st.current > 0 ? `<button type="button" class="td-streak" data-key="streak" data-act="openProgress" aria-label="${st.current}-day streak. Open Progress">${U.icon('flame', 'sm')}<span>${U.roll(st.current)}&nbsp;day streak</span>${U.icon('chevron-right', 'sm')}</button>` : '');
+  // (1.17: with the full weeks in a row beside the days, which is the streak a plan is made of.)
+  function streakChip(st) {
+    const weeks = st.weekly > 0 ? U.plural(st.weekly, 'full week') : '';
+    if (!(st.current > 0) && !weeks) return '';
+    const say = [st.current > 0 ? `${st.current}-day streak` : '', weeks ? `${weeks} in a row` : ''].filter(Boolean).join(', ');
+    return `<button type="button" class="td-streak" data-key="streak" data-act="openProgress" aria-label="${say}. Open Progress">${U.icon('flame', 'sm')}<span>${[st.current > 0 ? `${U.roll(st.current)}&nbsp;day streak` : '', weeks ? weeks.replace(/ /g, '&nbsp;') : ''].filter(Boolean).join(' · ')}</span>${U.icon('chevron-right', 'sm')}</button>`;
+  }
   // Today's plan as the last render worked it out, for the floating button core.js asks for right
   // after it (each of those asks of the calendar works out the state's stamp again).
   let drawn = null;
@@ -403,7 +416,7 @@
     const ok = await U.confirm('Train today instead?', 'The next workout moves to today, and the rest of the week follows.', 'Train today');
     if (ok) U.act.startWorkout();
   };
-  U.act.logWalk = () => { B().logLight(U.S, U.today(), 'walk', true); U.commit(); U.haptic('log'); U.toast('Walk logged', 'positive'); if (U.checklistCheck) U.checklistCheck(); };
+  U.act.logWalk = () => { B().logLight(U.S, U.today(), 'walk', true); U.commit(); U.haptic('log'); U.toast(B().seatedPlan(U.S.profile) ? 'Seated cardio logged' : 'Walk logged', 'positive'); if (U.checklistCheck) U.checklistCheck(); };
   U.act.startMobility = () => { U.haptic('start'); U.openMobility(); };
   U.act.checkinStale = () => { if (U.openCheckin) { U.haptic('nav'); U.openCheckin(); } };
   // An unfinished workout from an earlier day, discarded: cancelled as Today's Cancel does it (its

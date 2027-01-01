@@ -216,6 +216,11 @@
       const tail = kind === 'light' ? ', and it\'s a light day.' : kind === 'rest' ? ', and your plan has today off.' : '.';
       return { title: `${wd} ${verb}?`, body: `You usually ${verb} on ${wd}s${tail}` };
     }
+    // (A seated plan's light day is steady cardio in the chair, and so is what its day off could hold.)
+    if (B().seatedPlan(S.profile)) {
+      const min = B().programFor(S.profile).walkMin;
+      return { title: 'Seated cardio today?', body: kind === 'light' ? `It's a light day: ${min} minutes of seated cardio and a few minutes of mobility.` : 'Your plan has today off. A few easy minutes still feel good.' };
+    }
     if (kind === 'light') return { title: 'A walk today?', body: `It's a light day: a ${B().programFor(S.profile).walkMin} minute walk and a few minutes of mobility.` };
     return { title: 'A walk today?', body: 'Your plan has today off. A short walk outside still feels good.' };
   }
@@ -229,19 +234,19 @@
   // Day 3, then weekly to day 45: each says something new, none of it about what wasn't done.
   function comebackWords(S, i) {
     const min = S.profile.minutes || 20;
-    const walk = B().programFor(S.profile).walkMin || 20;
+    const walk = B().programFor(S.profile).walkMin || 20, seated = B().seatedPlan(S.profile);
     const lines = S.profile.workouts === false ? [
       ['How\'s your week going?', 'A quick check-in takes a minute.'],
-      ['A walk counts', 'A short walk outside is an easy way to start again.'],
+      seated ? ['A few minutes count', 'A little easy cardio in your chair is a good way to start again.'] : ['A walk counts', 'A short walk outside is an easy way to start again.'],
       ['No catching up needed', 'Pick up wherever suits you.'],
-      ['Small steps count', 'One short walk this week is plenty.'],
+      ['Small steps count', seated ? 'One short session this week is plenty.' : 'One short walk this week is plenty.'],
       ['Still here for you', 'Everything you logged is on this phone, where you left it.'],
       ['Fresh start, any day', 'Whenever you\'re ready, today is a fine day to start.'],
       ['We\'ll leave you be', 'This is the last nudge for now.'],
     ] : [
       ['Your plan\'s ready when you are', `${min} minutes keeps it going.`],
       ['Fancy a short one?', 'Even 15 minutes counts, and your plan eases you back in.'],
-      ['A walk counts too', `Not up for a workout? A ${walk} minute walk is a good way back.`],
+      seated ? ['Easy cardio counts too', `Not up for a workout? ${walk} easy minutes in your chair is a good way back.`] : ['A walk counts too', `Not up for a workout? A ${walk} minute walk is a good way back.`],
       ['No catching up needed', 'Your plan adjusts to where you are. Just start with today.'],
       ['One workout is a good week', 'Start small. One session this week is plenty.'],
       ['Fresh start, any day', 'Open the app and today\'s workout fits the time you have.'],

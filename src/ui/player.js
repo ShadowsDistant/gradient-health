@@ -616,12 +616,13 @@
   function figOpts(st, m0) {
     // The kit where this workout happens: a goblet squat shows a dumbbell at the gym.
     const S = U.S;
-    const m = M().forPerson(m0, B().eqFor(S, S.active ? S.active.day : U.today()));
+    const kit = B().eqFor(S, S.active ? S.active.day : U.today()), load = st.item && st.item.load && st.item.load.key;
+    const m = M().forPerson(m0, kit, load);
     const side = st.side || null;
     const o = { reducedMotion: U.reduced() };
     if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().weakSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
     const lk = look();
-    return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${o.lead ? 1 : 0}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
+    return { m, o, key: `${m0.id}:${load || ''}:${side}:${o.mirrored}:${o.lead ? 1 : 0}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
   }
   function mountFig(host, st, playing) {
     const m0 = st && st.item && M().MOVES[st.item.moveId];
@@ -772,7 +773,7 @@
   // asked for simpler workouts keeps the first.
   function cueOf(st) {
     // (In the words for the kit it's done with: "a dumbbell in each hand" where the figure holds two.)
-    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key);
+    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key, B().eqFor(U.S, A() ? A().day : U.today()));
     if (!cues.length || st.kind === 'test') return '';
     const n = U.S.complexity > 0 ? 0 : st.kind === 'set' ? st.set : st.kind === 'interval' ? st.round : 0;
     return cues[(n || 0) % cues.length];
@@ -792,13 +793,15 @@
     if (st.kind !== 'set' || st.leadOnly || st.of <= 1) return '';
     return `<div class="pl-dots" aria-label="Set ${st.set + 1} of ${st.of}">${Array.from({ length: st.of }, (_, i) => `<i class="${i < st.set ? 'done' : i === st.set ? 'now' : ''}"></i>`).join('')}</div>`;
   }
-  // The weight for a gym exercise (what the person picked this session, else the planned load), or
-  // null for moves without a tracked weight.
+  // The weight for an exercise (what the person picked this session, else the planned load), or null
+  // for moves without one (a band, a ball, body weight). At home too, where there's more than one to
+  // pick from: the weights they own (brain.js loadChoices).
   function weightOf(it) {
-    if (!it || !it.load || it.load.kg == null || !B().isGymFam(it.fam)) return null;
+    if (!it || !it.load || it.load.kg == null) return null;
+    if (!B().isGymFam(it.fam) && it.curLoad == null && B().loadChoices(U.S, it, A() ? A().day : U.today()).length < 2) return null;
     const kg = it.curLoad != null ? it.curLoad : it.load.kg;
     const m = M().MOVES[it.moveId];
-    return { kg, label: B().fmtLoad(U.S, kg, it.load.key, m), first: !!it.load.guess && it.curLoad == null };
+    return { kg, label: B().fmtLoad(U.S, kg, it.load.key, m, B().eqFor(U.S, A() ? A().day : U.today())), first: !!it.load.guess && it.curLoad == null };
   }
   // What's next, for the rest: its name, how much and which side, where it is, and its instruction,
   // so getting into place happens before the clock runs out (R23). into: it follows straight on.
@@ -1060,7 +1063,7 @@
     const log = A().logs[A().session.items.concat(A().session.extras).indexOf(st.item)];
     const last = log && log.sets[log.sets.length - 1];
     if (!last) return '';
-    const at = last.load != null && st.item.load ? ` at ${B().fmtLoad(U.S, last.load, st.item.load.key, M().MOVES[st.item.moveId])}` : '';
+    const at = last.load != null && st.item.load ? ` at ${B().fmtLoad(U.S, last.load, st.item.load.key, M().MOVES[st.item.moveId], B().eqFor(U.S, A().day))}` : '';
     return `<p class="pl-logged t-footnote rf-muted">Logged ${U.esc(amountText(last.amount, !!st.item.timed) + at)}${st.side ? ` (${U.esc(sideOf(st).label.toLowerCase())})` : ''} <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="plAmend">Change</button></p>`;
   }
 
@@ -1625,7 +1628,7 @@
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
     return `${top('Mobility')}
       <div class="pl-scroll"><h1 class="rf-large-title">Mobility done</h1>
-        <p class="t-callout pl-pad">${P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>
+        <p class="t-callout pl-pad">${B().seatedPlan(U.S.profile) ? (P.lightDone ? 'Seated cardio and mobility both done: today counts for your streak.' : 'Add your seated cardio to make today count for your streak.') : P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
   }
 
