@@ -192,12 +192,14 @@
     if (!sp) return null;
     try { return (METRIC[sp.kind] ? DATA.metric : DATA[sp.kind])(S, day, sp); } catch (e) { return null; }
   }
-  // At most two for a question, from what it's about (the built-in coach's topic), only with data.
-  function forQuestion(S, day, question) {
-    const topic = GH.coach ? GH.coach.topicOf(question) : null;
+  // At most two for a question, from what it's about (the built-in coach's topic; about: when that's
+  // known already, as for a follow-up), only with data.
+  function forQuestion(S, day, question, about) {
+    const C = GH.coach || {};
+    const topic = about !== undefined ? about : C.topicOf ? C.topicOf(question) : null;
     // (No weight chart under an answer that turns losing weight down: GH.coach.asksLoss.)
-    if (GH.coach && GH.coach.asksLoss(S, day, question)) return [];
-    let list = { sleep: ['sleep'], steps: ['steps'], weight: ['weight'], protein: ['protein'], heart: ['rhr', 'hrv'], streak: ['streak', 'workouts'], deload: ['workouts'], focus: ['workouts', 'muscles'] }[topic] || [];
+    if (C.asksLoss && C.asksLoss(S, day, question)) return [];
+    let list = { sleep: ['sleep'], steps: ['steps'], weight: ['weight'], protein: ['protein'], heart: ['rhr', 'hrv'], streak: ['streak', 'workouts'], deload: ['workouts'], focus: ['workouts', 'muscles'], week: ['workouts'], sets: ['muscles'], plateau: ['muscles'] }[topic] || [];
     if (topic === 'today') {
       const kinds = B().readiness(S, day).reasons.map((x) => ({ sleep: 'sleep', rhr: 'rhr', hrv: 'hrv' })[x.kind]).filter(Boolean);
       list = kinds.length ? kinds : ['workouts'];

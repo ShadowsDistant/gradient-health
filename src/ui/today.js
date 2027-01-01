@@ -15,7 +15,9 @@
   let shortDay = null;
   let feelOpen = null; // the day whose questions are open
   let feelAt = null; // Today's visit they were opened on (U.route): coming back finds the one row again
-  const isShort = (day) => shortDay === day;
+  // (Or asked for in the coach's chat, at so many minutes: brain.askedOf.)
+  const asked = (day) => (B().askedOf(U.S, day) || {}).minutes || null;
+  const isShort = (day) => shortDay === day || !!asked(day);
 
   /* ---------------------------------------------------------------- session list */
   // Two moves done back to back ("A1" and "A2" in the plan) are a pair, in plain words; numbered when
@@ -68,7 +70,7 @@
   // Its exercises are a tap away, here and on Plan; Start floats under the page.
   function workoutCard(S, day, plan, cal, session) {
     const s = session || B().buildSession(S, day, plan.tpl, { short: isShort(day), cal });
-    const budget = isShort(day) ? '12-15' : (S.profile.minutes || 25);
+    const budget = isShort(day) ? asked(day) || '12-15' : (S.profile.minutes || 25);
     const where = S.profile.where || 'home';
     // Age and health (src/access.js): any reminders for today, on the card; what the plan works
     // around, with the exercises (and on Plan, under Make it yours).
@@ -385,7 +387,7 @@
   /* ---------------------------------------------------------------- actions */
   U.act.goHealth = () => U.go('health', false, true); // answered in the next frame, as the tab bar is
   // Short on time: the card's chip (which plays its own toggle), or anything else that asks.
-  const short = (quiet) => { const d = U.today(); shortDay = isShort(d) ? null : d; if (!quiet) U.haptic(shortDay != null ? 'toggleOn' : 'toggleOff'); U.render(); };
+  const short = (quiet) => { const d = U.today(); if (isShort(d)) { shortDay = null; if (asked(d)) { B().unaskDay(U.S, d, 'minutes'); U.save(); } } else shortDay = d; if (!quiet) U.haptic(shortDay != null ? 'toggleOn' : 'toggleOff'); U.render(); };
   U.act.toggleShort = () => short();
   U.on.toggleShort = () => short(true);
   U.act.startWorkout = () => {

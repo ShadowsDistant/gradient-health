@@ -762,18 +762,19 @@
     // The warm-up, cool-down, flare days and notes a body's plan gets (src/access.js); the exercises
     // stay as the plan has them.
     if (GH.access) GH.access.adjustSession(S, s, day, { custom: true });
-    if (o.short) shorten(S, s);
+    if (o.short) shorten(S, s, o.minutes);
     s.estimateMin = Math.round(b.estimate(S, s));
     s.groups = uniq(s.items.map((it) => it.group));
     s.items.forEach((it, k) => { it.uid = `i${k}`; });
     s.warmup.forEach((it, k) => { it.uid = `w${k}`; });
     return s;
   }
-  // Short on time: two sets at most, then the last exercises go until it fits 15 minutes.
-  function shorten(S, s) {
-    for (const it of s.items) it.sets = Math.min(it.sets, 2);
+  // Short on time: two sets at most, then the last exercises go until it fits 15 minutes (or most,
+  // the minutes asked for that day: three sets where there's time).
+  function shorten(S, s, most) {
+    for (const it of s.items) it.sets = Math.min(it.sets, most > 15 ? 3 : 2);
     let guard = 0;
-    while (B().estimate(S, s) > 15 && guard++ < 40) {
+    while (B().estimate(S, s) > (most || 15) && guard++ < 40) {
       if (s.items.length > 2) { s.trimmed.push(s.items.pop().name); continue; }
       const c = s.items.slice().reverse().find((it) => it.sets > 1);
       if (!c) break;

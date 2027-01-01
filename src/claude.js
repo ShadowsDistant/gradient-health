@@ -30,34 +30,47 @@ function client(long) {
 }
 
 /* ------------------------------------------------------------------ errors */
-// SDK errors → one line a person can act on. Never includes request headers (the key).
+// SDK errors → one line a person can act on. Never includes request headers (the key). An error that
+// comes while an answer streams has no status, so the API's own type is read first.
+const TYPES = {
+  authentication_error: 'auth', permission_error: 'permission', not_found_error: 'nomodel', rate_limit_error: 'rate',
+  overloaded_error: 'overloaded', api_error: 'overloaded', timeout_error: 'overloaded', billing_error: 'billing',
+};
+const STATUS = { 401: 'auth', 402: 'billing', 403: 'permission', 404: 'nomodel', 429: 'rate', 529: 'overloaded' };
 function explain(err) {
   const MESSAGES = AI().MESSAGES;
   if (err && err.code && MESSAGES[err.code] && !(err instanceof Anthropic.APIError)) return err;
   if (err instanceof Anthropic.APIUserAbortError) return coachError('aborted');
-  if (err instanceof Anthropic.AuthenticationError) return coachError('auth');
-  if (err instanceof Anthropic.PermissionDeniedError) return coachError('permission');
-  if (err instanceof Anthropic.NotFoundError) return coachError('nomodel', `This key can't use ${lastModel}. Pick another model in Settings, under AI coach.`);
-  if (err instanceof Anthropic.RateLimitError) return coachError('rate');
   if (err instanceof Anthropic.APIConnectionError) return coachError('offline');
   if (err instanceof Anthropic.APIError) {
-    if (err.status === 529 || err.status >= 500) return coachError('overloaded');
-    const apiMsg = err.error && err.error.error && err.error.error.message;
-    const e = err.status === 400 && apiMsg && /credit|billing|balance/i.test(apiMsg) ? coachError('other', apiMsg)
-      : err.status === 400 && apiMsg ? coachError('other', `Claude couldn't take that request: ${String(apiMsg).slice(0, 200)}`) : coachError('other');
+    const body = err.error && err.error.error;
+    const said = String((body && body.message) || '');
+    const code = TYPES[(body && body.type) || err.type] || STATUS[err.status] || (err.status >= 500 ? 'overloaded' : null);
+    // (An account that's out of credit, or at a limit its owner set, can come as a 400 or a 429.)
+    if (/credit balance|billing|spend(?:ing)? limit|usage limits?/i.test(said)) return coachError('billing');
+    if (err.status === 400 && /retention/i.test(said)) return coachError('retention', `${lastModel} needs an Anthropic account that keeps requests for 30 days, and yours doesn't. Pick another model in Settings, under AI coach.`);
+    if (code === 'nomodel') return coachError('nomodel', `This key can't use ${lastModel}. Pick another model in Settings, under AI coach.`);
+    if (code) return coachError(code);
+    const e = err.status === 400 && said ? coachError('other', `Claude couldn't take that request: ${said.slice(0, 200)}`) : coachError('other');
     // A request the API turned down as it was (a 400): the report then tries again without its plan
     // ideas.
     if (err.status === 400) e.badRequest = true;
     return e;
   }
+  // (The SDK's own: a stream that broke off, or ended with nothing in it.)
+  if (err instanceof Anthropic.AnthropicError) return coachError('dropped');
   return coachError('other');
 }
 
 /* ------------------------------------------------------------------ sending */
 function textOf(msg) { return (msg.content || []).filter((c) => c.type === 'text').map((c) => c.text).join(''); }
+// Why an answer ended, when it isn't one to use as it is. ('model_context_window_exceeded' ends one
+// as an output limit does.)
+const CUT = new Set(['max_tokens', 'model_context_window_exceeded']);
 function checkStop(msg) {
   if (msg.stop_reason === 'refusal') throw coachError('refusal');
-  if (msg.stop_reason === 'max_tokens') throw coachError('cut');
+  if (msg.stop_reason === 'schema_enforcement_failed') throw coachError('schema');
+  if (CUT.has(msg.stop_reason)) throw coachError('cut');
 }
 // Everything a request sends, as characters: what its worst case is reckoned from.
 function sizeOf(body) {
@@ -65,13 +78,15 @@ function sizeOf(body) {
   let n = (body.system || []).reduce((a, x) => a + String(x.text || '').length, 0);
   for (const m of body.messages || []) n += text(m.content) + 8;
   if (body.format) n += JSON.stringify(body.format.schema).length;
+  // (Using tools adds a few hundred tokens of the API's own.)
+  if (body.tools) n += JSON.stringify(body.tools).length + 1200;
   return n;
 }
 
 let busy = null;
 function stop() { if (busy) { try { busy.abort(); } catch (e) { /* ignore */ } } }
 
-// One request for a feature (src/spend.js FEATURES). body: { system, messages, format? }. onText
+// One request for a feature (src/spend.js FEATURES). body: { system, messages, format?, tools? }. onText
 // (delta, snapshot) gets a streamed answer as it arrives. Resolves { msg, shape } (shape: what
 // GH.spend allowed: model, effort, maxTokens, cut).
 async function send(S, day, feature, body, onText) {
@@ -87,15 +102,17 @@ async function send(S, day, feature, body, onText) {
     system: body.system,
     messages: body.messages,
   };
+  // (Claude decides whether to call one: these models turn down being made to.)
+  if (body.tools) params.tools = body.tools;
   // A backup model answers if a safety check turns the request down by mistake, when the limits have
   // room for that too.
   if (ok.backup) { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
   const started = Date.now();
-  let stream = null, text = 0, recorded = false;
+  let stream = null, text = 0, recorded = false, cost = 0;
   const record = (usage, estimated) => {
     if (recorded) return;
     recorded = true;
-    SP().record(S, day, { feature, model: ok.model, level: ok.level, usage, estimated });
+    cost = SP().record(S, day, { feature, model: ok.model, level: ok.level, usage, estimated }).c;
   };
   try {
     stream = c.beta.messages.stream(params);
@@ -106,7 +123,7 @@ async function send(S, day, feature, body, onText) {
     });
     const msg = await stream.finalMessage();
     record(msg.usage, false);
-    return { msg, shape: ok };
+    return { msg, shape: ok, cost };
   } catch (err) {
     // Stopped or broken after it started: the input and whatever was written are billed. The output
     // isn't counted until the end, so it's reckoned from the time it ran (at a quick model's pace,
@@ -117,10 +134,27 @@ async function send(S, day, feature, body, onText) {
       const out = Math.min(ok.maxTokens, Math.max(Number(snap.usage.output_tokens) || 0, Math.ceil(secs * 250 + text / 3)));
       record(Object.assign({}, snap.usage, { output_tokens: out }), true);
     }
-    throw explain(err);
+    // (Once it had started, a lost connection is a broken answer, not "offline". What it cost goes with
+    // the error, for the chat to say.)
+    let e = explain(err);
+    if (snap && e.code === 'offline') e = coachError('dropped');
+    if (recorded) e.cost = cost;
+    e.model = ok.model;
+    throw e;
   } finally {
     SP().release(ok.hold);
     if (busy === stream) busy = null;
+  }
+}
+
+// A feature's answer held to a schema, read: { data, msg }. An answer the API couldn't hold to it
+// (stop_reason schema_enforcement_failed) is thrown away and asked for once more, which usually works.
+async function structured(S, day, feature, body) {
+  for (let again = false; ; again = true) {
+    const { msg } = await send(S, day, feature, body);
+    if (msg.stop_reason === 'schema_enforcement_failed' && !again) continue;
+    checkStop(msg);
+    try { return { data: JSON.parse(textOf(msg)), msg }; } catch (e) { throw coachError('schema'); }
   }
 }
 
@@ -147,7 +181,7 @@ async function report(S, day) {
   let parts = AI().reportParts ? AI().reportParts(S, day) : { schema: AI().REPORT_SCHEMA, ask: '', plan: null };
   let ask = parts.ask ? `${REPORT_ASK}\n\n${parts.ask}` : REPORT_ASK;
   const system = AI().systemBlocks(S, day, 'report');
-  const once = () => send(S, day, 'report', { system, messages: [{ role: 'user', content: ask }], format: { type: 'json_schema', schema: parts.schema } });
+  const once = () => structured(S, day, 'report', { system, messages: [{ role: 'user', content: ask }], format: { type: 'json_schema', schema: parts.schema } });
   try {
     let res;
     try { res = await once(); } catch (err) {
@@ -158,10 +192,7 @@ async function report(S, day) {
       ask = REPORT_ASK;
       res = await once();
     }
-    const msg = res.msg;
-    checkStop(msg);
-    let data;
-    try { data = JSON.parse(textOf(msg)); } catch (e) { throw coachError('other'); }
+    const data = res.data;
     const rep = { week: B().weekStart(day), day, createdAt: Date.now(), model: AI().modelName(S), data: AI().readReport(data) };
     if (parts.plan && GH.planReview) {
       try { rep.plan = GH.planReview.fromReport(S, day, data, parts.plan, `${system.map((b) => b.text).join('\n')}\n${ask}`); } catch (e) { /* the report stands without its plan ideas */ }
@@ -180,51 +211,73 @@ async function report(S, day) {
 // the phone (it knows the health conditions Claude isn't told), and so does an answer the app's own
 // stood in for (it can name them too).
 const claudes = (a) => a.engine === 'api' && !a.own && !/this is the app's own\.$/.test(a.note || '');
+// What became of the changes an answer offered goes with the next question, in the app's plain words
+// (GH.coachActs.said), for someone who has allowed that (GH.ai week): Claude can't see the cards.
+const became = (S, a) => (AI().week(S) && a && a.acts && a.acts.length && GH.coachActs ? `(From the app, about what you offered: ${GH.coachActs.said(a.acts).join('; ')}.)` : '');
 function pastTurns(S, chat) {
-  const turns = (GH.chats ? GH.chats.turns(S, chat) : []).filter(([, a]) => claudes(a));
-  return turns.slice(-10).map(([u, a]) => [{ role: 'user', content: u.text }, { role: 'assistant', content: a.text }]);
+  const turns = (GH.chats ? GH.chats.turns(S, chat) : []).filter(([, a]) => claudes(a)).slice(-10);
+  return { turns: turns.map(([u, a], i) => { const b = became(S, i ? turns[i - 1][1] : null); return [{ role: 'user', content: b ? `${b}\n${u.text}` : u.text }, { role: 'assistant', content: a.text }]; }), after: became(S, turns.length ? turns[turns.length - 1][1] : null) };
 }
 
-// Ask the coach: streamed. onText(delta, snapshot) as it arrives. o.chat: the conversation it goes
-// in (the open one when it's left out), whose earlier exchanges go with it, the oldest left out
+// Ask the coach: streamed. onText(delta, snapshot) as it arrives, in whole sentences that have been
+// through the checks already (GH.coach.steady), so nothing shown is taken back. o.chat: the conversation
+// it goes in (the open one when it's left out), whose earlier exchanges go with it, the oldest left out
 // while the spending limits wouldn't let it go with them. Once it's in, the answer is held to the
 // person's numbers like the on-device coach's (GH.coach.grounded): a sentence with a number that
 // wasn't sent goes, with a note, and if next to nothing is left the app's own answer stands in. An
-// answer cut short by the output limit keeps what came, with a note. When Claude placed no embed and
-// the question is about something the app has data for, the app adds them (src/ui/embeds.js).
-// Resolves { text, raw, note, cut, replaced, cost, embeds, chat }.
+// answer cut short by the output limit keeps what came, with a note. The changes Claude offers (its tool
+// calls) become cards, each checked by the app first (GH.coachActs.check), and nothing is run here. When
+// Claude placed no embed and the question is about something the app has data for, the app adds them
+// (src/ui/embeds.js). Resolves { text, raw, note, cut, replaced, cost, embeds, acts, chat }.
 async function ask(S, day, question, onText, o) {
   const q = String(question || '').trim().slice(0, 1000);
   if (!q) throw coachError('other', 'Type a question first.');
   AI().needConsent(S);
   const chat = GH.chats ? GH.chats.target(S, o && o.chat) : null;
   const system = AI().systemBlocks(S, day, 'chat');
+  const A = GH.coachActs;
+  const tools = A ? A.tools() : null;
+  const earlier = pastTurns(S, chat);
+  const asked = earlier.after ? `${earlier.after}\n${q}` : q;
   // The question ends the part that's cached, so the next one reads this whole conversation back.
-  const ask1 = [{ role: 'user', content: [{ type: 'text', text: q, cache_control: { type: 'ephemeral' } }] }];
-  let turns = pastTurns(S, chat);
+  const ask1 = [{ role: 'user', content: [{ type: 'text', text: asked, cache_control: { type: 'ephemeral' } }] }];
+  let turns = earlier.turns;
   while (turns.length) {
-    const r = SP().allow(S, day, 'chat', sizeOf({ system, messages: turns.flat().concat(ask1) }));
+    const r = SP().allow(S, day, 'chat', sizeOf({ system, tools, messages: turns.flat().concat(ask1) }));
     if (r.ok) { SP().release(r.hold); break; }
     turns = turns.slice(1);
   }
   const past = turns.flat();
   const messages = past.concat(ask1);
+  const given = [system.map((b) => b.text).join('\n')].concat(past.map((m) => m.content), [asked]).join('\n');
+  const show = GH.coach && GH.coach.steady ? GH.coach.steady(given, GH.health.noLoss(S, day)) : (t) => t;
+  const last = GH.coachAsk && GH.chats ? GH.coachAsk.lastOf(S, chat) : null;
   try {
-    const { msg, shape } = await send(S, day, 'chat', { system, messages }, onText);
-    if (msg.stop_reason === 'refusal') throw coachError('refusal');
-    const short = msg.stop_reason === 'max_tokens';
+    const { msg, shape, cost } = await send(S, day, 'chat', { system, messages, tools }, onText ? (delta, soFar) => { const t = show(soFar); if (t) onText(delta, t); } : null);
+    if (msg.stop_reason === 'refusal') throw Object.assign(coachError('refusal'), { cost, model: shape.model });
+    const short = CUT.has(msg.stop_reason);
     const raw = textOf(msg).trim();
-    if (short && !raw) throw coachError('cut');
-    const given = [system.map((b) => b.text).join('\n')].concat(past.map((m) => m.content), [q]).join('\n');
-    const out = GH.coach && GH.coach.grounded ? GH.coach.grounded(S, day, q, raw, given, '', 'Claude') : { text: raw, note: null, cut: 0, replaced: false };
+    // (A tool call is only whole when the answer stopped to make it.)
+    const calls = A && msg.stop_reason === 'tool_use' ? (msg.content || []).filter((c) => c.type === 'tool_use').slice(0, 4) : [];
+    const acts = [];
+    if (calls.length && GH.lazy) await GH.lazy('review').catch(() => null); // (a swap is checked by it)
+    for (const c of calls) { const r = A.fromTool(c.name, c.input), card = r ? A.check(S, day, r) : null; if (card && !acts.some((x) => x.kind === card.kind)) acts.push(card); }
+    if (!raw && !acts.length) throw Object.assign(coachError(short ? 'cut' : 'other'), { cost, model: shape.model });
+    const out = !raw ? { text: '', note: null, cut: 0, replaced: false } : GH.coach && GH.coach.grounded && !(acts.length && raw.length < 30) ? GH.coach.grounded(S, day, q, raw, given, '', 'Claude', last) : { text: GH.coach && GH.coach.keepSafe ? GH.coach.keepSafe(raw, GH.health.noLoss(S, day)).text : raw, note: null, cut: 0, replaced: false };
+    // An offer that can't be done says so in the app's words; one with no words of Claude's gets the card's.
+    const no = acts.filter((c) => !c.ok);
+    if (acts.length && out.replaced) Object.assign(out, { text: '', note: null, replaced: false });
+    if (!out.text) out.text = acts.filter((c) => c.ok).map((c) => c.say).join('\n\n') || no.map((c) => c.why).join(' ');
+    else if (no.length) out.text = `${out.text}\n\n${no.map((c) => c.why).join(' ')}`;
     const note = short ? [out.note, shape.cut ? 'Cut short to stay within your spending limit.' : 'Cut short: it ran out of room.'].filter(Boolean).join(' ') : out.note;
-    const log = SP().data(S).log;
-    const cost = log.length ? log[log.length - 1].c : 0;
     if (!GH.embeds && GH.lazy) await GH.lazy('cards').catch(() => null);
     const E = GH.embeds;
-    const embeds = E && !E.tokens(out.text).length ? E.forQuestion(S, day, q) : [];
-    if (GH.chats) GH.chats.add(S, chat, [{ role: 'user', text: q, engine: 'api', day }, Object.assign({ role: 'assistant', text: out.text, engine: 'api', day, cost, model: shape.model }, out.replaced ? { own: true } : {}, note ? { note } : {}, embeds.length ? { embeds } : {})]);
-    return { text: out.text, raw, note, cut: out.cut, replaced: out.replaced, cost, embeds, chat };
+    const embeds = E && !acts.length && !E.tokens(out.text).length ? E.forQuestion(S, day, q) : [];
+    // (Words the app added about an offer name what the plan works around, so like its own answers
+    // they aren't sent back: own.)
+    const own = out.replaced || no.length > 0 || (acts.length > 0 && !raw);
+    if (GH.chats) GH.chats.add(S, chat, [{ role: 'user', text: q, engine: 'api', day }, Object.assign({ role: 'assistant', text: out.text, engine: 'api', day, cost, model: shape.model }, own ? { own: true } : {}, note ? { note } : {}, acts.some((c) => c.ok) ? { acts: acts.filter((c) => c.ok) } : {}, embeds.length ? { embeds } : {})]);
+    return { text: out.text, raw, note, cut: out.cut, replaced: out.replaced, cost, embeds, acts, chat };
   } catch (err) {
     throw explain(err);
   }
@@ -275,10 +328,7 @@ function suggestAsk(S) {
 async function suggest(S, day) {
   AI().needConsent(S);
   try {
-    const { msg } = await send(S, day, 'suggest', { system: AI().systemBlocks(S, day, 'suggest'), messages: [{ role: 'user', content: suggestAsk(S) }], format: { type: 'json_schema', schema: SUGGEST_SCHEMA } });
-    checkStop(msg);
-    let data;
-    try { data = JSON.parse(textOf(msg)); } catch (e) { throw coachError('other'); }
+    const { data } = await structured(S, day, 'suggest', { system: AI().systemBlocks(S, day, 'suggest'), messages: [{ role: 'user', content: suggestAsk(S) }], format: { type: 'json_schema', schema: SUGGEST_SCHEMA } });
     const items = (Array.isArray(data.suggestions) ? data.suggestions : []).slice(0, 3).map((x, i) => {
       const action = x.kind === 'minutes' ? { kind: 'minutes', value: x.minutes, label: `Set ${x.minutes} min` }
         : x.kind === 'weekday' ? { kind: 'weekday', from: x.from, to: x.to, label: `Move to ${WD[x.to] || ''}` }
@@ -294,42 +344,26 @@ async function suggest(S, day) {
 }
 
 /* ------------------------------------------------------------------ Tailor my plan */
-// Claude reads a request the app's own rules couldn't, into the same shape (GH.tailor checks it
-// before anything is shown).
-const nullable = (type) => ({ anyOf: [{ type }, { type: 'null' }] });
-const TAILOR_SCHEMA = {
-  type: 'object',
-  properties: {
-    focus: { type: 'array', items: { type: 'string', enum: ['biceps', 'triceps', 'abs', 'chest', 'legs', 'back', 'shoulders'] } },
-    muscles: { type: 'array', items: { type: 'string', enum: ['glutes', 'quads', 'hamstrings', 'calves', 'obliques', 'forearms', 'lats', 'upperBack', 'lowerBack', 'rearDelts', 'sideDelts', 'frontDelts', 'hipFlexors'] } },
-    goals: { type: 'array', items: { type: 'string', enum: ['fat', 'strength', 'endurance', 'mobility'] } },
-    minutes: nullable('integer'),
-    days: nullable('integer'),
-    avoid_joints: { type: 'array', items: { type: 'string', enum: ['knee', 'shoulder', 'back', 'wrist', 'elbow', 'hip', 'ankle', 'neck'] } },
-    no_jumping: nullable('boolean'),
-    gentle: nullable('boolean'),
-    note: { type: 'string' },
-  },
-  required: ['focus', 'muscles', 'goals', 'minutes', 'days', 'avoid_joints', 'no_jumping', 'gentle', 'note'],
-  additionalProperties: false,
-};
-async function tailor(S, day, text) {
+// Claude reads the words of a request the app's own rules couldn't, into the same shape (GH.tailor has
+// the fields, their schema and how each is asked for, and checks what comes back before anything is
+// shown). more: what's left over, when the rules read the rest.
+async function tailor(S, day, text, more) {
   AI().needConsent(S);
-  const p = S.profile;
+  const p = S.profile, T = GH.tailor;
   try {
-    const { msg } = await send(S, day, 'tailor', {
+    const { data } = await structured(S, day, 'tailor', {
       system: AI().systemBlocks(S, day, 'tailor'),
       messages: [{ role: 'user', content: [
         'Turn this request about their workout plan into changes. Only what they asked for; leave the rest empty or null.',
-        `focus: muscle groups to train more (at most 2). muscles: single muscles to lean toward, when they name one (at most 2). goals: goals to add. minutes: per workout, 10-60 (now ${p.minutes}). days: workouts a week, 2-6 (now ${p.days}).`,
-        'avoid_joints: joints to go easy on. no_jumping: true for no jumping. gentle: true for easier, false for harder.',
-        'note: one short, friendly sentence on what will change, without numbers you weren\'t given.',
+        `Now: ${p.minutes} minutes a workout, ${p.days} workouts a week.`,
+        ...T.asks(),
+        T.NOTE,
         '', `Their request: ${String(text || '').slice(0, 400)}`,
+        ...(more ? [`The app already read most of it. Only these words are left to read: ${String(more).slice(0, 200)}`] : []),
       ].join('\n') }],
-      format: { type: 'json_schema', schema: TAILOR_SCHEMA },
+      format: { type: 'json_schema', schema: T.schema() },
     });
-    checkStop(msg);
-    return JSON.parse(textOf(msg));
+    return data;
   } catch (err) {
     throw explain(err);
   }
@@ -343,12 +377,10 @@ async function json(S, day, prompt, schema, opts) {
   AI().needConsent(S);
   const feature = (opts && opts.feature) || 'build';
   try {
-    const { msg } = await send(S, day, feature, { system: AI().systemBlocks(S, day, feature), messages: [{ role: 'user', content: String(prompt || '') }], format: { type: 'json_schema', schema } });
-    checkStop(msg);
-    return JSON.parse(textOf(msg));
+    return (await structured(S, day, feature, { system: AI().systemBlocks(S, day, feature), messages: [{ role: 'user', content: String(prompt || '') }], format: { type: 'json_schema', schema } })).data;
   } catch (err) {
     throw explain(err);
   }
 }
 
-GH.claude = { report, ask, suggest, tailor, json, stop, explain, send, SUGGEST_SCHEMA, TAILOR_SCHEMA };
+GH.claude = { report, ask, suggest, tailor, json, stop, explain, send, SUGGEST_SCHEMA };

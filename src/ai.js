@@ -41,12 +41,16 @@
   const MESSAGES = {
     nokey: 'Add your Anthropic API key in Settings, under AI coach, to use Claude.',
     auth: 'That API key didn\'t work. Check it in Settings, under AI coach.',
-    permission: 'This API key can\'t use the coach. Check its permissions in the Claude Console.',
-    rate: 'The coach is busy. Try again in a minute.',
-    offline: 'You\'re offline. The on-device coach and your insights still work.',
-    overloaded: 'The coach is overloaded. Try again soon.',
-    refusal: 'The coach couldn\'t help with that one. Try asking another way.',
+    permission: 'This API key isn\'t allowed to use Claude here. Check its permissions in the Claude Console.',
+    rate: 'Claude is getting too many requests from this key. Try again in a minute.',
+    offline: 'You\'re offline, and Claude needs a connection.',
+    dropped: 'The connection to Claude was lost.',
+    overloaded: 'Claude is overloaded right now. Try again soon.',
+    refusal: 'Claude turned that one down. Try asking another way.',
     cut: 'The answer was cut short. Try again.',
+    schema: 'Claude\'s answer came back in a form the app can\'t use. Try again.',
+    billing: 'Your Anthropic account is out of credit or at its own spending limit. Check billing in the Claude Console.',
+    retention: 'This model needs an Anthropic account that keeps requests for 30 days, and yours doesn\'t. Pick another model in Settings, under AI coach.',
     nomodel: 'This key can\'t use that model. Pick another one in Settings, under AI coach.',
     aborted: 'Stopped.',
     consent: 'Claude needs your OK before it gets any of your data. Allow it in Settings, under AI coach.',
@@ -64,9 +68,13 @@
   // list before that keeps sending only what it named until they allow the new one (wide).
   // 3 (1.16) adds set-up's "How you like to train": what they'd look forward to, how they feel about
   // getting out of breath, what gets in the way and how sure they are of two workouts a week (train).
-  const CONSENT = 3;
+  // 4 (1.17) adds this week and next (each workout's muscles, moves and minutes, active minutes, today's
+  // feel check), what became of a change Claude offered, and that Anthropic keeps what the newest Opus
+  // and Fable get for 30 days: those models can't be used before it's allowed (GH.spend may).
+  const CONSENT = 4;
   const wide = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= 2);
   const train = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= 3);
+  const week = (S) => !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= 4);
   function coachError(code, detail) {
     const e = new Error(detail || MESSAGES[code] || MESSAGES.other);
     e.code = code;
@@ -89,7 +97,7 @@
   // What each feature sends of the summary: all of it with a question (anything could come up) and for
   // the weekly report; the parts about training for the plan features. Leaving out what a request
   // can't use keeps it smaller, and so cheaper, without making the answer less personal.
-  const ALL_PARTS = ['person', 'days', 'weekly', 'training', 'food', 'insights'];
+  const ALL_PARTS = ['person', 'week', 'days', 'weekly', 'training', 'food', 'insights'];
   const PARTS = {
     chat: ALL_PARTS, report: ALL_PARTS, suggest: ALL_PARTS,
     review: ['person', 'days', 'weekly', 'training', 'insights'],
@@ -118,6 +126,10 @@
       lines.push('PERSON');
       lines.push(...P.lines(S, day, { to: 'claude', wide: wide(S), have: parts }));
     }
+
+    // This week and the next, a line each, for someone who has allowed it (src/coachweek.js).
+    const wk = has('week') && week(S) && GH.coachWeek ? GH.coachWeek.lines(S, day, { to: 'claude' }) : [];
+    if (wk.length) { if (lines.length) lines.push(''); lines.push('THIS WEEK'); lines.push(...wk.map((x) => `- ${x}`)); }
 
     // 28-day aggregates.
     const st = (key) => h.stats(S, key, day - 27, day);
@@ -165,8 +177,7 @@
       const logs = S.log.filter((l) => l.type === 'workout' && l.checkedIn && l.day > day - 28);
       const cal = b.calendar(S, day);
       const cur = b.weekStart(day);
-      let planned = 0, doneN = 0;
-      for (let d = day - 28; d < day; d++) { const i = cal.days[d]; if (i && (i.planned === 'workout' || i.missed)) { planned++; if (i.done) doneN++; } }
+      const T = b.tally(S, day, day - 28, cal);
       const ratings = { easy: 0, right: 0, hard: 0 };
       for (const l of logs) if (l.checkin && ratings[l.checkin.rating] != null) ratings[l.checkin.rating]++;
       // The reps-left answers, and how they sat against each exercise's aim (brain.effortStep). A
@@ -185,7 +196,7 @@
       lines.push('');
       if (p.workouts === false) lines.push('TRAINING: workouts are turned off; they use the app for health and food.');
       lines.push('TRAINING (last 4 weeks)');
-      lines.push(`- Workouts: ${doneN} of ${planned} planned done; streak ${cal.streak.current} days; full weeks in a row ${cal.streak.weekly}`);
+      lines.push(`- Workouts: ${T.done} of ${T.planned} planned done; streak ${cal.streak.current} days; full weeks in a row ${cal.streak.weekly}`);
       if (ratings.easy + ratings.right + ratings.hard) lines.push(`- Ratings: ${ratings.easy} too easy, ${ratings.right} about right, ${ratings.hard} too hard`);
       if (rir['0'] + rir['12'] + rir['3'] + rir['4'] + rir.old3) lines.push(`- Reps left in the tank (per exercise): 0 → ${rir['0']}, 1-2 → ${rir['12']}, 3 → ${rir['3']}, 4 or more → ${rir['4']}${rir.old3 ? `, 3 or more (older answers) → ${rir.old3}` : ''}`);
       // (Not the aim itself: a health condition can set it, so for anyone it's the app's to say.)
@@ -259,6 +270,7 @@
   const CHAT_RULES = [
     'In this chat you explain their plan and what to focus on. Don\'t write out a different program: the app builds one with you under Build me a plan, and checks this one under Check my plan.',
     'Answer first in one sentence with the key number in **bold**, then at most 3 short "- " points, then a one-line next step if there is one. About 80 words unless they ask for detail. No emoji; ### headings and small tables only in a longer answer.',
+    'The offer_ tools put a card in the chat with a change they can confirm: use one when they ask for something it does, or tell you they did it, and say in one short sentence what you\'re offering, in the same reply. Several at once are fine when they ask for several things. You only offer: never say it\'s done, and never offer one they didn\'t ask for. The app checks each one and says why if it can\'t.',
     'Embeds, alone on a line, show the app\'s chart of their data: [[sleep]] [[steps]] [[rhr]] [[hrv]] [[weight]] [[protein]] [[workouts]] [[muscles]] [[streak]] [[lift:exercise name]]; add :30d or :90d for longer. Use one or two where they help; the app fills in the numbers.',
   ].join('\n');
 
@@ -358,7 +370,7 @@
     if (r.ok) sp.release(r.hold);
     return r.ok;
   }
-  const TYPICAL_CHARS = { chat: 4500, report: 16000, review: 14000, build: 11000, suggest: 5000, tailor: 3500 };
+  const TYPICAL_CHARS = { chat: 12000, report: 16000, review: 14000, build: 11000, suggest: 5000, tailor: 3500 };
   // A request the limits stopped, as one line with the amounts: what's left and what it could cost.
   function budgetError(res) {
     const sp = GH.spend;
@@ -380,7 +392,7 @@
   async function claude(S) {
     needConsent(S);
     if (!hasKey()) throw coachError('nokey');
-    await who();
+    await Promise.all([who(), GH.coachActs || !GH.lazy ? null : GH.lazy('coachQa').catch(() => null)]);
     try { return await GH.lazy('claude'); } catch (e) { throw coachError('other'); }
   }
   // Who this is, for a model (src/person.js, a part of its own): in before a request is written, or
@@ -402,7 +414,7 @@
     return (await claude(S)).ask(S, day, question, onText, o);
   }
   async function suggest(S, day) { return (await claude(S)).suggest(S, day); }
-  async function tailor(S, day, text) { return (await claude(S)).tailor(S, day, text); }
+  async function tailor(S, day, text, more) { return (await claude(S)).tailor(S, day, text, more); }
   // o.feature: 'build' (Build me a plan) or 'review' (Check my plan), for the limits and the usage.
   async function json(S, day, prompt, schema, opts) { return (await claude(S)).json(S, day, prompt, schema, opts); }
   // Stops the request in flight (there's none unless the chunk is loaded).
@@ -410,7 +422,7 @@
 
   GH.ai = {
     KEY_URL, hasKey, checkKey, setKey, deleteKey, summary, preview, report, reportFor, readReport, reportParts, needsReport, ask, suggest, tailor, json, stop, clearChat, explain, MESSAGES, SYSTEM, REPORT_SCHEMA,
-    fits, budgetError, isBudget, modelName, CONSENT, wide, train, who,
+    fits, budgetError, isBudget, modelName, CONSENT, wide, train, week, who,
     // For src/claude.js.
     getKey, needConsent, coachError, systemBlocks,
   };

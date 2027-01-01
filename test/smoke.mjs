@@ -362,7 +362,7 @@ check('the coach button sits at the top left', await page.locator('#topbar .rf-n
 await page.click('#topbar .coach-btn');
 await page.waitForSelector('dialog.chat-sheet[open] .chat-pill');
 await page.waitForTimeout(600);
-check('the chat says who answers: the on-device coach', /On this phone/.test(await page.locator('dialog.chat-sheet .chat-pill').innerText()));
+check('the chat says who answers: the built-in coach, with no model on the phone', /Built-in coach/.test(await page.locator('dialog.chat-sheet .chat-pill').innerText()));
 const grounding = await page.evaluate(() => window.GH.deviceCoach.facts(window.GH.ui.S, window.GH.ui.today(), 'How is my sleep?').join('\n'));
 check('the on-device coach gets the app\'s own answer from the data', /What the app worked out: You averaged \d+ h/.test(grounding), grounding.slice(0, 160));
 await shot(page, '10b-coach');

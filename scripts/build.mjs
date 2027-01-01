@@ -281,7 +281,6 @@ export const APP_SCRIPTS = [
   'src/foodnet.js',
   'src/coach.js',
   'src/chats.js', // the coach's conversations, kept on the phone (chat history)
-  'src/tailor.js',
   'src/customplan.js',
   'src/devicecoach.js',
   'src/spend.js', // Claude's model, thinking level and spending limits (the chunk asks it before each request)
@@ -304,7 +303,6 @@ export const APP_SCRIPTS = [
   'src/ui/healthtab.js',
   'src/ui/metric.js',
   'src/ui/chat.js',
-  'src/ui/tailor.js',
   'src/ui/customplan.js',
   'src/ui/food.js',
   'src/scanner.js',
@@ -344,7 +342,7 @@ export const APP_CHUNKS = [
   // load too.)
   { name: 'setup', scripts: ['src/explain.js', 'src/kindswhy.js', 'src/ui/onboarding.js'] },
   // The AI check of the plan, and Why this plan.
-  { name: 'review', scripts: ['src/explain.js', 'src/kindswhy.js', 'src/planreview.js', 'src/ui/review.js'] },
+  { name: 'review', scripts: ['src/explain.js', 'src/kindswhy.js', 'src/coachwords.js', 'src/tailor.js', 'src/planreview.js', 'src/ui/review.js'] },
   // How it works: the rules behind the plan and their research.
   { name: 'science', scripts: ['src/data/science.js', 'src/ui/science.js'] },
   // A badge's share image, and the ready-made posts built on it (a workout, a week, a milestone, a
@@ -360,6 +358,12 @@ export const APP_CHUNKS = [
   { name: 'notify', scripts: ['src/notify.js'] },
   // The coach's answers as cards: their Markdown and the data embeds drawn from the app's numbers,
   // loaded as the chat is about to open (src/ui/chat.js).
+  // The built-in coach: what a question is about and its answer from the person's own numbers, the
+  // changes it can offer as cards, the week in words, and Tailor my plan with its sheet. In as the chat is
+  // about to open, or Tailor. (How words are read, src/coachwords.js, and Tailor's rules, src/tailor.js,
+  // come with Build me a plan and the review too, which read a request the same way: whichever loads
+  // first brings them. So does the week in words, src/coachweek.js, with who this is for a model.)
+  { name: 'coachQa', scripts: ['src/coachwords.js', 'src/coachweek.js', 'src/tailor.js', 'src/coachacts.js', 'src/coachask.js', 'src/ui/tailor.js', 'src/ui/chatacts.js'] },
   { name: 'cards', scripts: ['src/ui/md.js', 'src/ui/embeds.js'] },
   // The Food page and food's sheets (adding, portions, starting, meal times): Today's card and
   // Health's food section are in the page (src/ui/food.js), which loads this ahead of time for
@@ -373,11 +377,11 @@ export const APP_CHUNKS = [
   // sharing needs beyond the link itself (src/planshare.js: a plan out of a pasted or shared
   // message, and a newer version of a plan someone has), with the QR encoder the share sheet draws
   // a plan's code with (src/qr.js).
-  { name: 'planUi', scripts: ['src/data/plancode-moves.js', 'src/plancode.js', 'src/planshare.js', 'src/planbuild.js', 'src/qr.js', 'src/ui/planbuilder.js'] },
+  { name: 'planUi', scripts: ['src/data/plancode-moves.js', 'src/plancode.js', 'src/planshare.js', 'src/coachwords.js', 'src/tailor.js', 'src/planbuild.js', 'src/qr.js', 'src/ui/planbuilder.js'] },
   // Who this is, for a model (GH.person): what the app knows about the person and what they do, in
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
-  { name: 'person', scripts: ['src/kindswhy.js', 'src/person.js'] },
+  { name: 'person', scripts: ['src/kindswhy.js', 'src/coachweek.js', 'src/person.js'] },
   // What isn't a coaching question (GH.safety): an emergency, self-harm, signs of an eating disorder, and
   // the app's own answers to them. In before anything typed goes to a model (GH.coach.urgent), which is
   // never asked without it; it loads as the chat opens, and warms after launch.

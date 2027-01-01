@@ -53,7 +53,9 @@
     const t = ` ${String(text || '').toLowerCase().replace(/[’']/g, '\'')} `;
     const r = T && T.parse ? T.parse(text) : {};
     const w = { days: null, minutes: null, focus: [], goals: [], careful: [], noImpact: false, noFloor: false, gentle: null, split: null, place: null, bodyweight: false, most: null, feel: null, skip: [], text: clean(text, 400) };
+    // ("Monday, Wednesday and Saturday" is three.)
     if (r.days) w.days = clampInt(r.days, 1, 6, null);
+    else if (Array.isArray(r.weekdays) && r.weekdays.length > 1) w.days = clampInt(r.weekdays.length, 1, 6, null);
     else { const m = /\b(\d|one|two|three|four|five|six)[ -]?days?\b/.exec(t); if (m) w.days = clampInt(WORDS[m[1]] || Number(m[1]), 1, 6, null); }
     if (r.minutes) w.minutes = clampInt(r.minutes, 10, 90, null);
     w.focus = (r.focus || []).filter((g) => B().GROUPS.includes(g));
