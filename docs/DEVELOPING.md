@@ -166,6 +166,8 @@ scripts/make-icons.mjs   the launcher icons, the Play icon and the in-app logo f
 scripts/screenshots.mjs  renders docs/screenshots/ from the built page (the activity is a walk along
                          Venice Beach, on OpenFreeMap's map when it can be reached from where it runs)
 scripts/frame-shots.mjs  puts the README's screenshots in a phone, in docs/screenshots/framed/
+scripts/social-assets.mjs  the pictures for sharing in docs/social/: LinkedIn (wide and square), GitHub's preview,
+                         and site/ for the project's own page, from the framed screenshots and the athlete
 scripts/store-assets.mjs   the store images in docs/store/ from docs/screenshots/: the feature graphic,
                            the icon and five captioned screenshots, in scripts/store-style.mjs's look
 scripts/store-3d.mjs     the 3D figure and medal renders the store images and the video use

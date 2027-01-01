@@ -6,6 +6,26 @@
   const GH = G.GH || (G.GH = {});
   GH.CHANGELOG = [
     {
+      version: '1.17.0', date: '2027-01-02', title: 'A real athlete, a coach that acts, and live heart rate',
+      store: [
+        '• A realistic athlete shows every exercise; drag to see it from any side',
+        '• Tell the coach "I only have 15 minutes" or "swap split squats" and it makes the change once you confirm',
+        '• Live heart rate and zone as you train, from a chest strap or a watch that broadcasts',
+        '• Plans that keep moving you on, with proper strength sessions and circuits',
+        '• A week of food at a glance, and photos behind your phone\'s lock',
+      ].join('\n'),
+      items: [
+        ['person', 'A realistic athlete for every exercise; drag to look from any side'],
+        ['chat', 'The coach can shorten today, swap a move or move a day'],
+        ['heart', 'Live heart rate and zone as you train, from a strap or a watch'],
+        ['dumbbell', 'Plans keep moving you on, and strength days lift heavy first'],
+        ['shuffle', 'Circuits if you like them, and an easier way back after a break'],
+        ['food', 'Your week of food on one screen'],
+        ['lock', 'Progress photos can sit behind your phone\'s lock'],
+        ['bell', 'Start a workout from its reminder, or ask again in an hour'],
+      ],
+    },
+    {
       version: '1.16.1', date: '2027-01-01', title: 'Even legs, safer weights, and honest history',
       store: [
         '• Legs that are equal no longer count as a weaker left leg',
@@ -47,7 +67,7 @@
         ['check-circle', 'A simpler Today, Plan, You and Settings'],
         ['lock', 'Home-screen widgets, a voice coach and lock-screen controls'],
         ['camera', 'Private progress photos, and ready-made pictures to share'],
-        ['qr', 'Share plans by code or QR code, and update one someone has'],
+        ['share', 'Share plans by code or QR code, and update one someone has'],
       ],
     },
     {

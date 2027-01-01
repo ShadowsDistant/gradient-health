@@ -49,19 +49,17 @@ Needs Android 8.0 or newer. Health Connect features need Android 14 or newer.
 
 ## What's new (500 characters at most)
 
-Paste this into the What's new field with each update. This is 1.16.1's. Each GitHub release carries
+Paste this into the What's new field with each update. This is 1.17.0's. Each GitHub release carries
 its own version's text at the end of its What's new, under "Short version, for a store's What's new
 field". It comes from the `store` text of the version's entry in `src/data/changelog.js`
 (`node scripts/release-notes.mjs --store` prints it).
 
 ```text
-• Legs that are equal no longer count as a weaker left leg
-• Weights too heavy for you are never picked; you get another exercise
-• Safer starts with balance trouble, sore knees or little experience
-• Skipped sets and walks no longer count as done, and times are right
-• Finish now can be taken back
-• The coach knows an emergency from an ordinary question
-• No calorie deficit under 18
+• A realistic athlete shows every exercise; drag to see it from any side
+• Tell the coach "I only have 15 minutes" or "swap split squats" and it makes the change once you confirm
+• Live heart rate and zone as you train, from a chest strap or a watch that broadcasts
+• Plans that keep moving you on, with proper strength sessions and circuits
+• A week of food at a glance, and photos behind your phone's lock
 ```
 
 ## Images
