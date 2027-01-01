@@ -344,6 +344,51 @@ class Body:
         return out
 
     # ------------------------------------------------------------------ the whole body
+    # Forearms turn from about 140 degrees one way to well past a half turn the other (from rest): the
+    # count starts over where no arm goes.
+    CUT = -math.radians(140)
+
+    def turns(self, pictures, loop, n_right):
+        """Where a move's twists are counted from, for a limb whose count would start over on the way (a
+        halo's forearms, an arm that opens all the way behind him), which spins its skin once round
+        between two pictures: {bone: ...} for solve, which takes it in j['turn'].
+        pictures: each picture's joints. loop: their order."""
+        R, out = self.R, {}
+        side = {'R' if n_right else 'L': 'N', 'L' if n_right else 'R': 'F'}
+        for s in SIDES:
+            fa, ua = [], []
+            F0 = R.F['ua.' + s].to_3x3()
+            for j in pictures:
+                q, n = j['q'], side[s]
+                Rua = _rb(q['ua' + n])
+                fy = (_pb(j['wr' + n]) - _pb(j['el' + n])).normalized()
+                tw = R.palm_twist(Rua.col[1].rotation_difference(fy).to_matrix() @ Rua, _rb(q['hd' + n])) - R.tw[s]
+                fa.append((tw * (1 if s == 'L' else -1) - self.CUT) % (2 * math.pi) + self.CUT)
+                rel = (_rb(q['chest']) @ R.F['ribs'].to_3x3().transposed()).transposed() @ Rua @ F0.transposed()
+                ax = F0.col[1]
+                ua.append((twist_of(rel, ax), twist_of(self._reach(ax, s).transposed() @ rel, ax), math.degrees((rel @ ax).angle(ax))))
+            goes = list(zip(loop, loop[1:] + loop[:1]))
+            if any(abs(fa[a] - fa[b]) > math.pi for a, b in goes):
+                # From the middle of the widest stretch it never turns through, the way round that
+                # twists it less.
+                v = sorted(fa)
+                gap, a = max((b - a, a) for a, b in zip(v, v[1:] + [v[0] + 2 * math.pi]))
+                cut = a + gap / 2 - 2 * math.pi
+                mean = sum((t - cut) % (2 * math.pi) + cut for t in v) / len(v)
+                out['fa' + s] = cut - 2 * math.pi * round(mean / (2 * math.pi))
+            # An upper arm: counted from one that hangs, or, where that starts over, from one held out in
+            # front and to the side. An arm that goes over the top of both turns as one on its way there.
+            over = [min(ua[a][2], ua[b][2]) for a, b in goes if abs(ua[a][0] - ua[b][0]) > math.pi]
+            if over and min(over) < 145:
+                out['ua' + s] = min(over) if any(abs(ua[a][1] - ua[b][1]) > math.pi for a, b in goes) else 'reach'
+        return out
+
+    @staticmethod
+    def _reach(ax, s):
+        """The turn from an upper arm that hangs to one held out in front and to the side. No arm goes
+        opposite that, so a twist counted from it has an answer wherever the arm is."""
+        return ax.rotation_difference(Vector((0.55 if s == 'L' else -0.55, -0.6, -0.58))).to_matrix()
+
     def solve(self, j, n_right, spine=None, pose=None, hands=None, floor=0.0, feet=None):
         R, F, inv = self.R, self.R.F, self.R.inv
         side = {'R' if n_right else 'L': 'N', 'L' if n_right else 'R': 'F'}
@@ -485,14 +530,12 @@ class Body:
                 Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
                 full = Rua @ F['ua' + d].to_3x3().transposed()
                 p_el, p_wr = e2, w2
-            self._twisted(S, 'ua', d, full, base, F['ua' + d], p_sh, p_el, (0.35, 0.72, 1.0))
+            self._twisted(S, 'ua', d, full, base, F['ua' + d], p_sh, p_el, (0.35, 0.72, 1.0), j.get('turn', {}).get('ua' + s))
             fy = (p_wr - p_el).normalized()
             hinge = Rua.col[1].rotation_difference(fy).to_matrix() @ Rua
             tw = R.palm_twist(hinge, Rhd) - R.tw[s]
-            # Forearms turn from about 140 degrees one way to well past a half turn the other (from rest):
-            # the count starts over where no arm goes.
-            cut = rad(140)
-            tw = ((tw * sg + cut) % (2 * math.pi) - cut) * sg
+            cut = j.get('turn', {}).get('fa' + s, self.CUT)
+            tw = ((tw * sg - cut) % (2 * math.pi) + cut) * sg
             fs = hinge @ F['el' + d].to_3x3().transposed()
             for i, k in enumerate((0.18, 0.55, 0.92)):
                 r = Matrix.Rotation(tw * k, 3, fy) @ fs
@@ -537,14 +580,17 @@ class Body:
         m.translation = (A @ p).lerp(B @ p, t) - r @ p
         return m
 
-    def _twisted(self, S, name, d, full, base, F0, a, b, parts):
-        """A limb's pieces: all swung the same way, each given its share of the twist about the limb."""
+    def _twisted(self, S, name, d, full, base, F0, a, b, parts, turn=None):
+        """A limb's pieces: all swung the same way, each given its share of the twist about the limb.
+        turn: what turns() says of this limb in this move."""
         ax = F0.to_3x3().col[1]
         rel = base.transposed() @ full
-        tw = twist_of(rel, ax)
+        out = self._reach(ax, d[1]) if turn == 'reach' else Matrix.Identity(3)
+        tw = twist_of(out.transposed() @ rel, ax)
+        top = turn if isinstance(turn, float) else 160
         # Swung nearly all the way over (arms overhead), how much of that is twist has no answer: the
         # whole limb then turns as one.
-        far = smoothstep(125, 160, math.degrees((rel @ ax).angle(ax)))
+        far = smoothstep(top - 35, top, math.degrees((rel @ ax).angle(out @ ax)))
         for i, k in enumerate(parts):
             k = k + (1 - k) * far
             r = base @ rel @ Matrix.Rotation(-tw * (1 - k), 3, ax)

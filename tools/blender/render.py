@@ -192,6 +192,9 @@ def ease_joints(d, ms=45.0):
         u['j'] = {**old[i], **{k: P[k][i].tolist() for k in pts}, 'q': {k: v[i].tolist() for k, v in Q.items()}}
         if eq:
             u['j']['eq'] = [{**old[i]['eq'][k], 'p': p[i].tolist(), 'q': q[i].tolist()} for k, (p, q) in enumerate(kit)]
+    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
+    for u in U:
+        u['j']['turn'] = turn
 
 
 # Kit comes from equipment.py's tables, by the app's own type names:
