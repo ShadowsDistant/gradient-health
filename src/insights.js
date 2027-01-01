@@ -292,7 +292,7 @@
         const d = latest.waist - b.waist;
         if (d <= -1) out.push({ id: `goal:waist:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'good', n: 2, full: 2, effect: Math.min(2, -d),
           title: `Waist down ${fmtCm(-d)}`, body: `Since ${B().fmtDay(b.day, false)}. ${g.includes('abs') ? 'Waist size tracks belly fat better than the scale does.' : 'Nice work.'}`, evidence: 'your measurements' });
-        else if (d >= 1 && S.profile.weightGoal === 'lose') out.push({ id: `goal:waist-up:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'watch', n: 2, full: 2, effect: 0.8,
+        else if (d >= 1 && H().aimOf(S, day) === 'lose') out.push({ id: `goal:waist-up:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'watch', n: 2, full: 2, effect: 0.8,
           title: `Waist up ${fmtCm(d)}`, body: `Since ${B().fmtDay(b.day, false)}. Worth measuring again in two weeks at the same time of day.`, evidence: 'your measurements' });
       }
     }

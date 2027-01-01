@@ -1319,8 +1319,9 @@
     + `<div class="ob-fields">${sizeFields()}${ageField()}</div>`
     + sexGroup();
   const WEIGHT_GOALS = [['lose', 'flame', 'rose', 'Lose weight', 'A steady calorie deficit'], ['maintain', 'scale', 'sky', 'Keep it steady', 'Eat to stay where you are'], ['gain', 'arrow-up-right', 'amber', 'Gain weight', 'A small surplus to build on']];
-  VIEW.fgoal = () => `<div class="ob-opts" role="radiogroup" aria-label="Your goal" data-key="wgoal">${WEIGHT_GOALS.map(([id, icon, tone, title, sub]) => opt({ act: 'obWeightGoal', arg: id, icon, tone, title, sub, on: (Q.weightGoal || 'maintain') === id })).join('')}</div>`
-    + (Q.weightGoal === 'lose' ? group('How fast?', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'How fast', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
+  // (Under 18 losing isn't offered: GH.food.canLose.)
+  VIEW.fgoal = () => `<div class="ob-opts" role="radiogroup" aria-label="Your goal" data-key="wgoal">${WEIGHT_GOALS.filter(([id]) => id !== 'lose' || GH.food.canLose(Q)).map(([id, icon, tone, title, sub]) => opt({ act: 'obWeightGoal', arg: id, icon, tone, title, sub, on: GH.food.goalOf(Q) === id })).join('')}</div>`
+    + (GH.food.goalOf(Q) === 'lose' ? group('How fast?', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'How fast', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
     + group('Protein', `<div class="ob-pad">${U.seg('perLb', perOpts(), Q.protein.perLb, 'Protein a day', ` ${bind('protein.perLb', 'num', true)}`)}</div>`, proteinFoot());
   ACT.fgoal = () => ({ primary: ['obNext', 'See my targets', 'sparkle'] });
   U.act.obWeightGoal = (el) => { if (!Q) return; Q.weightGoal = el.dataset.arg; U.haptic('select'); draw(); };
@@ -1606,7 +1607,7 @@
     const words = ['Gentle', 'Steady', 'Faster', 'Fastest'];
     return [0.25, 0.5, 0.75, 1].map((pct, i) => [String(pct), Q._w > 0 ? `${(Math.round(Q._w * pct / 10) / 10).toFixed(1)} ${lb ? 'lb' : 'kg'}` : words[i]]);
   }
-  const weightGoal = () => group('Weight goal', `<div class="ob-pad">${U.seg('weightGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']], Q.weightGoal, 'Weight goal', ` ${bind('weightGoal', '', true)}`)}</div>`, 'The app warns you if you lose more than 1% a week.');
+  const weightGoal = () => group('Weight goal', `<div class="ob-pad">${U.seg('weightGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']].filter(([v]) => v !== 'lose' || GH.food.canLose(Q)), GH.food.goalOf(Q), 'Weight goal', ` ${bind('weightGoal', '', true)}`)}</div>`, 'The app warns you if you lose more than 1% a week.');
   // Workouts and health: a protein number and a weight trend, no food tracking.
   VIEW.nutrition = () => {
     const fm = foodModeOf();
@@ -1622,7 +1623,7 @@
   // Calories and macros (food tracking on).
   VIEW.food = () => lead('Your calorie target comes from your size, steps and goal, and learns from your logs.')
     + weightGoal()
-    + (Q.weightGoal === 'lose' ? group('Pace', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'Pace', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w > 0 ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
+    + (GH.food.goalOf(Q) === 'lose' ? group('Pace', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'Pace', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w > 0 ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
     + group('Protein a day', `<div class="ob-pad">${U.seg('perLb', perOpts(), Q.protein.perLb, 'Protein a day', ` ${bind('protein.perLb', 'num', true)}`)}</div>`, proteinFoot());
 
   // Your answers' last screen: the week, what gets the most work, and everything built around you.

@@ -40,6 +40,13 @@ const gain = person({ weightGoal: 'gain' });
 check('gaining adds about 0.25% a week', F.targets(gain, D0).delta === 220, F.targets(gain, D0).delta);
 const keep = person({ weightGoal: 'maintain' });
 check('maintaining adds nothing', F.targets(keep, D0).delta === 0);
+// Under 18 there's no deficit to pick or to follow, even with one saved before (1.16.1).
+{
+  const teen = person({ weightGoal: 'lose', age: 15 }), teenKeep = person({ weightGoal: 'maintain', age: 15 }), adult = person({ weightGoal: 'lose', age: 18 });
+  const d = D0 + 1;
+  check('under 18 a saved Lose goal is followed as Keep: no deficit', F.goalDelta(teen, d) === 0 && F.targets(teen, d).kcal === F.targets(teenKeep, d).kcal && F.goalOf(teen.profile) === 'maintain' && !F.canLose(teen.profile), F.targets(teen, d));
+  check('from 18 it is theirs to pick', F.goalDelta(adult, d) < 0 && F.canLose(adult.profile) && F.canLose({}), F.goalDelta(adult, d));
+}
 
 section('Logging');
 S = person();

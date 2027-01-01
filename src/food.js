@@ -90,13 +90,17 @@
     if (S.profile.workouts !== false) pal += Math.min(0.15, (S.profile.days || 0) * 0.025);
     return { pal: Math.min(2, Math.round(pal * 100) / 100), steps: med, set: !!set };
   }
+  // Under 18 there's no calorie deficit to pick or to follow, whatever goal was saved: growing takes food.
+  const canLose = (p) => !(Number(p && p.age) > 0 && Number(p.age) < 18);
+  // Their weight goal as the app follows it, and as its controls show it.
+  const goalOf = (p) => ((p && p.weightGoal) === 'lose' && !canLose(p) ? 'maintain' : (p && p.weightGoal) || 'maintain');
   // The daily change the goal asks for, kcal (negative = deficit).
   function goalDelta(S, day) {
-    const p = S.profile;
+    const p = S.profile, goal = goalOf(p);
     const w = B().weightStats(S, day).current || p.weightKg || 70;
     const pace = prefs(S).pace;
-    if (p.weightGoal === 'lose') return -Math.round(((w * Math.min(1, Math.max(0.25, pace))) / 100) * KCAL_PER_KG / 7);
-    if (p.weightGoal === 'gain') return Math.round(((w * 0.25) / 100) * KCAL_PER_KG / 7);
+    if (goal === 'lose') return -Math.round(((w * Math.min(1, Math.max(0.25, pace))) / 100) * KCAL_PER_KG / 7);
+    if (goal === 'gain') return Math.round(((w * 0.25) / 100) * KCAL_PER_KG / 7);
     return 0;
   }
   function floorFor(S) { return FLOOR[S.profile.sex === 'male' ? 'male' : S.profile.sex === 'female' ? 'female' : '']; }
@@ -427,7 +431,7 @@
     if (!full(S)) return [];
     const out = [];
     const ws = B().weightStats(S, day);
-    const goal = S.profile.weightGoal;
+    const goal = goalOf(S.profile);
     if (goal === 'lose' && ws.rate != null && ws.rate < -0.01) out.push({ id: `food-fast-${B().weekStart(day)}`, icon: 'flame', title: 'Eat a little more', body: GH.health && GH.health.noLoss(S, day) ? 'Your weight is dropping fast. Have a bit more at each meal, and talk to a doctor if it keeps going.' : `You're losing ${Math.round(-ws.rate * 1000) / 10}% a week. Under 1% keeps more muscle. About 150 kcal more a day slows it.` });
     const t = targets(S, day);
     if (t) {
@@ -480,7 +484,7 @@
   }
 
   GH.food = {
-    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, byMeal,
+    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, canLose, goalOf, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, byMeal,
     copyMeal, regulars, saveMeal, addSaved, addCustom, toggleFav, smoothWeights, slope, learnBurn, refreshBurn, holdsVolume, watchItem, suggestions, targetLine,
     proteinOn, pendingWrites, markWritten, markRemoved, ingestOther, mealFor, mealTimes, usualMin, timeFor, atClock, minOf, KCAL_PER_KG,
   };
