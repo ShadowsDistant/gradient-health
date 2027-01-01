@@ -3,7 +3,8 @@
  * add each exchange to the one it belongs to.
  *
  * S.ai.chats: [{ id, title, started, used, msgs: [{ role: 'user' | 'assistant', text, engine:
- * 'device' | 'api', ...what the answer kept (model, facts, note, cost, embeds, safety, flagged) }] }]
+ * 'app' | 'device' | 'api', ...what the answer kept (model, facts, note, cost, embeds, acts, ctx, safety,
+ * flagged, broken, stopped, instead) }] }]
  * in the order they were started; S.ai.chatId is the one open in the chat (null: a new chat, which
  * is only kept once its first answer is in). The title is the first question, trimmed (no model is
  * asked to name it). At most 50 conversations of 60 messages each: past that the oldest go first, so
@@ -96,7 +97,8 @@
     S.ai.chatId = null;
   }
   // The whole exchanges of a conversation (a question and its answer), oldest first, leaving out the
-  // app's own safety answers and answers the person reported: what a follow-up goes with.
+  // app's own safety answers, answers the person reported, and ones that broke off or were stopped: what a
+  // follow-up goes with.
   function turns(S, id) {
     const c = get(S, id);
     const log = c ? c.msgs : [];
@@ -105,12 +107,12 @@
       const u = log[i], a = log[i + 1];
       if (u.role !== 'user' || a.role !== 'assistant') continue;
       i++;
-      if (u.safety || a.safety || a.flagged || !a.text) continue;
+      if (u.safety || a.safety || a.flagged || a.broken || a.stopped || !a.text) continue;
       out.push([u, a]);
     }
     return out;
   }
-  // Who answered last in a conversation: 'device' or 'api'.
+  // Who answered last in a conversation: 'app' (the built-in coach), 'device' or 'api'.
   function engineOf(c) {
     for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].role === 'assistant' && c.msgs[i].engine) return c.msgs[i].engine;
     return 'device';

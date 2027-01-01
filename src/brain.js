@@ -824,7 +824,7 @@
     const h = (S.health && S.health.days) || {};
     const w = [];
     for (let d = day - 14; d <= day; d++) if (h[d]) w.push(d, h[d].rhr, h[d].hrv, h[d].sleepMin, h[d].exercise);
-    return [w, S.feel && S.feel[day], S.sleepChip && S.sleepChip[day]];
+    return [w, S.feel && S.feel[day], S.sleepChip && S.sleepChip[day], askedOf(S, day)];
   }
 
   // Replays the schedule from the start date up to `today`. Pure: same inputs, same answer (kept for
@@ -966,6 +966,28 @@
     return c.weeks[weekStart(day)] || null;
   }
 
+  // Workouts planned and done since `from`, each counted once however often it rolled on a day:
+  // { planned, done, missed (its week is over, or it dropped off the end), late (due already, and
+  // still to do this week) }, planned being the other three together. Today's counts once it's done.
+  // A workout on a day with nothing planned counts as both. The coach, what the models are told and
+  // the insights all count this way.
+  function tally(S, day, from, cal) {
+    const c = cal || calendar(S, day);
+    const out = { planned: 0, done: 0, missed: 0, late: 0 };
+    const own = new Set();
+    for (const w of Object.values(c.weeks)) {
+      if (w.ws + 6 < from) continue;
+      for (const s of w.sessions) {
+        if (s.done) { own.add(s.day); if (s.day >= from) out.done++; continue; }
+        if (s.planned < from || s.planned >= day) continue;
+        if (s.dropped || w.ws + 6 < day) out.missed++; else if (s.missed) out.late++;
+      }
+    }
+    for (let d = from; d <= day; d++) { const i = c.days[d]; if (i && i.done && i.planned === 'workout' && !own.has(d)) out.done++; }
+    out.planned = out.done + out.missed + out.late;
+    return out;
+  }
+
   // What today holds: a workout (with its template), a light day, or done.
   function todayPlan(S, day, cal) {
     const c = cal || calendar(S, day);
@@ -981,6 +1003,18 @@
     const next = week && week.sessions.find((x) => !x.done && !x.dropped && x.day > day);
     return { type: info.planned === 'rest' ? 'rest' : 'light', light, next, week };
   }
+
+  // What was asked of one day in the coach's chat, or on Today: { minutes } (a workout of about that
+  // long) and { easier } (a set less on each exercise). Events of type 'today', so they're gone
+  // tomorrow and taken back by taking the event out (unaskDay). null: nothing was.
+  function askedOf(S, day) {
+    let o = null;
+    for (const e of S.events || []) if (e && e.type === 'today' && e.day === day) o = Object.assign(o || {}, e.minutes ? { minutes: e.minutes } : null, e.easier ? { easier: true } : null);
+    return o;
+  }
+  function askDay(S, day, what) { const e = Object.assign({ type: 'today', day, at: Date.now() }, what); S.events.push(e); return e; }
+  // (key: only what asked for 'minutes', or 'easier'; at: only the one made then.)
+  function unaskDay(S, day, key, at) { S.events = S.events.filter((e) => !(e && e.type === 'today' && e.day === day && (!key || e[key]) && (at == null || e.at === at))); }
 
   /* ================================================================== readiness */
   function median(a) { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
@@ -1006,6 +1040,8 @@
     }
     const feel = S.feel && S.feel[day];
     if (feel && feel.sore === 'very' && feel.energy === 'low') { r.low = true; r.reasons.push({ kind: 'feel', text: 'Very sore with low energy.' }); }
+    const ask = askedOf(S, day);
+    if (ask && ask.easier && !r.minus) { r.minus = 1; r.reasons.push({ kind: 'asked', text: 'You asked for an easier day: one less set per exercise.' }); }
     if (r.low && !r.minus) { r.minus = 1; r.reasons.push({ kind: 'plan', text: 'One less set per exercise today.' }); }
     // Another hard session in the last day (Health Connect or logged by hand).
     const recent = [].concat((h[day] && h[day].exercise) || [], (h[day - 1] && h[day - 1].exercise) || []);
@@ -1436,7 +1472,10 @@
     return op(() => build(S, day, tplIdx, opts));
   }
   function build(S, day, tplIdx, opts) {
-    const o = opts || {};
+    let o = opts || {};
+    // (A day asked for a shorter workout, whoever builds it: short on time, at that many minutes.)
+    const ask = o.noReadiness || o.forceMult != null ? null : askedOf(S, day);
+    if (ask && ask.minutes) o = Object.assign({}, o, { short: true, minutes: ask.minutes });
     // [custom plans] A custom plan's day ('c:<plan>:<day>') is built by src/customplan.js.
     if (GH.customPlan && GH.customPlan.owns(tplIdx)) return GH.customPlan.buildSession(S, day, tplIdx, o);
     // [kinds] A session of another kind ('k:<kind>:<n>') is built by src/kinds.js.
@@ -1448,7 +1487,7 @@
     const phase = o.forceMult != null ? Object.assign({}, week.phase, { mult: o.forceMult }) : week.phase;
     const stamp = stateStamp(S);
     opStamp(S, stamp);
-    const slot = JSON.stringify([day, tplIdx, !!o.short, !!o.noReadiness, !!o.noTrim, o.forceMult == null ? null : o.forceMult, phase]);
+    const slot = JSON.stringify([day, tplIdx, o.short ? o.minutes || true : false, !!o.noReadiness, !!o.noTrim, o.forceMult == null ? null : o.forceMult, phase]);
     const key = slot.slice(0, -1) + ',' + JSON.stringify(dayStamp(S, day)) + ']' + stamp;
     const memo = sessionMemo.get(S);
     if (memo && memo.has(key)) return JSON.parse(memo.get(key));
@@ -1467,7 +1506,7 @@
     const { session, ready } = realize(S, day, dp, { short: o.short, noReadiness: o.noReadiness, phase, finisher: O ? !!dp.finisher : programFor(S.profile).finisherPerWeek >= 7 });
     // [kinds] (A strength day's own minutes, when a block of another kind follows its sets.)
     const minutes = budgetAt(S, day);
-    const budget = o.short ? Math.min(13, minutes) : minutes;
+    const budget = o.short ? Math.min(o.minutes || 13, minutes) : minutes;
     session.budget = budget;
     // Simpler sessions (complexity 1 or 2) have fewer exercises; the fit keeps to that too.
     const maxItems = S.complexity > 0 ? (S.complexity === 1 ? 5 : 4) : 0;
@@ -1499,15 +1538,15 @@
   const sessionMemo = new WeakMap();
   // [kinds] A kind's session, kept like the others for the state, day and options it was built for.
   function kindSession(S, day, tplIdx, o) {
-    const key = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stampOf(S)}`;
+    const key = `k|${day}|${tplIdx}|${o.short ? o.minutes || 1 : 0}|${stampOf(S)}`;
     let m = sessionMemo.get(S);
     if (m && m.has(key)) return JSON.parse(m.get(key));
-    const s = GH.kinds.buildSession(S, day, tplIdx, { short: o.short, cal: o.cal || calendar(S, day) });
+    const s = GH.kinds.buildSession(S, day, tplIdx, { short: o.short, minutes: o.minutes, cal: o.cal || calendar(S, day) });
     if (!m) sessionMemo.set(S, (m = new Map()));
     if (m.size > 24) m.delete(m.keys().next().value);
     const json = JSON.stringify(s);
     m.set(key, json);
-    const after = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stateStamp(S)}`;
+    const after = `k|${day}|${tplIdx}|${o.short ? o.minutes || 1 : 0}|${stateStamp(S)}`;
     if (after !== key) m.set(after, json);
     return s;
   }
@@ -2371,7 +2410,7 @@
     for (const it of session.items.concat(session.extras)) if (it.kind === 'move' || it.kind === 'extra') it.effort = effortFor(S, it, session.phase, day);
     const st = steps(S, session);
     S.active = {
-      day, tpl: tplIdx, startedAt: o.now || Date.now(), short: !!o.short, session, steps: st, idx: 0,
+      day, tpl: tplIdx, startedAt: o.now || Date.now(), short: !!session.short, session, steps: st, idx: 0,
       logs: session.items.concat(session.extras).map((it) => ({ fam: it.fam, moveId: it.moveId, kind: it.kind, target: it.target, sets: [], rir: null, aim: it.effort ? it.effort.key : null, timed: it.timed, group: it.group, uni: it.uni })),
       // [kinds] (A session of another kind counts its timed rounds here too.)
       finisher: session.finisher ? { moveId: session.finisher.moveId, rounds: 0, rir: null } : session.kind && st.some((x) => x.kind === 'interval') ? { moveId: st.find((x) => x.kind === 'interval').item.moveId, rounds: 0, rir: null } : null,
@@ -3470,7 +3509,7 @@
   GH.brain = {
     DAY_MS, dayOf, dayFromStr, dayStr, weekday, weekStart, fmtDay, fmtMin, GROUPS, GROUP_NAME, GOAL_GROUPS, JOINTS, LB_PER_KG, MUSCLE_GROUP, focusOf, pickWeekday, setWorkoutDays,
     defaultProfile, programFor, templateFor, templateTitle, newState, applyBaseline, rungs, filtersFor,
-    calendar, weekOf, todayPlan, readiness, buildSession, estimate, steps, startWorkout, cancelWorkout, restoreWorkout, completeStep, currentTarget,
+    calendar, weekOf, tally, todayPlan, askedOf, askDay, unaskDay, readiness, buildSession, estimate, steps, startWorkout, cancelWorkout, restoreWorkout, completeStep, currentTarget,
     minutesOf, clock, doneOf, setRir, amendLast, swapItem, swapOptions, finishWorkout, progress, levelUp, nextWeight, weeklyVolumeUpdate, recordTest, testDue,
     logLight, autoWalk, addWeight, weightStats, proteinGoal, proteinToday, addProtein, undoProtein, eatsOf, lowProtein, loggedProtein, logEats, weeklySets, weeklySetsWork, dayWork,
     updateSettings, scheduleSettings, settingsAt, moveSession, setEquipment, reprogram, ladderLevel, mobilityFlow, loadInfo, isDone, relink, median,

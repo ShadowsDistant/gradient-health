@@ -52,6 +52,9 @@
   stand(U, 'claudeSetup', 'claudeUi');
   screen('claude', 'claudeUi', 'Claude');
 
+  /* ---------------------------------------------------------------- the built-in coach and Tailor (src/coachask.js, src/ui/tailor.js) */
+  stand(U.act, 'tailorPlan', 'coachQa');
+
   /* ---------------------------------------------------------------- set-up (src/ui/onboarding.js) */
   // Someone who isn't set up yet gets it at launch (core's boot asks for it); everyone else only
   // when they edit their answers, or look at what their plan works around.
@@ -142,9 +145,9 @@
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves
   // is everywhere), how to do each move (src/ui/howto.js: a new move's walk-through in the workout
   // player), who this is for a model (the coach, the plan features and What gets sent all
-  // read it), what's an emergency (src/safety.js: read before any question goes to a model), the plan
+  // read it), what's an emergency (src/safety.js: read before any question goes to a model), the built-in coach, the plan
   // review (Plan and You), How it works (the Why links) and the share card (badges). Set-up only loads for someone who needs it.
-  const WARM = ['moments', 'howto', 'person', 'safety', 'review', 'science', 'shareCard'];
+  const WARM = ['moments', 'howto', 'person', 'safety', 'coachQa', 'review', 'science', 'shareCard'];
   const idle = (fn) => (G.requestIdleCallback ? G.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
   function warm(list) {
     const next = list.find((n) => !GH[n]);

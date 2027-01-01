@@ -984,8 +984,8 @@
     const ws = b.weekStart(day);
     const wk = week(S, ws);
     const slot = wk.slots.find((s) => s.id === tpl) || fallbackSlot(tpl, wk);
-    // (Short on time: the kind's 10-minute size. Minutes changed mid-week: the day's own.)
-    const m = o.short ? 10 : dayMinutes(S, day, wk);
+    // (Short on time: the kind's 10-minute size, or the minutes asked for. Minutes changed mid-week: the day's own.)
+    const m = o.short ? Math.min(Number(o.minutes) || 10, dayMinutes(S, day, wk)) : dayMinutes(S, day, wk);
     const blocks = m === slot.min ? slot.blocks : blocksFor(o.short ? Object.assign({}, slot, { lift: false, bal: false }) : slot, m, optsOf(S, wk));
     return compose(S, day, blocks, { kind: KIND_OF[slot.kind] || 'flow', title: titleOf(slot), tier: (blocks[0] || {}).t, tpl, wk, short: !!o.short, cal: o.cal, budget: m });
   }

@@ -133,9 +133,7 @@
     const b = B(), p = S.profile;
     const logs = (S.log || []).filter((l) => l.type === 'workout' && l.checkedIn && l.day > day - 28 && l.day <= day);
     const from = Math.max(day - 28, p.startDay || 0);
-    const cal = b.calendar(S, day);
-    let planned = 0, done = 0;
-    for (let d = from; d < day; d++) { const i = cal.days[d]; if (i && (i.planned === 'workout' || i.missed)) { planned++; if (i.done) done++; } }
+    const { planned, done } = b.tally(S, day, from);
     const span = (day - from) / 7;
     const full = logs.filter((l) => !l.short && (l.pct || 0) >= 0.8).map((l) => b.minutesOf(l)).filter((m) => m >= 3);
     const felt = { easy: 0, right: 0, hard: 0 };

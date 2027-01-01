@@ -8,6 +8,10 @@
  * are the same every turn, so they stay in the model's cache. What sounds like an emergency, self-harm
  * or an eating disorder gets the app's own answer (src/safety.js) instead of the model's.
  *
+ * A change someone asks for ("move tomorrow's to Saturday") is the built-in coach's to offer, as a card;
+ * one its rules didn't read, the model reads under a grammar, and it's checked the same way
+ * (src/coachacts.js). The model never changes anything.
+ *
  * It also runs the plan review on the phone (structured(): an answer held to a grammar, with how far
  * along it is), and its answers go through the coach's number check (GH.coach.keepToGiven).
  */
@@ -37,7 +41,7 @@
   // mean for them, how they eat, what they do and what they've chosen.
   const WHO = ['build', 'focus', 'load', 'eats', 'does', 'stuck', 'likes'];
   // That part, in before the brief is written (it loads on demand).
-  async function who() { if (!GH.person && GH.lazy) await GH.lazy('person').catch(() => null); }
+  async function who() { if ((!GH.person || !GH.coachWeek) && GH.lazy) await GH.lazy('person').catch(() => null); }
   // The numbers the model sees, one short line each.
   function brief(S, day) {
     const b = B(), h = H(), p = S.profile;
@@ -60,10 +64,10 @@
     if (workouts) {
       const where = p.where === 'gym' ? 'at a gym' : p.where === 'both' ? 'at home and at a gym' : 'at home';
       L.push(`Plan: ${p.days} workouts a week, about ${p.minutes} min each, ${where}.`);
-      const plan = b.todayPlan(S, day);
       const r = b.readiness(S, day);
-      const what = plan.type === 'workout' ? `a workout (${b.templateTitle(plan.units || []).toLowerCase()})` : plan.type === 'done' ? 'a workout, already done' : plan.type === 'light' ? 'a light day (a walk and mobility)' : 'a rest day';
-      L.push(`Today: ${what}.${r.reasons.length ? ` The app made it lighter: ${r.reasons.map((x) => x.text).join(' ')}` : ''}`);
+      // Today, the rest of this week and the next (src/coachweek.js).
+      for (const x of GH.coachWeek ? GH.coachWeek.lines(S, day, { to: 'device' }) : []) L.push(`${x}.`);
+      if (r.minus || r.reasons.length) L.push(`Why today is lighter: ${r.reasons.map((x) => x.text).join(' ')}`);
     } else L.push('They use the app for health and food, not workouts.');
     const now = (k) => h.stats(S, k, day - 6, day);
     const usual = (k) => h.stats(S, k, day - 34, day - 7);
@@ -86,8 +90,7 @@
     if (ws.avg7) L.push(`Weight: ${w(ws.avg7)} (7-day average)${ws.rate == null ? '' : Math.abs(ws.rate) < 0.002 ? ', steady on the week before' : `, ${ws.rate >= 0 ? 'up' : 'down'} ${r1(Math.abs(ws.rate * 100))}% on the week before`}. Goal: ${{ lose: 'lose weight', gain: 'gain weight' }[h.aimOf(S, day)] || 'keep it steady'}.`);
     if (workouts) {
       const cal = b.calendar(S, day);
-      let planned = 0, done = 0;
-      for (let d = day - 28; d < day; d++) { const i = cal.days[d]; if (i && (i.planned === 'workout' || i.missed)) { planned++; if (i.done) done++; } }
+      const { planned, done } = b.tally(S, day, day - 28, cal);
       if (planned) L.push(`Workouts: ${done} of ${planned} done in the last 4 weeks; streak ${cal.streak.current} days.`);
       const ratings = { easy: 0, right: 0, hard: 0 };
       for (const l of S.log) if (l.type === 'workout' && l.day > day - 28 && l.checkin && ratings[l.checkin.rating] != null) ratings[l.checkin.rating]++;
@@ -125,13 +128,13 @@
   const firstSentences = (t, n) => String(t || '').trim().split(/(?<=[.!?])\s+/).slice(0, n).join(' ');
   // What the app itself can say about this question, one line each: the built-in coach's answer for
   // its topic, the rule behind it, and (for today) what the plan changed and why.
-  function facts(S, day, question) {
+  function facts(S, day, question, prev) {
     const C = GH.coach;
     const L = [];
-    const topic = C && C.topicOf ? C.topicOf(question) : null;
+    const topic = C && C.ask ? C.ask(S, day, question, { prev }).topic : null;
     if (!topic || (GH.safety && GH.safety.answer(topic))) return L;
     try {
-      const a = C.ask(S, day, question);
+      const a = C.ask(S, day, question, { prev });
       if (a && a.topic && a.text) L.push(`What the app worked out: ${a.text}`);
     } catch (e) { /* no answer for this one */ }
     // (The rules on losing weight and on abs talk about losing fat: not for someone under 18 or lean.)
@@ -152,8 +155,8 @@
     }
     return L;
   }
-  function turn(S, day, question) {
-    const f = facts(S, day, question);
+  function turn(S, day, question, prev) {
+    const f = facts(S, day, question, prev);
     return `${f.length ? `FACTS\n${f.map((x) => `- ${x}`).join('\n')}` : 'FACTS\n- None for this question.'}\n\nQUESTION\n${question}`;
   }
   // The rules and a brief of their data: the same for every question (until the data changes), so
@@ -165,9 +168,11 @@
     const n = keep == null ? 2 : keep;
     const cid = chat !== undefined ? chat : S.ai.chatId;
     const past = n > 0 && GH.chats ? GH.chats.turns(S, cid).flat().slice(-n) : [];
+    // (What was said last, so a follow-up's facts are about the same thing.)
+    const prev = GH.coachAsk ? GH.coachAsk.lastOf(S, cid) : null;
     return [{ role: 'system', content: system(S, day) }]
       .concat(past.map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? m.text : GH.coach.noEmbeds(m.text) })))
-      .concat([{ role: 'user', content: turn(S, day, question) }]);
+      .concat([{ role: 'user', content: turn(S, day, question, prev) }]);
   }
   // How many earlier messages go with a question: the last two exchanges, fewer when they wouldn't
   // fit the model's memory (ctx, in tokens; counted as the engine does, 3 characters a token).
@@ -184,9 +189,9 @@
   // The exchange is kept in its conversation (chat: its id; a new one when it has none yet) for the
   // next turn and the chat, with the facts the answer was given (the chat's "What it used") and the
   // embeds drawn under it.
-  function record(S, chat, q, text, safety, model, facts, note, embeds) {
+  function record(S, chat, q, text, safety, model, facts, note, embeds, more) {
     if (!GH.chats) return;
-    const answer = Object.assign({ role: 'assistant', text, engine: 'device', safety: !!safety }, model ? { model } : {}, facts && facts.length ? { facts } : {}, note ? { note } : {}, embeds && embeds.length ? { embeds } : {});
+    const answer = Object.assign({ role: 'assistant', text, engine: 'device', safety: !!safety }, model ? { model } : {}, facts && facts.length ? { facts } : {}, note ? { note } : {}, embeds && embeds.length ? { embeds } : {}, more);
     GH.chats.add(S, chat, [{ role: 'user', text: q, engine: 'device', safety: !!safety }, answer]);
   }
   // A yes-or-no question the numbers settle starts with the app's own yes or no (GH.coach.verdict),
@@ -205,7 +210,7 @@
   // answers and the plan review. { text, cut } and { text, note, cut, replaced }.
   // (start: what the answer was started with, which isn't the model's own words.)
   const keepToGiven = (text, given) => GH.coach.keepToGiven(text, given);
-  const finish = (S, day, question, raw, given, start) => GH.coach.grounded(S, day, question, raw, given, start, 'The model');
+  const finish = (S, day, question, raw, given, start, prev) => GH.coach.grounded(S, day, question, raw, given, start, 'The model', prev);
 
   // The model to use: the one picked in Settings if it's on the phone, else any that is.
   // Without a pick, a current model (the bigger the better) comes before an older one, and one that
@@ -246,6 +251,13 @@
       record(S, chat, q, urgent, true);
       return { text: urgent, safety: true, aborted: false };
     }
+    // The built-in coach: what the facts come from, and any change that's asked for.
+    if (!GH.coachAsk && GH.lazy) await GH.lazy('coachQa').catch(() => null);
+    const QA = GH.coachAsk, A = GH.coachActs;
+    if (QA) await QA.ready();
+    const prev = QA ? QA.lastOf(S, chat) : null;
+    const want = QA ? QA.request(S, day, q, chat) : { own: null, unread: false };
+    if (want.own) { const m = await QA.answer(S, day, q, { chat }); return { text: m.text, acts: m.acts || [], aborted: false, own: true, chat }; }
     const llm = await GH.lazy('llm');
     // How it works (a part of its own, src/ui/lazy.js) has the rule each answer's facts quote.
     await GH.lazy('science').catch(() => null);
@@ -262,7 +274,22 @@
     }
     if (opt.signal && opt.signal.aborted) return { text: '', aborted: true };
     status('thinking');
-    const f = facts(S, day, q);
+    // Put as a request, and the rules didn't read it: the model reads it into an action, held to its
+    // grammar and to the words that were typed, then checked like any other.
+    if (want.unread && A) {
+      const r = await structured(S, A.messages(q), { grammar: A.GRAMMAR, maxTokens: 60, temperature: 0, signal: opt.signal }).catch(() => null);
+      if (opt.signal && opt.signal.aborted) return { text: '', aborted: true };
+      let x = null;
+      try { x = r && !r.aborted ? A.ground(A.fromModel(JSON.parse(r.raw)), q) : null; } catch (e) { x = null; }
+      const c = x ? A.check(S, day, x) : null;
+      if (c) {
+        const text = c.ok ? c.say : c.why, acts = c.ok ? [c] : [];
+        record(S, chat, q, text, false, id, null, null, null, Object.assign(acts.length ? { acts } : {}, c.need ? { need: c.need } : {}));
+        return { text, acts, aborted: false, model: id, chat };
+      }
+      status('thinking');
+    }
+    const f = facts(S, day, q, prev);
     const start = lead(S, day, q);
     let wrote = false;
     let given = '';
@@ -273,12 +300,14 @@
     const run = (n) => {
       const msgs = messages(S, day, q, n, chat);
       given = msgs.map((m) => m.content).join('\n');
+      // (Only whole sentences that pass the checks are shown while it writes.)
+      const show = GH.coach.steady(`${given}\n${start}`, H().noLoss(S, day));
       return llm.chat(msgs, {
         signal: opt.signal, maxTokens: MAX_TOKENS, temperature: 0.3, lead: start, onLoadProgress: loading,
         onPrompt: (done, total) => { if (!wrote) status('reading', total ? done / total : 0); },
         onToken: (piece, soFar) => {
           if (!wrote) { wrote = true; status('writing'); }
-          if (opt.onToken) opt.onToken(piece, soFar);
+          if (opt.onToken) { const t = show(soFar); if (t) opt.onToken(piece, t); }
         },
       });
     };
@@ -291,11 +320,12 @@
     // Stopped part way: what it wrote so far, as it is. A small model can copy [[…]] marks it
     // never needs (the app adds the embeds itself, src/ui/embeds.js, from what the question is
     // about): they go.
-    const out = aborted ? { text: String(raw || '').trim(), note: null, cut: 0, replaced: false } : finish(S, day, q, raw, `${given}\n${start}`, start);
+    const out = aborted ? { text: GH.coach.steady(`${given}\n${start}`, H().noLoss(S, day))(`${String(raw || '').trim()} `), note: null, cut: 0, replaced: false } : finish(S, day, q, raw, `${given}\n${start}`, start, prev);
     const text = GH.coach.noEmbeds(out.text);
+    const was = QA ? QA.reply(S, day, q, { prev }) : null, topic = was ? was.topic : undefined;
     if (text && !aborted && !GH.embeds && GH.lazy) await GH.lazy('cards').catch(() => null);
-    const embeds = text && !aborted && GH.embeds ? GH.embeds.forQuestion(S, day, q) : [];
-    if (text) record(S, chat, q, text, false, id, f, out.note, embeds);
+    const embeds = text && !aborted && GH.embeds ? GH.embeds.forQuestion(S, day, q, topic) : [];
+    if (text) record(S, chat, q, text, false, id, f, out.note, embeds, Object.assign(was ? { ctx: QA.ctxOf(was) } : {}, aborted ? { stopped: true } : {}));
     // How fast this model answers on this phone (for the model picker), smoothed over real answers.
     const tps = st && st.id === id && st.tokens >= 8 && text ? st.tokensPerSec : 0;
     if (tps > 0 && !aborted) {
