@@ -1,4 +1,4 @@
-/* A small MP4 reader: one video track's samples, in the order they're decoded, and what a decoder needs
+/* A small MP4 reader: one H.264 track's samples, in the order they're decoded, and what a decoder needs
  * to be told about them. Enough for the rendered clips (figclip.js decodes them itself) and for the
  * test that checks them (test/media.mjs).
  */
@@ -32,19 +32,8 @@ export function demux(bytes) {
   const entry = get('stsd') + 8, kind = name(entry + 4);
   const w = v.getUint16(entry + 32), h = v.getUint16(entry + 34);
   const conf = boxes(entry + 86, entry + v.getUint32(entry));
-  const hx = (x) => x.toString(16).padStart(2, '0'), two = (x) => String(x).padStart(2, '0');
-  let codec = null, desc = null;
-  if (conf.avcC) {
-    const [a, b] = conf.avcC[0];
-    desc = bytes.slice(a, b);
-    codec = `${kind}.${hx(desc[1])}${hx(desc[2])}${hx(desc[3])}`;
-  } else if (conf.av1C) {
-    const [a] = conf.av1C[0], x = bytes[a + 1], y = bytes[a + 2];
-    codec = `av01.${x >> 5}.${two(x & 31)}${y & 128 ? 'H' : 'M'}.${y & 64 ? (y & 32 ? '12' : '10') : '08'}`;
-  } else if (conf.vpcC) {
-    const [a] = conf.vpcC[0];
-    codec = `${kind}.${two(bytes[a + 4])}.${two(bytes[a + 5])}.${two(bytes[a + 6] >> 4)}`;
-  } else throw new Error(`mp4: ${kind}?`);
+  if (!conf.avcC) throw new Error(`mp4: ${kind}, not H.264`);
+  const desc = bytes.slice(...conf.avcC[0]), codec = `${kind}.${Array.from(desc.slice(1, 4), (x) => x.toString(16).padStart(2, '0')).join('')}`;
 
   // Where each sample is, when it's shown, and which ones stand alone.
   const sz = get('stsz'), same = v.getUint32(sz + 4), n = v.getUint32(sz + 8);

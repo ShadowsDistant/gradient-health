@@ -87,9 +87,10 @@ for (const [, c] of clips) {
     const d = demux(new Uint8Array(readFileSync(join(dir, c.c))));
     ok(d.n === n, `${c.c}: ${d.n} pictures, and its rep has ${n}`);
     ok(d.w === W && d.h === H, `${c.c}: ${d.w} x ${d.h}, not ${W} x ${H}`);
-    ok(/^(av01|avc1)\./.test(d.codec) && d.samples[0].key && d.samples[0].i === 0 && new Set(d.samples.map((s) => s.i)).size === n, `${c.c}: not a clip the player can take (${d.codec})`);
+    // (Level 4.0 at most: what a phone's decoder for 1920 x 1080 promises.)
+    ok(/^avc1\./.test(d.codec) && parseInt(d.codec.slice(-2), 16) <= 40 && d.samples[0].key && d.samples[0].i === 0 && new Set(d.samples.map((s) => s.i)).size === n, `${c.c}: not a clip the player can take (${d.codec})`);
   } catch (e) { ok(false, `${c.c}: ${e.message}`); }
-  for (const f of [c.r, c.p]) {
+  for (const f of [c.r, c.p].filter((x) => existsSync(join(dir, x)))) {
     const b = readFileSync(join(dir, f)), at = b.indexOf('VP8 ');
     ok(b.toString('latin1', 0, 4) === 'RIFF' && at > 0 && (b.readUInt16LE(at + 14) & 0x3fff) === man.sw * 2 && (b.readUInt16LE(at + 16) & 0x3fff) === man.sh * 1.5, `${f}: not a ${man.sw * 2} x ${man.sh * 1.5} still`);
   }

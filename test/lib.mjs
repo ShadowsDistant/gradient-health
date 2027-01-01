@@ -57,8 +57,8 @@ export function done() {
 // Serves dist/ over http on a free port, like the app's asset host (file:// can't fetch .wasm), with
 // Range requests (the on-device model is read in slices). extra maps more paths to files on disk.
 // The rendered clips are left out of the page it serves, whether the build has them or not, so what a
-// suite sees doesn't depend on them: every figure is the live one. clips: a folder of them to put in
-// (test/figure: test/ui-figclip.mjs). GH_CLIPS=1 node test/ui-….mjs: the build's own, left in.
+// suite sees doesn't depend on them: every figure is the live one. clips: a folder of them to put in, or
+// true for the build's own (test/ui-figclip.mjs, scripts/screenshots.mjs). GH_CLIPS=1: the same, for a suite.
 export async function serveDist(extra = {}, { clips } = {}) {
   const { createServer } = await import('node:http');
   const { createHash } = await import('node:crypto');
@@ -67,7 +67,9 @@ export async function serveDist(extra = {}, { clips } = {}) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
   // (GH_DIST: another copy of the build to serve, so a suite can run on while the build is made again.)
   const base = process.env.GH_DIST || join(root, 'dist');
-  const own = process.env.GH_CLIPS && !clips, id = clips ? JSON.parse(readFileSync(join(clips, 'manifest.json'), 'utf8')).id : '';
+  const own = clips === true || (!!process.env.GH_CLIPS && !clips);
+  if (own) clips = null;
+  const id = clips ? JSON.parse(readFileSync(join(clips, 'manifest.json'), 'utf8')).id : '';
   if (clips) extra = Object.assign(Object.fromEntries(readdirSync(clips).map((f) => [`/media/figure/${f}`, join(clips, f)])), extra);
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
