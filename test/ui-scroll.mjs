@@ -475,6 +475,10 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   check('a tap on the Plan tab opens Plan', onPlan);
   await sleep(400);
   const flick = await ev('performance.now()');
+  // (When it first counts as quiet, and the last scroll before that, kept in the page: a busy machine can
+  // ask late.)
+  await ev(`(() => { const Q = window.__q = { scroll: 0, quiet: null }; document.getElementById('screen').addEventListener('scroll', () => { Q.scroll = performance.now(); Q.quiet = null; }, { passive: true });
+    setInterval(() => { if (Q.scroll && Q.quiet === null && window.GH.ui.quiet()) Q.quiet = performance.now(); }, 50); return 1; })()`);
   await fling(cdp, 650, -400);
   // The page stops moving (data-scrolling goes 150 ms after the last scroll): from there, 1.1 s.
   let stopped = null;
@@ -489,12 +493,12 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   const longest = after.reduce((m, x) => Math.max(m, x.block > 0 ? (x.block + 50) / slow : 0), 0);
   check(`the fling ends (${stopped === null ? 'never' : `${Math.round(stopped - flick)} ms after the flick`})`, stopped !== null, stopped);
   check('from the flick until 1.1 s after the page stops, no task holds the page\'s thread for 120 ms or more (4x CPU)', longest < 120, `${Math.round(longest)} ms on a machine ${slow.toFixed(2)} times slower, frames (start after the flick, ms, blocking, scripts): ${JSON.stringify(after.filter((x) => x.block > 0).map((x) => ({ ...x, t: x.t - Math.round(flick) })).slice(0, 8))}`);
-  const quietAt = await ev('(() => { const U = window.GH.ui; return U.quiet ? U.quiet() : null; })()');
-  check('it isn\'t "quiet" yet (deferred work waits 1.5 s after the last scroll)', quietAt === false, quietAt);
   // Left alone, the tiles get their 3D stills.
   let drawn3d = 0;
   for (let i = 0; i < 60 && !drawn3d; i++) { await sleep(500); drawn3d = await ev("document.querySelectorAll('#screen .pw-thumb[data-move] > img').length").catch(() => 0); }
   check('left alone, Plan\'s tiles get their 3D stills', drawn3d > 0, drawn3d);
+  const q = await ev('window.__q');
+  check('it\'s "quiet" only once 1.5 s have passed since the last scroll (deferred work waits for it)', q.scroll > flick && q.quiet !== null && q.quiet - q.scroll >= 1480, q);
   await ctx.close();
 }
 
