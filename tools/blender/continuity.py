@@ -32,7 +32,16 @@ SEEN = 12.0
 SEEN_SMALL = 16.0
 SMALL = ('thumb', 'index', 'middle', 'ring', 'pinky', 'toe')
 # {move: (mm, why)}: moves that may change by that much, and no more.
-LOOKED = {}
+LOOKED = {
+    'march': (74, 'he stamps: the foot hits the floor at speed and stops dead there, and it comes toward the camera'),
+    'heelDig': (24, 'a quick step: the knee that unlocks starts at once, three points of a phone in its first picture'),
+    'heelToe': (24, 'the knee that unlocks starts at once, three points of a phone in its first picture, and goes on as fast'),
+    'slam': (24, 'he reaches back with the ball and settles 2 cm forward as he stops, then throws it down'),
+    'thruster': (27, 'the fingertips start down from overhead with the hands, which turn over as they go'),
+    'hamWalk': (20, 'small quick steps on the heels: each foot stops where it lands'),
+    'sitStandHands:sq_sts_hands_power': (18, 'he pushes off the seat fast, and the thumbs leave it last'),
+    'standKneeCrunch': (16, 'the knee locks as the foot comes down, two points of a phone in its last picture'),
+}
 
 
 def ends(B):

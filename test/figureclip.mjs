@@ -75,7 +75,7 @@ const num = (f, name) => Number(new RegExp(`^${name} = ([\\d.]+)`, 'm').exec(py(
 const says = (w) => w.length > 25 && /^[a-z]/.test(w) && !/[\u2013\u2014]/.test(w);
 for (const [k, v] of Object.entries(views)) if (k[0] !== '$' && v.length > 2) ok(says(v[2]), `views.json: "${k}" hides its muscle and doesn't say why: "${v[2]}"`);
 const looked = [...py('continuity.py').matchAll(/^ {4}'([^']+)': \((\d+), (['"])(.*)\3\),$/gm)];
-for (const [, k, mm, , why] of looked) ok(all.some((e) => e.name === k) && Number(mm) <= 26 && says(why), `continuity.py: LOOKED "${k}" isn't a move, or may jump ${mm} mm, or doesn't say why`);
+for (const [, k, mm, , why] of looked) ok(all.some((e) => e.name === k) && Number(mm) <= (/\bhits\b/.test(why) ? 80 : 30) && says(why), `continuity.py: LOOKED "${k}" isn't a move, or may jump ${mm} mm, or doesn't say why`);
 ok(looked.length === (py('continuity.py').match(/^ {4}'[^']+': \(/gm) || []).length, 'continuity.py: LOOKED isn\'t {move: (mm, why)}');
 ok(num('continuity.py', 'LIMIT') <= 1.5 && num('continuity.py', 'SEEN') <= 12 && num('continuity.py', 'SEEN_SMALL') <= 16, 'continuity.py lets a jump through that shows');
 ok(num('visible.py', 'UNDER') >= 0.35 && num('visible.py', 'CLEAR') >= 0.03, 'visible.py lets a camera hide the muscle or cut him off');

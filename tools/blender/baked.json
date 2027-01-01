@@ -3725,32 +3725,32 @@
   "bytes": 7084
  },
  "staggerRdl": {
-  "hash": "1pmnhd7x84j",
-  "inputs": "1g699omkt09",
+  "hash": "8l2yoi56m4",
+  "inputs": "u9o3h7hjqu",
   "form": "staggerRdl",
   "moves": [
    "hg_rdl"
   ],
-  "keys": "a>b:10",
+  "keys": "a>b:3",
   "off": [
-   0.26,
-   2.1
+   0.21,
+   1
   ],
-  "bytes": 905
+  "bytes": 341
  },
  "staggerRdl@db": {
-  "hash": "trp2bdf7af",
-  "inputs": "2ftbw7s5zcj",
+  "hash": "1rph5t4l1y",
+  "inputs": "1emq0c74nl1",
   "form": "staggerRdl",
   "moves": [
    "hg_rdl@db"
   ],
-  "keys": "a>b:11",
+  "keys": "a>b:3",
   "off": [
-   0.43,
-   0.8
+   0.45,
+   2.6
   ],
-  "bytes": 943
+  "bytes": 329
  },
  "standBladeSqueeze": {
   "hash": "2bds5qwvuk",
@@ -3879,18 +3879,18 @@
   "bytes": 1621
  },
  "stepReach": {
-  "hash": "12q1hh1b3mm",
-  "inputs": "1q3gbiup9pl",
+  "hash": "6ui5apjf0b",
+  "inputs": "rfasvgz62z",
   "form": "stepReach",
   "moves": [
    "cir_side_reach"
   ],
-  "keys": "a>b:4 b>c:4 a>d:4 d>e:4",
+  "keys": "#0:4 #1:4 #2:4 #3:4 #4:4 #5:4 #6:4 #7:4",
   "off": [
-   0.03,
+   0.07,
    0.8
   ],
-  "bytes": 1018
+  "bytes": 1703
  },
  "stepTouch": {
   "hash": "1sb726qj7ki",

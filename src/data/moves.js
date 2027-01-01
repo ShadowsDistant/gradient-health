@@ -316,14 +316,6 @@
     muscles: ['glutes', 'hamstrings', 'lowerBack'],
   };
   F.swing1 = merge(F.swing, { equip: KBN, equipBy: { db: [{ type: 'db', hands: 'N', orient: 'side', tilt: 90 }] }, uni: true, leadLimbs: ['aN'] });
-  F.staggerRdl = {
-    view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: KB2, equipBy: { db: DB2S },
-    poses: {
-      a: { t: 0, aN: { s: 4, e: 6 }, lN: { h: 0, k: 4 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-      b: { t: 72, n: -20, aN: { s: 72, e: 4 }, lN: { h: 84, k: 20 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-    },
-    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
-  };
   F.sldl = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'kb', hands: 'F', hold: 'arm', layer: 'far' }],
     equipBy: { db: [{ type: 'db', hands: 'F', orient: 'side' }] },
@@ -1270,6 +1262,13 @@
     rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes', 'lowerBack'],
   };
   F.rdlDB = merge(F.rdlBB, { equip: DB2S });
+  // The same hinge on one leg, the other foot's toes down behind for balance.
+  const KICKSTAND = { lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } };
+  F.staggerRdl = {
+    view: 'side', pin: { joint: 'hip' }, key: 'b', equip: KB2, equipBy: { db: DB2S },
+    poses: { a: merge(hinge([1.5, -92.5], 4, 0, [10, -86]), KICKSTAND), b: merge(hinge([-30, -85], 64, -18, [6, -50]), KICKSTAND) },
+    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
+  };
   F.deadliftBB = {
     view: 'side', pin: { joint: 'hip' }, key: 'a', equip: BB(22.5),
     poses: { a: hinge([-34.1, -63.1], 70.3, -24, [9, -22.5]), b: hinge([1.5, -92.5], 0, 0, [10, -86]) },

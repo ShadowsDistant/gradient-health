@@ -78,46 +78,6 @@
       "ankle": "the ankle goes past its range: anF 48°@2833ms (10.9 past)"
     }
   },
-  "staggerRdl": {
-    "rig": {
-      "edits": [
-        {
-          "op": "aim",
-          "part": "ua*",
-          "dir": [
-            0.42,
-            -1,
-            -0.3
-          ],
-          "pose": "a"
-        },
-        {
-          "op": "aim",
-          "part": "ua*",
-          "dir": [
-            1,
-            -0.15,
-            -0.3
-          ],
-          "pose": "b"
-        },
-        {
-          "op": "bend",
-          "joint": "el*",
-          "deg": 8,
-          "pose": "*"
-        }
-      ],
-      "smooth": [
-        "ua",
-        "fa"
-      ]
-    },
-    "open": {
-      "balance": "the weight is not over the feet: centre of mass@1733ms (13.0 past) in staggerRdl@db",
-      "jumps": "a joint jumps between two frames: hip 10.1 cm in a frame@2700ms (5.1 past) in staggerRdl@db"
-    }
-  },
   "benchFly": {
     "open": {
       "elbow": "an elbow reads as bent the wrong way: elF -5°@667ms (5.1 past)"
