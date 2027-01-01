@@ -13,7 +13,7 @@
   const SLANG = {
     wat: 'what', wut: 'what', whats: 'what is', wats: 'what is', wuts: 'what is', hows: 'how is', wheres: 'where is', whens: 'when is', wen: 'when', thats: 'that is', theres: 'there is', its: 'it is', lets: 'let us',
     r: 'are', u: 'you', ur: 'your', im: 'i am', ive: 'i have', ima: 'i am going to', y: 'why', b4: 'before', n: 'and', w: 'with', cuz: 'because', bc: 'because', coz: 'because', tho: 'though', ya: 'you', yall: 'you',
-    gonna: 'going to', wanna: 'want to', gotta: 'have to', lemme: 'let me', gimme: 'give me', dunno: 'dont know', kinda: 'kind of', idk: 'dont know',
+    id: 'i would', youd: 'you would', gonna: 'going to', wanna: 'want to', gotta: 'have to', lemme: 'let me', gimme: 'give me', dunno: 'dont know', kinda: 'kind of', idk: 'dont know',
     tmrw: 'tomorrow', tmr: 'tomorrow', tmw: 'tomorrow', tmo: 'tomorrow', '2moro': 'tomorrow', '2morrow': 'tomorrow', yday: 'yesterday', yest: 'yesterday', '2day': 'today', tday: 'today', tonite: 'tonight', nite: 'night', nites: 'nights', rn: 'right now', atm: 'right now',
     wk: 'week', wks: 'weeks', hr: 'hour', hrs: 'hours', mins: 'minutes', min: 'minutes', sec: 'seconds', secs: 'seconds', abt: 'about', sesh: 'session', wt: 'weight', bw: 'body weight', cals: 'calories', cal: 'calories', kcal: 'calories', enuf: 'enough', enuff: 'enough',
     pls: 'please', plz: 'please', thx: 'thanks', ty: 'thanks', tysm: 'thanks', lol: '', lmao: '', haha: '', omg: '', tbh: '', ngl: '', fr: '', bro: '', dude: '', man: '', literally: '', rly: 'really', def: 'definitely', prob: 'probably', probs: 'probably',

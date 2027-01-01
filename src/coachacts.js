@@ -53,6 +53,8 @@
     ['sport', /\b(sports?|game|match)\b/, 'game'], ['gym', /\b(gym|lifting|lifted|weights|workout|worked out|work out|session|class|crossfit|exercised|exercise)\b/, 'workout'],
   ];
   const activityOf = (t) => ACTIVITY.find(([, re]) => re.test(t)) || null;
+  // ("60 minutes of cycling".)
+  const DOING = { walk: 'walking', run: 'running', ride: 'cycling', hike: 'hiking', swim: 'swimming', row: 'rowing', climb: 'climbing', ski: 'skiing', stretch: 'stretching', 'dance session': 'dancing', workout: 'exercise', game: 'sport' };
   const nameOf = (id) => { const a = ACTIVITY.find((x) => x[0] === id); return a ? a[2] : id; };
 
   /* ================================================================== days */
@@ -203,7 +205,7 @@
       const label = nameOf(id);
       return {
         kind: 'log', args, ok: true, title: `Log a ${label}`, yes: 'Log it',
-        say: args.planned ? `Nice. I can tick off today's walk.` : `I can log **${m} minutes** of ${id === 'gym' ? 'exercise' : id === 'walk' ? 'walking' : id === 'run' ? 'running' : label.replace(/ session$/, '')} ${when}.`,
+        say: args.planned ? `Nice. I can tick off today's walk.` : `I can log **${m} minutes** of ${DOING[label] || label.replace(/ session$/, '')} ${when}.`,
         lines: [line(id === 'walk' ? 'navigate' : 'bolt', `${cap(label)}, ${m} min`, cap(when))]
           .concat(ticks === 'light' ? [line('check-circle', 'Ticks today\'s walk', 'The mobility flow is still there to do', 'positive')] : ticks === 'session' ? [line('check-circle', 'Counts as today\'s session', '', 'positive')] : id === 'gym' && plan && plan.type === 'workout' ? [line('info', 'Goes in as other exercise', 'Today\'s planned workout stays to do', 'neutral')] : m >= 45 && ago <= 1 && id !== 'walk' ? [line('info', 'Easier on your legs for a day', 'After 45 minutes or more, the next workout has no finisher', 'neutral')] : []),
       };
@@ -300,7 +302,9 @@
     if (!x.session.kind && fam && R && R.validate && M().LADDERS[fam]) {
       const rungs = M().LADDERS[fam].rungs, base = Object.keys(M().ONE_ARM15 || {}).find((k) => M().ONE_ARM15[k] === id) || id, at = Math.max(0, rungs.indexOf(base));
       const near = (l) => l.filter((m) => m !== base).sort((p, q) => Math.abs(rungs.indexOf(p) - at) - Math.abs(rungs.indexOf(q) - at));
-      const opts = want.length ? near(open(fam, want)) : near(open(fam));
+      // (Something else, to someone who wants it gone: another version of the same one comes last.)
+      const word = (m) => M().MOVES[m].name.split(',')[0], other = (l) => l.filter((m) => word(m) !== word(id)).concat(l.filter((m) => word(m) === word(id)));
+      const opts = want.length ? near(open(fam, want)) : other(near(open(fam)));
       for (const to of opts.slice(0, 3)) {
         const v = R.validate(S, { suggestions: [{ kind: 'swap_move', family: fam, move: to }], note: '' }, day, { given: null });
         if (v.items.length) {
@@ -453,7 +457,8 @@
     /* -------- a walk, a run, a workout done elsewhere */
     const PAST = /\b(?:log|record|track|did|done|went (?:for|on|to|\w+ing)|just did|finished|completed|walked|ran|jogged|biked|cycled|swam|hiked|rode|rowed|played|danced|climbed|boxed|skied|stretched|worked out|exercised|lifted|add a|add an|add my)\b/;
     const DONE = PAST.test(t) || (numberOf(t) != null && /\b(?:this morning|this afternoon|earlier|yesterday|last night|at lunch|after work|before work)\b/.test(t) && !!activityOf(t));
-    if (!question && DONE && !/\b(?:going to|want to|will|plan to|should|can i|didnt|havent|never)\b/.test(t)) {
+    // ("I walked into a door" isn't a walk.)
+    if (!question && DONE && !/\b(?:walked|ran|walk|run) (?:into|past|out of|away|over|late)\b/.test(t) && !/\b(?:going to|want to|will|plan to|should|can i|didnt|havent|never)\b/.test(t)) {
       const a = activityOf(t.replace(/\b(?:start|begin|move|make|shorten|skip) (?:my |the |todays |tomorrows )?(?:workout|session)\b/g, ' '));
       if (a && !(a[0] === 'gym' && /\b(?:start|move|make)\b/.test(t) && !/\b(?:log|record|track)\b/.test(t))) {
         const ago = /\byesterday\b|\blast night\b/.test(t) ? 1 : (() => { const d = [...t.matchAll(DAY_RE)].map((m) => dayOf(day, m[1], true)).filter((x) => x != null && x <= day); return d.length ? Math.min(6, day - d[0]) : 0; })();

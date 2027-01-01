@@ -47,6 +47,8 @@
   // [topic, [[pattern, how strongly it points there]...]]: the topic with the most points answers; on a
   // tie, the first. Read against the words as src/coachwords.js writes them.
   const TOPICS = [
+    ['works', [[/\b(?:what|which) (?:muscles?|muscle groups?|parts?)\b.*\b(?:work|works|train|trains|use|uses|hit|hits|target|targets|do|does)\b/, 14], [new RegExp(`\\b(?:do|does|will|is|are) (?!i\\b|my\\b|we\\b)(?:\\w+ ){1,4}(?:work|train|hit|target|good for|use)\\b.*\\b${ANYM}\\b`), 13]]],
+    ['tired', [[/\b(?:feel|feeling|felt|am i|im|i am|so|always|why) (?:\w+ ){0,3}(?:tired|weak|drained|sluggish|exhausted|flat|worn out|run down|knackered|wiped)\b/, 14], [/\b(?:no|low|zero) energy\b/, 10]]],
     ['ill', [[/\b(?:a|the|my|this|got|bad|head|chest|have) (?:\w+ )?cold\b|\b(flu|fever|sick|ill|covid|virus|infection|cough(?:ing)?|sore throat|stomach bug|unwell|under the weather|throwing up|nauseous)\b/, 9]]],
     ['alcohol', [[/\b(beers?|wine|alcohol|drunk|hungover|hangover|booze|drinks|drinking|cocktails?|vodka|whisky|whiskey|pints?)\b/, 9]]],
     ['supps', [[/\b(creatine|supplements?|pre ?workout|vitamins?|bcaas?|fat burners?|steroids?|collagen|omega|magnesium|ashwagandha|protein powder)\b/, 9], [/\b(caffeine|coffee|energy drinks?|espresso|red bull)\b/, 9]]],
@@ -65,19 +67,19 @@
     ['streak', [[/\bstreak\b/, 10], [/\bfreeze\b/, 8], [/\bhabit\b/, 5]]],
     ['deload', [[/\bdeload\w*\b/, 11], [/\b(?:light|lighter|easy|easier|rest|recovery) week\b/, 9]]],
     ['sides', [[/\b(?:left|right) (?:arm|leg|side|bicep|hand|one)\b/, 7], [/\b(?:weaker|stronger) (?:side|arm|leg)\b|\bimbalance\w*|\buneven\b|\blopsided\b|\barm gap\b/, 10], [/\bgap\b/, 3]]],
-    ['effort', [[/\b(?:cant|cannot|couldnt|didnt|dont|fail\w*) (?:to )?(?:quite )?(?:finish|complete|hit|reach|do|get|manage)\b.*\b(?:sets?|reps?|target)\b/, 13], [/\bto failure\b|\bfailure\b/, 9], [/\breps? left\b|\breps in reserve\b|\bin the tank\b/, 11], [/\bhow hard\b/, 9], [/\beffort\b/, 6], [/\bpush (?:myself|it|harder)\b/, 5]]],
+    ['effort', [[/\b(?:cant|cannot|couldnt|didnt|dont|fail\w*) (?:to )?(?:quite )?(?:finish|complete|hit|reach|do|get|manage)\b.*\b(?:sets?|reps?|target)\b/, 13], [/\bto failure\b|\bfailure\b/, 9], [/\breps? left\b|\breps in reserve\b|\bin the tank\b/, 11], [/\bhow hard\b/, 9], [/\beffort\b/, 6], [/\b(?:burn|burns|burning)\b(?!.*\b(?:fat|calories)\b)/, 9], [/\bpush (?:myself|it|harder)\b/, 5]]],
     ['rest', [[/\b(?:rest|wait|break)\b.*\bbetween\b|\bbetween (?:sets|exercises|moves|rounds)\b/, 12], [/\bhow long\b.*\brest\b|\brest (?:time|times|period|periods|timer|longer|shorter|more|less|enough)\b/, 10]]],
     ['warmup', [[/\bwarm(?:ing)? ups?\b/, 11], [/\bcool downs?\b/, 9], [/\bstretch(?:es|ing)?\b/, 8], [/\bmobility\b/, 5]]],
     ['time', [[/\b(?:train|work ?out|exercise|lift|workout|gym)\w*\b.*\b(?:before bed|late|at night|in the (?:morning|evening)|empty stomach|fasted|before (?:breakfast|work)|after work)\b/, 10], [/\b(?:best|good|right|ideal|better) time\b/, 10], [/\bmornings?\b.*\b(?:evenings?|nights?|afternoons?)\b|\b(?:evenings?|nights?)\b.*\bmornings?\b/, 9], [/\bwhat time\b.*\b(?:work ?out|train|lift|exercise)\b/, 9], [/\bhow long should (?:my |a |i )?(?:workouts?|sessions?|work ?out|train)\b/, 9]]],
     ['best', [[/\bpersonal (?:records?|bests?)\b|\brecords?\b/, 10], [/\bone rep max\b|\bmax(?:es)?\b/, 8], [/\b(?:heaviest|strongest)\b/, 8], [/\bmost\b.*\bever\b/, 9], [new RegExp(`\\b(?:best|most) ${LIFT}\\b|\\bbest \\w+ ${LIFT}\\b`), 9], [/\bmy best\b/, 7], [/\bhow (?:much|many|heavy) (?!steps|sets|hours|days|calories|protein|workouts|minutes)(?:\w+ ){0,2}(?:can|could) i (?:\w+ )?(?:lift|bench|squat|curl|deadlift|press|row|do|hold)\b/, 9]]],
-    ['load', [[/\b\d{1,3}s\b.*\b(?:or|instead)\b|\b(?:use|lift|grab|take) the \d{1,3}s\b/, 10], [new RegExp(`\\b(?:go|use|lift|try|be|lifting|going) (?:heavier|lighter|up|down)\\b`), 9], [new RegExp(`\\bhow heavy\\b|\\b(?:right|best|good|correct|what|which) weights?\\b.*\\b(?:for|on)\\b|\\b(?:lift|use|go) heavy\\b`), 10], [/\b(?:what|which|how much|how many) (?:weight|weights|pounds|lbs|kg|kilos)\b(?=.*\b(?:use|lift|start|pick|choose|should|for|curl|squat|press|row)\b)/, 11], [/\b(?:go|going|move|moving|went|gone|move) up (?:in|a)? ?(?:weights?)?\b/, 6], [/\bup in weight\b|\b(?:increase|add|raise|up) (?:the |my |more )?weights?\b/, 10], [/\b(?:heavier|lighter) (?:dumbbells?|weights?|kettlebells?|ones?)\b/, 9], [/\btoo (?:light|heavy)\b/, 9], [/\bmy weights\b/, 7], [/\b(?:buy|need|get|invest in) (?:\w+ )?(?:dumbbells?|kettlebells?|weights|equipment|a bench)\b/, 9]]],
+    ['load', [[/\b(?:i|we) (?:only |just )*(?:have|got|own)(?: only| just)? (?:\w+ ){0,3}(?:dumbbells?|kettlebells?|weights?)\b/, 9], [/\b\d{1,3}s\b.*\b(?:or|instead)\b|\b(?:use|lift|grab|take) the \d{1,3}s\b/, 10], [new RegExp(`\\b(?:go|use|lift|try|be|lifting|going) (?:heavier|lighter|up|down)\\b`), 9], [new RegExp(`\\bhow heavy\\b|\\b(?:right|best|good|correct|what|which) weights?\\b.*\\b(?:for|on)\\b|\\b(?:lift|use|go) heavy\\b`), 10], [/\b(?:what|which|how much|how many) (?:weight|weights|pounds|lbs|kg|kilos)\b(?=.*\b(?:use|lift|start|pick|choose|should|for|curl|squat|press|row)\b)/, 11], [/\b(?:go|going|move|moving|went|gone|move) up (?:in|a)? ?(?:weights?)?\b/, 6], [/\bup in weight\b|\b(?:increase|add|raise|up) (?:the |my |more )?weights?\b/, 10], [/\b(?:heavier|lighter) (?:dumbbells?|weights?|kettlebells?|ones?)\b/, 9], [/\btoo (?:light|heavy)\b/, 9], [/\bmy weights\b/, 7], [/\b(?:buy|need|get|invest in) (?:\w+ )?(?:dumbbells?|kettlebells?|weights|equipment|a bench)\b/, 9]]],
     ['changes', [[/\bwhy (?:did|have|are|do) my (?:weights?|reps?|sets?) (?:go|gone|going|change\w*)\b/, 6], [/\bwhat (?:did|have|has) (?:you|the app|the coach) (?:\w+ )?(?:chang\w*|do|done|adjust\w*|swap\w*)\b/, 11], [/\b(?:what|whats|anything) (?:has |have |is |was |else )?(?:chang\w*|different|new)\b/, 9], [/\bwhy (?:did|have|has|do|does) (?:you|the app|it|the plan|the coach|my (?:weights?|reps?|sets?|plan|workouts?|exercises?))\b/, 12], [/\b(?:you|the app|it) (?:changed|moved|swapped|added|dropped|removed|took)\b/, 7]]],
     ['sets', [[/\bhow many sets\b|\bsets\b.*\b(?:week|muscle|do i need|enough)\b/, 11], [new RegExp(`\\b(?:train|training|work|working|hit|hitting|doing|do|get|getting)\\b.*\\b${ANYM}\\b.*\\b(?:enough|too (?:much|little)|often)\\b|\\benough ${ANYM}\\b`), 11], [/\bneglect\w*|\bignor\w*|\bbehind on\b|\bundertrain\w*|\bwhich muscles?\b|\bwhat muscles?\b/, 10], [new RegExp(`\\b(?:few|many|much|little|no|less|more) ${ANYM}\\b`), 7], [new RegExp(`\\bwhen\\b.*\\b(?:work|working|train|training|hit|do|doing)\\b.*\\b${ANYM}\\b`), 12], [/\bsets\b|\bvolume\b/, 5]]],
     ['strength', [[/\bstronger\b/, 9], [/\b(?:numbers|stats|lifts|weights)\b.*\b(?:up|down|improv\w*|better|worse)\b/, 9], [new RegExp(`\\b(?:how is|how are|hows|is|are|has|have) (?:my |the )?(?:\\w+ ){0,2}${LIFT}\\b.*\\b(?:coming (?:along|on)|doing|going|looking|getting on|improved?|progressed)\\b`), 10], [/\b(?:strength|progress\w*|improv\w*|getting better|gains)\b/, 7], [new RegExp(`\\b${LIFT}\\b.*\\b(?:going up|gone up|better|improv\\w*|up|down|worse|weaker)\\b|\\b(?:up|down|worse|weaker|dropped)\\b.*\\b${LIFT}\\b`), 8], [/\b(?:is|are) (?:it|this|these|any of this)\b.*\bwork(?:ing)?\b/, 9], [/\b(?:muscles?|bigger|grow(?:ing)?)\b/, 3], [/\blost? (?:strength|muscle)\b|\bweaker\b/, 9]]],
-    ['week', [[/\b(?:did|have) i (?:miss(?:ed)?|skip(?:ped)?)\b.*\b(?:any|workouts?|sessions?|month|week)\b/, 16], [/\bhow (?:am|are) (?:i|we|things) (?:doing|going|getting on)\b|\bhow is (?:it|everything|my training|training|the plan) going\b|\bhow (?:was|is|did) my (?:week|training|month)\b/, 11], [/\bhow many (?:workouts?|sessions?|times|days)\b.*\b(?:done|did|have i|do i|week|month|missed|trained|worked|so far)\b/, 12], [/\b(?:was|am|were|have) i (?:been )?(?:\w+ )?(?:late|behind|on track|on time|keeping up)\b/, 11], [/\bcompletion\b|\bcompliance\b|\battendance\b|\bworkout (?:rate|score|stats?)\b/, 10], [/\bconsisten\w*|\b(?:week|month) so far\b|\b(?:summary|overview|recap|report card)\b/, 9], [/\bdone this week\b/, 7]]],
-    ['cardio', [[/\bactive minutes?\b/, 11], [/\b(?:cardio|aerobic|zone 2)\b/, 8]]],
+    ['week', [[/\b(?:how many|any) (?:workouts?|sessions?|more)?\b.*\b(?:left|remaining|to go|still to)\b/, 15], [/\b(?:did|have) i (?:miss(?:ed)?|skip(?:ped)?)\b.*\b(?:any|workouts?|sessions?|month|week)\b/, 16], [/\bhow (?:am|are) (?:i|we|things) (?:doing|going|getting on)\b|\bhow is (?:it|everything|my training|training|the plan) going\b|\bhow (?:was|is|did) my (?:week|training|month)\b/, 11], [/\bhow many (?:workouts?|sessions?|times|days)\b.*\b(?:done|did|have i|do i|week|month|missed|trained|worked|so far)\b/, 12], [/\b(?:was|am|were|have) i (?:been )?(?:\w+ )?(?:late|behind|on track|on time|keeping up)\b/, 11], [/\bcompletion\b|\bcompliance\b|\battendance\b|\bworkout (?:rate|score|stats?)\b/, 10], [/\bconsisten\w*|\b(?:week|month) so far\b|\b(?:summary|overview|recap|report card)\b/, 9], [/\bdone this week\b/, 7]]],
+    ['cardio', [[/\b(?:running|run|jogging|walking|walk|cycling|swimming|hiit|intervals)\b.*\b(?:better|or|vs|versus|instead|than)\b.*\b(?:running|run|jogging|walking|walk|cycling|swimming|hiit|weights|lifting)\b/, 13], [/\bactive minutes?\b/, 11], [/\b(?:cardio|aerobic|zone 2)\b/, 8]]],
     ['kinds', [[/\b(?:why|what are|what is|whats)\b.*\b(?:intervals?|hiit|circuits?|flows?|exercise snacks?|walks?)\b/, 9]]],
-    ['today', [[/\b(?:is|was) (?:it|today|this) (?:meant to be |supposed to be )?(?:an? |my )?(?:rest|light|easy|off|free) day\b/, 14], [/\b(?:how come|why)\b.*\b(?:only|just|fewer|less)\b.*\b(?:sets?|exercises?|reps?|minutes)\b/, 13], [/\bwhy\b.*\b(?:today|todays|so|it|this|workout|session)\b.*\b(?:light|lighter|easy|easier|short|shorter|small|smaller|less|fewer|different|little)\b|\bwhy so (?:short|light|easy|few)\b/, 11], [/\b(?:is|was) (?:today|this)\b.*\b(?:light|lighter|easy|easier|short|rest)\b/, 9], [/\b(?:take|took|taken|taking|cut|drop|dropped|remove|removed|less|fewer)\b.*\bsets?\b/, 13], [/\b(?:what|whats)\b.*\b(?:today|todays|tonight|right now|do first|start with)\b/, 9], [/\bwhy (?:this|these|am i doing|do i have|are we doing)\b/, 7], [/\btodays?\b/, 5], [/\b(?:do|should) i (?:have to |need to |still )?(?:work ?out|train|exercise|lift)\b/, 4], [/\bfeel check\b|\breadiness\b/, 8]]],
+    ['today', [[/\b(?:today|workout|session|it|that)\b.*\b(?:was|felt) (?:\w+ )?(?:hard|tough|brutal|easy|rough|a killer)\b/, 11], [/\b(?:is|was) (?:it|today|this) (?:meant to be |supposed to be )?(?:an? |my )?(?:rest|light|easy|off|free) day\b/, 14], [/\b(?:how come|why)\b.*\b(?:only|just|fewer|less)\b.*\b(?:sets?|exercises?|reps?|minutes)\b/, 13], [/\bwhy\b.*\b(?:today|todays|so|it|this|workout|session)\b.*\b(?:light|lighter|easy|easier|short|shorter|small|smaller|less|fewer|different|little)\b|\bwhy so (?:short|light|easy|few)\b/, 11], [/\b(?:is|was) (?:today|this)\b.*\b(?:light|lighter|easy|easier|short|rest)\b/, 9], [/\b(?:take|took|taken|taking|cut|drop|dropped|remove|removed|less|fewer)\b.*\bsets?\b/, 13], [/\b(?:what|whats)\b.*\b(?:today|todays|tonight|right now|do first|start with)\b/, 9], [/\bwhy (?:this|these|am i doing|do i have|are we doing)\b/, 7], [/\btodays?\b/, 5], [/\b(?:do|should) i (?:have to |need to |still )?(?:work ?out|train|exercise|lift)\b/, 4], [/\bfeel check\b|\breadiness\b/, 8]]],
     ['next', [[/\b(?:rest|light|off|free|easy) days?\b/, 9], [/\bdays? off\b/, 7], [/\btomorrows?\b/, 8], [/\bnext (?:workouts?|sessions?|training|one|time|up)\b|\b(?:what|whats)(?: is)? next\b|\b(?:upcoming|coming up)\b/, 11], [/\bday after\b/, 9], [/\bnext weeks?\b/, 7], [/\b(?:this|rest of (?:the|my)) weeks?\b/, 3], [/\b(?:my|the) (?:plan|schedule|week|split|routine|program)\b/, 4], [/\bwhen (?:do|am|is|will|should)\b.*\b(?:work ?out|workout|train|training|next|lift|session)\b/, 9], [/\b(?:work(?:ing)? ?out|training|train|workout|on|for|doing) (?:\w+ )?(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/, 8], [/\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/, 4]]],
     ['sleep', [[/\b(?:wak(?:e|es|ing)|woke|awake|toss\w*|restless|lie in|nightmares?)\b/, 9], [/\bcant (?:fall asleep|switch off)\b/, 9], [/\b(?:sleep|slept|sleeping|bedtime|insomnia|naps?)\b/, 9], [/\blast night\b/, 3], [/\b(?:tired|exhausted|fatigued?)\b/, 4], [/\b(?:7|8|seven|eight) hours\b/, 6]]],
     ['steps', [[/\bsteps?\b(?! ups?\b)/, 9], [/\bmov(?:e|ing) (?:enough|more)\b|\bactive enough\b|\bwalk(?:ed|ing)? (?:enough|more|much|a lot)\b|\bhow (?:much|far) (?:\w+ ){0,3}walk(?:ed|ing)?\b/, 9], [/\b(?:walk|walking|walks)\b/, 5]]],
@@ -87,7 +89,7 @@
     ['weight', [[/\bhow much do i weigh\b|\b(?:weigh|weighed|scale)\b/, 9], [/\bmy (?:body )?weight\b(?!s)/, 8], [/\bweight (?:going|trend\w*|down|up|loss|gain|goal|this|since)\b/, 7], [/\b(?:lose|losing|lost|gain|gaining)\b.*\b(?:weight|fat|pounds|lbs|kg|kilos)\b/, 9], [/\b(?:bulk|bulking|cut|cutting)\b(?! sets?)/, 6], [/\b(?:fat|waist|slim|skinny|lean)\b/, 5], [/\bweight\b/, 4]]],
     ['heart', [[/\bheart(?: ?rate)?\b|\bpulse\b|\bbpm\b/, 8], [/\bhrv\b/, 11], [/\bresting\b/, 4], [/\brecover(?:y|ed|ing)?\b/, 5]]],
     ['focus', [[/\bfocus\b/, 9], [/\bwhat should i\b.*\b(?:work on|improve|do better|change)\b/, 9], [/\b(?:advice|tips?)\b/, 6], [/\bwhat should i do\b/, 3], [/\bbetter\b/, 2]]],
-    ['help', [[/^ (?:hi|hey|hello|yo|sup|hiya|morning|good (?:morning|evening|afternoon))\b(?= *$| (?:there|coach|again))/, 9], [/\bwhat can (?:you|i)\b(?: (?:do|ask|help))?/, 9], [/\bwho (?:are|made|built|is) (?:you|this)\b|\bare you (?:a|an|real|human|ai|chatgpt|claude|gemini|siri|\w*gpt|alexa)\b|\bwhat (?:ai|model) are you\b|\bhow (?:do|does) (?:you|this) work\b/, 9], [/^ (?:great |ok |okay |cool |nice )*(?:thanks|thank you|cheers|cool|nice|great|awesome|perfect|ok|okay|got it|good to know|love it)\b(?: \w+){0,3} *$/, 9], [/^ help(?: me)? *$/, 9]]],
+    ['help', [[/^ (?:no|nah|nope|never mind|nevermind|not now|no thanks|all good|im good|leave it)(?: thanks| thank you| its fine| for now)? $/, 12], [/^ (?:hi|hey|hello|yo|sup|hiya|morning|good (?:morning|evening|afternoon))\b(?= *$| (?:there|coach|again))/, 9], [/\bwhat can (?:you|i)\b(?: (?:do|ask|help))?/, 9], [/\bwho (?:are|made|built|is) (?:you|this)\b|\bare you (?:a|an|real|human|ai|chatgpt|claude|gemini|siri|\w*gpt|alexa)\b|\bwhat (?:ai|model) are you\b|\bhow (?:do|does) (?:you|this) work\b/, 9], [/^ (?:great |ok |okay |cool |nice )*(?:thanks|thank you|cheers|cool|nice|great|awesome|perfect|ok|okay|got it|good to know|love it)\b(?: \w+){0,3} *$/, 9], [/^ help(?: me)? *$/, 9]]],
   ];
   const ONLY_SMALL = 4; // fewer points than this isn't about anything
   function score(t) {
@@ -104,7 +106,7 @@
   const one = (w) => (/(?:ches|shes|xes)$/.test(w) ? w.slice(0, -2) : /(?:ss|us)$/.test(w) ? w : w.replace(/s$/, ''));
   const joined = (s) => s.replace(/\b(push|pull|chin|sit|step) ups?\b/g, '$1up').replace(/\bdead ?lifts?\b/g, 'deadlift').replace(/\b(high|good) (knee|morning)s?\b/g, '$1$2');
   const tokens = (s) => joined(String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')).split(' ').filter(Boolean).map(one);
-  const DULL = new Set(['belly', 'body', 'muscle', 'a', 'an', 'the', 'on', 'in', 'of', 'with', 'to', 'and', 'for', 'at', 'up', 'down', 'sec', '3', '2', '1', '5', 'no', 'weight', 'weighted', 'hand', 'bent', 'straight', 'extended', 'apart', 'seat', 'couch', 'wall', 'chair', 'top', 'raised', 'dumbbell', 'kettlebell', 'barbell', 'band', 'machine', 'cable', 'loaded', 'lowering', 'return', 'hold', 'set', 'step', 'body', 'arm', 'leg', 'single', 'one', 'two', 'side', 'back', 'chest', 'shoulder', 'knee', 'hip', 'overhead', 'lying', 'standing', 'walk', 'easy', 'slow', 'rest', 'test', 'foot', 'feet', 'high', 'low', 'row', 'lift', 'press', 'fast', 'incline', 'both', 'test']);
+  const DULL = new Set(['door', 'belly', 'body', 'muscle', 'a', 'an', 'the', 'on', 'in', 'of', 'with', 'to', 'and', 'for', 'at', 'up', 'down', 'sec', '3', '2', '1', '5', 'no', 'weight', 'weighted', 'hand', 'bent', 'straight', 'extended', 'apart', 'seat', 'couch', 'wall', 'chair', 'top', 'raised', 'dumbbell', 'kettlebell', 'barbell', 'band', 'machine', 'cable', 'loaded', 'lowering', 'return', 'hold', 'set', 'step', 'body', 'arm', 'leg', 'single', 'one', 'two', 'side', 'back', 'chest', 'shoulder', 'knee', 'hip', 'overhead', 'lying', 'standing', 'walk', 'easy', 'slow', 'rest', 'test', 'foot', 'feet', 'high', 'low', 'row', 'lift', 'press', 'fast', 'incline', 'both', 'test']);
   let INDEX = null;
   function index() {
     if (INDEX) return INDEX;
@@ -330,9 +332,35 @@
   const GOALWORD = { endurance: 'getting fitter', fat: 'your goal', strength: 'getting stronger', mobility: 'moving better', consistency: 'staying consistent', abs: 'your abs', arms: 'your arms', chest: 'your chest', legs: 'your legs', back: 'your back' };
   const topGoal = (S) => GOALWORD[(S.profile.goals || [])[0]] || 'your goals';
 
+  // A muscle as its name in a sentence; a move's, the ones it's for first.
+  const muscleName = (m) => String((GH.body && GH.body.NAME[m]) || m).toLowerCase();
   const ANSWER = {
+    works(S, day, x) {
+      const id = mine(S, day, x.about.move || [], x.t), m = id && M().MOVES[id];
+      if (!m) return ANSWER.sets(S, day, x);
+      const k = x.about.muscle || (/\bback\b/.test(x.t) ? 'back' : null), ms = m.muscles || [], of = GH.body ? GH.body.GROUP_OF : {};
+      const hit = k && ms.find((u) => u === k || of[u] === groupOf(k) || (k === 'arms' && ['biceps', 'triceps'].includes(of[u])));
+      const main = ms.slice(0, 2).map(muscleName), rest = ms.slice(2, 4).map(muscleName), nm = WK().move(m.name);
+      const what = `${cap(nm)}${/s$/.test(nm) ? '' : 's'} mainly work your **${list(main)}**${rest.length ? `, with your ${list(rest)} helping` : ''}.`;
+      return `${k && YES_NO.test(x.t) ? (!hit ? 'No. ' : ms.indexOf(hit) < 2 ? 'Yes. ' : 'A bit. ') : ''}${what}${k && !hit ? ` Say "more ${k}" and I'll give ${/s$/.test(k) ? 'them' : 'it'} more work.` : ''}`;
+    },
+    // Low on energy: what their own numbers say about it, the likeliest first.
+    tired(S, day, x) {
+      const h = H(), f = GH.coach.facts(S, day), b = B(), last = h.value(S, 'sleepMin', day), out = [];
+      const short7 = f.sleep7.n >= 3 && f.sleep7.avg < 420;
+      if (last != null && last < 360) out.push(`you slept **${hrs(last)}** last night`);
+      if (short7) out.push(`you average ${hrs(f.sleep7.avg)} a night this week`);
+      if (f.rhr7.n && f.rhrBase.n >= 7 && f.rhr7.avg - f.rhrBase.avg >= 5) out.push(`your resting heart rate is ${Math.round(f.rhr7.avg - f.rhrBase.avg)} above your usual, which can mean a bug coming on`);
+      if (f.goal && f.proteinDays >= 3 && f.proteinHit < f.proteinDays / 3) out.push('you\'ve been eating less protein than your goal');
+      const t = thinking(S) ? null : WK().day(S, day, day);
+      const go = t && t.kind === 'workout' ? ' Start your workout and see how the first exercise feels, or ask me to make today easier.' : '';
+      if (out.length) return `${/\bsleep\b/.test(x.t) ? (short7 || (last != null && last < 360) ? 'Probably, yes: ' : 'Partly: ') : 'Likely why: '}${list(out.slice(0, 2))}.${go}`;
+      const slept = f.sleep7.n ? `you average **${hrs(f.sleep7.avg)}** of sleep this week` : '';
+      return `${/\bsleep\b/.test(x.t) ? 'Probably not: ' : 'Your numbers don\'t show why: '}${[slept, f.rhr7.n ? `your resting heart rate is normal at ${Math.round(f.rhr7.avg)}` : ''].filter(Boolean).join(' and ') || 'I don\'t have your sleep or heart rate to go by'}. Food, stress and a run of hard days do it too.${go} If it goes on for weeks, see a doctor.`;
+    },
     today(S, day, x) {
       if (thinking(S)) return OFF;
+      if (/\b(?:was|felt) (?:\w+ )?(?:hard|tough|brutal|easy|rough|a killer)\b/.test(x.t)) return /\beasy\b/.test(x.t) ? 'Good sign. Rate it **too easy** when you finish and your plan adds reps, weight or sets from it. Say "make it harder" if you want more now.' : 'Well done for getting through it. Rate it **too hard** when you finish: two of those in a row and your plan eases off by itself. Or ask me for a lighter week.';
       const e = WK().day(S, day, day), A = S.active && S.active.day === day ? S.active : null;
       const lightly = /\b(?:why|is|was)\b.*\b(?:light|lighter|easy|easier|short|shorter|small|smaller|less|fewer|little|rest)\b|\bsets?\b/.test(x.t) || x.about.why;
       if (A) { const n = A.steps.filter((s) => s.kind === 'set').length, d = A.steps.slice(0, A.idx).filter((s) => s.kind === 'set' && !s.skipped).length; return `You're part way through **${low(A.session.title)}**: ${d} of ${n} sets done. Open it from Today to carry on.`; }
@@ -389,6 +417,7 @@
     },
     week(S, day, x) {
       if (thinking(S)) return GH.coach.report(S, day).headline;
+      if (/\b(?:left|remaining|to go|still to)\b/.test(x.t)) { const k = WK().week(S, day); return k && k.left.length ? `**${k.left.length}** left this week: ${list(k.left.map((e) => `${low(e.title)} ${WK().when(day, e.day)}`))}.` : `None: this week is done. ${nextText(S, day)}`.trim(); }
       const w = yet(S, day), m = month(S, day), b = B();
       if (!m.planned && !w.planned) return `You're just getting started, so there's nothing to count yet. ${nextText(S, day, 'Your first workout')}`;
       const late = [].concat(...Object.values(b.calendar(S, day).weeks).map((k) => k.sessions)).filter((s) => s.done && s.day > s.planned && s.day > day - 28).length;
@@ -420,6 +449,8 @@
       }
       if (/\b(?:down|weaker|worse|lost|losing|dropped|fell)\b/.test(x.t)) return down.length ? `Down ${since1}: ${list(down.slice(0, 3).map((r) => r.text))}. ${up.length ? `${cap(plural(up.length, 'other'))} went up.` : 'Sleep, food and a lighter week bring them back.'}` : `None ${since1}. ${up.length ? `${up.length} went up, like ${up[0].text}.` : 'They\'ve all held steady.'}`;
       const a = up.slice(0, 3).map((r) => r.text);
+      if (/\b(?:biggest|most|best|fastest)\b.*\b(?:improve\w*|gain\w*|progress\w*|up)\b/.test(x.t)) return up.length ? `**${cap(a[0])}** ${since1}.${up.length > 1 ? ` Then ${list(a.slice(1))}.` : ''}` : `Nothing has gone up ${since1}. ${stuckTip(S, day)}`;
+      if (/\b(?:not|arent|isnt|hasnt|havent)\b.*\b(?:improv\w*|up|better|progress\w*|moving|growing)\b|\b(?:flat|lagging|behind|stuck)\b/.test(x.t)) { const no = down.concat(same); return no.length ? `Held the same ${since1}: **${list(no.slice(0, 4).map((r) => r.name))}**.${up.length ? ` ${cap(plural(up.length, 'lift'))} went up.` : ''} ${stuckTip(S, day)}` : `None: all ${n} went up ${since1}.`; }
       if (gist(up.length, same.length, down.length) === 'Yes') return `**Yes.** ${n === 1 ? cap(a[0]) : `${up.length} of ${n} ${k && !ids.length ? `${k} lifts` : 'lifts'} are up`} ${since1}${n === 1 ? '.' : `: ${list(a)}.`}${same.length ? ` Steady: ${list(same.slice(0, 2).map((r) => r.name))}.` : ''}${down.length ? ` Down: ${down[0].text}.` : ''}`;
       if (up.length) return `**${gist(up.length, same.length, down.length)}.** ${same.length ? `${same.length} of ${n} lifts held the same` : `${down.length} of ${n} lifts went down`} ${since1}${same.length && down.length ? ` and ${down.length} went down (${down[0].text})` : ''}. Up: ${list(a)}. ${stuckTip(S, day)}`;
       if (gist(0, same.length, down.length) === 'Not right now') return `**Not right now.** ${cap(list(down.slice(0, 3).map((r) => r.text)))} ${since1}. Poor sleep, little food or hard weeks do that, and it comes back.`;
@@ -478,7 +509,7 @@
       if (gap >= 7) {
         const s = soon(S, day), why = s ? lighter(S, s) : [];
         const eased = why.filter((t) => /fewer sets|lighter/.test(t));
-        return `${/\bstart (?:all )?over\b|\bdo i\b/.test(x.t) ? 'No, you don\'t start over. ' : ''}It's been **${days(gap)}** since your last workout${eased.length ? `, so your plan already eased off: ${list(eased.map((t) => t.replace(/ after .* off$/, '').replace(/ while you ease back in/, '')))}` : ', so start with what feels easy'}. Strength comes back fast, usually within a couple of weeks. ${s ? nextLead(S, day) : ''}`.trim();
+        return `${/\bstart (?:all )?over\b|\bfrom scratch\b|\bstart again\b/.test(x.t) ? 'No, you don\'t start over. ' : ''}It's been **${days(gap)}** since your last workout${eased.length ? `, so your plan already eased off: ${list(eased.map((t) => t.replace(/ after .* off$/, '').replace(/ while you ease back in/, '')))}` : ', so start with what feels easy'}. Strength comes back fast, usually within a couple of weeks. ${s ? nextLead(S, day) : ''}`.trim();
       }
       if (/\bhow many\b/.test(x.t)) return ANSWER.week(S, day, x);
       return `One miss costs nothing. Your plan shifts that workout to the next day and the rest of the week follows, so nothing doubles up.${m.planned ? ` You've done ${m.done} of ${m.planned} in the last 4 weeks, which is what counts.` : ''}`;
@@ -504,6 +535,12 @@
           return `${train}Last night was **${hrs(m)}**${diff == null ? '' : Math.abs(diff) < 15 ? ', about your usual' : `, ${hrs2(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than your usual ${hrs(u.avg)}`}.${s && s.readiness && s.readiness.badSleep ? ' So today has one set less on each exercise.' : m < 300 ? ' Under 5 hours takes a set off the day\'s exercises.' : ''}`;
         }
       }
+      if (/\b(?:best|longest|worst|shortest)\b.*\b(?:nights?|sleep|slept)\b/.test(x.t)) {
+        const [a0, z0, w0] = window7(day, x.span), rows = [];
+        for (let d = a0; d <= z0; d++) { const v = h.value(S, 'sleepMin', d); if (v != null) rows.push([d, v]); }
+        const low1 = /\b(?:worst|shortest)\b/.test(x.t), r = rows.sort((p, q) => (low1 ? p[1] - q[1] : q[1] - p[1]))[0];
+        if (r) return `Your ${low1 ? 'shortest' : 'best'} night ${w0} was **${hrs(r[1])}**, ${r[0] === day ? 'last night' : z0 - a0 > 7 ? `the night of ${B().fmtDay(r[0] - 1)}` : `${WD[B().weekday(r[0] - 1)]} night`}.`;
+      }
       const [a, z, when, base] = window7(day, x.span), st = h.stats(S, 'sleepMin', a, z), u = base ? h.stats(S, 'sleepMin', base[0], base[1]) : { n: 0 };
       if (!st.n) return `I don't have any sleep ${x.span ? when : 'from this week'}. Connect Health Connect or log it on the Health tab.`;
       if (x.about.why || /\bwhy\b/.test(x.t)) return 'Sleep is when most of the repair happens, and short nights cost you strength, mood and appetite the next day. After a night under 5 hours your plan takes a set off each exercise. Seven hours or more is right for most adults.';
@@ -514,7 +551,7 @@
     },
     steps(S, day, x) {
       const h = H(), g = B().stepsGoal(S, day);
-      if (x.span === 'yesterday' || x.span === 'today') { const d = x.span === 'today' ? day : day - 1, v = h.value(S, 'steps', d); if (v != null) return `**${int(v)} steps** ${x.span}${v >= g.goal ? `, past your ${int(g.goal)} goal` : x.span === 'today' ? ` so far, of ${int(g.goal)}` : `, against a goal of ${int(g.goal)}`}.`; }
+      if (x.span === 'yesterday' || x.span === 'today') { const d = x.span === 'today' ? day : day - 1, v = h.value(S, 'steps', d), nk = /\b(\d{1,2}) ?k\b/.exec(x.t), nn = /\b(\d{4,5})\b/.exec(x.t), want = nk ? Number(nk[1]) * 1000 : nn ? Number(nn[1]) : null; if (v != null) return `${want ? (v >= want ? 'Yes. ' : 'No. ') : ''}**${int(v)} steps** ${x.span}${v >= g.goal ? `, past your ${int(g.goal)} goal` : x.span === 'today' ? ` so far, of ${int(g.goal)}` : `, against a goal of ${int(g.goal)}`}.`; }
       const [a, z, when, base] = window7(day, x.span), st = h.stats(S, 'steps', a, z), u = base ? h.stats(S, 'steps', base[0], base[1]) : { n: 0 };
       if (!st.n) return 'No steps from this week yet. With Health Connect on, they come in on their own.';
       if (x.about.why) return 'In large studies the risk of dying early kept falling up to about 8,000 to 10,000 steps a day for adults under 60, and 6,000 to 8,000 over 60. Most of the gain comes early, so any extra walk counts.';
@@ -523,6 +560,8 @@
       return `${/\benough\b/.test(x.t) || x.about.good ? (ok ? 'Yes: ' : 'Not quite: ') : ''}${/\benough\b/.test(x.t) || x.about.good ? 'you' : 'You'} average **${int(st.avg)} steps** a day ${when}${u.n >= 7 && Math.abs(st.avg / u.avg - 1) >= 0.05 ? `, ${pct(st.avg / u.avg - 1)} ${st.avg > u.avg ? 'up' : 'down'} on ${x.span ? 'before' : 'your usual'}` : ''}. ${ok ? `That's a healthy amount${st.avg >= g.goal ? ' and past' : ', close to'} your ${int(g.goal)} goal.` : 'A 10-minute walk after a meal adds about 1,000.'}`;
     },
     cardio(S, day, x) {
+      if (/\b(?:better|or|vs|versus|than)\b/.test(x.t) && /\b(?:run|running|jogging)\b/.test(x.t) && /\b(?:walk|walking)\b/.test(x.t)) return 'Both work. Running builds fitness in about **half the time**; walking is easier on your joints and you recover from it the same day. Do the one you\'ll keep doing. In your active minutes, a hard minute counts twice.';
+      if (/\b(?:better|or|vs|versus|than)\b/.test(x.t) && /\b(?:weights|lifting)\b/.test(x.t)) return 'They do different jobs: weights build and keep muscle and bone, cardio trains your heart. **Two strength days a week** and about 150 active minutes covers both.';
       const K = GH.kinds;
       if (K && K.on(S, day)) { const a = K.aerobic(S, day); return `${/\benough\b/.test(x.t) ? (a.minutes >= a.goal ? 'Yes: ' : 'Not yet: ') : ''}**${a.minutes} of ${a.goal}** active minutes this week. Walks, intervals and anything tracked count, and hard minutes count twice. ${a.minutes >= a.goal ? 'That\'s the amount that goes with the biggest health gains.' : `${a.goal - a.minutes} to go: a brisk ${Math.min(45, Math.max(10, Math.round((a.goal - a.minutes) / 3 / 5) * 5))}-minute walk on three days would do it.`}`; }
       const m = H().activeMinutes(S, B().weekStart(day), day);
@@ -554,6 +593,10 @@
       if (!goal) return 'Add your weight on Health and I can set a protein goal for you.';
       if (x.about.why) return 'Muscle is built from protein, and training is what tells it where to go. About 1.6 g per kg of body weight a day does nearly all of it, so hitting your goal matters more than beating it.';
       const f = GH.coach.facts(S, day), got = b.proteinToday(S, day);
+      const asked = /\b(\d{2,3}) ?(?:g|grams?)\b/.exec(x.t);
+      if (asked && /\b(?:too much|enough|ok|okay|good|right|too little|safe|bad)\b/.test(x.t)) { const n = Number(asked[1]), r = n / goal; return r >= 0.9 && r <= 1.4 ? `${/\btoo (?:much|little)\b/.test(x.t) ? 'No' : 'Yes'}, ${n} g suits you: your goal is **${goal} g a day** for your size.` : r < 0.9 ? `${/\btoo much\b/.test(x.t) ? 'No, it\'s a bit low' : 'A bit low'} for your size: your goal is **${goal} g a day**.` : `More than you need: about **${goal} g a day** does nearly all of it. Extra isn't harmful for most people, but it won't build more muscle.`; }
+      if (/\bpowders?\b/.test(x.t)) return `No. It's only a handy way to get there: food does the same job. Your goal is **${goal} g a day**, so use it on days you'd fall short, or skip it.`;
+      if (/\b(?:had|eaten|ate|got|logged|so far)\b/.test(x.t) && /\btoday\b|\bso far\b/.test(x.t)) return `**${got} g** so far today, of ${goal} g.${got < goal ? ` ${goal - got} g to go.` : ' That\'s your goal done.'}`;
       if (/\b(?:snacks?|ideas?|sources?|foods?|which|best|good|easy)\b/.test(x.t)) return `Easy ones, about 15 to 25 g of protein each: a tub of Greek yogurt, 3 eggs, a tin of tuna, cottage cheese, a cup of edamame or a shake.${goal - got > 0 ? ` You have **${goal - got} g** to go today.` : ''}`;
       if (x.span === 'yesterday') { const y = b.proteinToday(S, day - 1); return y ? `**${y} g** yesterday, ${y >= goal * 0.95 ? `so you hit your ${goal} g goal` : `${goal - y} g short of your ${goal} g goal`}.` : 'Nothing logged yesterday.'; }
       if (/\b(?:left|more|remaining|still need|to go)\b/.test(x.t)) return got >= goal ? `None: you're at **${got} g**, past your ${goal} g goal.` : `**${goal - got} g** to go: you're at ${got} of ${goal} g. ${goal - got > 40 ? 'Two meals with a palm of meat, fish or tofu would cover it.' : 'One more serving would cover it.'}`;
@@ -577,8 +620,10 @@
       if (!r.n && !v.n) return 'I don\'t have resting heart rate or HRV yet. A watch or ring that syncs to Health Connect adds them.';
       if (hrv) return `HRV is the tiny variation between heartbeats: higher than your own normal usually means rested, well below it means tired, stressed or getting ill.${v.n ? ` Yours is **${Math.round(v.avg)} ms** this week${f.hrvBase.n >= 7 ? `, usually ${Math.round(f.hrvBase.avg)}` : ''}.` : ''}`;
       const d = r.n && f.rhrBase.n >= 7 ? r.avg - f.rhrBase.avg : null;
+      if (r.n && /\b(?:what does|what is|whats|mean|means|tell me|tells?)\b/.test(x.t) && !/\bmy\b/.test(x.t)) return `How hard your heart works when you do nothing. It drops over months as you get fitter, and a jump of 5 or more above your usual can mean poor sleep, stress or a bug coming on. Yours is **${Math.round(r.avg)} bpm** this week${d == null ? '' : `, usually ${Math.round(f.rhrBase.avg)}`}.`;
       if (!r.n) return `Your HRV averages **${Math.round(v.avg)} ms** this week${f.hrvBase.n >= 7 ? `, usually ${Math.round(f.hrvBase.avg)}` : ''}. No resting heart rate yet.`;
-      return `Your resting heart rate is **${Math.round(r.avg)} bpm** this week${d == null ? '' : `, ${Math.abs(d) < 3 ? 'right at your usual' : `${Math.round(Math.abs(d))} ${d > 0 ? 'above' : 'below'} your usual`} ${Math.round(f.rhrBase.avg)}`}.${r.avg > 100 ? ' Over 100 at rest is worth checking with a doctor.' : d != null && d >= 5 ? ' Poor sleep, stress, drink or a bug coming on can do that. If it stays up, take it easier.' : ' Nothing stands out.'}${v.n ? ` HRV is ${Math.round(v.avg)} ms.` : ''}`;
+      const high = /\b(?:high|raised|elevated|fast)\b/.test(x.t) && r.avg <= 100 && (d == null || d < 3);
+      return `${high ? 'It isn\'t high. ' : ''}Your resting heart rate is **${Math.round(r.avg)} bpm** this week${d == null ? '' : `, ${Math.abs(d) < 3 ? 'right at your usual' : `${Math.round(Math.abs(d))} ${d > 0 ? 'above' : 'below'} your usual`} ${Math.round(f.rhrBase.avg)}`}.${r.avg > 100 ? ' Over 100 at rest is worth checking with a doctor.' : d != null && d >= 5 ? ' Poor sleep, stress, drink or a bug coming on can do that. If it stays up, take it easier.' : /\b(?:good|normal|ok|okay|healthy|bad|fine)\b/.test(x.t) || high ? ' The usual range for adults is 60 to 100, and lower is common in fit people.' : ' Nothing stands out.'}${v.n && !high ? ` HRV is ${Math.round(v.avg)} ms.` : ''}`;
     },
     sore(S, day, x) {
       if (/\btight/.test(x.t)) return 'Tight usually means tired or under-moved, not short. Strength work through a full range fixes it best, and **5 to 10 minutes** of easy stretching or a mobility flow helps it feel better now. Sharp pain, or tightness that keeps coming back in one spot, is worth getting checked.';
@@ -597,11 +642,13 @@
       return 'Stop the move that hurts. Tell me which joint ("my knee hurts") and I\'ll take out what loads it for two weeks. Sharp pain, swelling, or pain that lasts over a week or two is worth a doctor or physio.';
     },
     ill(S, day, x) {
+      if (/\bwalk|\bstretch|\byoga|\blight\b|\beasy\b/.test(x.t)) return 'An **easy walk** is fine if it\'s only a cold and you feel up to it. Keep it short and slow. With a fever, a chesty cough or a bad stomach, rest instead.';
       if (/\b(?:flu|fever|covid|stomach bug|throwing up|infection|virus)\b/.test(x.t)) return 'Rest. With a fever, aches all over or a bad stomach, training makes it worse and slower to clear. Start again once you\'ve felt normal for a full day, with an easy session first. Your plan waits and eases you back in.';
       return 'If it\'s all above the neck (a runny nose, a sore throat), an easy, shorter session is fine. With a fever, a chesty cough or aches all over, **rest** until you\'ve felt normal for a day. Missing a few days costs you nothing.';
     },
     alcohol(S, day, x) {
       if (/\bhungover|\bhangover|\bdrunk\b/.test(x.t)) return 'Skip anything hard today. Drink water, eat, and if you feel human later take a walk or an easy short session. Your balance and grip are worse than they feel. Tomorrow is soon enough.';
+      if (/\blast night\b|\byesterday\b|\bi had\b|^ had\b/.test(x.t)) return 'It hits your sleep more than your muscles. Have some water and a proper meal, then train if you feel normal. If you\'re rough, ask me to make today **shorter or easier**, or go for a walk instead.';
       return 'One or two won\'t undo a workout. More than that slows muscle repair and wrecks your sleep, and it\'s the sleep you\'ll notice. If you\'re having a drink, eat first, keep it away from bedtime and have water alongside.';
     },
     supps(S, day, x) {
@@ -637,6 +684,13 @@
         const nx = b.nextWeight((eq.db || []).length ? 'db' : 'kb', top, unit);
         return light ? `They'd help: your ${top} ${unit} is light for ${light[1]}. About **${nx} ${unit}** would be the next useful size. Until then, slower reps and one side at a time do the job.` : `Not yet: your ${top} ${unit} still suits your exercises. When you can do the top of the rep range with reps to spare, about **${nx} ${unit}** is the next useful size.`;
       }
+      if (/\b(?:i|we) (?:only |just )*(?:have|got|own)\b/.test(x.t)) return `Tell the app in **Settings, Your answers**, under equipment, and your plan uses only what you have. I can add weights from here, but taking some away is done there.`;
+      if (/\b\d{1,3}s\b/.test(x.t)) {
+        const by = {};
+        for (const i of loaded) if (!i.load.guess) (by[i.load.label.replace(/ (?:dumbbells?|kettlebells?)$/, '')] = by[i.load.label.replace(/ (?:dumbbells?|kettlebells?)$/, '')] || []).push(WK().move(i.name));
+        const say = Object.entries(by).slice(0, 3).map(([w, l]) => `**${w}** for ${list([...new Set(l)].slice(0, 3))}`);
+        return say.length ? `It depends on the exercise. Next time: ${list(say)}. If you can do 3 or more reps past your target, go up.` : 'The heavier pair for legs, rows and presses, the lighter for raises and triceps. If you can do 3 or more reps past your target, go up.';
+      }
       const it = ids.length ? loaded.find((i) => ids.includes(i.moveId)) || null : null;
       if (ids.length) {
         const id = it ? it.moveId : mine(S, day, ids), last = bestOf(S, day, id);
@@ -657,6 +711,7 @@
       return `${say} in your plan${s && s.items.some((it) => it.superset) ? ', and about 20 between the two halves of a pair' : ''}: longer after big moves, shorter after small ones. The timer starts by itself. If your next set would suffer, take another 30 seconds. More rest costs time, not muscle.`;
     },
     effort(S, day, x) {
+      if (/\bburn/.test(x.t)) return 'A burn in the muscle near the end of a set is **normal**, and it fades within a minute. It isn\'t the goal, though: what counts is finishing with 1 to 3 good reps left. Sharp pain, or anything in a joint, means stop.';
       if (/\b(?:finish|complete|hit|reach|manage|get|do)\b.*\b(?:sets?|reps?|target)\b/.test(x.t) && /\b(?:cant|cannot|couldnt|didnt|dont|fail\w*)\b/.test(x.t)) return 'Stop there and log what you did: a short set still counts. Your next target comes from the reps you got, and if it was too much the plan eases that exercise off. Good form first, always.';
       const s = soon(S, day), it = s && s.items.find((i) => !i.skill && !i.timed && i.kind === 'move');
       const p = GH.person && GH.person.effort ? GH.person.effort(S, day) : { lo: 1, hi: 2 };
@@ -742,10 +797,15 @@
       if (/\bmove\b/.test(x.t)) return 'Just tell me, like "move tomorrow\'s workout to Saturday", and I\'ll show you the change first. Or on **Plan**, tap the day and pick Move.';
       if (/\bswap\b|\breplace\b|\bchange (?:an |my )?exercise/.test(x.t)) return 'Tell me which, like "swap the split squat", and I\'ll show you the change first. In a workout, **Swap** is in the exercise\'s menu.';
       if (/\blog\b|\badd\b/.test(x.t)) return 'Tell me what you did, like "log a 30 minute walk" or "add 20 g of protein". Or use the **+ on Health** for anything else.';
+      if (/\bexport\b|\bback ?up\b|\bcopy (?:of )?my data\b/.test(x.t)) return '**Settings, Copy my data** gives you everything as text to keep safe. Restore, next to it, puts it back.';
+      if (/\bunits?\b|\bkgs?\b|\bkilos?\b|\blbs?\b|\bpounds\b/.test(x.t)) return '**Settings, General** has units: lb and inches, or kg and cm. Everything you\'ve logged is converted.';
+      if (/\b(?:dark|light) mode\b|\btheme\b/.test(x.t)) return '**Settings, Appearance** has the theme: light, dark or the same as your phone.';
       if (/\bconnect\b|\bwatch\b|\bhealth connect\b/.test(x.t)) return '**Settings, Health Connect** connects it. Steps, sleep, heart rate and workouts from your watch\'s app then come in on their own.';
       return 'That\'s in **Settings**: tap your picture on the You tab, then the gear. You can search it by name. To change your plan, just tell me what you want.';
     },
     help(S, day, x) {
+      if (/^ (?:no|nah|nope|never mind|nevermind|not now|all good|im good|leave it)\b/.test(x.t)) return 'No problem.';
+      if (/\b(?:who (?:are|made|built|is)|are you|what (?:ai|model))\b/.test(x.t)) return `I'm the coach built into Gradient Health. No AI model: I work your answers out from your own plan and numbers, on this phone. Pick another coach from the button at the top of this chat.`;
       if (/^ (?:\w+ ){0,2}(?:thanks|thank you|cheers|cool|nice|great|awesome|perfect|ok|okay|got it|good to know|love it)\b/.test(x.t)) return 'Any time. I\'m here when you need me.';
       const t = thinking(S) ? null : WK().day(S, day, day);
       const hi = /^ (?:hi|hey|hello|yo|sup|hiya|morning|good)\b/.test(x.t);

@@ -221,7 +221,7 @@
     const small = (act, icon, label, extra) => `<button type="button" class="rf-btn chat-bar-btn" data-variant="plain" data-shape="circle" data-size="sm" aria-label="${label}" data-act="${act}"${extra || ''}>${U.icon(icon)}</button>`;
     return `<div class="chat-bar">${pill(S)}${small('chatNew', 'compose', 'New chat')}${small('chatMenu', 'more', 'More')}</div>
       <div class="chat-log" id="chatLog">${logBody(S)}</div>
-      <div class="chat-compose"><textarea class="rf-input" id="askQ" rows="1" maxlength="600" placeholder="Ask, or say what to change" aria-label="Your question" enterkeyhint="send"></textarea>${composeBtn()}</div>
+      <div class="chat-compose"><textarea class="rf-input" id="askQ" rows="1" maxlength="600" placeholder="Ask a question" aria-label="Your question" enterkeyhint="send"></textarea>${composeBtn()}</div>
       <p class="t-footnote rf-muted chat-foot">${FOOT[e]} Not medical advice.</p>`;
   }
   const nearBottom = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 96;

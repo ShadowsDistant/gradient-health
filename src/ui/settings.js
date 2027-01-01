@@ -230,7 +230,7 @@
   }
   const canNotify = () => !!(G.AndroidBridge && typeof G.AndroidBridge.notifySchedule === 'function');
   const clock = (min) => U.fmtClock(new Date(2000, 0, 1, 0, min).getTime());
-  const ENGINE_SUB = { app: 'Built-in: answers at once from your numbers, no AI model', device: 'On-device: an AI model on your phone', api: 'Claude: your own API key, model, thinking and spending limits' };
+  const ENGINE_SUB = { app: 'Built-in: answers at once from your numbers, no AI model', device: 'Phone: an AI model that runs on this phone', api: 'Claude: your own API key, model, thinking and spending limits' };
   const THEMES = { system: 'System', light: 'Light', dark: 'Dark' };
   const GLASSES = { auto: 'Auto', liquid: 'Liquid', frosted: 'Frosted', flat: 'Flat' };
   const version = () => (GH.platform && GH.platform.appVersion()) || GH.VERSION || 'web';
@@ -358,7 +358,7 @@
           + kw(U.row({ key: 'delkey', icon: 'trash', tone: 'rose', title: 'Delete key', act: 'deleteKey' }), 'api key remove') : '')
         + U.row({ key: 'claudeapp', icon: 'share', tone: 'violet', title: 'Ask in the Claude app', sub: 'Uses your own Claude plan, no key needed', act: 'askClaudeApp', chevron: true })
         + kw(U.row({ key: 'sent', icon: 'eye', tone: 'sky', title: 'What gets sent', sub: 'The exact summary Claude sees', act: 'previewSheet', chevron: true }), 'privacy data summary');
-      return form('coach', stack('Who answers your questions', ENGINE_SUB[engine], U.seg('setCoach', [['app', 'Built-in'], ['device', 'On-device'], ['api', 'Claude']], engine, 'Coach', ' data-on="setCoachMode"'), 'claude anthropic api key on-device model engine', 'engine'))
+      return form('coach', stack('Who answers your questions', ENGINE_SUB[engine], U.seg('setCoach', [['app', 'Built-in'], ['device', 'Phone'], ['api', 'Claude']], engine, 'Coach', ' data-on="setCoachMode"'), 'claude anthropic api key on-device model engine', 'engine'))
         + (phone ? head('coach-phone', 'On this phone') + form('coach', phone) : '')
         + head('coach-claude', 'Claude') + menu('coach', rows)
         + foot('coach', `${claude ? 'Claude uses your own Anthropic API key, and each request costs money. Set hard limits under Spending and usage.' : `${engine === 'app' ? 'The built-in coach works your answers out from your own numbers, with no AI model. It works offline and nothing you ask leaves the phone.' : 'The on-device coach runs Qwen3.5 on your phone. It answers from your numbers, works offline and can be wrong. Nothing you ask leaves the phone. Without a model, the built-in coach answers.'}`} Claude gets a summary with no name, exact dates or IDs, and only after you allow it.`);

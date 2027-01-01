@@ -131,7 +131,13 @@ check('a pick is kept at once', await ev(() => window.GH.ui.S.ai.claude.model ==
 // Someone who allowed an older list: a model Anthropic keeps requests to for 30 days says so, and can't be
 // picked until they've allowed the list that does.
 check('the ones that keep requests for 30 days say so', (await ev(() => [...document.querySelectorAll('dialog[open] [data-act="claudePickModel"]')].filter((b) => /keeps what it gets for 30 days/.test(b.textContent)).map((b) => b.dataset.arg).join())) === 'claude-fable-5-2,claude-opus-5-6,claude-fable-5-1');
-await ev(() => { window.GH.ui.S.ai.consentV = 3; });
+await ev(() => { window.GH.ui.S.ai.consentV = 3; window.GH.ui.closeSheets(); });
+await wait(700);
+await ev(() => window.GH.ui.act.claudeModel());
+await page.waitForSelector('dialog[open] [data-act="claudePickModel"]');
+await wait(500);
+const each3 = await ev(() => Object.fromEntries([...document.querySelectorAll('dialog[open] [data-act="claudePickModel"]')].map((b) => [b.dataset.arg, / · (.*) a question/.exec(b.querySelector('.cl-price').textContent)[1]])));
+check('each still shows its own price, allowed yet or not', each3['claude-fable-5-2'] !== each3['claude-opus-5-6'] && each3['claude-opus-5-6'] === each3['claude-opus-5-5'], each3);
 await page.click('dialog[open] [data-act="claudePickModel"][data-arg="claude-opus-5-6"]');
 await page.waitForSelector('dialog[open] [data-act="claudeDeny"]', { timeout: 5000 });
 const asks = await ev(() => window.GH.ui.topSheet().el.querySelector('.sheet-prose').textContent);
@@ -237,9 +243,10 @@ await ev(() => window.GH.ui.act.askCoach());
 await page.waitForSelector('dialog.chat-sheet[open] .chat-compose:not([hidden])', { timeout: 10000 });
 await page.fill('#askQ', 'What should I focus on?');
 await page.click('dialog.chat-sheet [data-act="askSend"]');
-await page.waitForSelector('.chat-sheet .bubble.is-error', { timeout: 10000 });
-const blocked = await ev(() => ({ text: document.querySelector('.chat-sheet .bubble.is-error').textContent, tool: !!document.querySelector('.chat-sheet [data-act="claudePage"]') }));
+await page.waitForSelector('.chat-sheet [data-act="claudePage"]', { timeout: 10000 });
+const blocked = await ev(() => ({ text: [...document.querySelectorAll('.chat-sheet .msg-note')].pop().textContent, tool: !!document.querySelector('.chat-sheet [data-act="claudePage"]'), by: window.GH.chats.current(window.GH.ui.S).msgs.slice(-1)[0].engine }));
 check('it isn\'t sent, and the chat says which limit and what it could cost', messages().length === before && /limit for one request is \$0\.01, and this could cost up to \$[\d.]+/.test(blocked.text) && blocked.tool, blocked);
+check('the built-in coach answers it meanwhile', blocked.by === 'app' && /The built-in coach answered instead/.test(blocked.text), blocked);
 await page.click('.chat-sheet [data-act="claudePage"]');
 await wait(900);
 check('its Limits button brings up Claude\'s page (here, the one under the chat)', await ev(() => window.GH.ui.route.view === 'claude' && !window.GH.ui.topSheet()));

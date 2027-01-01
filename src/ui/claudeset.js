@@ -32,7 +32,8 @@
     return `$${d.toFixed(2)}`;
   }
   // The person's state with another model or level, to price a choice before it's made.
-  const withChoice = (S, c) => Object.assign({}, S, { ai: Object.assign({}, S.ai, { claude: Object.assign({}, S.ai.claude, c) }) });
+  // (As if it had been allowed, so a model that needs the newer OK shows its own price.)
+  const withChoice = (S, c) => Object.assign({}, S, { ai: Object.assign({}, S.ai, { consentV: GH.ai.CONSENT, claude: Object.assign({}, S.ai.claude, c) }) });
   const each = (S, feature) => cents(SP().typical(S, feature));
   // "about 3¢", or "under 1¢" (never "about under 1¢").
   const about = (S, feature) => { const c = SP().typical(S, feature); return c < 5000 ? 'under 1¢' : `about ${cents(c)}`; };

@@ -129,9 +129,11 @@ await page.evaluate(() => window.GH.ui.topSheet().close('ok'));
 await wait(500);
 // (With who this is in its short form, src/person.js: a line on what their weights mean for them and
 // one on what isn't moving, about 170 characters on this person. The bar was 2,200 before them, and
-// 2,400 before 1.16.1's line on what to do about self-harm and eating disorders, 230 characters.)
+// 2,400 before 1.16.1's line on what to do about self-harm and eating disorders, 230 characters. 1.17 puts
+// today's exercises, the rest of the week and the next in it, about 330 characters. It's the same for
+// every question, so it's read once, ahead of the first.)
 const brief = await page.evaluate(async () => { await window.GH.deviceCoach.who(); return window.GH.deviceCoach.messages(window.GH.ui.S, window.GH.ui.today(), 'x')[0].content; });
-check('the model gets a short brief with real numbers', brief.length < 2630 && /findahelpline\.com/.test(brief) && /Sleep: /.test(brief) && /Steps: /.test(brief) && /Workouts: /.test(brief), brief.length);
+check('the model gets a short brief with real numbers', brief.length < 2980 && /Today: /.test(brief) && /This week: \d of \d workouts done/.test(brief) && /Next week: /.test(brief) && /findahelpline\.com/.test(brief) && /Sleep: /.test(brief) && /Steps: /.test(brief) && /Workouts: /.test(brief), brief.length);
 check('and who this is, said briefly', /Their weights: 15 lb is light for /.test(brief) && !/about right for/.test(brief) && !/Last 4 weeks:/.test(brief), brief.split('\n').filter((l) => /weights|Last 4/.test(l)));
 check('without a name', !/Alex/.test(brief));
 const prompt = await page.evaluate(() => {
