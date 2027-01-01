@@ -155,6 +155,8 @@ and many machines can share the work. Everything needed is in the command: no wi
   (`hold`, `kit`). A family without one keeps a natural straight back.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
+- **`continuity.py`** finds the moves where a bone would jump from one picture to the next, in seconds
+  and without rendering. Run it before any big render.
 - **`muscles.py`** has the app's muscles in their real shapes; `render.py` lights the move's own.
 - **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
 - **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**

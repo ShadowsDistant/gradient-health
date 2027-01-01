@@ -35,6 +35,81 @@ VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
 
 
+def drape_order(d):
+    """The pictures in the order the body passes through them: from one pose to the other where a rep
+    has two (so the way there and the way back are one way), else once round the loop, which closes."""
+    U = d['unique']
+    names = sorted({k for u in U for k in u['pose']})
+    if len(names) <= 2:
+        return sorted(range(len(U)), key=lambda i: U[i]['pose'].get(names[-1], 0.0)), False
+    seq = []
+    for p in d['loop']:
+        if not seq or seq[-1] != p['f']:
+            seq.append(p['f'])
+    return (seq[:-1] if seq[0] == seq[-1] else seq), True
+
+
+def feet_down(d, i):
+    """For each foot: 1 while it's planted, 0.99 when it only steps (posing.py eases it off the floor
+    by its height), 0 when the move never plants it."""
+    ever = d.setdefault('$ever', {k for u in d['unique'] for k in u['held']})
+    now = d['unique'][i]['held']
+    return {s: 1.0 if 'an' + s in now else 0.99 if 'an' + s in ever else 0.0 for s in 'NF'}
+
+
+def ease_joints(d, ms=45.0):
+    """A limb that locks straight stops dead a few pictures before the body does. Every joint eased
+    over a few hundredths of a second along the way the body goes takes the snap out; what's planted
+    doesn't move, so it stays where it is. Reps that jump or land (a hand or foot planted in some
+    pictures only) keep their timing."""
+    U = d['unique']
+    if d.get('$eased') or len(U) < 6:
+        return
+    d['$eased'] = True
+    held = [set(u['held']) for u in U]
+    if any(h != held[0] for h in held):
+        return
+    order, ring = drape_order(d)
+    n = len(order)
+    # When each picture comes, on the slowest way through them.
+    if ring:
+        t = np.arange(n) * 1000.0 / d['fps']
+        total = n * 1000.0 / d['fps']
+    else:
+        last = sorted({k for u in U for k in u['pose']})[-1]
+        w = np.array([U[i]['pose'].get(last, 0.0) for i in order])
+        steps = np.bincount([p['step'] for p in d['loop']])
+        t = np.arccos(1 - 2 * np.clip(w, 0, 1)) / np.pi * steps.max() * 1000.0 / d['fps']
+        total = None
+    pts = [k for k, v in U[0]['j'].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
+    qs = list(U[0]['j']['q'])
+    P = {k: np.array([U[i]['j'][k] for i in order], float) for k in pts}
+    Q = {}
+    for k in qs:
+        q = np.array([U[i]['j']['q'][k] for i in order], float)
+        for a in range(1, n):
+            if q[a] @ q[a - 1] < 0:
+                q[a] = -q[a]
+        Q[k] = q
+    for a, i in enumerate(order):
+        # The way there and back are one: past either end it comes back the way it went.
+        if ring:
+            dt = np.abs(t - t[a])
+            k = np.exp(-0.5 * (np.minimum(dt, total - dt) / ms) ** 2)
+        else:
+            k = np.exp(-0.5 * ((t - t[a]) / ms) ** 2) + np.exp(-0.5 * ((t + t[a] - 2 * t[0]) / ms) ** 2) + np.exp(-0.5 * ((2 * t[-1] - t - t[a]) / ms) ** 2)
+            # Pictures aren't evenly spaced (the quick way back adds its own): weigh each by its stretch.
+            k = k * np.gradient(t + np.arange(n) * 1e-6)
+        k /= k.sum()
+        j = U[i]['j'] = dict(U[i]['j'])
+        for p in pts:
+            j[p] = [float(v) for v in k @ P[p]]
+        j['q'] = {}
+        for q in qs:
+            v = k @ (Q[q] * np.sign(Q[q] @ Q[q][a])[:, None])
+            j['q'][q] = [float(x) for x in v / np.linalg.norm(v)]
+
+
 class Stage:
     """The figure, its clothes and its kit, ready to take any picture of one entry."""
 
@@ -42,6 +117,7 @@ class Stage:
         bpy.ops.wm.open_mainfile(filepath=blend)
         equipment._M.clear()
         self.d = d = entry
+        ease_joints(d)
         self.rig = bpy.data.objects['bones']
         self.body = bpy.data.objects['body']
         self.B = posing.Body()
@@ -163,7 +239,7 @@ class Stage:
     # ---------------------------------------------------------------- posing
     def solve(self, i):
         u = self.d['unique'][i]
-        return self.B.solve(u['j'], self.d['nRight'], self.d.get('spine'), u['pose'], self.hands[i], 0.0)
+        return self.B.solve(u['j'], self.d['nRight'], self.d.get('spine'), u['pose'], self.hands[i], 0.0, feet_down(self.d, i))
 
     def body_now(self, normals=False):
         ev = self.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -345,20 +421,6 @@ def default_view(d):
         if d['muscles'] and set(d['muscles']) <= {'rearDelts', 'upperBack', 'lats', 'lowerBack'}:
             az = 152
     return [az, el]
-
-
-def drape_order(d):
-    """The pictures in the order the body passes through them: from one pose to the other where a rep
-    has two (so the way there and the way back are one way), else once round the loop, which closes."""
-    U = d['unique']
-    names = sorted({k for u in U for k in u['pose']})
-    if len(names) <= 2:
-        return sorted(range(len(U)), key=lambda i: U[i]['pose'].get(names[-1], 0.0)), False
-    seq = []
-    for p in d['loop']:
-        if not seq or seq[-1] != p['f']:
-            seq.append(p['f'])
-    return (seq[:-1] if seq[0] == seq[-1] else seq), True
 
 
 def drape_all(st, out, f=None):

@@ -344,7 +344,7 @@ class Body:
         return out
 
     # ------------------------------------------------------------------ the whole body
-    def solve(self, j, n_right, spine=None, pose=None, hands=None, floor=0.0):
+    def solve(self, j, n_right, spine=None, pose=None, hands=None, floor=0.0, feet=None):
         R, F, inv = self.R, self.R.F, self.R.inv
         side = {'R' if n_right else 'L': 'N', 'L' if n_right else 'R': 'F'}
         S = {}
@@ -501,7 +501,7 @@ class Body:
             # Legs.
             Rth, Rsn, Rft = _rb(q['th' + n]), _rb(q['sh' + n]), _rb(q['ft' + n])
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
-            Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor)
+            Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, 1.0 if feet is None else feet.get(n, 0.0))
             if low or (p_an2 - p_an).length > 1e-5:
                 p_kn2 = self._knee(p_hp, p_kn, p_an2)
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
@@ -572,16 +572,22 @@ class Body:
         m = self.R.F['foot.' + s]
         return m @ Vector((0, self.BALL, -self.SOLE + 0.012))
 
-    def _toes(self, Rft, an, hp, floor):
+    def _toes(self, Rft, an, hp, floor, down=1.0):
         """A foot up on its toes: the bakes' stiff shoe stands on its tip. Lay the toes down: bend the
         shoe at the ball and bring the ankle back onto a foot that stands on it. Returns the foot's
-        turn, the toes' bend (radians) and the ankle."""
+        turn, the toes' bend (radians) and the ankle. down: 1 for a foot that's planted, 0 for one that
+        never is (a swinging leg only passes the floor), between as a stepping foot leaves it."""
+        if down <= 0:
+            return Rft, 0.0, an
         y, z = Rft.col[1], Rft.col[2]
         if z.z < -0.15 and an.z < floor + 0.14:
             return self._laid(Rft, an, floor), 0.0, an
         tip = an + y * self.TIP - z * (self.SOLE - 0.012)
         pitch = math.asin(max(-1, min(1, -y.z)))  # heel up: +
-        if pitch < math.radians(12) or tip.z > floor + 0.035:
+        if down < 1:
+            down *= 1 - smoothstep(0.004, 0.06, tip.z - floor - 0.0125)
+        down *= smoothstep(6, 22, math.degrees(pitch))
+        if down <= 1e-3:
             return Rft, 0.0, an
         x = Rft.col[0]
         flat = Vector((y.x, y.y, 0))
@@ -618,6 +624,8 @@ class Body:
         v0 = Rft @ arm
         r = v0.rotation_difference(ball - an2).to_matrix() @ Rft
         p2 = math.asin(max(-1, min(1, -r.col[1].z)))
+        if down < 1:
+            return slerp_rot(Rft, r, down), max(0.0, p2 - g) * down, an.lerp(an2, down)
         return r, max(0.0, p2 - g), an2
 
     def _laid(self, Rft, an, floor):
@@ -637,7 +645,11 @@ class Body:
     @staticmethod
     def _mid(hp, kn, an, a, b):
         v = an - hp
-        dist = min(v.length, a + b - 1e-5)
+        # Near straight, a millimetre of reach is centimetres of knee: the last bit of it comes in softly.
+        full, near = a + b, 0.016
+        dist = v.length
+        if dist > full - near:
+            dist = full - near * math.exp(-(dist - (full - near)) / near)
         n = v.normalized()
         off = (kn - hp) - n * (kn - hp).dot(n)
         x = (a * a - b * b + dist * dist) / (2 * dist)
