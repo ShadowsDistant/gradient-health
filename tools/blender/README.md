@@ -175,7 +175,9 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
 - **Checks.** Nobody looks at every picture of 310 moves at full size; these do, without rendering, on him
   as he'll be drawn with his kit in his hands. `gates.py` runs them all, and a move that fails isn't rendered.
   - **`continuity.py figure.blend in [name …]`**: the moves where a bone jumps from one picture to the next.
-    Fix the cause (here, or in the bake); its limit is what shows at phone size.
+    Fix the cause (here, or in the bake). Its limits are what shows at phone size (`SEEN`); a move that was
+    looked at picture by picture and doesn't show goes in `LOOKED`, with how much it may change and why.
+  - **`resting.py`'s `sunk`**: the moves where more than 1.5 cm of him is under the floor.
   - **`visible.py figure.blend in [name …]`**: the moves whose camera hides the muscle they're for, behind
     him or his kit, with a better camera to put in `views.json`; and those where his head comes within 3% of
     the top of the picture, or any of him within 1% of another edge.
@@ -275,9 +277,9 @@ started by pushing a change to `render-set.json` on a `claude/**` branch. `rende
 settings: which moves to check, which to render, how many samples, how many machines (20 at most).
 
 1. **prep** builds the figure once, so every machine draws the same one, and runs `gates.py` on the moves
-   to render: is their kit modelled and properly in his hands, does anything jump, does the camera show the
-   muscle. A move that fails
-   is skipped and listed, unless `force` names it. The rest are shared out by how long they should take.
+   to render: is their kit modelled and properly in his hands, is he on the floor and not in it, does
+   anything jump, does the camera show the muscle. A move that fails is skipped and listed, unless `force`
+   names it. The rest are shared out by how long they should take.
 2. **render**: each machine takes its moves one at a time (`render_entry.py`): the clothes first, checked
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
    `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,

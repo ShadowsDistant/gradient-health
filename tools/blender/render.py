@@ -312,6 +312,9 @@ class Stage:
                 continue
             for s in ('N', 'F') if e.get('hands') == 'both' else (e.get('hands') or 'N',):
                 held[s] = 'hook' if e['type'] in ('kb', 'band', 'towel') else 'loose' if e['type'] == 'ball' else 'grip'
+        # A hand that lets go in the rep is flat on the floor or a seat, palm down. At his side or over a
+        # chair's back it stays loose: its fingers would straighten for nothing, and fast.
+        always = {s: all('hd' + s in u['held'] for u in self.d['unique']) for s in 'NF'}
         out = []
         for u in self.d['unique']:
             h = {}
@@ -323,8 +326,8 @@ class Stage:
                 if hold:
                     h[s] = hold['hand']
                     continue
-                flat = 'hd' + s in u['held']
                 q = u['j']['q']['hd' + s]
+                flat = 'hd' + s in u['held'] and (always[s] or posing._rb(q).col[2].z < -0.7)
                 curl = min(1, max(0, u['j']['curl'][s]))
                 lay = 1.0 if flat else u['j'].get('lay', {}).get(s, 0.0)  # (resting.py's: on its way to the floor)
                 h[s] = {k: w for k, w in (('flat', lay), ('loose', (0.85 + 0.15 * curl) * (1 - lay)), ('open', 0.15 * (1 - curl) * (1 - lay))) if w > 0}
@@ -586,7 +589,8 @@ def crown():
 
 
 FILL = 0.885  # how much of the frame's height or width he takes at his largest
-TOP, EDGE = 0.94, 0.975  # how far up he may come (3% of the height stays clear), and all else any way (-1..1)
+TOP = 0.94  # how far up he may come: 3% of the height stays clear above him (the edges are at 1)
+EDGE = 0.975  # and all else, any way
 # Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
 # he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
 STAND, HEAD_Y = 5.42, 0.76

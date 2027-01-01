@@ -4,10 +4,11 @@ moves, with nothing rendered (a second each, and some ten for one with kit).
   python continuity.py <figure.blend> <entries dir> [name …] [--top=40]
 
 A jump is a bone whose speed changes, from one picture to the next, by more than half the pace around
-it (and by over 6 mm). The pace is the most it moves in the two pictures before and the two after, not
-the step itself: a limb that leaps once and stops has no pace to hide in. He's posed as render.py poses
-him, his hands on his kit. Run it before a render, and after any change to posing.py, a spine source or
-a bake; a move listed here needs its cause fixed first.
+it, and by more than can be seen (SEEN). The pace is the most it moves in the two pictures before and
+the two after, not the step itself: a limb that leaps once and stops has no pace to hide in. He's posed
+as render.py poses him, his hands on his kit. Run it before a render, and after any change to posing.py,
+a spine source or a bake; a move listed here needs its cause fixed first. One that was looked at,
+picture by picture, and can't be seen to jump may go in LOOKED with the reason.
 """
 import glob
 import json
@@ -24,6 +25,14 @@ from kit_gear import Entry  # noqa: E402, F401  (clothes.py takes it from here)
 import posing  # noqa: E402
 
 LIMIT = 1.5
+# mm a picture. On a phone he stands some 210 points tall, so a point is 8.6 mm of him. A speed that
+# changes by 12 puts the bone 6 off an even path, two thirds of a point, for a thirtieth of a second. A
+# finger or a toe has fewer points to show it by, so it may be a whole one off.
+SEEN = 12.0
+SEEN_SMALL = 16.0
+SMALL = ('thumb', 'index', 'middle', 'ring', 'pinky', 'toe')
+# {move: (mm, why)}: moves that may change by that much, and no more.
+LOOKED = {}
 
 
 def ends(B):
@@ -36,14 +45,15 @@ def worst(g, tips):
     d = g.d
     S = [g.pose(i) for i in range(len(d['unique']))]
     loop = [p['f'] for p in d['loop']]
-    n, out = len(loop), (0.0,)
+    n, out, looked = len(loop), (0.0,), LOOKED.get(d['name'], (0,))[0]
     for bone, pts in tips.items():
+        seen = max(looked, SEEN_SMALL if bone.startswith(SMALL) else SEEN)
         X = np.array([[c for p in pts for c in S[i][bone] @ p] for i in loop]) * 1000
         v = np.roll(X, -1, 0) - X
         size = lambda a: np.linalg.norm(a.reshape(n, len(pts), 3), axis=2).max(1)
         change, speed = size(np.roll(v, -1, 0) - v), size(v)
         pace = np.maximum(4.0, 0.55 * np.maximum.reduce([np.roll(speed, 1), np.roll(speed, -1), np.roll(speed, 2), np.roll(speed, -2)]))
-        bad = np.where(change > 6, change / pace, 0)
+        bad = np.where(change > seen, change / pace, 0)
         t = int(bad.argmax())
         if bad[t] > out[0]:
             out = (float(bad[t]), bone, loop[(t + 1) % n], float(change[t]), float(speed[t]), float(speed[(t + 1) % n]))
