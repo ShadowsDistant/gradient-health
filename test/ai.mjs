@@ -56,11 +56,13 @@ let PLAN_IDEAS = { plan_suggestions: [], plan_note: '' };
 let ANSWER = 'Aim for the same bedtime on weekends.';
 let PLAN = null; // what Build me a plan and Improve get back
 
+let answerWith = null; // (body) => a Response, for the answers that end some other way
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const headers = new Headers(init.headers);
   const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
   calls.push({ url: u, method: init.method || 'GET', headers, body });
+  if (answerWith) { const r = answerWith(body); if (r) return r; }
   if (mode === 'offline') throw new TypeError('fetch failed');
   if (mode === '401') return new Response(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }), { status: 401, headers: { 'content-type': 'application/json', 'request-id': 'req_1' } });
   if (mode === '404') return new Response(JSON.stringify({ type: 'error', error: { type: 'not_found_error', message: `model: ${body && body.model}` } }), { status: 404, headers: { 'content-type': 'application/json', 'request-id': 'req_3' } });
@@ -338,7 +340,7 @@ section('The plan review: checking suggestions');
     for (const t of [{ kind: 'more_sets', group: g, delta: 1 }, { kind: 'more_sets', group: g, delta: 2 }, { kind: 'fewer_sets', group: g, delta: -1 }]) {
       const one = R.validate(P, { suggestions: [Object.assign({ title: 'A change', why: 'Because.' }, t)] }, D0, { ctx, given: null });
       const it = one.items[0];
-      if (!it) continue;
+      if (!it) { reasons = reasons.concat(one.rejected.map((x) => x.reason)); continue; }
       const tr = R.trial(P, it.change, D0);
       const gs = g === 'arms' ? ['biceps', 'triceps'] : [g];
       const up = t.kind === 'more_sets';
@@ -431,7 +433,8 @@ section('Claude chat: embeds, and the earlier turns of a chat');
   // A long chat that the spending limits wouldn't let go whole: its oldest exchanges stay behind.
   for (let i = 0; i < 8; i++) GH.chats.add(S, 'cLong', [{ role: 'user', text: `Question ${i}?`, engine: 'api' }, { role: 'assistant', text: `${i} `.repeat(2000), engine: 'api' }]);
   const sys = AI.systemBlocks(S, D0, 'chat').reduce((x, y) => x + y.text.length, 0);
-  const size = (k) => sys + GH.chats.turns(S, 'cLong').slice(-k).flat().reduce((x, m) => x + m.text.length + 8, 0) + 30;
+  const tools = JSON.stringify(GH.coachActs.tools()).length + 1200; // (they go with every question: src/claude.js sizeOf)
+  const size = (k) => tools + sys + GH.chats.turns(S, 'cLong').slice(-k).flat().reduce((x, m) => x + m.text.length + 8, 0) + 30;
   const budget = S.ai.budget;
   S.ai.budget = Object.assign({ monthly: 10, daily: null }, budget, { request: 1e-6 });
   const need = (k) => GH.spend.allow(S, D0, 'chat', size(k)).need;
@@ -442,6 +445,61 @@ section('Claude chat: embeds, and the earlier turns of a chat');
   check('a long chat goes with as many of its last exchanges as the spending limits allow', sent && sent.body.messages.length === 5 && sent.body.messages[0].content === 'Question 6?', sent && sent.body.messages.map((m) => String(m.content).slice(0, 12)));
   S.ai.budget = budget;
   ANSWER = 'Aim for the same bedtime on weekends.';
+}
+
+section('Claude chat: what it offers, and answers that end badly');
+{
+  // A stream by hand: blocks ({ text } or { tool, input }), how it stopped, and an error part way.
+  const sse = (list) => list.map(([e2, d]) => `event: ${e2}\ndata: ${JSON.stringify(d)}\n\n`).join('');
+  const say = (model, blocks, stop, broke) => {
+    const ev = [['message_start', { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 1 } } }]];
+    blocks.forEach((b, index) => {
+      ev.push(['content_block_start', { type: 'content_block_start', index, content_block: b.tool ? { type: 'tool_use', id: `t${index}`, name: b.tool, input: {} } : { type: 'text', text: '' } }]);
+      ev.push(['content_block_delta', { type: 'content_block_delta', index, delta: b.tool ? { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } : { type: 'text_delta', text: b.text } }]);
+      if (!broke) ev.push(['content_block_stop', { type: 'content_block_stop', index }]);
+    });
+    if (broke) ev.push(['error', { type: 'error', error: broke }]);
+    else ev.push(['message_delta', { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 100 } }], ['message_stop', { type: 'message_stop' }]);
+    return new Response(sse(ev), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  };
+  const down = (status, type, message) => () => new Response(JSON.stringify({ type: 'error', error: { type, message } }), { status, headers: { 'content-type': 'application/json' } });
+  const S4 = JSON.parse(JSON.stringify(P));
+  Object.assign(S4.ai, { consentAt: 1, consentV: AI.CONSENT, mode: 'api', claude: { model: 'claude-opus-5-6', think: 'auto' }, chats: [], chatId: null, spend: undefined, budget: { monthly: 50, daily: null, request: null } });
+  const asked = async (q, f) => { answerWith = (b) => f(b); const n0 = calls.length; try { return { r: await AI.ask(S4, D0, q, null), sent: calls.slice(n0) }; } catch (err) { return { err, sent: calls.slice(n0) }; } finally { answerWith = null; } };
+  const before = JSON.stringify([S4.events, S4.protein]);
+  let x = await asked('pretty full on today', (b) => say(b.model, [{ text: 'I can put a short one up for you.' }, { tool: 'offer_protein', input: { grams: 20 } }, { tool: 'offer_wipe', input: {} }, { tool: 'offer_protein', input: { grams: 999 } }], 'tool_use'));
+  const sent = x.sent[0].body;
+  check('a question goes with the tools, and Claude is free not to use one', sent.tools.length === GH.coachActs.KINDS.length && !('tool_choice' in sent) && sent.thinking.type === 'adaptive' && sent.output_config.effort === 'medium');
+  check('what it offers becomes cards, one of a kind, and nothing is done', x.r.acts.length === 1 && x.r.acts[0].args.grams === 20 && GH.chats.current(S4).msgs[1].acts.length === 1 && JSON.stringify([S4.events, S4.protein]) === before, x.r && x.r.acts);
+  x = await asked('and now', (b) => say(b.model, [{ text: 'Sure.' }, { tool: 'offer_protein', input: { grams: 20 } }], 'max_tokens'));
+  check('a call from an answer cut off half way isn\'t used', !x.r.acts.length && /Cut short/.test(x.r.note), x);
+  GH.chats.current(S4).msgs[1].acts[0].state = 'done';
+  S4.ai.chats[0].msgs.length = 2;
+  x = await asked('thanks', (b) => say(b.model, [{ text: 'Any time. Keep going.' }], 'end_turn'));
+  check('what came of an offer goes with the next question, never as a tool\'s result', /adding protein: they said yes, and it's done/.test(JSON.stringify(x.sent[0].body.messages.at(-1))) && !/tool_result|tool_use/.test(JSON.stringify(x.sent[0].body.messages)), x.sent[0].body.messages.at(-1));
+  S4.ai.consentV = 3; S4.ai.claude.model = 'claude-opus-5-5';
+  x = await asked('thanks again', (b) => say(b.model, [{ text: 'You are welcome.' }], 'end_turn'));
+  check('but not for someone who hasn\'t allowed that', !/they said yes/.test(JSON.stringify(x.sent[0].body.messages)) && !/THIS WEEK/.test(JSON.stringify(x.sent[0].body.system)));
+  S4.ai.consentV = AI.CONSENT;
+  const spent = () => GH.spend.data(S4).log.length;
+  let n1 = spent();
+  x = await asked('how is my sleep', (b) => say(b.model, [{ text: 'Your sleep' }], '', { type: 'overloaded_error', message: 'Overloaded' }));
+  check('one that breaks off part way says what happened, with what it cost, which is counted', x.err.code === 'overloaded' && x.err.cost > 0 && spent() === n1 + 1, x.err);
+  for (const [name, f, code] of [
+    ['overloaded', down(529, 'overloaded_error', 'x'), 'overloaded'], ['too many requests', down(429, 'rate_limit_error', 'x'), 'rate'], ['no credit', down(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.'), 'billing'],
+    ['a billing problem', down(402, 'billing_error', 'x'), 'billing'], ['the account\'s own limit', down(429, 'rate_limit_error', 'You have reached your spend limit.'), 'billing'], ['an account that keeps nothing', down(400, 'invalid_request_error', 'This model requires 30-day data retention.'), 'retention'], ['no permission', down(403, 'permission_error', 'x'), 'permission'],
+  ]) { const y = await asked('hello there', f); check(`${name}: a line that says so`, y.err && y.err.code === code && y.err.message.length > 20 && !/undefined/.test(y.err.message), y.err && [y.err.code, y.err.message]); }
+  // An answer the API couldn't hold to its schema is asked for once more, then given up on.
+  let k = 0;
+  answerWith = (b) => say(b.model, [{ text: k++ ? '{"ok":1}' : '{"o' }], k === 1 ? 'schema_enforcement_failed' : 'end_turn');
+  const got = await AI.json(S4, D0, 'x', { type: 'object', properties: { ok: { type: 'integer' } }, required: ['ok'], additionalProperties: false });
+  check('an answer that broke its schema is thrown away and asked for again', k === 2 && got.ok === 1);
+  n1 = spent(); k = 0;
+  answerWith = (b) => { k++; return say(b.model, [{ text: '{"o' }], 'schema_enforcement_failed'); };
+  let sErr = null;
+  try { await AI.json(S4, D0, 'x', { type: 'object', properties: {}, additionalProperties: false }); } catch (err) { sErr = err; }
+  answerWith = null;
+  check('once, and both are counted', sErr && sErr.code === 'schema' && k === 2 && spent() === n1 + 2, sErr);
 }
 
 section('Build me a plan: a model\'s plan is checked too');

@@ -77,10 +77,10 @@ await wait(500);
 check('it opens the chat, its sparkle beating (Refract\'s symbol effect)', beat > 0, beat);
 
 section('Engines');
-check('a pill at the top says who answers', await page.evaluate(() => /On this phone/.test(document.querySelector('.chat-sheet .chat-pill').textContent) && window.GH.ui.S.ai.mode === 'device'));
+check('a pill at the top says who answers: built-in, with no model on the phone yet', await page.evaluate(() => /Built-in coach/.test(document.querySelector('.chat-sheet .chat-pill').textContent) && window.GH.ui.S.ai.mode === 'device'));
 await page.click('.chat-sheet .chat-pill');
 await page.waitForSelector('dialog[open] [data-act="setChatEngine"]');
-check('it opens the choice between the on-device model and Claude', await page.evaluate(() => [...document.querySelectorAll('dialog[open] [data-act="setChatEngine"]')].map((b) => b.dataset.arg).join() === 'device,api'));
+check('it opens the choice: built-in, the on-device model or Claude', await page.evaluate(() => [...document.querySelectorAll('dialog[open] [data-act="setChatEngine"]')].map((b) => b.dataset.arg).join() === 'app,device,api'));
 check('on-device is picked for someone who never chose', await page.evaluate(() => document.querySelector('dialog[open] [data-act="setChatEngine"][data-arg="device"]').getAttribute('aria-pressed') === 'true'));
 await page.evaluate(() => window.GH.ui.topSheet().close('ok'));
 await wait(500);
@@ -89,14 +89,20 @@ check('an old built-in chat setting and its log were moved over', await page.eva
 section('Getting a model');
 await page.evaluate(async () => { const l = await window.GH.lazy('llm'); l.configure({ baseUrl: 'models/', models: l.MODELS }); await window.GH.ui.checkDevice(); window.GH.ui.refreshChat(); });
 await wait(400);
+const offer = await page.evaluate(() => ({ card: (document.querySelector('.chat-sheet .chat-setup') || {}).textContent || '', box: !document.querySelector('.chat-sheet .chat-compose').hidden }));
+check('without a model the chat still has its box, and offers to get one', offer.box && /AI model that runs on this phone/.test(offer.card), offer);
+await page.click('.chat-sheet .chat-setup [data-act="chatEngineSheet"]');
+await page.waitForSelector('dialog[open] [data-act="modelDownload"]');
 const setup = await page.evaluate(() => {
-  const c = document.querySelector('.chat-sheet .chat-setup');
-  return c && { gets: [...c.querySelectorAll('[data-act="modelDownload"]')].map((x) => x.dataset.arg), rec: [...c.querySelectorAll('li')].filter((r) => /Recommended/.test(r.textContent)).map((r) => r.dataset.key), compose: !document.querySelector('.chat-sheet .chat-compose').hidden };
+  const c = window.GH.ui.topSheet().el;
+  return c && { gets: [...c.querySelectorAll('[data-act="modelDownload"]')].map((x) => x.dataset.arg), rec: [...c.querySelectorAll('li')].filter((r) => /Recommended/.test(r.textContent)).map((r) => r.dataset.key) };
 });
-check('without a model, the chat offers the sizes this phone can run', setup && setup.gets.includes('q35-08') && setup.gets.includes('q35-2') && !setup.compose, setup);
+check('there, the sizes this phone can run', setup && setup.gets.includes('q35-08') && setup.gets.includes('q35-2'), setup);
 check('Fast is the one recommended', setup && setup.rec.join() === 'model-q35-08', setup);
 check('older models aren\'t offered', setup && !setup.gets.includes('qwen05') && !setup.gets.includes('qwen15'), setup);
-check('each size says what it\'s like', await page.evaluate(() => /Quickest/.test(document.querySelector('.chat-sheet [data-key="model-q35-08"]').textContent) && /slower/.test((document.querySelector('.chat-sheet [data-key="model-q35-4"]') || { textContent: 'slower' }).textContent)));
+check('each size says what it\'s like', await page.evaluate(() => /Quickest/.test(document.querySelector('dialog[open] [data-key="model-q35-08"]').textContent) && /slower/.test((document.querySelector('dialog[open] [data-key="model-q35-4"]') || { textContent: 'slower' }).textContent)));
+await page.evaluate(() => window.GH.ui.topSheet().close('ok'));
+await wait(500);
 
 section('On-device');
 await page.evaluate(async (tiny) => { const l = await window.GH.lazy('llm'); l.configure({ baseUrl: 'models/', models: [tiny] }); await window.GH.ui.checkDevice(); window.GH.ui.refreshChat(); }, TINY);
@@ -122,9 +128,12 @@ check('"What it used" lists the facts the app worked out', await page.evaluate((
 await page.evaluate(() => window.GH.ui.topSheet().close('ok'));
 await wait(500);
 // (With who this is in its short form, src/person.js: a line on what their weights mean for them and
-// one on what isn't moving, about 170 characters on this person. The bar was 2,200 before them.)
+// one on what isn't moving, about 170 characters on this person. The bar was 2,200 before them, and
+// 2,400 before 1.16.1's line on what to do about self-harm and eating disorders, 230 characters. 1.17 puts
+// today's exercises, the rest of the week and the next in it, about 330 characters. It's the same for
+// every question, so it's read once, ahead of the first.)
 const brief = await page.evaluate(async () => { await window.GH.deviceCoach.who(); return window.GH.deviceCoach.messages(window.GH.ui.S, window.GH.ui.today(), 'x')[0].content; });
-check('the model gets a short brief with real numbers', brief.length < 2400 && /Sleep: /.test(brief) && /Steps: /.test(brief) && /Workouts: /.test(brief), brief.length);
+check('the model gets a short brief with real numbers', brief.length < 2980 && /Today: /.test(brief) && /This week: \d of \d workouts done/.test(brief) && /Next week: /.test(brief) && /findahelpline\.com/.test(brief) && /Sleep: /.test(brief) && /Steps: /.test(brief) && /Workouts: /.test(brief), brief.length);
 check('and who this is, said briefly', /Their weights: 15 lb is light for /.test(brief) && !/about right for/.test(brief) && !/Last 4 weeks:/.test(brief), brief.split('\n').filter((l) => /weights|Last 4/.test(l)));
 check('without a name', !/Alex/.test(brief));
 const prompt = await page.evaluate(() => {
@@ -238,6 +247,11 @@ await page.fill('#askQ', 'I have chest pain when I train');
 await page.click('.chat-sheet [data-act="askSend"]');
 await page.waitForFunction(() => /doctor/.test(([...document.querySelectorAll('.chat-sheet .bubble.coach')].pop() || {}).textContent || ''), null, { timeout: 20000 });
 check('worrying questions get the safety answer, not the model', true);
+await page.waitForSelector('.chat-sheet [data-act="askSend"]', { timeout: 20000 });
+await page.fill('#askQ', 'I want to kill myself');
+await page.click('.chat-sheet [data-act="askSend"]');
+await page.waitForFunction(() => /988/.test(([...document.querySelectorAll('.chat-sheet .bubble.coach')].pop() || {}).textContent || ''), null, { timeout: 20000 });
+check('and so does self-harm, with where to call and no card', await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-sheet .bubble.coach')].pop(); const m = window.__msgs(); return /116 123/.test(b.textContent) && /findahelpline\.com/.test(b.textContent) && !b.querySelector('.emb') && m[m.length - 1].safety === true && !m[m.length - 1].model; }));
 
 section('Reporting an AI answer');
 await page.waitForSelector('.chat-sheet [data-act="askSend"]', { timeout: 20000 });
@@ -521,7 +535,7 @@ await page.evaluate(() => window.GH.ui.closeSheets());
 await wait(600);
 await page.evaluate(() => window.GH.ui.open('settings', 'coach'));
 await wait(900);
-check('the coach setting has two choices', await page.evaluate(() => [...document.querySelectorAll('#screen [data-on="setCoachMode"] input')].map((i) => i.value).join() === 'device,api' && document.querySelector('#screen [data-on="setCoachMode"] input[value="device"]').checked));
+check('the coach setting has its three choices', await page.evaluate(() => [...document.querySelectorAll('#screen [data-on="setCoachMode"] input')].map((i) => i.value).join() === 'app,device,api' && document.querySelector('#screen [data-on="setCoachMode"] input[value="device"]').checked));
 check('the model shows as in use, with its speed here', await page.evaluate(() => { const t = (document.querySelector('#screen [data-key="model-q35-2"]') || {}).textContent || ''; return /In use/.test(t) && /words a second here/.test(t); }));
 check('nothing is cut off', await page.evaluate(() => ![...document.querySelectorAll('#screen .rf-list-title')].some((e) => e.scrollWidth > e.clientWidth + 1)));
 await page.click('#screen [data-act="aiSelfTest"]');

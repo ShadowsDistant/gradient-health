@@ -1121,7 +1121,7 @@
     const body = () => `<div class="sheet-pad cp-share">
         <div class="cp-imp-head">${art(plan, 'is-lg')}<div class="cp-imp-head-text cp-share-what"><p class="t-title-3 cp-name">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)}${st.withName ? ` · from ${name}` : ''}`)}</p></div></div>
         <button type="button" class="rf-btn cp-share-main" data-variant="filled" data-size="lg" data-act="cpSend"${code ? '' : ' disabled'}>${U.icon('share')}Share</button>
-        <p class="t-footnote rf-muted">It sends a short message with the plan's code. They copy it, then tap Paste under Your plans.</p>
+        <p class="t-footnote rf-muted">It sends a short message with the plan's code. They share it to Gradient Health, or copy it and tap Paste under Your plans.</p>
         <div class="cp-share-btns">
           <button type="button" class="rf-btn" data-size="lg" data-act="cpShowQr" aria-expanded="${st.qr}">${U.icon('qr')}${st.qr ? 'Hide QR code' : 'Show QR code'}</button>
           <button type="button" class="rf-btn" data-size="lg" data-act="cpCopyCode"${code ? '' : ' disabled'}>${U.icon('copy')}Copy code</button>
@@ -1334,7 +1334,7 @@
         <div class="cp-imp-head">${art(plan, 'is-lg')}<div class="cp-imp-head-text"><span class="cp-src" data-src="shared">${U.esc(plan.from ? `From ${plan.from}` : 'Shared with you')}</span><p class="t-title-3 cp-name">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)} · ${daysLine(plan)}`)}</p></div></div>
         ${plan.note ? `<p class="t-callout cp-note is-box">${U.esc(plan.note)}</p>` : ''}
         ${got.more ? `<p class="cp-swap is-box">${U.icon('info')}<span>${U.esc(`That message has ${got.more + 1} plans in it. This is the first one.`)}</span></p>` : ''}
-        ${kit.length ? `<div class="cp-swap is-box cp-kit" data-key="kit">${U.icon('dumbbell')}<span><b>${U.esc(`Uses ${listWords(kit.length > 4 ? kit.slice(0, 3).concat(`${kit.length - 3} more things`) : kit)}, which ${several ? 'aren\'t' : 'isn\'t'} in your equipment.`)}</b> ${U.esc(`${forKit === 1 ? 'That exercise is' : 'Those exercises are'} swapped for the closest you can do, shown below.`)}</span>
+        ${kit.length ? `<div class="cp-swap is-box cp-needs" data-key="kit">${U.icon('dumbbell')}<span><b>${U.esc(`Uses ${listWords(kit.length > 4 ? kit.slice(0, 3).concat(`${kit.length - 3} more things`) : kit)}, which ${several ? 'aren\'t' : 'isn\'t'} in your equipment.`)}</b> ${U.esc(`${forKit === 1 ? 'That exercise is' : 'Those exercises are'} swapped for the closest you can do, shown below.`)}</span>
             <button type="button" class="rf-btn" data-variant="soft" data-size="sm" data-act="cpImpKit">${several ? 'I have these' : 'I have this'}</button></div>` : ''}
         ${others > 0 ? `<p class="cp-swap is-box">${U.icon('shuffle')}<span>${U.esc(`${others === 1 ? `${kit.length ? 'One more' : 'One'} exercise is swapped for the closest one` : `${others}${kit.length ? ' more' : ''} exercises are swapped for the closest ones`} that suit you, shown below.`)}</span></p>` : ''}
         ${unknown ? `<p class="cp-swap is-box">${U.icon('alert')}<span>${U.esc(`${unknown === 1 ? 'One exercise needs' : `${unknown} exercises need`} a newer Gradient Health, so ${unknown === 1 ? 'it was' : 'they were'} left out.`)}</span></p>` : ''}
@@ -1511,6 +1511,7 @@
     };
     U.act.cpBuildGo = async () => {
       typed();
+      if (await U.safetyFirst(st.text)) return;
       const day = U.today();
       const w = C().wishes(S, st.text, { most: st.most, feel: st.feel, skip: st.skip });
       let draft;
@@ -1609,6 +1610,7 @@
     U.act.cpImproveGo = async () => {
       const q = doc.getElementById('cpImpQ');
       st.text = (q ? q.value : st.text || '').trim();
+      if (await U.safetyFirst(st.text)) return;
       const me = st.ctrl = new AbortController();
       st.step = 'working';
       draw();

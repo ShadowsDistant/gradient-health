@@ -2,7 +2,7 @@
 // with a streak, level-ups, a month of Health Connect data and a food log. Needs Playwright with
 // Chromium. The page is served over http like the app's asset host, so the lazy parts load.
 //
-//   npm run build && node scripts/screenshots.mjs
+//   npm run build && node scripts/screenshots.mjs [--light | --dark]
 //
 // SHOTS_OUT=<dir> writes them somewhere else (to look at them without touching docs/).
 import { mkdirSync } from 'node:fs';
@@ -19,7 +19,7 @@ let chromium, request;
 try { ({ chromium, request } = require('playwright')); } catch { ({ chromium, request } = require('/opt/node22/lib/node_modules/playwright')); }
 const out = process.env.SHOTS_OUT || join(root, 'docs/screenshots');
 mkdirSync(out, { recursive: true });
-const NOW = new Date('2026-10-19T08:10:00'); // a Monday, week 6
+const NOW = new Date('2027-01-11T08:10:00'); // a Monday, week 6
 
 // A week of meals on top of the training history, so the Food page has something to show.
 function seedFood() {
@@ -231,19 +231,30 @@ async function run(dark) {
   await page.click('#topbar .coach-btn');
   await settle(1200);
   await shot('chat');
-  await page.evaluate(async () => {
-    const U = window.GH.ui, S = U.S;
-    await window.GH.lazy('cards');
-    window.GH.chats.add(S, 'shot', [
-      { role: 'user', text: 'Why is today lighter?', engine: 'device' },
-      { role: 'assistant', engine: 'device', model: 'q35-08', text: 'You slept **5 h 40 min** last night, so the app took one set off each exercise today.\n\n- That\'s well under your usual 7 h 10 min.\n- Every muscle on the plan still gets its work, with less fatigue.\n\nA normal night, and tomorrow is back to full.', embeds: ['sleep:7d'], facts: ['What the app worked out: A short night: 5 h 40 min against your usual 7 h 10 min.', 'How the app decides (An easier day after a short night): one set comes off each exercise.'] },
-      { role: 'user', text: 'Am I getting stronger?', engine: 'device' },
-      { role: 'assistant', engine: 'device', model: 'q35-08', text: 'Yes: your dumbbell curl went from **10 to 15 lb** in five weeks.\n\n- Push-ups moved up two levels, to the full version.\n- Your left arm is catching up: the gap is down to 6%.', embeds: ['lift:Dumbbell curl:90d'], facts: ['What the app worked out: Curl 10 → 15 lb; push-ups level 3 → 5; left vs right gap 6%.'] },
-    ]);
-    S.ai.chatId = 'shot';
-    U.refreshChat('bottom');
-  });
+  // Then the built-in coach's own answers, asked here as someone would ask them: nothing's written out,
+  // so what it says and the card under it always agree. A question, then a change it offers.
+  await page.evaluate(() => { const U = window.GH.ui, S = U.S; U.closeSheets(); S.ai.deviceModel = null; Object.assign(U.deviceState(), { installed: [] }); window.GH.store.save(S); });
+  await settle(600);
+  await page.click('#topbar .coach-btn');
+  await page.waitForSelector('#askQ');
+  await settle(1500);
+  const ask = async (q) => {
+    const n = await page.evaluate(() => { const c = window.GH.chats.current(window.GH.ui.S); return c ? c.msgs.length : 0; });
+    await page.fill('#askQ', q);
+    await page.click('[data-act="askSend"]');
+    for (let i = 0; i < 40 && !(await page.evaluate((k) => { const c = window.GH.chats.current(window.GH.ui.S); return !!c && c.msgs.length >= k + 2 && !document.querySelector('#chatLive .is-typing'); }, n)); i++) await settle(300);
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await settle(900);
+  };
+  await ask('Am I getting stronger?');
   await shot('answer');
+  // (In a chat of its own, so nothing of the last answer is left at its top.)
+  await page.click('[data-act="chatNew"]');
+  await settle(900);
+  await ask('What\'s my workout today?');
+  await ask('I only have 15 minutes today');
+  if (!(await page.$('.act-card'))) throw new Error('The coach offered no card for a shorter workout');
+  await shot('act');
   await page.evaluate(() => { const S = window.GH.ui.S; window.GH.ui.closeSheets(); S.ai.chats = []; S.ai.chatId = null; });
   await settle(600);
   // Tailor my plan: the changes it would make, before anything changes.
@@ -321,15 +332,21 @@ async function run(dark) {
   await settle(600);
   // The Coach's review: suggestions as Claude's weekly report would bring them, each checked against
   // the plan before it's offered (the screenshot machine can't ask Claude, so they're written out).
-  await page.evaluate(() => window.GH.planReview.open('report', {
-    engine: 'claude', model: 'Claude', note: 'Your plan fits your goals well. A little more time would give your arms and abs more.',
-    suggestions: [
-      { kind: 'minutes', minutes: 30, title: 'Five more minutes a session', why: 'Your arms and abs get more sets each week, with nothing else cut.' },
-      { kind: 'swap_move', family: 'abs', move: 'ab_legraise', title: 'A new move for your abs', why: 'It works your abs from a new angle.' },
-      // Turned down: there's no time for it (the sheet lists it under Not applied, with the reason).
-      { kind: 'more_sets', group: 'back', delta: 1, title: 'More back work', why: 'You press more than you pull.' },
-    ],
-  }));
+  const moved = await page.evaluate(() => {
+    const GH = window.GH, S = GH.ui.S;
+    const res = {
+      engine: 'claude', model: 'Claude', note: 'Your plan fits your goals well. A little more time would give your arms and abs more.',
+      suggestions: [
+        { kind: 'minutes', minutes: 30, title: 'Five more minutes a session', why: 'Your arms and abs get more sets each week, with nothing else cut.' },
+        { kind: 'more_sets', group: 'back', delta: 1, title: 'More back work', why: 'You press more than you pull.' },
+      ],
+    };
+    GH.planReview.open('report', res);
+    return GH.planReview.validate(S, { note: res.note, suggestions: res.suggestions }, GH.ui.today(), {}).items.map((x) => x.diff);
+  });
+  // What they say has to be what the plan would do.
+  const sets = ((moved[0] || []).join(' ').match(/\w+: \d+ sets a week \(was \d+\)/g) || []).map((x) => x.match(/(\w+): (\d+).*was (\d+)/));
+  if (moved.length !== 2 || sets.some((x) => +x[2] < +x[3]) || !['Biceps', 'Triceps', 'Abs'].every((g) => sets.some((x) => x[1] === g))) throw new Error(`The review's words don't match its changes: ${JSON.stringify(moved)}`);
   await settle(1800);
   await shot('review');
   await page.evaluate(() => window.GH.ui.closeSheets());
@@ -370,6 +387,7 @@ async function run(dark) {
   await server.close();
 }
 
-await run(false);
-await run(true);
+// --light or --dark: that set alone.
+const only = process.argv.includes('--light') ? [false] : process.argv.includes('--dark') ? [true] : [false, true];
+await Promise.all(only.map(run));
 console.log(`screenshots in ${out}`);

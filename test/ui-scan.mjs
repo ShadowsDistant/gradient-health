@@ -508,6 +508,32 @@ if (!BASELINE && ALL_ONLY) {
     await browser.close();
     check('camera access off: it says so, and the number can be typed', /Camera access is off/.test(s.msg) && s.form, s);
   }
+  {
+    // In the app there's a button to Android's settings, where it's allowed; back from there (the page
+    // was hidden meanwhile) the same sheet tries the camera again.
+    const denied = () => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      window.__allow = false;
+      navigator.mediaDevices.getUserMedia = (c) => (window.__allow ? real(c) : Promise.reject(new DOMException('Permission denied', 'NotAllowedError')));
+      window.__opened = 0;
+      window.AndroidBridge = Object.assign(window.AndroidBridge || {}, { actOpenSettings: () => { window.__opened++; } });
+    };
+    const sc = HINT_SCENES.find((s) => s.name === 'far');
+    const { browser, page } = await open(sc, { init: [denied] });
+    await scanFor(page, 800);
+    const read = () => page.evaluate(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d ? { btn: !d.querySelector('[data-act="scanSettings"]').hidden, off: d.querySelector('.sc-view').hasAttribute('data-off'), msg: d.querySelector('.sc-msg').textContent, live: !!d.querySelector('video').srcObject, opened: window.__opened } : null; });
+    const before = await read();
+    await page.click('dialog.rf-sheet[open] [data-act="scanSettings"]');
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    const away = await read();
+    await page.evaluate(() => { window.__allow = true; Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); window.__gh.onResume(); });
+    await page.waitForFunction(() => { const v = document.querySelector('dialog.rf-sheet[open] video'); return v && v.srcObject; }, null, { timeout: 15000 }).catch(() => {});
+    const after = await read();
+    await stopScan(page);
+    await browser.close();
+    check('in the app, Open settings goes to Android\'s page for it, and the sheet stays', before && before.btn && /Android's settings, under Permissions/.test(before.msg) && away && away.opened === 1, { before, away });
+    check('allowed there, the camera starts when the app is back', after && after.live && !after.off && !after.btn, after);
+  }
 }
 
 if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(Object.assign({ build: DIST || 'this', res: RES, trials: TRIALS, results }, VS ? { vs: VS, vsRes: VS_RES, vsResults } : {}), null, 1));

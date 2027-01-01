@@ -40,6 +40,13 @@ const gain = person({ weightGoal: 'gain' });
 check('gaining adds about 0.25% a week', F.targets(gain, D0).delta === 220, F.targets(gain, D0).delta);
 const keep = person({ weightGoal: 'maintain' });
 check('maintaining adds nothing', F.targets(keep, D0).delta === 0);
+// Under 18 there's no deficit to pick or to follow, even with one saved before (1.16.1).
+{
+  const teen = person({ weightGoal: 'lose', age: 15 }), teenKeep = person({ weightGoal: 'maintain', age: 15 }), adult = person({ weightGoal: 'lose', age: 18 });
+  const d = D0 + 1;
+  check('under 18 a saved Lose goal is followed as Keep: no deficit', F.goalDelta(teen, d) === 0 && F.targets(teen, d).kcal === F.targets(teenKeep, d).kcal && F.goalOf(teen.profile) === 'maintain' && !F.canLose(teen.profile), F.targets(teen, d));
+  check('from 18 it is theirs to pick', F.goalDelta(adult, d) < 0 && F.canLose(adult.profile) && F.canLose({}), F.goalDelta(adult, d));
+}
 
 section('Logging');
 S = person();
@@ -186,6 +193,19 @@ const few = person();
 for (let d = D0 - 5; d < D0; d++) F.add(few, d, { name: 'x', src: 'quick', kcal: 2000 }, d * B.DAY_MS);
 check('not enough data: nothing learned', F.learnBurn(few, D0) == null);
 check('targets say when the burn is learned', F.targets(S, D0).learned === true);
+
+section('A week');
+{
+  const P = person(), ws = B.weekStart(D0), today = ws + 3;
+  const log = (d, kcal, p, fib) => F.add(P, d, { name: 'Food', src: 'quick', kcal, p, c: 10, f: 5, fib }, d * B.DAY_MS + 12 * 3600000);
+  log(ws, 2000, 100, 20); log(ws, 200, 20, 5); log(ws + 2, 1800, 80, 10); log(today, 300, 10, 2);
+  const w = F.week(P, ws, today);
+  check('seven days, Monday first, each with its totals', w.days.length === 7 && w.days[0].day === ws && w.days[0].kcal === 2200 && w.days[1].kcal === 0 && w.days[3].kcal === 300 && w.days[6].n === 0, w.days.map((d) => d.kcal));
+  check('the average is over days that are done and have food: not an empty one, nor today', w.counted === 2 && w.avg.kcal === 2000 && w.avg.p === 100 && w.avg.fib === 17.5, w);
+  check('against the target', w.target.kcal === F.targets(P, today).kcal && w.target.protein > 0);
+  check('a week with nothing over yet has no average', F.week(P, ws + 7, ws + 7).avg === null && F.week(person(), ws, today).avg === null);
+  check('fibre goes with the calories: 14 g for each 1,000, to 5 g', F.fibreFor(2000) === 30 && F.fibreFor(2700) === 40 && F.fibreFor(1200) === 20, [F.fibreFor(2000), F.fibreFor(2700)]);
+}
 
 section('Coach hooks');
 S = person();

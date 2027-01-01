@@ -53,7 +53,9 @@
     const t = ` ${String(text || '').toLowerCase().replace(/[’']/g, '\'')} `;
     const r = T && T.parse ? T.parse(text) : {};
     const w = { days: null, minutes: null, focus: [], goals: [], careful: [], noImpact: false, noFloor: false, gentle: null, split: null, place: null, bodyweight: false, most: null, feel: null, skip: [], text: clean(text, 400) };
+    // ("Monday, Wednesday and Saturday" is three.)
     if (r.days) w.days = clampInt(r.days, 1, 6, null);
+    else if (Array.isArray(r.weekdays) && r.weekdays.length > 1) w.days = clampInt(r.weekdays.length, 1, 6, null);
     else { const m = /\b(\d|one|two|three|four|five|six)[ -]?days?\b/.exec(t); if (m) w.days = clampInt(WORDS[m[1]] || Number(m[1]), 1, 6, null); }
     if (r.minutes) w.minutes = clampInt(r.minutes, 10, 90, null);
     w.focus = (r.focus || []).filter((g) => B().GROUPS.includes(g));
@@ -89,7 +91,9 @@
   function sandbox(S, w) {
     const b = B();
     const S2 = copy({ profile: S.profile, vol: S.vol, prog: S.prog, complexity: S.complexity || 0, pain: S.pain || {}, excluded: S.excluded || [], catchup: S.catchup, place: S.place || {}, lastPlace: S.lastPlace || null });
-    Object.assign(S2, { v: S.v, events: [], log: [], weights: [], protein: {}, health: { days: {}, hc: {}, manual: {} }, feel: {}, sleepChip: {}, celebrated: {}, customPlans: [], activePlan: null, planProg: {}, active: null });
+    // (past: what they've lifted and trained so far still says which weights and bars are theirs,
+    // brain.js notFor, though the copy's own weeks start empty.)
+    Object.assign(S2, { past: S.past || S.log, v: S.v, events: [], log: [], weights: [], protein: {}, health: { days: {}, hc: {}, manual: {} }, feel: {}, sleepChip: {}, celebrated: {}, customPlans: [], activePlan: null, planProg: {}, active: null });
     const p = S2.profile;
     const before = b.programFor(S.profile);
     p.days = clampInt(w.days || p.days, 2, 6, 3);
@@ -358,7 +362,7 @@
   function rulesLines(S, day, R, o) {
     const P = GH.person;
     const L = [
-      `Keep exactly ${R.D} ${R.D === 1 ? 'day' : 'days'}. ${R.perDay[0]} to ${R.perDay[1]} exercises a day: that's what ${R.mins} minutes holds.`,
+      `Keep exactly ${R.D} ${R.D === 1 ? 'day' : 'days'}. ${R.perDay[0] < R.perDay[1] ? `${R.perDay[0]} to ` : ''}${R.perDay[1]} exercises a day: that's what ${R.mins} minutes holds.`,
       `${R.sets[0]} to ${R.sets[1]} sets of an exercise, never more than ${R.sets[1]} in a day. When a muscle needs more, give it a second exercise, up to ${R.daySets} sets of one muscle in a day.`,
       `Reps (or seconds) inside each move's own range, given in MOVES. Crunch-type moves (crunches, reverse crunches, leg raises, sit-ups): ${R.flexReps} reps a day at most, all sets together.`,
     ];
@@ -506,13 +510,14 @@
     const S2 = sandbox(S, w);
     const ctx = context(S2, day);
     const ids = [];
-    const push = (id) => { if (id && !ids.includes(id) && check(ctx, id).ok) ids.push(id); };
+    const can = (id) => check(ctx, id).ok && !B().notFor(S2, id, day);
+    const push = (id) => { if (id && !ids.includes(id) && can(id)) ids.push(id); };
     for (const d of draft.days) for (const it of d.items) push(it.move);
     const used = new Set(ids.map((id) => M().MOVES[id].family));
     const special = new Set(PRACTICE.concat(Object.values((GH.access && GH.access.STAND_IN) || {})));
     for (const [fam, lad] of Object.entries(M().LADDERS)) {
       if (special.has(fam) && !used.has(fam)) continue;
-      const list = lad.rungs.filter((id) => check(ctx, id).ok);
+      const list = lad.rungs.filter(can);
       if (!list.length) continue;
       const st = S2.prog[fam];
       const at = Math.max(0, st ? list.indexOf(st.rung) : 0);
@@ -522,16 +527,19 @@
   }
   const plainForModel = (plan) => ({ name: plan.name, days: plan.days.map((d) => ({ title: d.title, items: d.items.map((it) => ({ move: it.move, sets: it.sets, reps: it.secs != null ? it.secs : it.reps })) })) });
   // Each move with the muscle it trains and the reps (or seconds) it may have for this person.
-  function movesText(ids, R) {
+  // (V: Claude's view of them, claudeView.)
+  function movesText(ids, R, V) {
     return ids.map((id) => {
-      const m = M().MOVES[id];
-      const r = R ? R.reps(id) : m.range;
-      return `${id}: ${m.name} (${String((B().GROUP_NAME || {})[m.group] || m.group).toLowerCase()}; ${r[0]}-${r[1]}${m.timed ? ' s' : ''})`;
+      const mv = V ? V.real(id) : id, m = M().MOVES[mv];
+      const r = R ? R.reps(mv) : m.range;
+      return `${id}: ${V ? V.name(id) : m.name} (${String((B().GROUP_NAME || {})[m.group] || m.group).toLowerCase()}; ${r[0]}-${r[1]}${m.timed ? ' s' : ''})`;
     }).join('\n');
   }
-  // What they picked on the sheet, in words (nothing when they picked nothing).
-  function pickedLine(w) {
-    const bits = [w.most ? `wants most: ${MOST[w.most].toLowerCase()}` : '', w.feel ? `how it should feel: ${FEEL[w.feel].toLowerCase()}` : '', w.skip.length ? `leave out: ${w.skip.map((k) => SKIP[k].toLowerCase()).join(', ')}` : ''].filter(Boolean);
+  // What they picked on the sheet, in words (nothing when they picked nothing). (claude: less floor
+  // work when it's their answers that rule it out, which the sheet starts with.)
+  function pickedLine(w, claude, p) {
+    const skip = w.skip.filter((k) => !(claude && k === 'floor' && p && p.floorOk === false));
+    const bits = [w.most ? `wants most: ${MOST[w.most].toLowerCase()}` : '', w.feel ? `how it should feel: ${FEEL[w.feel].toLowerCase()}` : '', skip.length ? `leave out: ${skip.map((k) => SKIP[k].toLowerCase()).join(', ')}` : ''].filter(Boolean);
     return bits.join('; ');
   }
   // The on-device model's: short rules, the moves, then the request, who this is in the short form,
@@ -644,19 +652,50 @@
     const ids = P ? P.facts(S, day, { to: 'claude', wide, have: BUILD_PARTS }).map((f) => f.id) : ['goal'];
     return uniq(ids.concat(S.profile.workouts !== false ? ['does'] : [])).filter((id) => FACT_WORDS[id]);
   }
+  // The draft and the moves as Claude sees them: nothing that tells it a health condition is behind the
+  // plan (GH.person.hidden). The practice a body needs (balance, impact for bones, getting up off the
+  // floor) is taken out of each day and put back once its answer is in (back). A move that stands in
+  // for a usual one goes by a number and without "seated" in its name: real() gives the move. A name
+  // or a day's title that says too much (one they typed, on a plan of their own) gives way to the
+  // app's own. { draft, ids, name(id), real(id), back(answer), held (the most practice moves a day
+  // has) }.
+  function claudeView(draft, ids) {
+    const P = GH.person, MV = M().MOVES;
+    const practice = (id) => ['balance', 'getup', 'impact'].includes((MV[id] || {}).family);
+    const stand = ids.filter((id) => P.hidden(id) && !practice(id));
+    const alias = new Map(stand.map((id, k) => [id, `move_${k + 1}`])), real = new Map(stand.map((id, k) => [`move_${k + 1}`, id]));
+    const plainName = (id) => { const s = MV[id].name.replace(/\b(seated|standing)\s+/ig, ''); return s[0].toUpperCase() + s.slice(1); };
+    const kept = draft.days.map((d) => d.items.filter((it) => practice(it.move)));
+    return {
+      draft: { name: P.tells(draft.name) ? `${draft.days.length}-day plan` : draft.name, days: draft.days.map((d) => { const items = d.items.filter((it) => !practice(it.move)); return Object.assign({}, d, { title: P.tells(d.title) ? titleFrom(items) : d.title, items: items.map((it) => Object.assign({}, it, { move: alias.get(it.move) || it.move })) }); }) },
+      ids: ids.filter((id) => !practice(id)).map((id) => alias.get(id) || id),
+      name: (x) => (real.has(x) ? plainName(real.get(x)) : MV[x].name),
+      real: (x) => real.get(x) || x,
+      held: Math.max(0, ...kept.map((a) => a.length)),
+      back: (raw) => (!raw || !Array.isArray(raw.days) ? raw : Object.assign({}, raw, {
+        days: raw.days.map((d, i) => (!d || !Array.isArray(d.items) ? d : Object.assign({}, d, {
+          items: plainForModel({ days: [{ items: kept[i] || [] }] }).days[0].items.concat(d.items.map((it) => (it && real.has(it.move) ? Object.assign({}, it, { move: real.get(it.move) }) : it))),
+        }))),
+      })),
+    };
+  }
   // The request for Claude (its system text holds the summary, with who this is: src/ai.js). At
   // most about 9,000 characters: moves leave the end of the list until it fits.
   const CLAUDE_CHARS = 9000;
-  function claudePrompt(S, w, draft, ids, day) {
+  function claudePrompt(S, w, draft0, ids0, day) {
+    const V = claudeView(draft0, ids0), draft = V.draft, ids = V.ids;
     const A = GH.ai;
     const d = day != null ? day : B().dayOf(Date.now(), (S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4));
-    const R = rules(S, d, w, draft);
+    const R = rules(S, d, w, draft0);
+    // (Room in each day for the practice that's put back after.)
+    const most = Math.max(2, R.perDay[1] - V.held);
+    const said = Object.assign({}, R, { perDay: [Math.min(R.perDay[0], most), most] });
     const facts = claudeFacts(S, d);
-    const picked = pickedLine(w);
+    const picked = pickedLine(w, true, S.profile);
     const text = (list) => [
       'Build this person a workout plan they can run in the app. Adjust the draft so it fits their request and who they are (PERSON in the summary): make it theirs, not a general plan.',
-      'RULES FOR THIS PERSON', ...rulesLines(S, d, R, { to: 'claude', wide: !!(A && A.wide && A.wide(S)) }).map((x) => `- ${x}`),
-      'MOVES (use only these; id: name (muscle; reps or seconds))', movesText(list, R), '',
+      'RULES FOR THIS PERSON', ...rulesLines(S, d, said, { to: 'claude', wide: !!(A && A.wide && A.wide(S)) }).map((x) => `- ${x}`),
+      'MOVES (use only these; id: name (muscle; reps or seconds))', movesText(list, R, V), '',
       `Their request: ${w.text || 'a plan that fits me'}`, ...(picked ? [`They picked: ${picked}`] : []),
       `Draft: ${JSON.stringify(plainForModel(draft))}`,
       `because: 2 or 3 lines on why this plan is theirs. Each names one fact you were given about them (fact: ${facts.concat('asked').map((id) => `${id} = ${FACT_WORDS[id]}`).join(', ')}) and says what the plan does about it, as you'd say it to them ("Your ... so ..."), under 25 words. Only numbers you were given or that are in your plan. No promises, and nothing about diet, weight or medicine.`,
@@ -990,7 +1029,8 @@
         opt.facts = claudeFacts(S, day);
         const prompt = claudePrompt(S, w, draft, ids, day);
         opt.given = `${GH.ai.systemBlocks ? GH.ai.systemBlocks(S, day, 'build').map((b) => b.text).join('\n') : ''}\n${prompt}`;
-        raw = await GH.ai.json(S, day, prompt, planSchema(ids, opt.facts.concat('asked')), { feature: 'build' });
+        const V = claudeView(draft, ids);
+        raw = V.back(await GH.ai.json(S, day, prompt, planSchema(V.ids, opt.facts.concat('asked')), { feature: 'build' }));
       } else {
         const llm = await GH.lazy('llm');
         const id = GH.deviceCoach.pick(S, await llm.installed());
@@ -1050,7 +1090,7 @@
 
   Object.assign(C, {
     wishes, choices, generate, build, templates, template, knows, rules, rulesLines, ownWhy, withWhy, say, tidy,
-    allowedMoves, planMessages, compactMoves, deviceAsk, planGrammar, planSchema, claudePrompt, claudeFacts, accept, refine, modelFor, readJson, improve, diff,
+    allowedMoves, planMessages, compactMoves, deviceAsk, planGrammar, planSchema, claudePrompt, claudeView, claudeFacts, accept, refine, modelFor, readJson, improve, diff,
     BUILD: { SETS_MAX, LIGHT_REPS, WEEK, GOAL_CAP, DAY_SETS, FLEX_REPS, WHY, DEVICE_MOVES, COMPACT_MOVES, CLAUDE_CHARS, MOST, FEEL, SKIP, flexion },
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -595,7 +595,8 @@
   const zoneOf = (bpm, max) => { let z = 0; for (let i = 1; i < ZONES.length; i++) if (bpm >= ZONES[i][0] * max) z = i; return z; };
   // samples: [[t, bpm], …] from Health Connect. Average and zones are time-weighted over the moving
   // part (each reading counts until the next, at most a minute); pts is a downsampled series for the
-  // chart, [seconds from the start, bpm].
+  // chart, [seconds from the start, bpm]. o.hold: the most a reading counts for (ms), for live ones
+  // that stop when the signal does; o.points: how many pts at most.
   function hrStats(samples, o) {
     const opt = o || {};
     const start = opt.start || 0, end = opt.end || Infinity;
@@ -613,14 +614,14 @@
       const [t, bpm] = s[i];
       if (t < start || t > end || inside(pauses, t)) continue;
       const next = i + 1 < s.length ? s[i + 1][0] - t : Math.min(typical, Math.max(0, end - t));
-      const w = Math.min(60000, next) || typical;
+      const w = Math.min(opt.hold || 60000, next) || typical;
       wSum += w; bSum += bpm * w;
       zones[zoneOf(bpm, max)] += w;
       top = Math.max(top, bpm);
     }
     if (!wSum) return null;
     const inRange = s.filter((x) => x[0] >= start && x[0] <= end);
-    const N = 240;
+    const N = opt.points || 240;
     const pts = [];
     if (inRange.length <= N) for (const [t, bpm] of inRange) pts.push([Math.round((t - start) / 1000), Math.round(bpm)]);
     else {
@@ -768,7 +769,7 @@
       sources: Array.isArray(res.sources) ? res.sources.map((s) => String(s).slice(0, 60)).slice(0, 4) : [],
       found: !!(hr || pos(res.steps) || pos(res.activeKcal) || pos(res.distanceM)),
     };
-    if (hr) act.hr = hr;
+    if (hr && !(act.hr && act.hr.live)) act.hr = hr; // (one read live, src/ui/hr.js, stands)
     return act;
   }
   // What the summary shows: the watch's numbers first, then the phone's.
@@ -1174,6 +1175,7 @@
       distanceM: hc.distanceM > 0 || !(act.distanceM > 0) ? null : act.distanceM,
       activeKcal: hc.activeKcal > 0 || !(act.kcalEst > 0) ? null : act.kcalEst,
       route,
+      hr: act.hr && act.hr.live && act.hr.pts ? act.hr.pts.map(([s, b]) => [act.start + s * 1000, b]) : undefined,
     };
   }
   const hcWrite = (act) => ask('write', 'hcWriteActivity', writeRecord(act), 30000);

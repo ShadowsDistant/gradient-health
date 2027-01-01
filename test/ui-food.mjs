@@ -84,7 +84,7 @@ const lineUp = (root) => ev((rootSel) => {
     }
     const rows = [...sum.querySelectorAll('.fd-macro')];
     if (rows.length) {
-      const have = rows.map((m) => ink(m.querySelector('.fd-mhave')).r), want = rows.map((m) => ink(m.querySelector('.fd-mwant')).l), bars = rows.map((m) => R(m.querySelector('.rf-progress')));
+      const have = rows.map((m) => ink(m.querySelector('.fd-mhave')).r), want = rows.map((m) => ink(m.querySelector('.fd-mwant')).r), bars = rows.map((m) => R(m.querySelector('.rf-progress')));
       have.forEach((x, i) => off(`the slash of ${rows[i].querySelector('.fd-mk').textContent}`, x, have[0], 0.5));
       want.forEach((x, i) => off(`the target of ${rows[i].querySelector('.fd-mk').textContent}`, x, want[0], 0.5));
       bars.forEach((b, i) => { off(`bar ${i} starts`, b.left, bars[0].left, 0.5); off(`bar ${i} ends at the card's text edge`, b.right, c.r, 1); });
@@ -161,7 +161,7 @@ await home();
 
 section('Health without calorie tracking');
 await tab('health');
-check('a small Track calories invite after the week, before Today', await ev(() => { const s = document.getElementById('screen'); const inv = s.querySelector('.hf-invite'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim() === 'Today'); return !!inv && !!week && !!today && week.compareDocumentPosition(inv) & 4 && inv.compareDocumentPosition(today) & 4; }));
+check('a small Track calories invite after the week, before your numbers', await ev(() => { const s = document.getElementById('screen'); const inv = s.querySelector('.hf-invite'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim().startsWith('Your numbers')); return !!inv && !!week && !!today && week.compareDocumentPosition(inv) & 4 && inv.compareDocumentPosition(today) & 4; }));
 await page.click('#topbar [popovertarget="hlLog"]');
 await page.waitForSelector('#hlLog [data-act="logFood"]', { state: 'visible', timeout: 5000 });
 const items = await ev(() => [...document.querySelectorAll('#hlLog .rf-menu-item')].map((b) => b.textContent.trim()).join());
@@ -223,7 +223,7 @@ check('at the target it showed', on.target === start.n, `${start.n} vs ${on.targ
 check('the tabs stay as they were', (await tabs()) === 'today,plan,health,progress,you', await tabs());
 
 section('Health\'s food section');
-check('in the invite\'s place: after the week, before Today', await ev(() => { const s = document.getElementById('screen'); const f = s.querySelector('.hf'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim() === 'Today'); return !!f && !s.querySelector('.hf-invite') && week.compareDocumentPosition(f) & 4 && f.compareDocumentPosition(today) & 4; }));
+check('in the invite\'s place: after the week, before your numbers', await ev(() => { const s = document.getElementById('screen'); const f = s.querySelector('.hf'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim().startsWith('Your numbers')); return !!f && !s.querySelector('.hf-invite') && week.compareDocumentPosition(f) & 4 && f.compareDocumentPosition(today) & 4; }));
 check('the four meals, each with its time while it\'s empty', await ev(() => { const m = [...document.querySelectorAll('#screen .hf-meal')]; return m.length === 4 && m.map((x) => x.querySelector('.hf-meal-k').textContent).join() === 'Breakfast,Lunch,Dinner,Snacks' && /5 to 11\sam/.test(m[0].textContent) && /Any other time/.test(m[3].textContent); }));
 check('Add food is the main button, with Scan', await ev(() => { const b = document.querySelector('#screen .hf-btns'); return !!b.querySelector('[data-act="foodAdd"][data-variant="filled"]') && !!b.querySelector('[data-act="foodScan"]'); }));
 check('no sideways scroll', await noSideScroll());
@@ -306,9 +306,10 @@ await ev(() => { const b = [...document.querySelectorAll('dialog[open] button')]
 check('the scanner opens', await sheetOpen('.sc-wrap'));
 check('and online search and barcodes are on', await ev(() => window.GH.food.prefs(window.GH.ui.S).online === true));
 await settle(1500);
-await ev(() => { const a = window.GH.ui.act.scanType; if (a) a(); });
+// (Its own taps alone: on a busy machine the camera's answer can come after it.)
+const typed = await ev(() => { const n = window.__haptics.length; window.GH.ui.act.scanType(); return window.__haptics.slice(n); });
 await settle(400);
-check('Type the number plays a tap, and its field takes the button\'s place', (await lastHaptic()) === 'tap' && await ev(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d.querySelector('[data-act="scanType"]').hidden && !d.querySelector('.sc-type').hidden && !!d.querySelector('#scCode').getBoundingClientRect().height; }));
+check('Type the number plays a tap, and its field takes the button\'s place', typed.join() === 'tap' && await ev(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d.querySelector('[data-act="scanType"]').hidden && !d.querySelector('.sc-type').hidden && !!d.querySelector('#scCode').getBoundingClientRect().height; }), typed);
 await page.fill('#scCode', '3017620422004');
 await page.press('#scCode', 'Enter');
 await settle(600);
@@ -427,6 +428,30 @@ check('and back', await ev(() => document.querySelector('#screen .fd-day').textC
 await page.click('#screen .fd-days [data-act="foodDayNext"]', { force: true });
 await settle(400);
 check('no day after today: its arrow answers with an edge, and the day stays', (await lastHaptic()) === 'edge' && await ev(() => document.querySelector('#screen .fd-day').textContent === 'Today'));
+
+section('The week');
+{
+  const shown = () => ev(() => ({ week: !!document.querySelector('#screen .fw-plot'), label: document.querySelector('#screen .fd-day').textContent, cards: [...document.querySelectorAll('#screen .fw-card .t-headline')].map((x) => x.textContent), days: [...document.querySelectorAll('#screen [data-key="fw-kcal"] .fw-day')].map((b) => ({ day: Number(b.dataset.arg), off: b.disabled, v: b.querySelector('.fw-v').textContent, label: b.getAttribute('aria-label') })), avg: (document.querySelector('#screen [data-key="fw-kcal"] .fw-avg') || {}).textContent, goal: !!document.querySelector('#screen [data-key="fw-kcal"] .fw-goal') }));
+  await page.click('#screen .fd-view .rf-segment[data-arg="week"]');
+  await settle(800);
+  const w = await shown(), today = await ev(() => window.GH.ui.today()), F = (fn, a) => ev(fn, a);
+  check('a tap on Week: seven days of calories and of protein, the target across them', w.week && w.label === 'This week' && w.cards.slice(0, 2).join() === 'Calories,Protein' && w.days.length === 7 && w.goal, w);
+  const want = await F((t) => { const f = window.GH.food, S = window.GH.ui.S; return f.totals(S, t).kcal; }, today);
+  check('each day is its own number, and the ones to come can\'t be opened', w.days.find((d) => d.day === today).v.replace(/,/g, '') === String(want || '') && w.days.filter((d) => d.day > today).every((d) => d.off && /still to come/.test(d.label)), { w: w.days, want });
+  const spill = await lineUp('#screen');
+  check('nothing out of line on it', spill.filter((x) => !/^no /.test(x)).length === 0, spill.join(' | '));
+  await page.click('#screen .fd-days [data-act="foodDayPrev"]');
+  await settle(600);
+  const last = await shown();
+  check('the arrows go a week at a time', last.week && last.label === 'Last week' && last.days[0].day === w.days[0].day - 7, last.label);
+  await page.click(`#screen [data-key="fw-kcal"] .fw-day[data-arg="${last.days[4].day}"]`);
+  await settle(700);
+  const day = await ev(() => ({ label: document.querySelector('#screen .fd-day').textContent, meals: document.querySelectorAll('#screen .fd-meal').length, want: window.GH.ui.fmtDay(window.GH.brain.weekStart(window.GH.ui.today()) - 3) }));
+  check('a day tapped opens that day', day.meals === 4 && day.label === day.want, day);
+  await ev(() => { const U = window.GH.ui; U.back(); U.open('food'); });
+  await settle(900);
+  check('and the page opens on today again next time', await ev(() => document.querySelector('#screen .fd-day').textContent === 'Today' && !document.querySelector('#screen .fw-plot')));
+}
 
 section('Copy yesterday and Delete: one tap each, with Undo');
 const k0 = await kcalToday(), yk = await ev(() => window.GH.food.totals(window.GH.ui.S, window.GH.ui.today() - 1, false).kcal);
@@ -597,8 +622,8 @@ await home();
 
 section('Health tab');
 await tab('health');
-check('an Eaten tile', await ev(() => [...document.querySelectorAll('#screen .stat')].some((s) => /Eaten/.test(s.textContent))));
-check('active calories and distance tiles', await ev(() => { const t = [...document.querySelectorAll('#screen .stat')].map((s) => s.textContent).join(' '); return /Active calories/.test(t) && /Distance/.test(t); }));
+check('calories eaten among your numbers, against the target', await ev(() => { const r = document.querySelector('#screen .hl-tr[data-arg="kcalIn"]'); return !!r && /Calories eaten/.test(r.textContent) && /of [\d,]+ kcal/.test(r.textContent); }));
+check('active calories and distance too', await ev(() => ['activeKcal', 'distanceM'].every((k) => document.querySelectorAll(`#screen .hl-tr[data-arg="${k}"]`).length === 1)));
 check('a calories eaten chart', await ev(() => [...document.querySelectorAll('#screen .card')].some((c) => /Calories eaten/.test(c.textContent))));
 check('the section lists what was eaten in each meal', await ev(() => /Oatmeal|Banana|Protein bar/.test(document.querySelector('#screen .hf-meal[data-key="hm-breakfast"]').textContent) && /Salmon and potatoes, Salad/.test(document.querySelector('#screen .hf-meal[data-key="hm-dinner"]').textContent)));
 const hfBad = await lineUp('#screen .card.hf');

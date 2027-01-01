@@ -94,7 +94,7 @@
       const up = r.avg > b.avg;
       out.push({ id: `trend:steps:${up ? 'up' : 'down'}`, cat: 'trend', metric: 'steps', icon: 'navigate', tone: up ? 'good' : 'watch', n: r.n + b.n, effect: Math.abs(r.avg / b.avg - 1) / 0.15,
         title: `Steps ${up ? 'up' : 'down'} ${pct(r.avg / b.avg - 1)}`,
-        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
+        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up || (GH.brain.seatedPlan && GH.brain.seatedPlan(S.profile)) ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
         evidence: `${plural(r.n, 'day')} this week vs ${b.n} before` });
     }
     // Resting heart rate: ±3 bpm.
@@ -124,7 +124,8 @@
     const perWeek = slope(pts) * 7;
     const avg = mean(pts.map((p) => p.y));
     const rel = perWeek / avg;
-    const goal = S.profile.weightGoal || 'maintain';
+    // (Under 18, or lean for their height, "lose" isn't a goal the app coaches toward: GH.health.aimOf.)
+    const goal = H().aimOf(S, day), plain = goal !== (S.profile.weightGoal || 'maintain');
     const amount = `${fmtW(S, Math.abs(perWeek))} a week`;
     const base = { cat: 'goal', metric: 'weight', icon: 'chart', n: pts.length, full: 12, evidence: `${plural(pts.length, 'weigh-in')} over 4 weeks` };
     const flat = Math.abs(rel) < 0.0025;
@@ -136,7 +137,7 @@
       if (rel >= 0.001) out.push(Object.assign(base, { id: 'goal:weight:on-track', tone: 'good', effect: 1.2, title: `Weight trending up ${amount}`, body: 'On track. Keep protein and training steady.' }));
       else out.push(Object.assign(base, { id: 'goal:weight:flat', tone: 'watch', effect: 1, title: 'Weight isn\'t moving up', body: 'To gain, add an easy extra: a shake, a bigger portion of something you already like.' }));
     } else if (flat) out.push(Object.assign(base, { id: 'goal:weight:steady', tone: 'good', effect: 0.7, title: 'Weight steady', body: `Within ${fmtW(S, Math.abs(perWeek))} a week, which is what maintaining looks like.` }));
-    else out.push(Object.assign(base, { id: `goal:weight:${rel > 0 ? 'up' : 'down'}`, tone: 'info', effect: 0.8, title: `Weight trending ${rel > 0 ? 'up' : 'down'} ${amount}`, body: 'Your goal is to hold steady. Small drifts like this are normal week to week.' }));
+    else out.push(Object.assign(base, { id: `goal:weight:${rel > 0 ? 'up' : 'down'}`, tone: 'info', effect: 0.8, title: `Weight trending ${rel > 0 ? 'up' : 'down'} ${amount}`, body: plain ? (rel < 0 ? 'Eat enough to hold it steady.' : 'Small drifts like this are normal week to week.') : 'Your goal is to hold steady. Small drifts like this are normal week to week.' }));
   }
 
   /* ---------------------------------------------------------------- 2. anomalies */
@@ -194,14 +195,8 @@
       else if (s <= 30) out.push({ id: 'consistency:sleep-timing:steady', cat: 'consistency', metric: 'sleepTiming', icon: 'clock', tone: 'good', n: mids.length, full: 14, effect: 0.8,
         title: 'Steady sleep timing', body: `Within about ±${Math.round(s)} min of ${fmtClock(m)} most nights.`, evidence: `${mids.length} nights` });
     }
-    // Workouts done vs planned over the last four weeks (finished days only).
-    const cal = B().calendar(S, day);
-    let planned = 0, doneN = 0;
-    for (let d = day - 28; d < day; d++) {
-      const info = cal.days[d];
-      if (!info) continue;
-      if (info.planned === 'workout' || info.missed) { planned++; if (info.done) doneN++; }
-    }
+    // Workouts done vs planned over the last four weeks.
+    const { planned, done: doneN } = B().tally(S, day, day - 28);
     if (planned >= 4 && S.profile.workouts !== false) {
       const rate = doneN / planned;
       if (rate >= 0.9) out.push({ id: 'consistency:workouts:high', cat: 'consistency', metric: 'workouts', icon: 'calendar', tone: 'good', n: planned, full: 12, effect: 1.1,
@@ -271,7 +266,7 @@
     }
     if (weeks.length >= MIN_PAIRS) {
       const rho = spearman(weeks.map((w) => w.steps), weeks.map((w) => w.dw));
-      if (rho <= -0.3) out.push({ id: 'rel:steps-weight', cat: 'relationship', metric: 'steps-weight', icon: 'navigate', tone: 'info', n: weeks.length, full: 12, effect: Math.abs(rho) / 0.3,
+      if (rho <= -0.3 && !H().noLoss(S, day)) out.push({ id: 'rel:steps-weight', cat: 'relationship', metric: 'steps-weight', icon: 'navigate', tone: 'info', n: weeks.length, full: 12, effect: Math.abs(rho) / 0.3,
         title: 'More steps, lower weight trend', body: `Your weight has tended to drop in weeks with more steps, over ${weeks.length} weeks so far.`, evidence: `${weeks.length} weeks with both` });
     }
   }
@@ -284,13 +279,14 @@
     const before = (k) => { if (!latest) return null; for (let i = ms.length - 2; i >= 0; i--) if (ms[i][k] != null && latest.day - ms[i].day >= 21) return ms[i]; return null; };
     const cmUnit = S.profile.units === 'kg' ? 'cm' : 'in';
     const fmtCm = (cm) => (cmUnit === 'cm' ? `${cm.toFixed(1)} cm` : `${(cm / 2.54).toFixed(1)} in`);
-    if (latest && latest.waist != null) {
+    // (A waist going down is no win to tell someone under 18 or lean for their height.)
+    if (latest && latest.waist != null && !H().noLoss(S, day)) {
       const b = before('waist');
       if (b) {
         const d = latest.waist - b.waist;
         if (d <= -1) out.push({ id: `goal:waist:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'good', n: 2, full: 2, effect: Math.min(2, -d),
           title: `Waist down ${fmtCm(-d)}`, body: `Since ${B().fmtDay(b.day, false)}. ${g.includes('abs') ? 'Waist size tracks belly fat better than the scale does.' : 'Nice work.'}`, evidence: 'your measurements' });
-        else if (d >= 1 && S.profile.weightGoal === 'lose') out.push({ id: `goal:waist-up:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'watch', n: 2, full: 2, effect: 0.8,
+        else if (d >= 1 && H().aimOf(S, day) === 'lose') out.push({ id: `goal:waist-up:${latest.day}`, cat: 'goal', metric: 'waist', icon: 'sparkle', tone: 'watch', n: 2, full: 2, effect: 0.8,
           title: `Waist up ${fmtCm(d)}`, body: `Since ${B().fmtDay(b.day, false)}. Worth measuring again in two weeks at the same time of day.`, evidence: 'your measurements' });
       }
     }
@@ -307,9 +303,11 @@
     const t = S.catchup && S.catchup.arm && S.catchup.arm.tests || [];
     if (t.length >= 2) {
       const a = t[0], b = t[t.length - 1];
-      const side = S.catchup.arm.side === 'R' ? 'Right' : 'Left';
-      if (b.gap < a.gap - 0.03) out.push({ id: `goal:lr:${b.day}`, cat: 'goal', metric: 'lr', icon: 'layers', tone: 'good', n: t.length, full: 3, effect: clamp((a.gap - b.gap) / 0.05, 0.5, 2),
-        title: `${side} arm gap: ${Math.round(a.gap * 100)}% → ${Math.round(b.gap * 100)}%`, body: b.gap < 0.1 ? 'Under 10% now, so the extra set is off. The test still runs every two weeks.' : 'The extra set is doing its job.', evidence: `${t.length} curl tests` });
+      // (The arm that was behind in the first test, while it's still the one behind, or they're even.)
+      const low = (x) => (x.right < x.left ? 'Right' : 'Left');
+      const side = low(a);
+      if (b.gap < a.gap - 0.03 && (b.gap < 0.1 || low(b) === side)) out.push({ id: `goal:lr:${b.day}`, cat: 'goal', metric: 'lr', icon: 'layers', tone: 'good', n: t.length, full: 3, effect: clamp((a.gap - b.gap) / 0.05, 0.5, 2),
+        title: `${side} arm gap: ${Math.round(a.gap * 100)}% → ${Math.round(b.gap * 100)}%`, body: !S.catchup.arm.active ? `${b.gap < 0.1 ? 'Under 10%' : 'Under 15%'} now, so the extra set is off. The test still runs every two weeks.` : 'The extra set is doing its job.', evidence: `${t.length} curl tests` });
     }
     // Level-ups and heavier weights in the last four weeks.
     const ups = [];
@@ -352,7 +350,7 @@
     const w = B().weightStats(S, day);
     const older = B().weightStats(S, day - 7);
     if (w.rate != null && w.rate < -0.01 && older.rate != null && older.rate < -0.01) out.push({ id: `safety:weight-loss:${B().weekStart(day)}`, cat: 'safety', metric: 'weight', icon: 'alert', tone: 'alert', n: 14, full: 14, effect: 1.5,
-      title: 'Losing weight fast', body: `More than 1% a week for two weeks. Eat more. If you aren't trying to lose, it's worth checking with a doctor.`, evidence: 'two weeks of weigh-ins' });
+      title: 'Losing weight fast', body: H().noLoss(S, day) ? 'More than 1% a week for two weeks. Eat more, and check with a doctor.' : 'More than 1% a week for two weeks. Eat more. If you aren\'t trying to lose, it\'s worth checking with a doctor.', evidence: 'two weeks of weigh-ins' });
     const r3 = H().stats(S, 'rhr', day - 2, day);
     if (r3.n >= 2 && r3.avg >= 100) out.push({ id: `safety:rhr-high:${day}`, cat: 'safety', metric: 'rhr', icon: 'alert', tone: 'alert', n: r3.n, full: 3, effect: 2,
       title: 'Resting heart rate over 100', body: `${Math.round(r3.avg)} bpm over the last few days. That's high at rest; it's worth checking with a doctor.`, evidence: `${plural(r3.n, 'day')}` });

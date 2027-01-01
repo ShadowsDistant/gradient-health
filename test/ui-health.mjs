@@ -42,19 +42,28 @@ const S = (fn) => page.evaluate(fn);
 const toasts = () => page.evaluate(() => [...document.querySelectorAll('.rf-toast')].map((t) => t.textContent).join(' | '));
 // A tile's value as its parts read ("160.4 lb", "7 h 45 min"); numbers that roll carry their
 // settled value in data-roll.
-const tileValue = (key) => page.evaluate((k) => { const t = document.querySelector(`#screen .hl-tile[data-arg="${k}"] .hl-tile-value`); return t ? [...t.querySelectorAll('.mv > *')].map((x) => x.getAttribute('data-roll') || x.textContent).join(' ') : null; }, key);
+const tileValue = (key) => page.evaluate((k) => { const t = document.querySelector(`#screen .hl-tr[data-arg="${k}"] .hl-tr-value`); return t ? [...t.querySelectorAll('.mv > *')].map((x) => x.getAttribute('data-roll') || x.textContent).join(' ') : null; }, key);
 
 await tab('health');
 
 section('Every number opens its metric sheet');
-const tiles = await page.evaluate(() => [...document.querySelectorAll('#screen .hl-tile')].map((t) => ({ tag: t.tagName, act: t.dataset.act, arg: t.dataset.arg })));
-check('four hero tiles and the smaller ones, all buttons that open a sheet', tiles.length >= 8 && tiles.every((t) => t.tag === 'BUTTON' && t.act === 'metricOpen' && t.arg), JSON.stringify(tiles));
-check('the hero tiles are sleep, steps, resting heart rate and weight', (await page.evaluate(() => [...document.querySelectorAll('#screen .hl-hero')].map((t) => t.dataset.arg).join())) === 'sleepMin,steps,rhr,weightKg');
-const trendRows = await page.evaluate(() => [...document.querySelectorAll('#screen .hl-tr')].map((r) => ({ arg: r.dataset.arg, spark: !!r.querySelector('.sp-svg'), value: r.querySelector('.hl-tr-value').textContent.trim() })));
-check('trends are sparkline rows with the newest value, and open sheets too', trendRows.length >= 5 && trendRows.filter((r) => ['sleepMin', 'steps', 'rhr', 'weightKg'].includes(r.arg)).every((r) => r.spark && r.value !== '–'), JSON.stringify(trendRows));
+const rows = await page.evaluate(() => [...document.querySelectorAll('#screen .hl-tr, #screen .sec-title ~ .section .stat[data-act="metricOpen"]')].map((r) => ({ tag: r.tagName, row: r.classList.contains('hl-tr'), arg: r.dataset.arg, spark: !!r.querySelector('.sp-svg'), sub: (r.querySelector('.hl-tr-sub') || {}).textContent, value: (r.querySelector('.hl-tr-value') || {}).textContent })));
+check('each number is there once, a row in one list, and a button that opens its sheet', rows.length >= 9 && rows.every((t) => t.tag === 'BUTTON' && t.row && t.arg) && new Set(rows.map((r) => r.arg)).size === rows.length, JSON.stringify(rows.map((r) => r.arg)));
+check('sleep, steps, resting heart rate and weight first', rows.slice(0, 4).map((r) => r.arg).join() === 'sleepMin,steps,rhr,weightKg');
+check('each with its last 28 days, what it\'s measured against and the newest value', rows.slice(0, 4).every((r) => r.spark && r.sub && r.value && r.value !== '–') && /^Asleep /.test(rows[0].sub) && /% of 8,500$/.test(rows[1].sub) && /usual \d+$/.test(rows[2].sub), JSON.stringify(rows.slice(0, 4)));
+check('no Today, Trends or Sources section beside it', await page.evaluate(() => ![...document.querySelectorAll('#screen .sec-title')].some((h) => /^(Today|Trends|Sources)/.test(h.textContent))));
+// Health Connect: one row with how it is, which opens its page in Settings; everything about it is there.
+const hcRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#screen .hl-hc .rf-list-row')]; return { n: r.length, text: r.map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join('|'), sync: document.querySelectorAll('#screen [data-act="hcSync"], #screen [data-on="hcWriteToggle"], #screen [data-act="hcManage"]').length }; });
+check('Health Connect is one row with its state, and no controls of its own', hcRow.n === 1 && /^Health Connect ?Connected · synced /.test(hcRow.text) && hcRow.sync === 0, hcRow);
+await page.click('#screen .hl-hc .rf-list-row');
+await settle(900);
+const hcPage = await page.evaluate(() => ({ view: window.GH.ui.route.view, arg: window.GH.ui.route.arg, sync: !!document.querySelector('#screen [data-act="hcSync"]'), write: !!document.querySelector('#screen [data-on="hcWriteToggle"]'), manage: !!document.querySelector('#screen [data-act="hcManage"]'), text: document.querySelector('#screen').innerText }));
+check('it opens Settings, Health Connect: Sync now, what it reads and writes, saving workouts', hcPage.view === 'settings' && hcPage.arg === 'hc' && hcPage.sync && hcPage.write && hcPage.manage && /Last synced/.test(hcPage.text) && /Reads sleep, steps/.test(hcPage.text), { view: hcPage.view, arg: hcPage.arg });
+await page.evaluate(() => window.GH.ui.back());
+await settle(900);
 
 section('Resting heart rate: its history');
-await page.click('#screen .hl-tile[data-arg="rhr"]');
+await page.click('#screen .hl-tr[data-arg="rhr"]');
 check('tapping Resting HR opens its sheet', await sheetOpen('.ms-sheet'));
 await settle(700);
 const rhr = await page.evaluate(() => {
@@ -100,7 +109,7 @@ await closeSheets();
 
 section('Add or change today\'s weight');
 const before = await tileValue('weightKg');
-await page.click('#screen .hl-tile[data-arg="weightKg"]');
+await page.click('#screen .hl-tr[data-arg="weightKg"]');
 await sheetOpen('.ms-sheet');
 await settle(600);
 await page.click('dialog.ms-sheet [data-act="metricAdd"]');
@@ -112,7 +121,7 @@ await page.fill('dialog.ms-edit #msVal', '160.4');
 await page.click('dialog.ms-edit [data-act="metricSave"]');
 await settle(900);
 const after = await tileValue('weightKg');
-check('saving updates the Weight tile', /160\.4/.test(after) && after !== before, `${before} → ${after}`);
+check('saving updates the Weight row', /160\.4/.test(after) && after !== before, `${before} → ${after}`);
 check('it\'s stored as your weigh-in for today, one per day', await S(() => { const U = window.GH.ui; const w = U.S.weights.filter((x) => x.day === U.today() && x.src !== 'profile'); return w.length === 1 && w[0].src === 'manual' && Math.abs(w[0].kg * 2.20462 - 160.4) < 0.05; }));
 check('the toast says so', /Weight saved/.test(await toasts()), await toasts());
 const mine = await page.evaluate(() => { const d = document.querySelector('dialog.ms-sheet[open]'); const li = d.querySelector('.ms-hist li'); return { hero: d.querySelector('.ms-value').textContent.replace(/\s+/g, ''), src: d.querySelector('.ms-src').textContent.trim(), first: li.textContent.replace(/\s+/g, ' ').trim(), edit: !!li.querySelector('[data-act="metricEdit"]'), del: !!li.querySelector('[data-act="metricDelete"]'), others: [...d.querySelectorAll('.ms-hist li')].slice(1).some((x) => x.querySelector('[data-act="metricDelete"]')) }; });
@@ -151,7 +160,7 @@ const card = await page.evaluate(() => {
 });
 check('there\'s a This week card', !!card);
 check('no paragraphs: short pieces of at most two lines', card && card.paragraphs === 0 && card.longest <= 60 && card.maxLines <= 2 && card.words <= 70, JSON.stringify(card));
-check('the week\'s numbers two by two, wins as badges, one line to focus on', card && card.pills === 4 && card.wins >= 1 && card.wins <= 2 && /^Focus next ?\S/.test(card.focus), JSON.stringify(card));
+check('its numbers left to the list under it (and its report), wins as badges, one line to focus on', card && card.pills === 0 && card.wins >= 1 && card.wins <= 2 && /^Focus next ?\S/.test(card.focus), JSON.stringify(card));
 check('question chips stay, the Ask a question button is gone', card && card.chips >= 2 && !card.askButton);
 await page.click('#screen .hl-week-main');
 check('tapping the card opens the whole report', await sheetOpen('.rs-sheet'));
@@ -232,7 +241,7 @@ await settle(500);
 await page.fill('dialog.ms-edit #msVal', '158.2');
 await page.click('dialog.ms-edit [data-act="metricSave"]');
 await settle(900);
-check('and logs it: the tile and the data', /158\.2/.test(await tileValue('weightKg')) && await S(() => { const U = window.GH.ui; const w = U.S.weights.filter((x) => x.day === U.today() && x.src === 'manual'); return w.length === 1 && Math.abs(w[0].kg * 2.20462 - 158.2) < 0.05; }));
+check('and logs it: the row and the data', /158\.2/.test(await tileValue('weightKg')) && await S(() => { const U = window.GH.ui; const w = U.S.weights.filter((x) => x.day === U.today() && x.src === 'manual'); return w.length === 1 && Math.abs(w[0].kg * 2.20462 - 158.2) < 0.05; }));
 check('the menu closed behind it', await page.evaluate(() => !document.querySelector('#hlLog:popover-open')));
 await page.click('#topbar [popovertarget="hlLog"]');
 await page.waitForSelector('#hlLog [data-act="logSleep"]', { state: 'visible', timeout: 5000 });
@@ -254,8 +263,8 @@ check('an impossible value is turned away with a reason', bad && await sheetOpen
 await closeSheets();
 
 section('Food in Health');
-const order = () => page.evaluate(() => { const s = document.getElementById('screen'); const f = s.querySelector('.hf, .hf-invite'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim() === 'Today'); return !!f && !!week && !!today && !!(week.compareDocumentPosition(f) & 4) && !!(f.compareDocumentPosition(today) & 4); });
-check('tracking protein: a Track calories invite, after the week and before Today', await page.evaluate(() => !!document.querySelector('#screen .hf-invite [data-act="foodStart"]')) && await order());
+const order = () => page.evaluate(() => { const s = document.getElementById('screen'); const f = s.querySelector('.hf, .hf-invite'), week = s.querySelector('.hl-week'), today = [...s.querySelectorAll('.sec-title')].find((h) => h.textContent.trim().startsWith('Your numbers')); return !!f && !!week && !!today && !!(week.compareDocumentPosition(f) & 4) && !!(f.compareDocumentPosition(today) & 4); });
+check('tracking protein: a Track calories invite, after the week and before your numbers', await page.evaluate(() => !!document.querySelector('#screen .hf-invite [data-act="foodStart"]')) && await order());
 // Calorie tracking on, and breakfast.
 await page.evaluate(() => { const GH = window.GH, S = GH.ui.S; GH.food.setMode(S, 'full'); GH.food.add(S, GH.ui.today(), { name: 'Oatmeal with milk', src: 'quick', kcal: 320, p: 14, c: 48, f: 8 }, Date.now() - 600000); GH.ui.render(); });
 await settle(900);
@@ -308,7 +317,7 @@ await page.waitForTimeout(150);
 // A label narrower than its longest word has to break inside that word.
 const wordBreaks = await page.evaluate(() => {
   const c = document.createElement('canvas').getContext('2d');
-  return [...document.querySelectorAll('#screen .hl-tr-label, #screen .hl-tile-label, #screen .hl-pill-k, #screen .hl-mini-label, #screen .hl-ins-title, #screen .hf-meal-k, #screen .fd-mk')].filter((e) => {
+  return [...document.querySelectorAll('#screen .hl-tr-label, #screen .hl-tr-sub, #screen .hl-ins-title, #screen .hf-meal-k, #screen .fd-mk')].filter((e) => {
     const cs = getComputedStyle(e);
     c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const words = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim().split(/\s+/).filter(Boolean);

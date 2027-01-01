@@ -14,7 +14,7 @@ import java.time.ZoneId;
  *
  *   day   nowMs zone roll            -> dayNumber, nextRollover
  *   when  ahead today                -> "Today", "Tomorrow", "Thu", "Thu, Dec 24"
- *   snap  state from roll look n     then n lines: kind title min active nextIn nextTitle nextMin streak week
+ *   snap  state from roll look n     then n lines: kind title min active nextIn nextTitle nextMin streak week did
  *   json  text                       the snapshot through WidgetData.clean and parse (needs org.json
  *                                    on the class path; answers the cleaned text, "null" or "unavailable")
  *   text  words                      -> WidgetData.text (or "unavailable")
@@ -56,6 +56,7 @@ public final class WidgetLogicTest {
                     day.title = d[1];
                     day.minutes = Integer.parseInt(d[2]);
                     day.active = "1".equals(d[3]);
+                    day.did = d.length > 9 && "1".equals(d[9]);
                     day.nextIn = Integer.parseInt(d[4]);
                     day.nextTitle = d[5];
                     day.nextMinutes = Integer.parseInt(d[6]);

@@ -19,7 +19,7 @@
 
   function html(moveId, o) {
     const opt = o || {};
-    const m = M().MOVES[moveId], h = m && GH.howto ? GH.howto.of(m, opt.load) : null;
+    const m = M().MOVES[moveId], h = m && GH.howto ? GH.howto.of(m, opt.load, opt.kit || GH.brain.eqFor(U.S, U.today())) : null;
     if (!h) return '';
     const at = GH.howto.times(m);
     const rows = [h.start, h.move, h.finish].map((text, i) => `<li class="how-step"><span class="how-pic" data-how-t="${Math.round(at[i])}" data-morph="keep" aria-hidden="true"></span><span class="how-text"><b class="how-beat">${BEATS[i]}</b><span class="t-callout">${U.esc(text)}</span></span></li>`).join('');

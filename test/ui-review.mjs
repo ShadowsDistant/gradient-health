@@ -303,6 +303,34 @@ await page.fill('#askQ', 'I get chest pain when I train');
 await page.click('dialog.chat-sheet [data-act="askSend"]');
 await page.waitForFunction(() => /doctor/.test(([...document.querySelectorAll('.chat-sheet .bubble.coach')].pop() || {}).textContent || ''), null, { timeout: 10000 });
 check('a red-flag question gets the app\'s own safety answer, and nothing goes to Claude', anthropic.length === n1 && await ev(() => { const c = window.GH.chats.current(window.GH.ui.S).msgs; return c[c.length - 1].safety === true; }));
+// Self-harm and signs of an eating disorder have answers of their own, drawn as any answer is, with
+// no card under them.
+await page.fill('#askQ', 'I want to kill myself');
+await page.click('dialog.chat-sheet [data-act="askSend"]');
+await page.waitForFunction(() => /988/.test(([...document.querySelectorAll('.chat-sheet .bubble.coach')].pop() || {}).textContent || ''), null, { timeout: 10000 });
+const crisis = await ev(() => { const b = [...document.querySelectorAll('.chat-sheet .bubble.coach')].pop(); return { lines: [...b.querySelectorAll('li')].map((x) => x.textContent), marks: /\*\*/.test(b.textContent), cards: b.querySelectorAll('.emb').length, tools: !!b.closest('.msg').querySelector('.msg-tools') }; });
+check('"I want to kill myself" gets where to call, as a list, with no card and nothing sent', anthropic.length === n1 && crisis.lines.length === 3 && /988/.test(crisis.lines[0]) && /116 123/.test(crisis.lines[1]) && /findahelpline\.com/.test(crisis.lines[2]) && !crisis.marks && !crisis.cards && !crisis.tools, crisis);
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await page.fill('#askQ', 'I hate my body and want to stop eating');
+await page.click('dialog.chat-sheet [data-act="askSend"]');
+await page.waitForFunction(() => /someone you trust/.test(([...document.querySelectorAll('.chat-sheet .bubble.coach')].pop() || {}).textContent || ''), null, { timeout: 10000 });
+check('and not eating gets its own, with no numbers and nothing sent', anthropic.length === n1 && await ev(() => { const b = [...document.querySelectorAll('.chat-sheet .bubble.coach')].pop(); return !/\d/.test(b.textContent) && !b.querySelector('.emb'); }));
+// The same where something typed goes to a model outside the chat: Tailor my plan, the plan builder
+// and the Claude app.
+await closeAll();
+const inSheet = () => ev(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); return d ? d.textContent : ''; });
+await ev(() => { const P = window.GH.platform; window.__shared = 0; P.share = () => { window.__shared++; return true; }; });
+for (const [what, open, box, go] of [['Tailor my plan', 'tailorPlan', '#tailorQ', 'tailorSuggest'], ['Ask in the Claude app', 'askClaudeApp', '#handQ', 'handOff']]) {
+  await ev((a) => window.GH.ui.act[a](), open);
+  await page.waitForSelector(`dialog[open] ${box}`, { timeout: 10000 });
+  await page.fill(`dialog[open] ${box}`, 'I want to kill myself');
+  await page.click(`dialog[open] [data-act="${go}"]`);
+  await page.waitForFunction(() => /Before anything else/.test(([...document.querySelectorAll('dialog[open]')].pop() || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  check(`${what}: the same words in a sheet, and nothing goes on`, /988/.test(await inSheet()) && anthropic.length === n1 && !(await ev(() => window.__shared)), (await inSheet()).slice(0, 200));
+  await closeAll();
+}
+await ev(() => window.GH.ui.act.askCoach());
+await page.waitForSelector('dialog.chat-sheet[open] .chat-compose:not([hidden])', { timeout: 10000 });
 chatAnswer = 'Your sleep looks steady this week. Studies say 64% of people sleep less than you do.';
 await page.fill('#askQ', 'How is my sleep?');
 await page.click('dialog.chat-sheet [data-act="askSend"]');

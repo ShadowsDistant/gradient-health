@@ -6,8 +6,8 @@
  * and what's engraved on its back. Everything is made here: the outlines are the SVG medals' own,
  * the glyph and the number are traced from a canvas into raised, bevelled relief, the enamel's
  * guilloché, platinum's film and the engraving are canvas textures, and the light is a studio
- * drawn into an environment map. A locked badge is the unminted blank: the same shape in dark,
- * frosted metal, its design only faintly there.
+ * drawn into an environment map. A locked badge is the unminted blank: the same shape in grey,
+ * frosted metal, its design there in a lighter one, low.
  *
  * - still(spec, o) / stillAsync(spec, o): a picture of it at rest, for the stills badges.js keeps
  *   and the share card. stillNow(spec, o) draws one in the caller's idle moment, or says to wait
@@ -42,14 +42,14 @@ const TAU = Math.PI * 2;
 
 /* ---------------------------------------------------------------- the look */
 // Each tier's metal: its colour (sRGB), how polished the rim and relief are (rough) and the back
-// (satin). Platinum has a pearly film over a clear coat; the blank is dark, frosted metal (matte).
+// (satin). Platinum has a pearly film over a clear coat; the blank is grey, frosted metal (matte).
 // Bronze's relief is polished brighter (relief), or its glyph would sink into a warm enamel.
 const METALS = {
   bronze: { color: '#cf8a58', relief: '#efbd94', rough: 0.2, satin: 0.4 },
   silver: { color: '#eef2f7', rough: 0.13, satin: 0.34 },
   gold: { color: '#ffd57a', rough: 0.15, satin: 0.34 },
   platinum: { color: '#efeaff', rough: 0.1, satin: 0.28, pearl: true },
-  lock: { color: '#5d636e', rough: 0.46, satin: 0.56, frost: true },
+  lock: { color: '#8b93a0', relief: '#ffffff', rough: 0.4, satin: 0.66, frost: true }, // (its relief light, so what it's for reads at 68 px in either theme)
 };
 // Proportions, in medal units (1 = 53 px of the SVG's box).
 const DIM = {
@@ -524,7 +524,7 @@ function build(spec) {
   const front = new Mesh(fieldGeo(sh), blank ? metal(tier, true) : enamel(spec.enamel || ['#ccc', '#888', '#444']));
   front.position.z = zf;
   g.add(front);
-  // The relief: the glyph, and the number under it. On the blank, only faintly there.
+  // The relief: the glyph, and the number under it. On the blank, lower.
   const rel = new Group();
   rel.position.z = zf;
   const num = spec.ribbon ? String(spec.ribbon) : '';

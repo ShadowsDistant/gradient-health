@@ -55,8 +55,8 @@
   // nothing from the layout.
   // What a sheet carries in from what was tapped: [the part in what was tapped, its place in the
   // sheet]. A move's picture goes into the figure's box (Plan's rows, the plan builder's, the
-  // player's figure and Up next); a health number's icon into its sheet's icon (Health's tiles).
-  const CARRY = [['.pw-thumb, .cp-thumb, .pl-fig', '.sheet-fig'], ['.hl-ico', '.ms-ico']];
+  // player's figure and Up next).
+  const CARRY = [['.pw-thumb, .cp-thumb, .pl-fig', '.sheet-fig']];
   const PICTURE = CARRY.map((c) => c[0]).join(', ');
   const MAIN = '.rf-btn[data-variant="tinted"], .rf-btn[data-variant="filled"], [data-act="resumeWorkout"]';
   let tapped = null;
@@ -248,6 +248,9 @@
         main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'linear' });
         read(() => {
           if (!can(f1)) return;
+          // (The other side's figure is a new one, which fades in by itself a little small: here it's the
+          // same move carried across, so it's measured, and seen, at its own size.)
+          for (const x of f1.getAnimations()) x.cancel();
           const b = f1.getBoundingClientRect(), a = was.box;
           if (!b.height || !a.height) return;
           const s = a.height / b.height;

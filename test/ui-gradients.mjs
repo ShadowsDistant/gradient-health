@@ -136,8 +136,8 @@ let ends = await ringEnds();
 check('the ring\'s arc goes from blue at the top into mint at the bottom', ends.bottom[1] - ends.top[1] >= 15 && ends.top[2] - ends.bottom[2] >= 15, ends);
 await page.evaluate(() => window.GH.ui.go('health'));
 await wait(1500);
-const hero = await page.evaluate(() => { const f = document.querySelector('#screen .hl-hero .rf-progress-fill'); return f ? { image: getComputedStyle(f).backgroundImage } : null; });
-check('a health number\'s bar keeps its own colour', !hero || hero.image === 'none', hero);
+const hero = await page.evaluate(() => [...document.querySelectorAll('#screen .hl-tr')].map((r) => { const b = r.querySelector('.sp-bar, .sp-line'); return b ? (b.matches('.sp-bar') ? getComputedStyle(b).fill : getComputedStyle(b).stroke) : null; }).filter(Boolean).slice(0, 4));
+check('a health number\'s bars and line keep its own colour', hero.length === 4 && new Set(hero).size === 4 && hero.every((c) => !/url/.test(c)), hero);
 await page.evaluate(() => window.GH.ui.go('today'));
 await wait(1200);
 

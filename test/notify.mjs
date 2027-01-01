@@ -394,4 +394,36 @@ section('The weekly progress photo');
   check('and every screen one can open', N.plan(S, now0).concat(mon, withBadge).every((x) => routes.includes(x.route)) && routes.includes('photos'), routes);
 }
 
+section('On Android: a reminder\'s buttons, and another time zone (NotifyTime.java on this machine\'s JVM)');
+{
+  const fs = await import('node:fs'), { spawnSync } = await import('node:child_process'), { join } = await import('node:path'), { tmpdir } = await import('node:os');
+  const DIR = new URL('../android/src/com/shadowsdistant/gradienthealth/', import.meta.url).pathname;
+  const NT = fs.readFileSync(join(DIR, 'Notifier.java'), 'utf8'), RC = fs.readFileSync(join(DIR, 'NotifyReceiver.java'), 'utf8');
+  const MF = fs.readFileSync(new URL('../android/AndroidManifest.xml', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const rc = (MF.match(/<receiver\b[^>]*android:name="\.NotifyReceiver"[\s\S]*?<\/receiver>/) || [''])[0];
+  check('a workout\'s reminder has Start, which opens it as a widget\'s Start does, and In an hour', /"workout"\.equals\(kind\)\) \{[\s\S]{0,900}"Start", Widgets\.open\(context, Widgets\.START\)[\s\S]{0,900}"In an hour", PendingIntent\.getBroadcast/.test(NT));
+  check('the receiver hears the time zone and the clock change, and isn\'t exported', /TIMEZONE_CHANGED/.test(rc) && /TIME_SET/.test(rc) && /android:exported="false"/.test(rc) && /ACTION_TIMEZONE_CHANGED/.test(RC) && /Notifier\.zoneChanged\(/.test(RC), rc.slice(0, 200));
+  check('one put off comes back past the one a day, unless today\'s workout isn\'t to do any more', /if \(!on \|\| !in\.optBoolean\("later", false\)\) \{\s*e\.remove\("later"\);/.test(NT));
+  const has = (c) => spawnSync(c, ['-version'], { encoding: 'utf8' }).status === 0;
+  if (!has('javac') || !has('java')) console.log('  (no JDK here: NotifyTime.java is not run)');
+  else {
+    const dir = fs.mkdtempSync(join(tmpdir(), 'gh-notify-'));
+    try {
+      const c = spawnSync('javac', ['--release', '8', '-Xlint:-options', '-proc:none', '-encoding', 'UTF-8', '-d', dir, join(DIR, 'NotifyTime.java'), new URL('java/NotifyTimeTest.java', import.meta.url).pathname], { encoding: 'utf8' });
+      check('NotifyTime.java compiles as the app\'s build compiles it', c.status === 0, c.stderr);
+      const ask = (lines) => spawnSync('java', ['-cp', dir, 'com.shadowsdistant.gradienthealth.NotifyTimeTest'], { input: lines.map((l) => l.join('\t')).join('\n') + '\n', encoding: 'utf8' }).stdout.trim().split('\n').map(Number);
+      const clockIn = (ts, zone) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts));
+      const six = Date.UTC(2026, 9, 21, 22, 0), zones = ['Europe/London', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Tokyo', 'Pacific/Auckland'];
+      const got = ask(zones.map((z) => ['same', six, 'America/New_York', z]));
+      check('6 pm in New York is 6 pm wherever the phone goes', clockIn(six, 'America/New_York') === 'Wed 18:00' && got.every((t, i) => clockIn(t, zones[i]) === 'Wed 18:00'), got.map((t, i) => `${zones[i]} ${clockIn(t, zones[i])}`));
+      // Over a clock change: 1 November 2026 in New York is an hour longer.
+      const sun = Date.UTC(2026, 10, 1, 23, 0);
+      check('and after the clocks change there', clockIn(ask([['same', sun, 'America/New_York', 'Europe/London']])[0], 'Europe/London') === clockIn(sun, 'America/New_York'));
+      const ny = (h, m) => Date.UTC(2026, 9, 21, h + 4, m);
+      const later = ask([['later', ny(17, 30), 'America/New_York'], ['later', ny(20, 10), 'America/New_York'], ['later', ny(20, 20), 'America/New_York'], ['later', ny(21, 0), 'America/New_York']]);
+      check('In an hour is an hour later, and isn\'t offered when that would be in the quiet hours', later[0] === ny(18, 30) && later[1] === ny(21, 10) && later[2] === 0 && later[3] === 0, later.map((t) => (t ? clockIn(t, 'America/New_York') : 0)));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+}
+
 done();

@@ -343,15 +343,15 @@ public final class LiveService extends Service {
         // (Else the service is on its way up: it shows the newest card when it's there.)
     }
 
-    /** Starts the service. Android 12 and newer only allow that while the app is in front. */
+    /**
+     * Starts the service, which puts itself in the foreground (onStartCommand). Only while the app is
+     * in front, where a plain start is allowed: startForegroundService() is a promise to get there,
+     * and a service that Android then refuses (12 and newer), or that's stopped on its way up, breaks
+     * it, for which Android ends the app.
+     */
     private static boolean launch(Context app) {
         try {
-            Intent intent = new Intent(app, LiveService.class).setAction(ACTION_SHOW);
-            if (Build.VERSION.SDK_INT >= 26) {
-                app.startForegroundService(intent);
-            } else {
-                app.startService(intent);
-            }
+            app.startService(new Intent(app, LiveService.class).setAction(ACTION_SHOW));
             return true;
         } catch (Throwable t) {
             return false;
@@ -372,6 +372,18 @@ public final class LiveService extends Service {
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    /** [hr] The heart rate beside it has changed (HeartRate): shown again as it is. Any thread. */
+    static void again(final Context context) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (running != null && running.foreground) {
+                    post(context.getApplicationContext());
+                }
+            }
+        });
     }
 
     private static void stopNow(Context app) {
@@ -654,13 +666,12 @@ public final class LiveService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         starting = false;
         Card c = card;
-        // startForegroundService() must be followed by startForeground(), whatever comes next.
-        channel(this);
-        Notification n = build(this, c != null ? c : new Card(), System.currentTimeMillis(), true);
-        boolean ok = goForeground(n);
         if (c == null) {
             shutDown(); // taken away while the service was coming up
-        } else if (!ok) {
+            return START_NOT_STICKY;
+        }
+        channel(this);
+        if (!goForeground(build(this, c, System.currentTimeMillis(), true))) {
             shutDown();
             post(getApplicationContext()); // not allowed now: the notification alone
         }
@@ -761,8 +772,9 @@ public final class LiveService extends Service {
         if (!c.text.isEmpty()) {
             b.setContentText(c.text);
         }
-        if (!c.sub.isEmpty()) {
-            b.setSubText(c.sub);
+        String sub = (c.sub + HeartRate.note()).replaceFirst("^ · ", ""); // [hr] "3 of 24 · 128 bpm"
+        if (!sub.isEmpty()) {
+            b.setSubText(sub);
         }
         if (c.endAt > now) {
             // The notification's own clock, counting down to the end.

@@ -20,6 +20,7 @@
   const { kcal, g1, nb, MEAL_NAME, summary, toHc, link } = U.foodKit;
 
   let foodDay = null; // the day the Food page shows (today unless you step back)
+  let foodView = 'day'; // a day, or its week
   const dayShown = () => (foodDay != null && foodDay <= U.today() && foodDay >= U.today() - 30 ? foodDay : U.today());
   const mealSeg = (name, v, on) => U.seg(name, F().MEALS, v, 'Meal', `${on ? ` data-on="${on}"` : ''} data-size="sm" data-block`);
   const dayWord = (day) => (day === U.today() ? 'today' : day === U.today() - 1 ? 'yesterday' : U.fmtDay(day));
@@ -41,12 +42,56 @@
   const sameAs = (S, day, meal) => (F().byMeal(S, day)[meal].length ? [] : F().byMeal(S, day - 1)[meal]);
   const sameWords = (day) => (day === U.today() ? 'Same as yesterday' : 'Same as the day before');
   let seenRoute = null;
+  // The day or the week shown, with an arrow each way (30 days back at most).
+  function pager(label, back, on, what) {
+    return `<div class="fd-days" role="group" aria-label="${what}">
+          <button type="button" class="rf-btn" data-variant="plain" data-shape="circle" aria-label="${what} before" data-act="foodDayPrev"${back ? '' : ' aria-disabled="true"'}>${U.icon('chevron-left')}</button>
+          <span class="fd-day t-callout" aria-live="polite">${U.esc(label)}</span>
+          <button type="button" class="rf-btn" data-variant="plain" data-shape="circle" aria-label="${what} after" data-act="foodDayNext"${on ? '' : ' aria-disabled="true"'}>${U.icon('chevron-right')}</button>
+        </div>`;
+  }
+  // One number over the week: its average against the target, and a bar a day with the target as a line
+  // across them. Each bar is its day's button. Today's, still going, is lighter and isn't in the average.
+  function weekChart(w, today, key, name, unit, want) {
+    const max = Math.max(...w.days.map((d) => d[key]), (want || 0) * 1.12, 1);
+    const avg = w.avg ? w.avg[key] : null;
+    const num = (v) => (key === 'kcal' ? kcal(v) : g1(v));
+    const line = want ? `<span class="fw-goal" style="--at-n:${(want / max).toFixed(3)}" aria-hidden="true"></span>` : '';
+    return `<div class="card fw-card" data-key="fw-${key}" data-tone="${key === 'kcal' ? 'accent' : 'positive'}">
+      <div class="fw-head"><span class="t-headline">${name}</span><span class="fw-avg rf-num">${avg != null ? `<b>${U.roll(num(avg))}</b>${want ? ` of ${num(want)}` : ''} ${unit} a day` : `<span class="rf-muted">${want ? `Target ${num(want)} ${unit}` : 'Nothing logged yet'}</span>`}</span></div>
+      <div class="fw-plot">${line}${w.days.map((d) => {
+        const wd = U.fmtDay(d.day).split(',')[0], v = d[key], ahead = d.day > today;
+        return `<button type="button" class="fw-day" data-act="foodWeekDay" data-arg="${d.day}"${ahead ? ' disabled' : ''}${d.day === today ? ' data-today' : ''} aria-label="${U.esc(`${U.fmtDay(d.day)}: ${ahead ? 'still to come' : d.kcal > 0 ? `${num(v)} ${unit}` : 'nothing logged'}`)}">
+          <span class="fw-v t-caption rf-num">${!ahead && d.kcal > 0 ? num(v) : ''}</span><span class="fw-track"><span class="fw-bar" style="--v:${ahead ? 0 : ((v / max) * 100).toFixed(1)}%"></span></span><span class="fw-wd t-caption">${wd[0]}</span></button>`;
+      }).join('')}</div>
+    </div>`;
+  }
+  function weekView(S, today, ws) {
+    const w = F().week(S, ws, today), t = w.target, fib = w.avg && w.avg.fib;
+    const said = w.avg ? `The average of ${U.plural(w.counted, 'day')} with food logged${ws + 6 >= today && w.days.some((d) => d.day === today && d.kcal > 0) ? ', without today' : ''}. Tap a day to open it.` : 'Averages start once a day with food logged is over. Tap a day to open it.';
+    const stat = (k, v) => `<div class="fw-stat"><span class="t-footnote rf-muted">${k}</span><span class="rf-num"><b>${v}</b> g</span></div>`;
+    return `${weekChart(w, today, 'kcal', 'Calories', 'kcal', t && t.kcal)}
+      ${weekChart(w, today, 'p', 'Protein', 'g', t && t.protein)}
+      ${w.avg ? `<div class="card fw-card" data-key="fw-rest"><span class="t-headline">The rest, a day</span><div class="fw-stats">${stat('Carbs', g1(w.avg.c))}${stat('Fat', g1(w.avg.f))}${stat('Fibre', g1(fib))}</div>${t ? `<p class="t-footnote rf-muted">About ${F().fibreFor(t.kcal)} g of fibre a day goes with your calorie target. Quick adds don't count any.</p>` : ''}</div>` : ''}
+      <p class="t-footnote rf-muted" data-key="fw-say">${said}</p>`;
+  }
   U.screens.food = {
     render(S) {
       // Opened again, it starts on today.
-      if (U.route !== seenRoute) { seenRoute = U.route; if (U.route.view === 'food') foodDay = null; }
+      if (U.route !== seenRoute) { seenRoute = U.route; if (U.route.view === 'food') { foodDay = null; foodView = 'day'; } }
       const today = U.today();
       const day = dayShown();
+      const page = (body) => `${U.navbar('Food', U.glassBtn('plus', 'Add food', 'foodAdd'), U.route.view === 'food' ? U.glassBtn('chevron-left', 'Back', 'back') : '')}
+        <h1 class="rf-large-title">Food</h1>
+        <div class="fd-view" data-key="fd-view">${U.choice('foodView', [['day', 'Day'], ['week', 'Week']], foodView, 'A day or a week', ' data-on="foodView"')}</div>
+        ${body}`;
+      if (foodView === 'week') {
+        const ws = B().weekStart(day);
+        const a = U.fmtDay(ws, false), b = U.fmtDay(ws + 6, false);
+        const label = ws === B().weekStart(today) ? 'This week' : ws === B().weekStart(today) - 7 ? 'Last week' : `${a} to ${a.split(' ')[0] === b.split(' ')[0] ? b.split(' ')[1] : b}`;
+        return page(`${pager(label, ws > B().weekStart(today - 30), ws + 7 <= today, 'Week')}
+        <div class="section">${weekView(S, today, ws)}</div>`);
+      }
       const meals = F().byMeal(S, day);
       const tot = F().totals(S, day);
       const t = F().targets(S, day);
@@ -64,7 +109,6 @@
       }).join('');
       const other = tot.other && tot.other.kcal ? `<div class="card" data-key="other"><div class="row-between"><span class="t-subhead">From other apps</span><span class="t-callout rf-num">${kcal(tot.other.kcal)} kcal</span></div><p class="t-footnote rf-muted">Shared through Health Connect, and counted in the total.</p></div>` : '';
       const why = t ? `${t.learned ? `Your burn, learned from your logs and weight, is about ${kcal(t.burn)} kcal a day` : `Your estimated burn is about ${kcal(t.burn)} kcal a day`}${t.delta ? `, ${t.delta < 0 ? 'minus' : 'plus'} ${kcal(Math.abs(t.delta))} to ${t.delta < 0 ? 'lose' : 'gain'} steadily` : ''}.` : '';
-      const asPage = U.route.view === 'food';
       // What else the day can do: copy the day before (when it had food), saved meals, save this day
       // (when it has food), and meal times.
       const before = F().entries(S, day - 1);
@@ -74,25 +118,24 @@
         F().entries(S, day).length ? U.row({ key: 'save', icon: 'star', tone: 'amber', title: 'Save as a meal', sub: `Everything logged ${day === today ? 'today' : 'on this day'}`, act: 'foodSaveDay', chevron: true }) : '',
         U.row({ key: 'times', icon: 'clock', tone: 'teal', title: 'Meal times', sub: U.esc(U.mealTimesLine(S)), act: 'foodMealTimes', chevron: true }),
       ].join('');
-      return `${U.navbar('Food', U.glassBtn('plus', 'Add food', 'foodAdd'), asPage ? U.glassBtn('chevron-left', 'Back', 'back') : '')}
-        <h1 class="rf-large-title">Food</h1>
-        <div class="fd-days" role="group" aria-label="Day">
-          <button type="button" class="rf-btn" data-variant="plain" data-shape="circle" aria-label="Day before" data-act="foodDayPrev"${day <= today - 30 ? ' aria-disabled="true"' : ''}>${U.icon('chevron-left')}</button>
-          <span class="fd-day t-callout" aria-live="polite">${U.esc(label)}</span>
-          <button type="button" class="rf-btn" data-variant="plain" data-shape="circle" aria-label="Day after" data-act="foodDayNext"${day >= today ? ' aria-disabled="true"' : ''}>${U.icon('chevron-right')}</button>
-        </div>
+      const fibre = tot.fib > 0 ? `<p class="fd-fib t-footnote rf-num" data-key="fib"><span>Fibre</span><span><b>${g1(tot.fib)}</b>${t ? ` of about ${F().fibreFor(t.kcal)}` : ''} g</span></p>` : '';
+      return page(`${pager(label, day > today - 30, day < today, 'Day')}
         <div class="section">
-          <div class="card fd-sumcard" data-key="sum">${summary(S, day)}${why ? `<p class="t-footnote rf-muted">${U.esc(why)} ${U.whyLink ? link('openScience', 'calories', 'How it\'s worked out') : ''}</p>` : ''}</div>
+          <div class="card fd-sumcard" data-key="sum">${summary(S, day)}${fibre}${why ? `<p class="t-footnote rf-muted">${U.esc(why)} ${U.whyLink ? link('openScience', 'calories', 'How it\'s worked out') : ''}</p>` : ''}</div>
           ${mealCards}
           ${other}
           <div class="card fd-tools" data-key="tools"><ul class="rf-list">${tools}</ul></div>
           <p class="t-footnote rf-muted fd-src" data-key="src">Built-in foods from the USDA's nutrient database.${F().prefs(S).online ? ' Online results and barcodes from Open Food Facts (ODbL).' : ''}</p>
-        </div>`;
+        </div>`);
     },
     float() { return ''; },
   };
-  U.act.foodDayPrev = () => { foodDay = Math.max(U.today() - 30, dayShown() - 1); U.haptic('day'); U.render(); };
-  U.act.foodDayNext = () => { foodDay = Math.min(U.today(), dayShown() + 1); U.haptic('day'); U.render(); };
+  const step = () => (foodView === 'week' ? 7 : 1);
+  U.act.foodDayPrev = () => { foodDay = Math.max(U.today() - 30, dayShown() - step()); U.haptic('day'); U.render(); };
+  U.act.foodDayNext = () => { foodDay = Math.min(U.today(), dayShown() + step()); U.haptic('day'); U.render(); };
+  U.on.foodView = (el, ev, v) => { foodView = v === 'week' ? 'week' : 'day'; U.render(); };
+  // A day of the week's bars: that day.
+  U.act.foodWeekDay = (el) => { const d = Number(el.dataset.arg); if (!(d <= U.today())) return; foodDay = d; foodView = 'day'; U.haptic('day'); U.render(); };
   // An arrow with no day past it (today, or 30 days back) answers with an edge.
   doc.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.fd-days [aria-disabled="true"]')) U.haptic('edge'); });
 
@@ -578,7 +621,7 @@
     const S = U.S, p = S.profile, fp = F().prefs(S), day = U.today();
     const kg = B().weightStats(S, day).current || p.weightKg || null;
     // (askW: there was no weight, so its field stays at the top while the sheet is open.)
-    return { goal: p.weightGoal || 'maintain', pace: fp.pace || 0.5, activity: fp.activity || 'auto', kg, kg0: kg, askW: !kg, cm: p.heightCm || null, age: p.age || null, sex: p.sex || '', more: false };
+    return { goal: F().goalOf(p), pace: fp.pace || 0.5, activity: fp.activity || 'auto', kg, kg0: kg, askW: !kg, cm: p.heightCm || null, age: p.age || null, sex: p.sex || '', more: false };
   }
   // The target for the draft, worked out on a copy of the state.
   function draftTargets(S, d) {
@@ -610,8 +653,8 @@
     return `<div class="sheet-pad fd-start">
         <div class="fd-target" data-key="target">${t ? `<span class="fd-target-n rf-num">${U.roll(kcal(t.kcal))}</span><span class="t-callout">calories a day</span><span class="t-footnote rf-muted rf-num">${macroLine({ p: t.protein, c: t.carbs, f: t.fat })}</span>` : '<span class="t-callout">Your weight sets the target.</span>'}</div>
         ${missing ? kgField : ''}
-        ${U.seg('fsGoal', [['lose', 'Lose'], ['maintain', 'Keep'], ['gain', 'Gain']], d.goal, 'Goal', ' data-on="fsGoal" data-block')}
-        ${d.goal === 'lose' ? `<div class="fd-start-k"><span class="t-subhead">A week</span>${U.seg('fsPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(d.pace), 'Pace', ' data-on="fsPace" data-size="sm" data-block')}</div>` : ''}
+        ${U.seg('fsGoal', [['lose', 'Lose'], ['maintain', 'Keep'], ['gain', 'Gain']].filter(([v]) => v !== 'lose' || F().canLose(d)), F().goalOf({ weightGoal: d.goal, age: d.age }), 'Goal', ' data-on="fsGoal" data-block')}
+        ${F().goalOf({ weightGoal: d.goal, age: d.age }) === 'lose' ? `<div class="fd-start-k"><span class="t-subhead">A week</span>${U.seg('fsPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(d.pace), 'Pace', ' data-on="fsPace" data-size="sm" data-block')}</div>` : ''}
         <p class="t-footnote rf-muted fd-basis">${U.esc(`From ${basis ? `${basis} and ` : ''}${moves}.`)}${d.more ? '' : ` ${link('fsMore', '', 'Change')}`}</p>
         ${more}
         <button type="button" class="rf-btn rf-glass fd-start-go" data-variant="tinted" data-size="lg" data-act="fsGo">Start</button>

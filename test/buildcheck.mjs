@@ -57,7 +57,31 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
 // launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
 // bytes, and the glass speed test's wait for a fling to stop 126 more: it ships at 2,236,911.
-const BUDGET = 2237500;
+// 1.16.1's safety fixes add 3,812 bytes: no talk of losing weight to someone under 18 or lean (the
+// rule, which the insights and the coach read at launch, and its answers), the lines both models are
+// told about a crisis and health settings, and the hooks that read what's typed before a model is
+// asked. What they read it with (src/safety.js, 22 KB) is a part of its own. Logging what was really
+// done and how long it took (skips, walks stopped early, Finish now taken back) adds 5,126 more; and
+// the plan's own safety rules, in the engine the calendar plans with at launch, 7,941: which weights
+// are too heavy for a person, the moves that aren't for them yet, the weaker side and saved tests read
+// again, and the order groups take turns in when a week is short.
+// 1.17: live heart rate adds 3,200: half is the privacy policy's words, and the rest its places in the
+// player, an activity and Plan, and the stand-ins for its part (src/hr.js and src/ui/hr.js, 27 KB,
+// load only for someone with a watch or strap connected).
+// 1.17's polish adds 4,562 more: one way to count and name every kind of session (src/tally.js, which
+// Today and the capsule draw from), walks that start in the recorder and go on where they stopped, a
+// new version fetched on Wi-Fi (and the privacy policy's words for it), the badge that's closest and
+// the voice coach's one offer on a workout's finish. The old achievements and six unused actions are
+// gone; a day from Progress's calendar, the week of food, the photos' lock and a route's post are in
+// parts of their own.
+// 1.17's sessions add 27,400: what a week holds and how it moves on (a knee bend and a pull every week,
+// strength sessions with their own rests and lighter sets on the way up, strength as a circuit, a gym's
+// own exercises, one dumbbell or a pair, easing back after a break), beside 1.16.1's rules, which the
+// weeks before S.sessionsFrom still plan by. It's all in the engine the calendar plans today with, so
+// it can't wait for a part of its own; the words behind it (src/kindswhy.js, science, set-up) are in
+// theirs. The coach's answers moved out to a part that loads with the chat (coachQa), which took 22,600
+// off. The Smith presses' bars going straight up and down took 300.
+const BUDGET = 2269300;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

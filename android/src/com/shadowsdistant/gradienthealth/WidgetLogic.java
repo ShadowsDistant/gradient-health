@@ -64,12 +64,14 @@ final class WidgetLogic {
     /** One day, as the app would show it that day. */
     static final class Day {
         String kind = REST;
-        /** The day's workout (to do, or done). */
+        /** The day's workout (to do, or done), or what a light day holds ("Walk and mobility"). */
         String title = "";
         /** Its minutes, 0 when not known. */
         int minutes;
         /** It's under way. */
         boolean active;
+        /** A light day's walk and mobility are both done. */
+        boolean did;
         /** Days until the workout after this day, 0 when there's none in sight. */
         int nextIn;
         String nextTitle = "";
@@ -161,6 +163,7 @@ final class WidgetLogic {
      *   Today · 20 min / Arms and abs / Then Thu · Legs and back
      *   Tomorrow · 25 min / Legs and back
      *   Done today / Thu · Legs and back / 25 min
+     *   Light day today / Walk and mobility / Then tomorrow · Legs and back
      * The day and the minutes are short and go first, so a long name is what's cut, at its end.
      */
     static final class Next {
@@ -173,8 +176,10 @@ final class WidgetLogic {
         String detail = "";
         /** There's no workout to name: the title is all there is to say (the small widget gives it both lines). */
         boolean message;
-        /** Today's workout is still to do: the Start target shows. */
+        /** Today's workout, or a light day's walk and mobility, is still to do: the Start target shows. */
         boolean start;
+        /** What Start starts is a light day's. */
+        boolean light;
         /** It's under way: the target says Resume. */
         boolean resume;
         int streak;
@@ -210,7 +215,14 @@ final class WidgetLogic {
             n.title = d.title.isEmpty() ? "Workout" : d.title;
             n.detail = more ? "Then " + (d.nextIn == 1 ? "tomorrow" : nextWhen) + DOT + nextTitle : "";
             n.say = (d.active ? "Workout in progress: " : "Next workout: Today, ") + join(n.title, minutes(d.minutes), "") + "." + streakSay(n.streak);
-        } else if (DONE.equals(d.kind)) {
+        } else if (LIGHT.equals(d.kind) && !d.did && !d.title.isEmpty()) {
+            n.start = true;
+            n.light = true;
+            n.label = "Light day today";
+            n.title = d.title;
+            n.detail = more ? "Then " + (d.nextIn == 1 ? "tomorrow" : nextWhen) + DOT + nextTitle : "";
+            n.say = "Light day today: " + n.title + "." + (more ? " Next workout: " + join(nextWhen, nextTitle, minutes(d.nextMinutes)) + "." : "") + streakSay(n.streak);
+        } else if (DONE.equals(d.kind) || (LIGHT.equals(d.kind) && d.did)) {
             n.state = FINISHED;
             n.label = "Done today";
             n.title = more ? nextWhen + DOT + nextTitle : "Nothing else planned yet";
