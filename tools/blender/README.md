@@ -135,7 +135,7 @@ export BLENDER_PYTHON=~/.venvs/figure/bin/python
 $BLENDER_PYTHON tools/blender/character.py human_base_meshes_bundle.blend build/figure/figure.blend
 # Per move: the joints at every distinct picture, the pictures, the clip, and a look at it.
 node tools/blender/frames.mjs curl1 --out=build/figure/in
-$BLENDER_PYTHON tools/blender/render.py build/figure/figure.blend build/figure/in/curl1.json build/figure/out/curl1 --samples=32
+$BLENDER_PYTHON tools/blender/render.py build/figure/figure.blend build/figure/in/curl1.json build/figure/out/curl1 --samples=8
 $BLENDER_PYTHON tools/blender/pack_clip.py build/figure/out/curl1 build/figure/in/curl1.json build/figure/curl1.mp4
 node tools/blender/compose.mjs clip build/figure/curl1.mp4 build/figure/in/curl1.json curl1-dark.mp4 --dark --skin=umber --shirt='#c92a2a'
 node tools/blender/contact.mjs build/figure/figure.blend build/figure/in build/figure/sheets curl1 build/figure/sheets
@@ -143,6 +143,15 @@ node tools/blender/contact.mjs build/figure/figure.blend build/figure/in build/f
 
 `render.py` skips the pictures it finds, and `--frames=a-b` takes a range, so a run can stop and go on
 and many machines can share the work. Everything needed is in the command: no window, no graphics card.
+The same sources always build the same `figure.blend`. Make `drape.npz` once per move (any short run
+does), and hand it to machines that share that move: it's most of a run's set-up time.
+
+Everyone who stands is rendered at one size with his head at one height (`STAND`, `HEAD_Y` in
+`render.py`), so he doesn't change size from one move to the next. Moves that reach overhead, and moves on
+the floor, fit the frame on their own.
+
+For a still to lay over another picture: `render.py --size=3840x2880 --pick=59 --rim=1.9` (more light from
+behind, for a dark one), then `compose.mjs still … out.webp --clear`.
 
 - **`frames.mjs`** asks the app's own figure for its joints at 30 pictures a second and keeps each
   distinct one once: the way up mostly shows the way down's pictures, and a hold is one picture.
@@ -161,7 +170,8 @@ and many machines can share the work. Everything needed is in the command: no wi
 - **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
 - **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**
   (`shade`) is the sum that gives it a skin tone, a shirt color, a theme and the glow. The app does the
-  same sum per pixel.
+  same sum per pixel. The glow through cloth fades into a color that suits the cloth (`edgeOf`): orange
+  halfway to a blue top is a muddy mauve.
 
 `test/figureclip.mjs` checks the exporter, the spine sources, the cameras and `shade`, without Blender.
 To change how he looks, change `looks.py`, `hair.py` or `garments.py` and build him again. To fix how a

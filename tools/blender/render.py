@@ -3,6 +3,7 @@
   python render.py <figure.blend> <entry.json> <out dir> [--frames=a-b] [--size=960x720] [--samples=48]
                    [--threads=0] [--view=az,el] [--pick=i,j,…] [--drape=<drape.npz>] [--quick]
                    [--focus=head:0.30]   (a close-up: a bone of posing.bones and how much to see, metres)
+                   [--rim=1]             (light from behind, times this: more for a still on a dark picture)
 
 entry.json comes from frames.mjs. Writes one EXR per distinct picture, <out>/<index>.exr, with every
 layer compose.mjs and pack-figure.mjs need, and skips the ones already there, so a run can stop and go
@@ -583,7 +584,7 @@ def main(argv):
     td = 0.0 if 'quick' in opt else drape_all(st, out, opt.get('drape'))
     looks.engine(int(opt.get('samples', 48)), int(opt.get('threads', 0)))
     looks.camera(az, el, target, dist, LENS)
-    looks.studio(az, el, target, 1.0, st.floor_z)
+    looks.studio(az, el, target, 1.0, st.floor_z, float(opt.get('rim', 1)))
     wide = float(opt['focus'].split(':')[1]) if 'focus' in opt else dist * 36.0 / LENS
     looks.fabric_detail(w / (wide * 100))
     r = bpy.context.scene.render

@@ -321,9 +321,10 @@ def fabric_detail(px_per_cm):
 
 
 # ---------------------------------------------------------------------------- studio
-def studio(az, el, target, size, floor=0.0):
+def studio(az, el, target, size, floor=0.0, rim=1.0):
     """Soft key, fill and two rims set round the camera (az, el in degrees as the app's: 0 looks at
-    his face, 90 at his left), sized to what they light, over a floor that only catches shadow."""
+    his face, 90 at his left), sized to what they light, over a floor that only catches shadow.
+    rim: more light from behind, for a still that only ever sits on something dark."""
     sc = bpy.context.scene
     for o in [o for o in bpy.data.objects if o.name.startswith('studio')]:
         bpy.data.objects.remove(o)
@@ -348,8 +349,8 @@ def studio(az, el, target, size, floor=0.0):
     area('key', -50, 44, 2.6, 1.3, 1.3, 34, (1.0, 0.955, 0.90))
     soft = area('key through', -50, 44, 2.6, 1.3, 1.3, 58, (1.0, 0.955, 0.90))
     area('fill', 48, 14, 3.0, 2.2, 2.0, 9, (0.90, 0.95, 1.0))
-    area('rim', 152, 34, 2.6, 0.7, 1.7, 28, (0.93, 0.96, 1.0))
-    area('rim2', -150, 30, 2.8, 0.7, 1.6, 19, (1.0, 0.97, 0.93))
+    area('rim', 152, 34, 2.6, 0.7, 1.7, 28 * rim, (0.93, 0.96, 1.0))
+    area('rim2', -150, 30, 2.8, 0.7, 1.6, 19 * rim, (1.0, 0.97, 0.93))
     w = sc.world or bpy.data.worlds.new('world')
     sc.world = w
     t = w.node_tree

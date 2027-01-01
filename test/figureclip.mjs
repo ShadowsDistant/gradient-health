@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { check, section, done } from './lib.mjs';
 import { root, engine, entries, families } from '../tools/blender/lib.mjs';
 import { framesOf, spines } from '../tools/blender/frames.mjs';
-import { shade, lookOf, compose, hex, SKINS, BASE } from '../tools/blender/compose.mjs';
+import { shade, lookOf, compose, cutout, hex, SKINS, BASE } from '../tools/blender/compose.mjs';
 
 // Checks over many things at once: one line each, listing what failed.
 let bad = [];
@@ -81,5 +81,7 @@ const im = compose(src, W, H, plain, 1, false), fl = compose(src, W, H, plain, 1
 ok(im[3] < 255 && im[0] === 255 && im[6] === 255, 'the picture is where its tile has it');
 ok(fl[(W - 2) * 3] === im[3] && fl[3] === 255, 'flipped, it is on the other side');
 
+const cut = cutout(src, W, H, plain, 1, false);
+ok(cut[3] === 0 && cut[7] === 255 && [4, 5, 6].every((i, k) => Math.abs(cut[i] - im[3 + k]) <= 1), 'cut out, he keeps his color and nothing is round him');
 sum('a packed picture comes apart where its tiles are, flipped or not');
 done();

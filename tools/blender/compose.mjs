@@ -6,6 +6,7 @@
 //   node tools/blender/compose.mjs still <clip.mp4|packed.png> <entry.json> <out.png> [look options] [--at=<picture>]
 //   node tools/blender/compose.mjs grid  <dir of clips and entries> <name,name…> <out.mp4> [--seconds=15] [--cell=640x480]
 //
+// still --clear: on nothing (a .webp or .png with its own outline), for laying over other pictures.
 // Look options: --dark, --skin=<sand|#hex>, --shirt=<#hex>, --bg=<#hex>, --glow=<#hex>, --flip, --width=<px>
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -103,6 +104,17 @@ export function compose(src, W, H, L, level, flip, dst = Buffer.allocUnsafe(W * 
   return dst;
 }
 
+// The same, on nothing: rgba, his colors whole right to the edge and his shadow as black.
+export function cutout(src, W, H, L, level, flip) {
+  const out = Buffer.alloc(W * H * 4), black = compose(src, W, H, { ...L, bg: [0, 0, 0] }, level, flip);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, a = Math.min(1, Math.max(0, (src[(y * 2 * W + W + (flip ? W - 1 - x : x)) * 3 + 1] / 255 - 0.01) / 0.98));
+    if (a > 0) for (let k = 0; k < 3; k++) out[i * 4 + k] = SRGB[Math.round(Math.min(1, LIN[black[i * 3 + k]] / a) * 4096)];
+    out[i * 4 + 3] = Math.round(a * 255);
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- files */
 export function sizeOf(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' });
@@ -123,7 +135,7 @@ export function encoder(out, w, h, fps, vf) {
   return { write: (b) => new Promise((r) => (p.stdin.write(b) ? r() : p.stdin.once('drain', r))), end: () => new Promise((r, j) => { p.on('close', (c) => (c ? j(new Error('ffmpeg ' + c)) : r())); p.stdin.end(); }) };
 }
 export function png(buf, w, h, file) {
-  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x${h}`, '-i', '-', '-frames:v', '1', '-update', '1', file], { input: buf });
+  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', buf.length === w * h * 4 ? 'rgba' : 'rgb24', '-s', `${w}x${h}`, '-i', '-', '-frames:v', '1', ...(file.endsWith('.webp') ? ['-c:v', 'libwebp', '-quality', '92', '-compression_level', '6'] : ['-update', '1']), file], { input: buf });
   if (r.status) throw new Error(String(r.stderr));
 }
 
@@ -134,7 +146,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (mode === 'still') {
     const d = JSON.parse(readFileSync(second, 'utf8')), { W, H, frames } = framesOf(src), L = lookOf(opt);
     const i = Number(opt.at || 0), at = Math.min(i, frames.length - 1);
-    png(compose(frames[at], W, H, L, opt.level != null ? Number(opt.level) : d.loop[i].g, !!opt.flip), W, H, out);
+    png((opt.clear ? cutout : compose)(frames[at], W, H, L, opt.level != null ? Number(opt.level) : d.loop[i].g, !!opt.flip), W, H, out);
   } else if (mode === 'clip') {
     const d = JSON.parse(readFileSync(second, 'utf8')), { W, H, frames } = framesOf(src), L = lookOf(opt);
     const e = encoder(out, W, H, d.fps);
