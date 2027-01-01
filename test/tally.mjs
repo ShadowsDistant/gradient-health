@@ -138,7 +138,7 @@ section('A light day, by what it holds');
 section('A light day for someone who trains seated');
 {
   // (Two workouts a week, so a light day comes soon; planned as before 1.16, and with the other kinds.)
-  for (const extra of [{}, { goals: ['mobility'], likes: ['flows'], breath: 'easy' }]) {
+  for (const extra of [{}, { goals: ['mobility'], minutes: 20, likes: ['flows', 'bursts'], breath: 'easy' }]) {
     const S = person(Object.assign({ days: 2, conditions: ['seated'] }, extra));
     if (!extra.likes) S.kindsFrom = null;
     let d = MON;
@@ -149,6 +149,9 @@ section('A light day for someone who trains seated');
     S.profile.prefs.notify = Object.assign({}, S.profile.prefs.notify, { on: true });
     const nudge = GH.notify.plan(S, new Date(2026, 9, 19 + d - MON, 9, 0).getTime(), {}).find((x) => x.kind === 'move');
     check('its notification and widget say so', nudge && nudge.title === 'Seated cardio today?' && !/walk/i.test(nudge.body) && GH.widget.snapshot(S, d * B.DAY_MS + 12 * 3600000).days[0].title === L.title, nudge);
+    if (!extra.likes) continue;
+    const sn = GH.kinds.snacks(S, d, {});
+    check('a snack in the chair: a seated march by name, no stairs', sn && sn.list.length > 0 && sn.list.every((x) => !/stairs|sit-to-stand/i.test(`${x.title} ${GH.kinds.snackFlow(S, d, x.id).title}`)) && GH.kinds.snackFlow(S, d, 'S-1').items.every((x) => /seat/.test(x.moveId)), sn.list);
   }
 }
 

@@ -163,7 +163,7 @@
       <h2 class="t-title-2">${U.esc(lp.title)}</h2>
       <p class="t-callout rf-muted">Do both and today counts for your streak.</p>
       <ul class="rf-list check-list">
-        <li><div class="rf-list-row"><span class="rf-list-icon is-art">${lp.seated ? U.icon('heart') : U.art('walk')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : `<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log ${lp.seated ? 'it' : 'walk'}</button>`}</div></li>
+        <li><div class="rf-list-row">${lp.seated ? `<span class="rf-list-icon" data-tone="rose">${U.icon('heart')}</span>` : `<span class="rf-list-icon is-art">${U.art('walk')}</span>`}<span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.walkTitle)}</span><span class="rf-list-sub">${U.esc(walkSub)}</span></span>${l.walk ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : `<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log ${lp.seated ? 'it' : 'walk'}</button>`}</div></li>
         <li><div class="rf-list-row"><span class="rf-list-icon is-art">${U.art('leaf')}</span><span class="rf-list-text"><span class="rf-list-title">${U.esc(lp.flowTitle)}</span><span class="rf-list-sub">${U.plural(lp.moves, 'move')}, about ${lp.mins} min</span></span>${l.mobility ? `<span class="check-done" aria-label="Done">${U.icon('check-circle')}</span>` : '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>'}</div></li>
       </ul>
       ${aerobicLine(S, day)}
@@ -175,7 +175,7 @@
     const K = GH.kinds;
     if (!K || !K.on(S, day)) return '';
     const a = K.aerobic(S, day);
-    return `<p class="t-footnote rf-muted" data-key="aerobic">${U.esc(`This week: ${a.minutes} of ${a.goal} active minutes. Walks, intervals and tracked activity count, hard minutes twice.`)}</p>`;
+    return `<p class="t-footnote rf-muted" data-key="aerobic">${U.esc(`This week: ${a.minutes} of ${a.goal} active minutes. ${B().seatedPlan(S.profile) ? 'Seated cardio' : 'Walks'}, intervals and tracked activity count, hard minutes twice.`)}</p>`;
   }
   // A rest day says when the next workout is, and a new person can start it today instead.
   function restCard(S, day, plan) {
