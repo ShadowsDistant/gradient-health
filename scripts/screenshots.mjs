@@ -82,7 +82,7 @@ function seedWalk() {
 }
 
 async function run(dark) {
-  const server = await serveDist();
+  const server = await serveDist({}, { clips: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
   // The map's pieces come from OpenFreeMap, fetched here (through the environment's proxy, if it has

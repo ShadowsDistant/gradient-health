@@ -16,6 +16,9 @@ src/data/changelog.js    What's new, newest first
 src/data/privacy.js      the privacy policy (the in-app page and docs/PRIVACY.md come from it)
 src/data/brand.js        the logo as a data URI
 src/engine/pose.js       2D skeleton (FK + IK), timing from tempo, SVG figures, gym props
+src/engine/figclip.js    the rendered exercise clips' player and their stills (GH.figclip, a lazy chunk):
+                         figlook.js puts the look on a picture (WebGL), figplan.js says which picture
+                         shows when, mp4.js reads the file (see Rendered clips)
 src/engine/medal3d.js    the badges' 3D medals (GH.medal3d): stills and the live medal, in the 3D chunk
                          with the figure (src/engine/chunk3d.js brings both, and src/ui/badges3d.js)
 src/brain.js             program, sessions, gym loads, adaptation, calendar replay, streaks, readiness
@@ -164,6 +167,7 @@ scripts/build-native.sh  builds android/jni for arm64 (or --host, and tests it)
 scripts/build.mjs        inlines everything into dist/gradient-health.html, minified (MINIFY=0 to read
                          it); lazy chunks go to dist/lazy/
 scripts/build-apk.sh     builds and signs the APK without Gradle
+scripts/figure-media.mjs makes media/figure (the clips, their stills and the list of them) from the renders
 scripts/check-widgets.sh draws the home-screen widgets with Android's own code (see Widgets)
 scripts/make-icons.mjs   the launcher icons, the Play icon and the in-app logo from art/logo.png
 scripts/screenshots.mjs  renders docs/screenshots/ from the built page (the activity is a walk along
@@ -206,6 +210,11 @@ GH_DIST=<dir> node test/ui-<name>.mjs   # a screen suite on a copy of dist/ (cp 
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
+GH_MEDIA=<dir> npm run build   # with the exercise clips in another folder than media/figure
+GH_CLIPS=1 node test/ui-<name>.mjs   # a screen suite with the build's clips left in (without it they're
+                  # left out, so the suites about the figure drawn on the phone go on testing that one;
+                  # ui-figure is about nothing else, so it can't pass with them in)
+node test/media.mjs [--strict] [<dir>]   # the exercise clips: a folder of them, and every move has one
 node test/pace.mjs   # shows what the timing checks do on this machine now: as it is, and 30% slower
 GH_SLOW=1.3 node test/<suite>.mjs   # a timing suite with what it measures slowed 30%, which fails
 node test/sweep.mjs [--quick]   # every screen at 360-600 px, light/dark, 100%/130% text, overflow checks
@@ -882,8 +891,8 @@ shadow, skin, shirt, working muscles, shine), so one set of clips covers light a
 tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `test/figureclip.mjs`
 checks what gets rendered, that all its kit is modelled and that sum, without Blender. His kit is made in
 code (`kit_gear.py` fits it to him for every picture, `kit_check.py` measures the fit). The clip's layout, the sum, its timing and
-its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app doesn't
-play the clips yet.
+its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app plays
+them where a build has them (Rendered clips, below), and draws the live figure for a move that has none.
 
 All figures share one WebGL renderer. It draws at most 30 frames a second (60 while you drag) and
 stops while a figure is off screen, covered by the how-to sheet or the page is hidden. With no figure
@@ -894,8 +903,10 @@ context is lost, the figure frees everything it held, its canvas is removed and
 Two losses while figures are on screen keep that session on the flat figure.
 
 In the app, `figure()` in `src/ui/player.js` hands the player and move sheets one
-controller that swaps what's underneath it: the flat figure while the chunk is still loading, 3D once
-it's there, and flat again if `onFallback` fires. Set-up fetches the chunk. The GPU warm-up
+controller that swaps what's underneath it: the move's rendered clip if it has one; else the flat
+figure while the chunk is still loading, 3D once it's there, and flat again if `onFallback` fires. (A
+clip that can't play gives way to the live 3D figure, from the same moment of the rep, and after three
+of those the live figure is used for the rest of the launch.) Set-up fetches the chunk. The GPU warm-up
 (`U.warmFigure`) runs about 8 seconds after launch only when today is a workout day (once it's calm,
 `U.calm()`: not in the middle of a scroll or a touch), or at once when a finger lands on something
 that opens a figure. `GH.figure3d.warm()` turns true when the warm-up has finished compiling its
@@ -906,7 +917,60 @@ is on screen. Settings keeps the choice in `profile.prefs.figure` (`'3d'` or `'f
 `figSkin` and `figShirt` for the look. The tempo strip under a figure comes from the move's `rep`
 steps and lights up from `onPhase`.
 
-**Stills kept on the phone.** With the 3D figure picked, Plan's tiles, the plan builder's, set-up's
+### Rendered clips
+
+`media/figure` holds the clips, their stills and `manifest.json`, the one place that says what's in
+them (sizes, steps, cameras; its fields are described at the top of `scripts/figure-media.mjs`). The
+build copies them to `dist/media/figure` and puts their id in the page (`GH.CLIPS`); with no such
+folder there's no id, and the app draws every figure itself. `build-apk.sh` packs them as
+`assets/media`, `build-aab.sh` takes its assets from there, and `MainActivity` serves `/media/` as it
+does `/lazy/`. Files are read whole, so nothing asks for byte ranges.
+
+**Making them.** `node scripts/figure-media.mjs <folder>` takes what `tools/blender/render_entry.py`
+leaves (one folder per move: `master.mp4`, `scene.json`, and `entry.json` and `meta.json` if they're
+there), a few moves at a time if need be: what's in `media/figure` stays, and a move is encoded again
+only when its master or the settings changed. It turns away a render whose move has changed since. A clip
+holds each distinct picture of the rep once, in an order that moves as little as possible, and the
+manifest's `f` says which picture each place of the rep shows; that's 59% of the whole rep's bytes. The
+first picture is the only key frame, because the player never seeks. H.264 at crf 28 (`CRF`) with 4
+references, which keeps a 1920x1080 picture within level 4.0. The two stills (the start of the rep, and the
+pose the move is known by) are a third of the size, for lists.
+
+**Playing them.** `GH.lazy('figclip')` sets `GH.figclip`; `mount(el, move, opts)` has the live figure's
+controls. A move finds its clip by the hash of what its motion is drawn from, the same as its bake
+(`source.js`), so a kit swap has its own. Every picture is decoded once (WebCodecs, or a `<video>` out of
+sight with `requestVideoFrameCallback` where that's missing or gives up) and kept on the GPU as three
+small textures; then the decoder closes, and the move's own clock (`phaseAt` in `phase.js`, the live
+figure's too) picks the picture for each frame. So a phase lasts exactly as long as the move says at any
+tempo, a pause is exact, and the loop has no seam. Seeking a looped clip instead took 350 ms a picture
+in the tests' software decoder, and `playbackRate` by phase was off by up to 33 ms a phase. `figlook.js` has the
+one WebGL context and the sum (compose.mjs's `shade`, line by line), and the look is put on as a picture
+is drawn: skin, shirt, theme, the muscles' glow. One clip keeps 110 MB of pictures at most (40 MB on a
+phone with under 4 GB); past that they're kept smaller. Two decoders run at most. One that gives
+nothing for five seconds has failed.
+
+- The clip's first picture is there in a moment; the small still holds its place if it takes over 200 ms.
+- Dragging sideways mounts the live figure over it with the clip's own camera at the same moment of the
+  rep and hands it the finger; left alone for 3.4 seconds, or tapped twice, it gives way to the clip.
+  Side and Front are the live figure for as long as they're picked.
+- With reduced motion a clip holds the move's key pose until its Play button is pressed.
+- In the background the clock stops and a decoder halfway is closed; back in front it goes on. If the
+  phone takes the GPU context back, the pictures are decoded again and the clip plays on from where it
+  was. (Three times in a minute in front of someone, and it's the live figure.)
+- The context is handed back a minute after the last clip or still, or 3 seconds after the app is hidden.
+
+`test/media.mjs` (in `npm test`) checks the folder: each clip is a move's as it is now, decodes, has the
+picture its rep needs at every moment, the files match the list, and all of it is under 48 MB. It says how
+many moves have no clip; `--strict` makes that fail, for once the full set is in (decoding takes
+`ffmpeg`, which `--strict` needs too). With no
+`media/figure` it checks the tests' own small set, `test/figure` (six moves at a quarter of the size,
+made with `--shrink=4`). `test/ui-figclip.mjs` plays those in the app: the pixels against compose.mjs, the
+tempo, pausing, turning it, what falls back to what, coming back from the background, a lost GPU, and
+what's held after opening and closing things 30 times.
+
+### Stills kept on the phone
+
+With the 3D figure picked, Plan's tiles, the plan builder's, set-up's
 reveal and Settings' preview show the 3D figure's stills of the moves; the flat figure shows only
 when it's the setting, or where a still can't be drawn (no WebGL 2, the chunk didn't load, a still
 that failed). `src/ui/stills.js` (`U.stills`) keeps them across launches in IndexedDB (`gh-stills`),
@@ -938,7 +1002,9 @@ once it's calm too. A still shows as soon as its picture is encoded (an object U
 a data URL made in the background. Up to 300 are kept; past that the oldest that this week and next
 don't show go. The plan builder's large tiles (a plan's exercises) are drawn as they come near the
 screen and kept apart (IndexedDB `gh-stills-big`, up to 400, read in only when one first asks); the
-picker's rows use Plan's size. No still begins while a page slides (`U.motion.recent`) or a sheet's
+picker's rows use Plan's size. A move with a rendered clip needs no 3D figure for its still: it's the
+clip's own small picture in the person's look (`figclip.still`), up to three on their way at a time, so
+the 3D figure is warmed up only for the moves without one. No still begins while a page slides (`U.motion.recent`) or a sheet's
 content scrolls. Reset everything deletes them. `ui-plan`
 checks that no tile ever holds the flat figure while 3D is picked, the drawing ahead, Plan's first
 render after a relaunch, a new look and the flat setting; `ui-figure` Settings' preview after a
@@ -1085,7 +1151,8 @@ instead (R23, R25). Got it goes on to the step. It never comes by itself twice (
   move should be felt, from its muscles. A new move needs nothing here if its cues are a set-up, a
   move and a finish; `test/howto.mjs` reads every move and says what's missing.
 - The stills are the figure at `GH.howto.times(move)`: the start, the far end of the rep (the move's
-  `key` pose), and the start again. `U.howTo.stills` draws the flat figure at once and puts the 3D
+  `key` pose), and the start again. They're cut from the move's rendered clip if it has one; else
+  `U.howTo.stills` draws the flat figure at once and puts the 3D
   figure's still over it (`figure3d.stillAsync` with `t`, cropped to the figure) when 3D is the
   setting.
 - The How to sheet (`U.moveSheet`, `src/ui/moves.js`) has the moving figure with its angles, the
@@ -2934,7 +3001,7 @@ the tests and the web build, then `build-apk.sh` and `build-aab.sh` signed with 
 and attaches both to the run as an artifact (kept 14 days) without publishing anything. Only on
 `main`, the `release` job then builds the page again, with the parts that load on demand
 (`dist/lazy/`, which isn't committed; `build-apk.sh` stops without it, and its log counts the files
-it packed), checks it against the committed page, and builds both packages with the release key and
+it packed, and the exercise clips, which a build can do without), checks it against the committed page, and builds both packages with the release key and
 one shared versionCode (minutes since 1970, so it only grows). Then it replaces the "latest" GitHub
 release. So only merged,
 reviewed code is ever release-signed. The `.apk` is for APKPure and direct installs; the `.aab`
