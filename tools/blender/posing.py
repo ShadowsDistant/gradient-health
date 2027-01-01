@@ -716,8 +716,10 @@ class Body:
     def follows(a, b, c, a2, c2, up, low):
         """Where a limb's knee or elbow (b) goes when its ends move from a and c to a2 and c2: where the
         bones put it; or, in a limb as good as straight, which has no bend to find, half as far as both
-        ends (the limb stretches the millimetres that leaves)."""
-        straight = smoothstep(0.915, 0.975, max((c2 - a2).length, (c - a).length) / (up + low))
+        ends (the limb stretches the millimetres that leaves). One that moved enough to bend has its
+        bones' lengths again."""
+        was, now = (c - a).length / (up + low), (c2 - a2).length / (up + low)
+        straight = smoothstep(0.915, 0.975, max(was, now)) * smoothstep(0.85, 0.915, min(was, now))
         return Body._mid(a2, b + (a2 - a + c2 - c) / 2, c2, up, low, near=0).lerp(b + (a2 - a + c2 - c) / 2, straight)
 
     @staticmethod

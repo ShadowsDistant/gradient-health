@@ -291,7 +291,20 @@ class Gear:
         v = X - loc
         out = np.where((v * nor).sum(1) < 0, -1.0, 1.0)
         d = np.linalg.norm(v, axis=1)
+        # In a crease (between two toes) that normal can face the wrong way: what it calls deep inside has
+        # to be, by his surface being left once more than it's entered on the way out.
+        for k in np.where((out < 0) & (d > 1.0))[0]:
+            if not self.within(tree, X[k]):
+                out[k] = 1.0
         return d * out, np.where((d < 0.3)[:, None], nor, v * (out / np.maximum(d, 1e-6))[:, None])
+
+    @staticmethod
+    def within(tree, p, way=Vector((0.31, 0.17, 0.935)).normalized()):
+        p, left = Vector([float(v) for v in p]), 0
+        while (hit := tree.ray_cast(p, way))[0] is not None:
+            left += 1 if hit[1].dot(way) > 0 else -1
+            p = hit[0] + way * 1e-3
+        return left > 0
 
     def push(self, i, X, r, flat=False, steps=40):
         """The least move that takes all the points X out of him (his arms aside) and clear by r.
@@ -1557,9 +1570,8 @@ class Gear:
         C, half = self.grips_even()
         self.level_hands(C, half)
         # Over his knees, never through them.
-        for i in range(self.n):
-            C[i] = self.off(i, C[i], 1.6 + CLOTH, 23.0)
         C = self.smooth(C, 0.8)
+        C = C + self.way_round(C[:, None] + BAR * 23 / 44, 1.6 + CLOTH)
         self.level_hands(C, half)
         chain = np.array([p['x'] + 29, 54.0, 0.0])
         self.pieces.append(Piece('rower', gym_m.rower(p, (o - n * 0.15, n), (z, -z), chain, self.floor)))
