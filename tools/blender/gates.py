@@ -4,8 +4,9 @@
 
   kit      all the kit it uses is modelled (equipment.py)
   hold     his hands are on what they hold, his feet on something, and no kit is in him (kit_check.py)
+  floor    he rests on the floor and not in it (resting.py)
   jump     nothing of him jumps from one picture to the next (continuity.py)
-  camera   the camera shows the muscle the move is for (visible.py)
+  camera   the camera shows the muscle the move is for, and all of him (visible.py)
   clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
            only with --clothes, over a few poses. render_entry.py checks every picture of it anyway)
 
@@ -27,6 +28,7 @@ def check(blend, src, names, clothes_too, numbers):
     import continuity
     import kit_gear
     import render
+    import resting
     import visible
     out = {n: {} for n in names}
     fig, views = visible.Figure(blend), visible.load_views()
@@ -38,9 +40,9 @@ def check(blend, src, names, clothes_too, numbers):
             out[n]['kit'] = 'not modelled: ' + ', '.join(missing)
             continue
         g = kit_gear.alone(d, fig.B, fig.kit.skin)  # (worked out once for all of them)
-        jump = continuity.jump(g, tips)
-        if jump:
-            out[n]['jump'] = jump
+        for gate, said in (('floor', resting.sunk(g)), ('jump', continuity.jump(g, tips))):
+            if said:
+                out[n][gate] = said
         wrong, _ = fig.kit.look(d, g)
         if wrong:
             out[n]['hold'] = '; '.join(wrong.values())

@@ -778,8 +778,8 @@
   F.kneelChop = {
     view: 'front', pin: { joint: 'knN', at: [12, -6] }, key: 'b', armLayer: 'front', legLayer: 'front', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
-      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
-      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
+      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
+      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
     },
     rep: ce('a', 'b', { con: 800, ecc: 1300 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],
   };
@@ -1322,8 +1322,6 @@
   };
   // Calf raises: balls of the feet on a step, the body rises as the heels lift.
   const STEP = { type: 'box', x: 10, w: 30, h: 10 };
-  const ON_STEP = { joint: 'toN', at: [18, -13.5] };
-  const calf = (fd) => ({ t: 0, lN: { h: 0, k: 0, fd }, aN: { s: 4, e: 6 } });
   // The front of each foot stays on the step's back edge (the toes 1 in from it), the heels off it:
   // level with the step at the bottom, high at the top. The ankles swing about the toes (the
   // figure's foot doesn't bend, so it turns about its front), and the body leans just enough to keep
@@ -1336,12 +1334,13 @@
     },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
   };
+  // On a Smith machine the bar goes straight up its rail (x 0), on his upper back; his feet as above.
   F.calfSmith = {
-    view: 'side', pin: ON_STEP, key: 'b', props: [STEP, { type: 'smith', x: -8.7, h: 128 }],
+    view: 'side', pin: { joint: 'traps' }, key: 'b', props: [STEP, { type: 'smith', x: 0, h: 128 }],
     equip: BB(20, { hold: 'traps' }),
     poses: {
-      a: merge(calf(112), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
-      b: merge(calf(58), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
+      a: { at: [0, -149.5], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 90 }, ik: { anN: [-5.5, -17.6], hdN: 'traps' } },
+      b: { at: [0, -159.2], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 50 }, ik: { anN: [3.25, -26.4], hdN: 'traps' } },
     },
     bend: { hdN: 1, hdF: 1 },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],

@@ -446,11 +446,11 @@ class Body:
         reach = max(0.92, min(1.06, u.length / u0.length))
         hc = SC @ self.c7 + Rc2 @ (nod @ rest_off) * reach
         hc += Rc2 @ Vector((0, 0, sp.get('chin', 0) * CM))
-        hc.z = max(hc.z, floor + 0.100)
         # On his back with his head down in the bake, it rests on the floor (it sits further forward on
-        # his neck than the bakes' figure's, which would leave it hanging over the mat).
-        rest_w = smoothstep(17.5, 12.8, j['head'][1]) * smoothstep(0.45, 0.8, Rh.col[2].z)
-        hc.z += (floor + 0.096 - hc.z) * rest_w
+        # his neck than the bakes' figure's, which would leave it hanging over the mat). It gets there over
+        # the last of its way down, and leaves it as slowly.
+        over = j['head'][1] - 12.8
+        hc.z += (floor + 0.101 - hc.z + max(0.0, over) * CM) * smoothstep(18, 0, over) * smoothstep(0.45, 0.8, Rh.col[2].z)
         SH = at(Rh, hc) @ inv['head']
         S['head'] = SH
         S['neck1'] = self._between(SC, SH, 0.30, (R.spine[5] + R.spine[6]) / 2)
@@ -495,7 +495,7 @@ class Body:
                 # An arm just hanging isn't straight: the elbow gives a little and the hand comes forward.
                 down = smoothstep(0.90, 0.985, -(p_el - p_sh).normalized().z)
                 flex = math.degrees(Rua.col[1].angle((p_wr - p_el).normalized()))
-                w_r = down * smoothstep(30, 14, flex)
+                w_r = down * smoothstep(30, 14, flex) * min(1.0, mix['loose'] / 0.85)
                 if w_r > 0:
                     back = Matrix.Rotation(rad(-5 * w_r), 3, Rua.col[0])
                     out3 = Matrix.Rotation(rad(3.5 * w_r) * sg, 3, Rc2.col[2])
@@ -525,9 +525,10 @@ class Body:
             base = S['clav' + d].to_3x3()
             if (hands or {}).get(n, {}).get('flat', 0) > 0:
                 # Pressed flat: the wrist a palm's thickness higher, the elbow giving a little.
-                up = hands[n]['flat'] * PALM_UP * CM
-                w2 = p_wr - Rhd.col[2] * up
-                e2 = self._mid(p_sh, p_el, w2, LEN['ua'] * CM, LEN['fa'] * CM)
+                # (As the hand comes to it, not all at once.)
+                flat = hands[n]['flat']
+                w2 = p_wr - Rhd.col[2] * flat * PALM_UP * CM
+                e2 = p_el.lerp(self._mid(p_sh, p_el, w2, LEN['ua'] * CM, LEN['fa'] * CM, -Rua.col[2], 0.016 * flat * flat), smoothstep(0, 0.5, flat))
                 Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
                 full = Rua @ F['ua' + d].to_3x3().transposed()
                 p_el, p_wr = e2, w2
@@ -552,11 +553,12 @@ class Body:
             # Legs.
             Rth, Rsn, Rft = _rb(q['th' + n]), _rb(q['sh' + n]), _rb(q['ft' + n])
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
+            Rth = Rth.col[1].rotation_difference(p_kn - p_hp).to_matrix() @ Rth
+            Rsn = Rsn.col[1].rotation_difference(p_an - p_kn).to_matrix() @ Rsn
             Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, *((1.0, True) if feet is None else feet[n]))
             moved = (p_an2 - p_an).length
             if low or moved > 1e-5:
-                # (Straight legs give at the knee as their feet do, not all at once.)
-                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2], 1.0 if low else smoothstep(0, 0.012, moved))
+                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2]) if low else self.follows(p_hp, p_kn, p_an, p_hp, p_an2, LEN['th'] * CM, LEN['sn'] * CM)
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
                 p_kn, p_an = p_kn2, p_an2
@@ -711,9 +713,17 @@ class Body:
         return Rft @ Matrix.Rotation(max(turn, -0.5), 3, 'X')
 
     @staticmethod
-    def _knee(hp, kn, an, front, give):
+    def _knee(hp, kn, an, front):
         """The knee on the side it was, with the ankle moved."""
-        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front, 0.016 * give * give)
+        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front)
+
+    @staticmethod
+    def follows(a, b, c, a2, c2, up, low):
+        """Where a limb's knee or elbow (b) goes when its ends move from a and c to a2 and c2: where the
+        bones put it; or, in a limb as good as straight, which has no bend to find, half as far as both
+        ends (the limb stretches the millimetres that leaves)."""
+        straight = smoothstep(0.915, 0.975, max((c2 - a2).length, (c - a).length) / (up + low))
+        return Body._mid(a2, b + (a2 - a + c2 - c) / 2, c2, up, low, near=0).lerp(b + (a2 - a + c2 - c) / 2, straight)
 
     @staticmethod
     def _mid(hp, kn, an, a, b, front=None, near=0.016):
@@ -726,8 +736,8 @@ class Body:
         n = v.normalized()
         off = (kn - hp) - n * (kn - hp).dot(n)
         if front is not None:
-            # A leg as good as straight: its knee still points to its front, not wherever a hair's
-            # breadth of offset says.
+            # A limb as good as straight: its knee (or elbow) still points to its front (or back), not
+            # wherever a hair's breadth of offset says.
             f = front - n * front.dot(n)
             if f.length > 1e-4:
                 off = off + f.normalized() * 0.01 * (1 - smoothstep(0.003, 0.018, off.length))

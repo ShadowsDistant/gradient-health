@@ -159,11 +159,6 @@
       "ankle": "the ankle goes past its range: anF 41°@0ms (3.5 past)"
     }
   },
-  "pecFly": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
-    }
-  },
   "pistol": {
     "open": {
       "ankle": "the ankle goes past its range: anN 38°@2000ms (0.8 past)"
@@ -172,37 +167,6 @@
   "proneLift": {
     "open": {
       "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
-    }
-  },
-  "revFlyMachine": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
-    }
-  },
-  "seatArmsOut": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@4233ms (21.1 past)"
-    }
-  },
-  "seatPallof": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@3333ms (21.1 past)"
-    }
-  },
-  "seatPullApart": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@3300ms (21.1 past)"
-    }
-  },
-  "seatRaiseF": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 58°@333ms (21.1 past)"
-    }
-  },
-  "seatTwist": {
-    "open": {
-      "ankle": "the ankle goes past its range: anF 60°@1400ms (23.0 past)",
-      "jumps": "a joint jumps between two frames: wrN 3.3 cm in a frame@5767ms (2.0 past)"
     }
   },
   "sideLyingLift": {

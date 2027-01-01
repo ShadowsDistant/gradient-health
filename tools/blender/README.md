@@ -164,13 +164,28 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   (`hold`, `kit`). A family without one keeps a natural straight back.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
-- **`continuity.py`** finds the moves where a bone would jump from one picture to the next, in seconds
-  and without rendering. Run it before any big render. Two more of the same kind: **`visible.py`**
-  lists the moves whose camera hides the muscle they're for, with a better camera (put it in
-  `views.json`), and **`clothes.py`** the ones where the top would be torn, spiked, folded through
-  itself or standing off his neck. Nobody looks at every picture of 310 moves at full size; these do.
+- **`render.py`'s `ease_joints`** gets one move's joints ready for him, for everything that poses him (the
+  checks and the kit too). The bakes' limbs snap: one that locks straight stops dead a few pictures before
+  the body, a foot lands from 10 cm up in one picture. Each joint is eased over 45 ms along the way the body
+  goes (`ways`, `spread`): a picture the rep passes twice stays one picture, a planted foot stays down, and a
+  limb that's nearly straight stretches a few millimetres instead of whipping its knee or elbow round.
+- **`resting.py`** then lifts him until his own skin rests on the floor and not in it (he has more chest,
+  thigh and hand than the bakes' figure: face down he was 5 cm deep), and lays a hand that comes down there
+  flat, palm down.
+- **Checks.** Nobody looks at every picture of 310 moves at full size; these do, without rendering, on him
+  as he'll be drawn with his kit in his hands. `gates.py` runs them all, and a move that fails isn't rendered.
+  - **`continuity.py figure.blend in [name …]`**: the moves where a bone jumps from one picture to the next.
+    Fix the cause (here, or in the bake); its limit is what shows at phone size.
+  - **`visible.py figure.blend in [name …]`**: the moves whose camera hides the muscle they're for, behind
+    him or his kit, with a better camera to put in `views.json`; and those where his head comes within 3% of
+    the top of the picture, or any of him within 1% of another edge.
+  - **`clothes.py`**: the moves where the top would be torn, spiked, folded through itself or off his neck.
+- **`views.json`**: `"family or move": [azimuth, elevation, "why"]`. 0 is in front of a front-view move and
+  his right side in a side-view one (90 his front, -90 his back). Alike moves get alike cameras. The third
+  value is only for a camera that can't show the muscle and shouldn't try (a step-touch works the side of
+  the hip, but it's the step that has to be seen): it says so, and the check lets it be.
 - **`muscles.py`** has the app's muscles in their real shapes; `render.py` lights the move's own.
-- **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
+- **`looks.py`** has the materials, the lights and the layers.
 - **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**
   (`shade`) is the sum that gives it a skin tone, a shirt color, a theme and the glow. The app does the
   same sum per pixel. The glow is amber light added over cloth that darkens under it (blue first), so
