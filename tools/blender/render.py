@@ -348,8 +348,10 @@ def drape_all(st, out, f=None):
     """The clothes at every picture, settled in order, kept beside the pictures."""
     f = f or os.path.join(out, 'drape.npz')
     n = len(st.d['unique'])
-    # Only for this motion on this figure (a rebuilt one has other clothes), with this spine.
+    # Only for this motion on this figure (a rebuilt one has other clothes), with this spine and code.
     key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine')], sort_keys=True).encode())
+    for code in ('posing.py', 'garments.py'):
+        key.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), code), 'rb').read())
     for ob in (st.body, st.shirt, st.shorts):
         key.update(character.verts(ob.data).astype(np.float32).tobytes())
     key = key.hexdigest()

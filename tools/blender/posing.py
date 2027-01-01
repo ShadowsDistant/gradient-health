@@ -507,6 +507,7 @@ class Body:
 
     # ------------------------------------------------------------------ toes
     BALL, TIP, SOLE = 11.3 * CM, 18.4 * CM, 7.9 * CM
+    GIVE = 3.6 * CM  # how far an ankle may settle so its toes lie down
 
     def _ball(self, s):
         m = self.R.F['foot.' + s]
@@ -530,21 +531,28 @@ class Body:
         flat.normalize()
         L = self.TIP - self.BALL
         arm = Vector((0, self.BALL, -self.SOLE + 0.012))  # ankle -> ball, foot axes
-        best = None
-        for deg in range(4, 80, 2):
-            g = math.radians(deg)
-            if g > pitch:
-                break
+
+        def lay(g):
+            """The toes at slope g: how far the ankle has to come, the ball, the ankle."""
             ball = tip - flat * L * math.cos(g) + Vector((0, 0, L * math.sin(g)))
             d = an - ball
             d -= x * d.dot(x)
             an2 = ball + d.normalized() * arm.length
-            miss = (an2 - an).length
-            if best is None or miss < best[0] - 1e-4:
-                best = (miss, g, ball, an2)
-            if miss < 0.018:
-                break
-        miss, g, ball, an2 = best
+            return (an2 - an).length, ball, an2
+        # As flat as they go with the ankle coming no further than GIVE (found smoothly: two pictures
+        # next to each other get toes next to each other).
+        lo, hi = math.radians(4), max(pitch, math.radians(5))
+        if lay(lo)[0] > self.GIVE:
+            for _ in range(24):
+                m = (lo + hi) / 2
+                if lay(m)[0] > self.GIVE:
+                    lo = m
+                else:
+                    hi = m
+            g = hi
+        else:
+            g = lo
+        miss, ball, an2 = lay(g)
         # The foot from its ball to the ankle.
         v0 = Rft @ arm
         r = v0.rotation_difference(ball - an2).to_matrix() @ Rft
