@@ -774,9 +774,13 @@
     "notes": "Was: the whole top leg swung up so the feet came apart (19 to 41 cm): a side-lying leg lift, not a clam; the bottom foot pointed 76 degrees and the bottom elbow sat 4.7 cm in the floor (the trunk lay flat, so the wider shoulders put the bottom shoulder joint at floor level); the head hovered above the arm. Now the top foot stays on the bottom one while the top leg turns up about the line from hip to foot (the knee opens 15 cm, the hip's bend steady), the trunk tilts up 10 degrees toward the head, the bottom arm lies along the floor with the head resting toward it, and the feet relax. The top hand rests on the hip rather than on the floor in front."
   },
   "swim": {
-    "notes": "Not reviewed yet. General pass, with the lifts halved to \"a little\" (the foot rose 31 cm, the move's own mistake is lifting high) and the feet pointed within the ankle's range. Still open: as the lifted leg comes back down, the side view's lift bends its knee 8 degrees the wrong way while the foot passes 15 to 8.5 cm over the floor, and the knee catches up in a frame.",
-    "open": {
-      "jumps": "a joint jumps between two frames: knF 5.4 cm in a frame@2633ms (4.2 past)"
+    "notes": "Not reviewed yet. General pass, with the lifts halved to \"a little\" (the foot rose 31 cm, the move's own mistake is lifting high), the feet pointed within the ankle's range, and the legs' own turns eased: as a leg came back down, the side view's lift bent its knee 8 degrees the wrong way, and the knee caught up 5.4 cm in a frame.",
+    "rig": {
+      "smooth": [
+        "th",
+        "sn",
+        "ft"
+      ]
     }
   },
   "walkBack": {
@@ -1309,5 +1313,775 @@
     ],
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
     "notes": "Was: the lowering foot stopped 6.6 cm above the floor. Now it comes down to touch it lightly (0.6 cm) with the knee keeping its bend (101 degrees), the other leg in table-top."
+  },
+  "seatArmsOut": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric exercise (shoulder abduction held at shoulder height, seated, breathing throughout); ACE Exercise Library: Lateral raise, for the position",
+    "rules": [
+      {
+        "say": "Arms out at shoulder height",
+        "m": "upperArmLift.N",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Out to the sides, not forward",
+        "m": "upperArmOut.N",
+        "lo": 65
+      },
+      {
+        "say": "Elbows slightly bent and kept so",
+        "m": "elbowFlex.N",
+        "lo": 5,
+        "hi": 30
+      },
+      {
+        "say": "The arms hold still",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from three-quarters, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze: thighs along the seat, shins upright, feet flat under the knees. The shins sloped 58 degrees back under the chair and the knees were 24 cm below the hips, so he crouched through the seat. The arms were right."
+  },
+  "seatRaiseF": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Lateral shoulder raise (seated: elbows slightly bent, raised out to the sides to shoulder height, the trunk still, no shrug)",
+    "rules": [
+      {
+        "say": "Start with the arms down by the sides",
+        "m": "upperArmLift.N",
+        "when": "a",
+        "hi": 25
+      },
+      {
+        "say": "Up to shoulder height, no higher",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "Out to the sides, not forward",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 65
+      },
+      {
+        "say": "Elbows slightly bent and kept so",
+        "m": "elbowFlex.N",
+        "lo": 5,
+        "hi": 30
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from three-quarters, before and after, on the rendered figure",
+    "notes": "He now sits as in seatArmRaise, the same raise without dumbbells. The shins sloped 58 degrees back under the chair and the knees were 24 cm below the hips, so he crouched through the seat. The arms were right."
+  },
+  "seatPullApart": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: elastic resistance: horizontal abduction (seated, the band held in front at shoulder height with the elbows nearly straight, pulled apart until the arms are out to the sides, the shoulder blades drawn together, no shrug)",
+    "rules": [
+      {
+        "say": "Arms at shoulder height all the way",
+        "m": "upperArmLift.N",
+        "lo": 75,
+        "hi": 95
+      },
+      {
+        "say": "Start with the hands in front",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "lo": 50
+      },
+      {
+        "say": "Pulled apart until the arms are out to the sides",
+        "m": "upperArmOut.N",
+        "when": "b",
+        "lo": 75
+      },
+      {
+        "say": "Elbows nearly straight and kept so",
+        "m": "elbowFlex.N",
+        "hi": 25
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from three-quarters, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 58 degrees back under the chair and the knees were 24 cm below the hips, so he crouched through the seat. The arms were right."
+  },
+  "seatPallof": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: trunk stabilization with elastic resistance, seated (the band to one side, the hands pressed straight out from the breastbone and back, the trunk facing forward and still against the pull)",
+    "rules": [
+      {
+        "say": "Hands at the breastbone",
+        "m": "gripFwd.N",
+        "when": "a",
+        "hi": 18
+      },
+      {
+        "say": "Pressed straight out in front",
+        "m": "gripFwd.N",
+        "when": "b",
+        "lo": 45
+      },
+      {
+        "say": "At chest height all the way",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "The trunk faces forward: no turning toward the band",
+        "m": "twist",
+        "lo": -2,
+        "hi": 2
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from three-quarters, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 58 degrees back under the chair and the knees were 24 cm below the hips, so he crouched through the seat. The press was right."
+  },
+  "seatTwist": {
+    "source": "ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: seated flexibility (sitting tall, feet flat, arms crossed, turning from the ribs to each side while the hips stay square); Kisner & Colby, Therapeutic Exercise 7th ed.: trunk rotation in sitting",
+    "rules": [
+      {
+        "say": "Turn from the ribs to each side",
+        "m": "twist",
+        "when": "range",
+        "lo": 35
+      },
+      {
+        "say": "The same way to both sides",
+        "m": "twist",
+        "when": "l",
+        "lo": 15
+      },
+      {
+        "say": "The same way to both sides",
+        "m": "twist",
+        "when": "r",
+        "hi": -15
+      },
+      {
+        "say": "Arms crossed, the hands on the shoulders",
+        "m": "handsApart",
+        "hi": 12
+      },
+      {
+        "say": "The hips and legs stay still",
+        "m": "kneeHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The hips and legs stay still",
+        "m": "kneesApart",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit",
+          "pose": "l,r"
+        },
+        {
+          "op": "sit",
+          "pose": "m"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from three-quarters, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 58 degrees back under the chair and the knees were 24 cm below the hips, so he crouched through the seat. His hands rest 2 cm further in front: they were in his chest, and were pushed out of it in one frame each time he passed the middle."
+  },
+  "calfSmith": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Standing calf (heel) raise (the balls of the feet on the edge of a step, the heels off it, the knees straight but not locked and the body upright; rise as high as possible, pause, and lower under control), on a Smith machine, whose bar runs on vertical rails",
+    "rules": [
+      {
+        "say": "The front of each foot stays on the step: nothing sinks into it",
+        "m": "footHeight.N",
+        "lo": 9.5
+      },
+      {
+        "say": "At the bottom the heels come down to the step's level",
+        "m": "heelLift.N",
+        "when": "a",
+        "hi": 11
+      },
+      {
+        "say": "Rise as high as you can",
+        "m": "heelLift.N",
+        "when": "b",
+        "lo": 20
+      },
+      {
+        "say": "onto the front of the feet, the ankles pointed",
+        "m": "ankleBend.N",
+        "when": "b",
+        "hi": -25
+      },
+      {
+        "say": "Knees nearly straight",
+        "m": "kneeFlex.N",
+        "hi": 20
+      },
+      {
+        "say": "The body stays in one line: no bending at the hips",
+        "m": "lineBody",
+        "hi": 6
+      },
+      {
+        "say": "A Smith bar only goes straight up and down",
+        "m": "gripAlong.N",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "reviewed": "2027-01-01: start and peak of the rep from the side and from behind, before and after, on the rendered figure",
+    "notes": "He now stands on the step as in calfDB, the bar going straight up its rail. At the bottom he stood with his feet flat on the floor inside the step, then climbed onto it, the knees bending 45 degrees on the way. Open: as in calfDB, the heels stop level with the step instead of dropping below it, because the bake keeps a planted foot's whole sole above the surface its pivot is on."
+  },
+  "kneelChop": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: half-kneeling trunk stabilization and diagonal patterns (one knee down, the other foot flat in front with the hip and knee at right angles, the trunk tall, the arms carrying the weight from over one shoulder to the outside of the opposite hip); ACE Exercise Library: Half-kneeling hay baler",
+    "rules": [
+      {
+        "say": "One knee rests on the floor",
+        "m": "kneeHeight.N",
+        "hi": 8
+      },
+      {
+        "say": "The thigh over it is upright",
+        "m": "thighDrop.N",
+        "lo": 80
+      },
+      {
+        "say": "The other foot is flat on the floor in front",
+        "m": "footHeight.F",
+        "lo": -0.3,
+        "hi": 0.6
+      },
+      {
+        "say": "The other foot is flat on the floor in front",
+        "m": "heelLift.F",
+        "hi": 0.6
+      },
+      {
+        "say": "The front knee bends to about a right angle",
+        "m": "kneeFlex.F",
+        "lo": 80,
+        "hi": 100
+      },
+      {
+        "say": "The front shin upright, the knee over the ankle",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "The legs stay still",
+        "m": "kneeHeight.F",
+        "when": "range",
+        "hi": 1.5
+      },
+      {
+        "say": "The trunk stays tall",
+        "m": "trunkTilt",
+        "hi": 5
+      },
+      {
+        "say": "From over one shoulder",
+        "m": "gripDown.N",
+        "when": "a",
+        "hi": -20
+      },
+      {
+        "say": "to beside the opposite hip",
+        "m": "gripDown.N",
+        "when": "b",
+        "lo": 35
+      },
+      {
+        "say": "The ribs turn with it",
+        "m": "twist",
+        "when": "range",
+        "lo": 35
+      },
+      {
+        "say": "The arms pass over the front thigh, not through it",
+        "m": "elbowToThigh.F",
+        "lo": 16
+      }
+    ],
+    "rig": {
+      "free": [
+        "anN",
+        "anF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "thN",
+          "space": "world",
+          "dir": [
+            0.0,
+            -0.9991,
+            0.0419
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "space": "world",
+          "dir": [
+            -0.0326,
+            0.0186,
+            0.9993
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "space": "world",
+          "dir": [
+            0.0,
+            -0.9991,
+            -0.0432
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "thN",
+          "space": "world",
+          "dir": [
+            0.0,
+            -0.9991,
+            -0.0419
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "space": "world",
+          "dir": [
+            -0.0326,
+            0.0023,
+            0.9995
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "space": "world",
+          "dir": [
+            0.0,
+            -0.9991,
+            0.0424
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "snN",
+          "space": "world",
+          "dir": [
+            0,
+            -0.0119,
+            -1
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "ftN",
+          "space": "world",
+          "dir": [
+            0,
+            -0.12,
+            -1
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "ftF",
+          "space": "world",
+          "dir": [
+            -0.14,
+            0,
+            1
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "turn",
+          "part": "ftF",
+          "about": "y",
+          "deg": -4,
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "ftF",
+          "about": "y",
+          "deg": -14.8,
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": 27.9,
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": 38.3,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start, middle and bottom of the rep from the front and from three-quarters, before and after, on the rendered figure",
+    "notes": "The lift had him hovering: the kneeling knee 33 cm up with its foot under him, the front foot 11 cm off the floor."
+  },
+  "pecFly": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Pec deck (sitting with the back on the pad and the feet flat, the arms at about chest height, brought together in front in a wide arc and let back until the chest stretches, the elbows kept bent)",
+    "rules": [
+      {
+        "say": "Start with the arms open, a little behind the chest",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "lo": -30,
+        "hi": 0
+      },
+      {
+        "say": "Brought together in front",
+        "m": "handsApart",
+        "when": "b",
+        "hi": 30
+      },
+      {
+        "say": "Hands at shoulder height all the way",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 12
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from in front and behind, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 56 degrees back under the seat and the feet stood inside the machine's post. The arms were right."
+  },
+  "revFlyMachine": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Reverse fly on the pec deck (facing the pad, the feet flat, the arms taken from in front out to the sides at about shoulder height, the elbows kept bent, no shrug)",
+    "rules": [
+      {
+        "say": "Start with the hands together in front",
+        "m": "handsApart",
+        "when": "a",
+        "hi": 30
+      },
+      {
+        "say": "Opened until the arms are out to the sides",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": 0
+      },
+      {
+        "say": "Hands at shoulder height all the way",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 12
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from in front and behind, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 56 degrees back under the seat and the feet stood inside the machine's post. The arms were right."
   }
 }
