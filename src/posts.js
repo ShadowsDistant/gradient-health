@@ -1,13 +1,17 @@
 /* Ready-made posts (GH.posts): what each one holds, as words and numbers. The pictures are drawn from
  * these by src/ui/posts.js, on a canvas on the phone; nothing here touches the page or a network.
  *
- * Four layouts, each made from the saved state as it is:
+ * Five layouts, each made from the saved state as it is:
  * - workout: a session's name, its minutes and sets, each exercise with its sets and reps (and the
  *   weight lifted, which can be switched off), and a line like "7-day streak";
  * - week: the week's workouts done of those planned, each day's mark, minutes, sets and the streak;
  * - milestone: a personal best, a harder level or a heavier weight, with the day it happened;
  * - photos: a before and an after (two progress photos by their ids; the pictures themselves are
  *   read by the drawing), with how far apart they are.
+ * - route: a walk, run or ride as the shape of its line, with its distance, time and pace. Never a map,
+ *   and the model holds no coordinates, only the line's shape in a box: a route can show where
+ *   someone lives. Its first and last 200 m are left off, and its name too when it's one the person
+ *   gave it (it may be a place's), until they switch either.
  * What a post shows of the person is theirs to switch: the weights lifted and the date are on; body
  * weight, measurements and their name are off until they turn them on (defaults()). A model made
  * with a switch off doesn't hold that fact at all, so the drawing can't show it by mistake.
@@ -17,7 +21,7 @@
   const GH = G.GH || (G.GH = {});
   const B = () => GH.brain;
 
-  const LAYOUTS = [['workout', 'Workout'], ['week', 'My week'], ['milestone', 'Milestone'], ['photos', 'Before and after']];
+  const LAYOUTS = [['workout', 'Workout'], ['week', 'My week'], ['milestone', 'Milestone'], ['photos', 'Before and after'], ['route', 'Route']];
   const SHAPES = { square: { w: 1080, h: 1080, name: 'Square' }, story: { w: 1080, h: 1920, name: 'Story' } };
   const LINE_MAX = 80;
   const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -25,7 +29,8 @@
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || `${one}s`}`;
 
   // What a post shows unless the person changes it. Body weight, measurements and the name: off.
-  const defaults = () => ({ weights: true, date: true, bodyWeight: false, measures: false, name: false, line: '' });
+  // (place: a route's own name; ends: where it starts and finishes left off.)
+  const defaults = () => ({ weights: true, date: true, bodyWeight: false, measures: false, name: false, place: false, ends: true, line: '' });
   const opts = (o) => {
     const d = defaults(), x = o || {};
     for (const k of Object.keys(d)) if (k !== 'line' && typeof x[k] === 'boolean') d[k] = x[k];
@@ -242,20 +247,75 @@
     };
   }
 
+  /* ---------------------------------------------------------------- a route */
+  const ENDS_M = 200; // left off each end, so the line doesn't lead to a door
+  // An activity's line as a shape: { w, h (its box, the longer side 1), lines: [[[x, y], ...], ...] },
+  // one line for each stretch without a gap. ends: leave off the first and last 200 m (an eighth of it,
+  // when it's shorter than that allows). null when there's no route.
+  function shape(act, ends) {
+    const A = GH.activity;
+    const pts = act && act.route ? A.decodeRoute(act.route, act.start) : [];
+    if (pts.length < 2) return null;
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + (pts[i].gap ? 0 : A.haversine(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)));
+    const total = at[at.length - 1], off = ends ? Math.min(ENDS_M, total / 8) : 0;
+    // (A saved line keeps few points on a straight, so each end is cut between two of them.)
+    const cut = (m, i) => { const a = pts[i - 1], b = pts[i], f = (m - at[i - 1]) / (at[i] - at[i - 1]); return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f }; };
+    const from = off, to = total - off, keep = [];
+    for (let i = 0; i < pts.length; i++) {
+      const joined = i && !pts[i].gap;
+      if (joined && at[i - 1] < from && at[i] > from) keep.push(cut(from, i));
+      if (at[i] >= from && at[i] <= to) keep.push(pts[i]);
+      if (joined && at[i - 1] < to && at[i] > to) keep.push(cut(to, i));
+    }
+    if (keep.length < 2) return null;
+    const lat0 = keep.reduce((a, p) => a + p.lat, 0) / keep.length, kx = Math.cos((lat0 * Math.PI) / 180);
+    const xs = keep.map((p) => p.lon * kx), ys = keep.map((p) => -p.lat);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), size = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1e-9);
+    const r4 = (v) => Math.round(v * 1e4) / 1e4;
+    const lines = [];
+    keep.forEach((p, k) => { if (!k || p.gap) lines.push([]); lines[lines.length - 1].push([r4((xs[k] - x0) / size), r4((ys[k] - y0) / size)]); });
+    return { w: r4((Math.max(...xs) - x0) / size), h: r4((Math.max(...ys) - y0) / size), lines: lines.filter((l) => l.length > 1) };
+  }
+  const ownName = (act) => (act && act.title && act.title !== GH.activity.defaultTitle(act.type, act.start) ? act.title : '');
+  function route(S, act, o) {
+    const x = opts(o), A = GH.activity;
+    const s = act ? shape(act, x.ends) : null;
+    if (!s) return null;
+    const tp = A.typeOf(act.type), U1 = A.UNITS[A.unitsOf(S)], u = U1.short;
+    const d = act.distanceM / U1.m, sec = act.movingMs / 1000;
+    const clock = (v) => { const t = Math.round(v), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), q = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${q}` : `${m}:${q}`; };
+    const title = (x.place && ownName(act)) || A.defaultTitle(act.type, act.start);
+    const stats = [{ value: trim(d, 2), unit: u, label: 'Distance' }, { value: clock(sec), unit: '', label: 'Time' }];
+    if (d > 0) stats.push(tp.speed ? { value: trim(d / (sec / 3600), 1), unit: U1.speed, label: 'Speed' } : { value: clock(sec / d), unit: `/${u}`, label: 'Pace' });
+    return {
+      layout: 'route', eyebrow: tp.label, date: x.date ? dayWords(act.day) : '', title, shape: s, ends: x.ends, stats, line: x.line, by: by(S, x), body: '',
+      alt: `${title}: ${trim(d, 2)} ${u} in ${clock(sec)}, with the shape of the route.`, text: `${trim(d, 2)} ${u} with Gradient Health.`,
+    };
+  }
+
   /* ---------------------------------------------------------------- what can be made now */
   // The layouts there's something to make of, in the order to offer them for where the composer was
   // opened from ('workout': the finish screen; 'progress'; 'photos': compare). ctx: { entry } (the
   // workout just finished), pairs: whether two photos of one pose exist.
   function available(S, day, from, ctx) {
     const c = ctx || {};
-    const has = { workout: !!(c.entry || lastWorkout(S, day)), week: weekDay(S, day) != null, milestone: milestones(S).length > 0, photos: !!c.pairs };
-    const order = from === 'progress' ? ['week', 'workout', 'milestone', 'photos'] : from === 'photos' ? ['photos', 'week', 'workout', 'milestone'] : ['workout', 'week', 'milestone', 'photos'];
+    const has = { workout: !!(c.entry || lastWorkout(S, day)), week: weekDay(S, day) != null, milestone: milestones(S).length > 0, photos: !!c.pairs, route: !!(c.act && shape(c.act, true)) };
+    const order = from === 'activity' ? ['route', 'week', 'workout', 'milestone', 'photos'] : from === 'progress' ? ['week', 'workout', 'milestone', 'photos'] : from === 'photos' ? ['photos', 'week', 'workout', 'milestone'] : ['workout', 'week', 'milestone', 'photos'];
     return order.filter((k) => has[k]);
   }
   // The switches a layout has, in the order shown: [key, label].
-  function switches(S, layout) {
+  function switches(S, layout, ctx) {
     const out = [];
     const name = firstName(S);
+    if (layout === 'route') {
+      out.push(['ends', 'Hide where it starts and ends']);
+      const own = ownName(ctx && ctx.act);
+      if (own) out.push(['place', `Use its name (${own.length > 24 ? `${own.slice(0, 23).trim()}…` : own})`]);
+      out.push(['date', 'Show the date']);
+      if (name) out.push(['name', `Show my name (${name})`]);
+      return out;
+    }
     if (layout === 'workout' || layout === 'milestone') out.push(['weights', 'Show weights lifted']);
     out.push(['date', layout === 'photos' ? 'Show the dates' : 'Show the date']);
     if (layout !== 'milestone') out.push(['bodyWeight', layout === 'photos' ? 'Show my weight change' : 'Show my body weight']);
@@ -264,5 +324,5 @@
     return out;
   }
 
-  GH.posts = { LAYOUTS, SHAPES, LINE_MAX, defaults, cleanLine, cap, big, time, apart, noLoad, exerciseRows, workouts, lastWorkout, workout, week, weekDay, milestones, milestone, photos, available, switches };
+  GH.posts = { LAYOUTS, SHAPES, LINE_MAX, defaults, cleanLine, cap, big, time, apart, noLoad, exerciseRows, workouts, lastWorkout, workout, week, weekDay, milestones, milestone, photos, shape, route, available, switches };
 })(typeof window !== 'undefined' ? window : globalThis);

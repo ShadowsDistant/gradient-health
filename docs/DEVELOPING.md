@@ -1933,7 +1933,7 @@ beyond the code itself in `src/planshare.js` (the planUi part too; `test/customp
     [{ "move", "sets", "reps" | "secs", "rest"? }] }] }`.
 - **Sharing one.** The share sheet (`shareSheet` in `planbuilder.js`) opens on the plan and one main
   button, Share: Android's share sheet with a short message (`message()` in `planshare.js`: who and
-  what, "Copy this message, then tap Paste in Gradient Health, under Your plans.", and the code on a
+  what, "Share this message to Gradient Health, or copy it and tap Paste in Your plans.", and the code on a
   line of its own). The quieter two are Show QR code, for someone next to you (the QR code, with the
   code written out under it to read aloud or type), and Copy code. Show my name sets the message's
   first words and whether the QR code holds the first name. A day's menu has Share this workout, the

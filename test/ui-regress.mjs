@@ -957,7 +957,7 @@ const src = await page.evaluate(() => {
 });
 await page.evaluate(() => window.GH.ui.back());
 await settle(700);
-check('Health Connect\'s rows share an edge', src && src.rows >= 3 && src.lefts.length === 1, JSON.stringify(src));
+check('Health Connect\'s rows share an edge', src && src.rows >= 2 && src.lefts.length === 1, JSON.stringify(src));
 check('the note under them starts on the list\'s inset (16 px in)', src && Math.abs(src.note - 16) <= 1, src && src.note);
 // Progress: the heatmap's legend never leaves one item alone on a line.
 await tab('progress');

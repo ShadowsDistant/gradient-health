@@ -46,7 +46,7 @@
   function message(plan, o) {
     const what = o.day ? 'workout' : 'workout plan';
     const who = o.from ? `${o.from} shared a ${what} with you` : `Here's a ${what} for you`;
-    return `${who}: ${plan.name} (${C().summary(plan)}).\nCopy this message, then tap Paste in Gradient Health, under Your plans.\n${o.code}`;
+    return `${who}: ${plan.name} (${C().summary(plan)}).\nShare this message to Gradient Health, or copy it and tap Paste in Your plans.\n${o.code}`;
   }
 
   /* ================================================================== a plan out of any text */

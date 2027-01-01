@@ -324,6 +324,34 @@ section('Turned on in the middle of a workout');
   await ctx.close();
 }
 
+section('Offered once, after the first workout finished');
+{
+  const { ctx, page, settle, ev } = await open();
+  await today(page);
+  // Today's workout done up to its check-in, then saved there.
+  const finish = async (day) => {
+    await ev((d) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, day);
+    await until(ev, () => !!document.querySelector('#player [data-act="plSaveCheckin"]'));
+    await settle(600);
+    await page.click('#player [data-act="plSaveCheckin"]');
+    await settle(1500);
+  };
+  const card = () => ev(() => { const c = document.querySelector('#player .live-ask'); return c && { text: c.innerText.replace(/\s+/g, ' '), on: [...c.querySelectorAll('input')].map((i) => `${i.dataset.k}:${i.checked}`).join() }; });
+  await finish(0);
+  const c = await card();
+  check('the finish screen has one quiet card with both, off', c && /Hands-free next time\?/.test(c.text) && c.on === 'voice:false,lock:false' && /Settings, While you train/.test(c.text), c);
+  await page.click('#player .live-ask input[data-k="voice"]', { force: true });
+  await until(ev, () => (window.GH.ui.S.profile.prefs.live || {}).voice === true);
+  check('its switch turns the voice coach on for the next workout, and leaves the other off', await ev(() => { const p = window.GH.ui.S.profile.prefs.live; return p.voice === true && p.lock !== true; }), await ev(() => window.GH.ui.S.profile.prefs.live));
+  await page.click('#player [data-act="plClose"]');
+  await settle(1200);
+  // Another one, and another with both never touched: not asked again.
+  await ev(() => { const S = window.GH.ui.S; S.log = S.log.filter((l) => l.day !== window.GH.ui.today()); delete S.profile.prefs.live; });
+  await finish(3600000);
+  check('never again after that, whatever the answer was', (await card()) === null && await ev(() => !!document.querySelector('#player [data-act="plClose"]')), await card());
+  await ctx.close();
+}
+
 section('A plain browser');
 {
   const a = await open({ browser: 'voice', live: { voice: true, lock: true } });

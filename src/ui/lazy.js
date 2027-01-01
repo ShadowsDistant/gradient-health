@@ -108,6 +108,17 @@
   };
   // (In the workout player's menu, as rows other parts add: U.playerMenu.)
   (U.playerMenu = U.playerMenu || []).push(() => U.liveMenu());
+  // Offered once, in a quiet card after the first workout finished since they came: seen.liveAsk is that
+  // workout's start, so it's never there again, whatever the answer (Settings' While you train has
+  // both). Not to someone who has turned either one on or off before.
+  stand(U.on, 'liveSet', 'live');
+  (U.finishParts = U.finishParts || []).push((res, S) => {
+    const p = S.profile.prefs.live || {}, b = G.AndroidBridge, e = res.entry, seen = S.seen && S.seen.liveAsk;
+    const voice = (b && b.liveSay) || (G.speechSynthesis && G.SpeechSynthesisUtterance), lock = b && b.liveCard;
+    if (!e || !res.done || !(voice || lock) || (seen ? seen !== e.startedAt : p.voice != null || p.lock != null)) return '';
+    U.markSeen('liveAsk', e.startedAt);
+    return `<div class="live-ask" data-key="live-ask"><h2 class="t-headline pl-pad bdg-close">Hands-free next time?</h2><ul class="rf-list">${voice ? U.sw('Voice coach', p.voice === true, 'data-on="liveSet" data-k="voice"', 'Counts your reps and rests out loud') : ''}${lock ? U.sw('Lock-screen controls', p.lock === true, 'data-on="liveSet" data-k="lock"', 'The timer, Done and Pause with your phone locked') : ''}</ul><p class="t-footnote rf-muted pl-pad">You can change these in Settings, While you train.</p></div>`;
+  });
 
   /* ---------------------------------------------------------------- live heart rate (src/hr.js, src/ui/hr.js) */
   // Loaded as a workout or an activity opens (hrWake) or is saved (hrAct) with a watch or strap
@@ -152,6 +163,7 @@
   // finish ('workout', for one just saved with sets in it) and in Progress's bar ('progress').
   stand(U, 'postCompose', 'shareCard');
   U.act.postOpen = (el) => U.postCompose({ from: el.dataset.arg });
+  U.act.actShare = (el) => U.postCompose({ from: 'activity', act: el.dataset.arg });
   U.postBtn = (from) => {
     if (from !== 'workout') return U.glassBtn('share', 'Share your progress', 'postOpen', `data-arg="${from}"`);
     const l = U.S && U.S.log[U.S.log.length - 1];

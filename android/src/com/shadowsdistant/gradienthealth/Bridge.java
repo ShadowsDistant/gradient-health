@@ -1995,6 +1995,19 @@ public final class Bridge {
         }
     }
 
+    /** Whether a new version may download by itself now: on Wi-Fi, not on a network that's counted. */
+    @JavascriptInterface
+    public boolean updateWifi() {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return updater().wifi();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** Downloads the latest version to the cache and checks it. False while another step runs. */
     @JavascriptInterface
     public boolean updateDownload() {

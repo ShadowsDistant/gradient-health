@@ -124,6 +124,25 @@ await settle(900);
 // (The page slides in, in real time.)
 await until(() => { const r = document.querySelector('#screen [data-on="badgeFilter"]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }, 20);
 
+{
+  // A locked medal says what it's for: its design stands out from its face, in light and in dark.
+  const lum = await S(async () => {
+    const A = window.GH.achievements, M = window.GH.ui.medals, def = A.DEFS.find((d) => d.glyph && !d.secret && d.shape === 'circle' && !d.ribbon) || A.DEFS[0], out = {};
+    for (const dark of [false, true]) {
+      const cv = window.GH.medal3d.still(M.spec(def, false), { px: 204, dark });
+      const c = document.createElement('canvas'); c.width = c.height = 204;
+      const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 204, 204);
+      const px = x.getImageData(62, 62, 80, 80).data, L = [];
+      for (let i = 0; i < px.length; i += 4) { const l = [px[i], px[i + 1], px[i + 2]].map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); L.push(0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]); }
+      L.sort((a, b) => a - b);
+      const at = (q) => L[Math.floor(L.length * q)];
+      out[dark ? 'dark' : 'light'] = Math.round(((at(0.97) + 0.05) / (at(0.4) + 0.05)) * 10) / 10;
+    }
+    return out;
+  });
+  check('a locked medal\'s design is readable on its face: 3:1 or more, in light and in dark', lum.light >= 3 && lum.dark >= 3, lum);
+}
+
 section('The gallery\'s filters');
 await page.click('#screen [data-on="badgeFilter"] input[value="earned"]', { force: true });
 await settle(600);
@@ -342,6 +361,38 @@ await page.click('dialog.bdg-reveal-sheet [data-act="badgeShareCur"]');
 await settle(2000);
 check('Share on an opened one opens its share card', await S(() => { const d = document.querySelector('dialog.sc-sheet[open]'); return !!d && !!d.querySelector('.sc-canvas'); }));
 await closeAll();
+
+section('Several: a tap fewer each');
+await closeAll();
+await S(() => { const U = window.GH.ui, E = U.S.achievements.earned; for (const id of ['firstActivity', 'run5k']) E[id].opened = false; U.save(); U.badgeReveal(['firstActivity', 'run5k']); });
+await settle(1500);
+const two = () => S(() => { const p = document.querySelector('dialog.bdg-reveal-sheet[open] .bdg-page'), st = p.querySelector('.bdg-stage'); return { sealed: p.classList.contains('is-sealed'), taps: st.dataset.taps, label: (p.querySelector('.bdg-cap') || { getAttribute: () => '' }).getAttribute('aria-label') }; });
+await page.click('dialog.bdg-reveal-sheet .bdg-page .bdg-cap');
+await settle(500);
+const b1 = await two();
+check('with several to open, the first tap cracks it and says one more opens it', b1.sealed && b1.taps === '2' && /Tap once more to open/.test(b1.label), b1);
+await page.click('dialog.bdg-reveal-sheet .bdg-page .bdg-cap');
+await settle(1500);
+check('and the second opens it', !(await two()).sealed && await S(() => window.GH.ui.S.achievements.earned.firstActivity.opened === true), await two());
+await S(() => { const U = window.GH.ui; window.GH.achievements.markOpened(U.S, 'run5k'); U.save(); });
+await closeAll();
+
+section('What\'s closest, on a workout\'s finish');
+{
+  const near = (o) => S((x) => {
+    const U = window.GH.ui, A = window.GH.achievements, T = U.S, E = T.achievements.earned;
+    const was = Object.keys(E).find((id) => E[id].opened === true);
+    if (x.sealed) E[was].opened = false;
+    const html = U.finishParts.map((f) => f({ done: x.done !== false, entry: null }, T) || '').join('');
+    if (x.sealed) E[was].opened = true;
+    const d = document.createElement('div'); d.innerHTML = html;
+    const n = U.badgeSummary(T, U.today()).next, r = d.querySelector('.bdg-next');
+    return { text: d.innerText || d.textContent, id: r && r.dataset.badge, next: n && n.id, have: n && n.have, goal: n && n.goal };
+  }, o);
+  const n = await near({});
+  check('the one the You tab calls next, with how far along it is', n.id === n.next && /Your closest badge/.test(n.text) && /\d+ of \d+/.test(n.text), n);
+  check('not with one waiting to be opened, nor after a workout cut short', !(await near({ sealed: true })).id && !(await near({ done: false })).id);
+}
 
 section('Earned somewhere else: a toast with the medal');
 await S(() => { window.__haptics.length = 0; window.GH.ui.go('today'); });

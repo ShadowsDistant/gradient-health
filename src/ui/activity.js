@@ -405,7 +405,7 @@
       if (!a) return `${U.navbar('Activity', '', U.glassBtn('chevron-left', 'Back', 'back'))}<h1 class="rf-large-title">Activity</h1><div class="section"><div class="card"><p class="t-callout rf-muted">This activity isn't here any more.</p></div></div>`;
       const tp = A().typeOf(a.type);
       const route = A().decodeRoute(a.route, a.start);
-      return `${U.navbar(tp.label, U.glassBtn('more', 'Activity options', 'actMenu', `data-arg="${U.esc(a.id)}"`), U.glassBtn('chevron-left', 'Back', 'back'))}
+      return `${U.navbar(tp.label, (route.length > 1 ? U.glassBtn('share', `Share this ${tp.noun} as a picture`, 'actShare', `data-arg="${U.esc(a.id)}"`) : '') + U.glassBtn('more', 'Activity options', 'actMenu', `data-arg="${U.esc(a.id)}"`), U.glassBtn('chevron-left', 'Back', 'back'))}
         <div class="as-top" data-hue="${tp.hue}">
           <span class="as-type rf-list-icon" data-tone="${tp.hue}">${typeIcon(a.type)}</span>
           <div class="as-titles">
