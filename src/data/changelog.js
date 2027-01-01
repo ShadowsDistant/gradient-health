@@ -19,7 +19,7 @@
         ['chat', 'The coach can shorten today, swap a move or move a day'],
         ['heart', 'Live heart rate and zone as you train, from a strap or a watch'],
         ['dumbbell', 'Plans keep moving you on, and strength days lift heavy first'],
-        ['shuffle', 'Circuits if you like them, and an easier way back after a break'],
+        ['navigate', 'A planned walk records with GPS and ticks itself off'],
         ['food', 'Your week of food on one screen'],
         ['lock', 'Progress photos can sit behind your phone\'s lock'],
         ['bell', 'Start a workout from its reminder, or ask again in an hour'],
