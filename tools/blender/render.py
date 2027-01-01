@@ -497,9 +497,10 @@ class Stage:
             self.edge = np.array([min(e[v] for v in f) for f in self.faces])
             raw = character.read(self.body.data, 'raw', True)
             self.trunk = np.nonzero((raw[:, 2] > 86) & (raw[:, 2] < 146) & (np.abs(raw[:, 0]) < 24))[0]
+            self.trunk = np.union1d(self.trunk, np.concatenate([cuff for *_, cuff in self.pits.values()]))
         bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
 
-        def above(P, N, near, always=None, within=False, far=False):
+        def above(P, N, near, always=None, within=False, far=False, cuff=None):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
@@ -509,6 +510,8 @@ class Stage:
             way = (nor * N).sum(1) > 0.25
             if always is not None:
                 way |= always
+            if cuff is not None:  # (right up to the hem of a sleeve, if there's cloth over it and not just near it)
+                within = within | cuff & (np.linalg.norm(P - loc - h[:, None] * nor, axis=1) < 0.001)
             return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
         m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
         P = c['shorts'].copy()
@@ -524,18 +527,20 @@ class Stage:
         # With an arm up, the bare skin just past the underside of the sleeve folds back into the armpit:
         # what ends up on the top's side of the sleeve's hem is under it, and isn't drawn further in.
         g = self.body.vertex_groups['covered']
-        within = np.zeros(len(self.body.data.vertices), bool)
-        for s, (ring, skin, near) in self.pits.items():
+        within, cuffs = (np.zeros(len(self.body.data.vertices), bool) for _ in range(2))
+        for s, (ring, skin, near, cuff) in self.pits.items():
             H = c['shirt'][ring]
             mid = H.mean(0)
             n = np.linalg.svd(H - mid)[2][2]
             arm = self.S['ua2.' + s].to_3x3() @ (self.B.R.J['elbow.' + s] - self.B.R.J['shoulder.' + s])
-            past = (B[skin] - mid) @ (n * np.sign(n @ np.array(arm)))
+            n = n * np.sign(n @ np.array(arm))
+            past = (B[skin] - mid) @ n
+            cuffs[cuff] = True
             within[skin] = past < -0.003
             deep = past < np.where(near, -PIT / 3, -PIT)
             g.add([int(v) for v in skin[deep]], 1.0, 'REPLACE')
             g.add([int(v) for v in skin[~deep]], 0.0, 'REPLACE')
-        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk])
+        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk], cuff=cuffs[self.trunk])
         g = self.body.vertex_groups['tuck']
         g.remove(range(len(self.body.data.vertices)))
         for v, w in zip(self.trunk, k):
@@ -545,7 +550,7 @@ class Stage:
 
     def _armpits(self):
         """For each arm: the points of its sleeve's hem, and the bare skin within reach of the
-        underside of it, and which of that is right at it."""
+        underside of it, which of that is right at it, and all the skin round the hem."""
         me, out = self.shirt.data, {}
         X, arm = character.verts(me), character.read(me, 'arm')
         rim = garments.Mesh(garments.polys(me), len(X)).rim & (arm > 0.5) & (character.read(me, 'from_hem') < 0.03)
@@ -557,7 +562,11 @@ class Stage:
             inner = X[ring][np.abs(X[ring][:, 0]).argmin()]
             far = np.linalg.norm(P - inner, axis=1)
             skin = np.nonzero(~covered & (far < 0.14))[0]
-            out[s] = ring, skin, far[skin] < 0.08
+            mid = X[ring].mean(0)
+            n = np.linalg.svd(X[ring] - mid)[2][2]
+            past = (P - mid) @ (n * np.sign(n[0] * sg))
+            cuff = np.nonzero((np.linalg.norm(P - mid, axis=1) < 0.11) & (P[:, 0] * sg > inner[0] * sg - 0.01) & (np.abs(past) < 0.04))[0]
+            out[s] = ring, skin, far[skin] < 0.08, cuff
         return out
 
     def _hold(self, ob, e):

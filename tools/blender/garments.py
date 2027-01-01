@@ -619,11 +619,18 @@ class Wardrobe:
         self.give = GIVE * np.exp(-(np.linalg.norm((np.abs(q[:, :1]) * (1, 0, 0) + q * (0, 1, 1) - pit) / (1, 1.2, 1.3), axis=1) / 0.11) ** 2)
         self.low = (self.cloths['shirt'][1][:, 2] < waist + 0.01) & (self._attr(shirt.data, 'arm') < 0.3)
         self.skirt = (self._attr(shirt.data, 'from_hem') < 0.32) & (self._attr(shirt.data, 'arm') < 0.3)
+        # His arms past the sleeves, which can press into his chest as they come across it.
+        mid = {s: np.array([body[list(q)].mean(0) for q in self.parts['arm' + s]]) for s in 'LR'}
+        in_sleeve = {s: np.array([self.top_at_rest.find_nearest(tuple(p), 0.03)[0] is not None for p in v]) for s, v in mid.items()}
+        self.bare = [q for s in 'LR' for q, k in zip(self.parts['arm' + s], in_sleeve[s]) if not k]
+        self.chest = self._attr(shirt.data, 'arm') < 0.5
         # The hem of a sleeve stays a ring round his arm, its underside too: pulled down by the side of
         # the top it would end up inside the fold of the armpit, with the bare arm coming out under it.
         c = self.cloths['shirt'][0]
         k = np.clip(1.3 - self._attr(shirt.data, 'from_hem') / 0.03, 0, 1) * (a > 0.5)
         k = np.clip(1.5 * c.m.smooth(k, 6), 0, 1)
+        self.cuffs = c.m.rim & (a > 0.5)
+        self.at_hem = {s: np.nonzero((a > 0.5) & (self._attr(shirt.data, 'from_hem') < 0.03) & (P[:, 0] * sg > 0))[0] for s, sg in (('L', 1), ('R', -1))}
         c.goal = np.maximum(c.goal, RING * k)
 
     @staticmethod
@@ -691,6 +698,32 @@ class Wardrobe:
             x = x + 0.5 * k * (m.mean(x) - x)
         return x
 
+    def under_arms(self, x, arms):
+        """An arm drawn across his chest presses into it, and the top with it: where the top would lie over
+        the outside of the bare arm, it goes under it."""
+        m = self.cloths['shirt'][0].m
+        j = np.nonzero(self.chest)[0]
+        near = np.array([arms.find_nearest(tuple(p), 2 * LIFT)[0] is not None for p in x[j]])
+        j, hit = j[near], np.zeros(len(x))
+        for go in range(5):
+            if go == 3:  # (its folds there eased, and under the arm again)
+                k = np.clip(2.5 * m.smooth(hit, 8), 0, 1)[:, None]
+                for _ in range(15):
+                    x = x + 0.5 * k * (m.mean(x) - x)
+            if not len(j):
+                break
+            at, n, _ = nearest(arms, x[j])
+            d = x[j] - at
+            up = (d * n).sum(1)
+            way = (m.smooth(m.normals(x), 4)[j] * n).sum(1)
+            # (Each part of this comes and goes over a few pictures, as the arm does.)
+            over = np.clip((way - 0.05) / 0.3, 0, 1) * np.clip((LIFT - up) / 0.012, 0, 1) * np.clip(1.5 - np.linalg.norm(d - up[:, None] * n, axis=1) / 0.004, 0, 1)
+            sink = np.zeros_like(x)
+            sink[j] = (over * np.maximum(0, up + 0.007))[:, None] * n
+            hit[j] = np.maximum(hit[j], np.clip(np.linalg.norm(sink[j], axis=1) / 0.01, 0, 1))
+            x = x - np.where(np.abs(sink).max(1, keepdims=True) > 0, sink, m.smooth(sink, 3))
+        return x
+
     def drape(self, S, body_points, rounds=45, first=220, floor=None):
         """The garments over this picture's body: {'shirt': points, 'shorts': points}."""
         if floor is not None:  # lying down, he's pressed flat where he touches the mat, and so is what he wears
@@ -735,5 +768,14 @@ class Wardrobe:
                 x = x + c.m.smooth(pull * self.collar[:, None], 2)
                 if max(bent.values()) > 0:
                     x = self.into_crease(x, worn, tree['trunk'])
+                x = self.under_arms(x, BVHTree.FromPolygons([tuple(p) for p in body_points], self.bare))
+                for _ in range(3):  # the sleeves' hems run smoothly, however they're pulled
+                    x = np.where(self.cuffs[:, None], (x + c.m.mean(x)) / 2, x)
+                # (And over the arm, for as far as they go: it isn't round.)
+                way = c.m.smooth(c.m.normals(x), 2)
+                for s, j in self.at_hem.items():
+                    at, n, _ = nearest(tree['arm' + s], x[j])
+                    up = ((x[j] - at) * n).sum(1)
+                    x[j] += (((way[j] * n).sum(1) > 0) * np.clip(0.004 - up, 0, 0.012))[:, None] * n
             out[kind] = x
         return out

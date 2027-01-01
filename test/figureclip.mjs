@@ -80,6 +80,7 @@ ok(looked.length === (py('continuity.py').match(/^ {4}'[^']+': \(/gm) || []).len
 ok(num('continuity.py', 'LIMIT') <= 1.5 && num('continuity.py', 'SEEN') <= 12 && num('continuity.py', 'SEEN_SMALL') <= 16, 'continuity.py lets a jump through that shows');
 ok(num('visible.py', 'UNDER') >= 0.35 && num('visible.py', 'CLEAR') >= 0.03, 'visible.py lets a camera hide the muscle or cut him off');
 ok(num('resting.py', 'DEEP') <= 1.5, 'resting.py lets him sink into the floor');
+ok(num('clothes.py', 'SKIN') <= 24 && num('clothes.py', 'GRAY') <= 60 && num('clothes.py', 'CORNER') >= 145, 'clothes.py lets skin or shorts through the top, or a fold stick out');
 ok(num('render.py', 'TOP') <= 1 - 2 * 0.03 && num('render.py', 'EDGE') <= 1 - 2 * 0.01, 'render.py frames him nearer the edge than visible.py lets him be');
 sum('a camera or a jump that is let through says why, and the limits stay where the eye is');
 // Every check sees the man that's rendered: what poses him eases him first, and every check is in the report.

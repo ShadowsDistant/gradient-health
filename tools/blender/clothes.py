@@ -6,7 +6,8 @@ where there should be cloth, and a top that's spiked, stands off his neck or is 
 
 It sets up each picture just as render.py does (the same body, drape and camera) and looks at it from the
 clip's own camera, so what it counts is what the picture's skin mask will hold. Where a move's clothes are
-already worked out (<frames>/<name>/drape.npz) it looks at every picture; otherwise at a few poses across
+already worked out (<frames>/<name>/drape.npz) it goes through every picture (and looks with the camera's
+eyes at one in EVERY); otherwise at a few poses across
 the rep, which finds what's wrong with a pose but not every picture of it. Run it before a move's pictures
 are rendered: the clothes cost a tenth of them. It looks for
 
@@ -39,9 +40,13 @@ import character  # noqa: E402
 import garments  # noqa: E402
 import render  # noqa: E402
 
-SKIN, GRAY, CORNER, COLLAR, SPIKE, FOLDED = 24, 60, 145, 13, 30, 15
+SKIN = 24  # pixels of the clip
+GRAY = 60  # pixels
+CORNER = 145  # degrees: a straight outline is 180
+COLLAR, SPIKE, FOLDED = 13, 30, 15
 W, H, STEP = 960, 720, 2  # the clip's picture, and how many of its pixels apart the looks at it are
 EDGE = 0.006  # skin this close to an edge of the cloth may show at it (m)
+EVERY = 3  # with a whole rep's clothes at hand, the camera's looks are at one picture in so many: a tenth of a second
 THROUGH = 0.04  # shorts this near in front of the top have come through it; a thigh is further (m)
 
 
@@ -162,7 +167,7 @@ class Look:
                 if at is not None and (Vector(p) - at).dot(n) < 0.002:
                     inside[v] = max(0, edge[tri[f]].min())
             if k == 0:  # and the bare skin by the armpits, which an arm overhead folds in under the sleeve
-                for _, skin, _ in st.pits.values():
+                for _, skin, *_ in st.pits.values():
                     inside[skin] = np.maximum(inside[skin], 2 * EDGE)
             character.attribute(st.body.data, f'under{k}', inside)
 
@@ -311,7 +316,8 @@ def rows(blend, src, names, frames=None, poses=4):
             bpy.context.view_layer.update()
             P, _, _ = st.body_now()
             r = top.measure(character.verts(st.shirt.data), BVHTree.FromPolygons(P.tolist(), skin_faces(st)))
-            r.update(look.see())
+            if len(picks) <= poses or i % EVERY == 0:
+                r.update(look.see())
             for key, v in r.items():
                 bad = -v if key in ('spike', 'corner') else v
                 if key not in worst or bad > worst[key]:
