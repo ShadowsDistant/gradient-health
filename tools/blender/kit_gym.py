@@ -93,9 +93,10 @@ def bench_end(x, w, h, length=112, floor=0.0):
     return [moved(moved(p, np.diag([1, 1, w / PAD_W])), turn_y(90), (cx, 0, 0)) for p in P]
 
 
-def bench_up(p, lift=0.0, seat_lift=0.0, floor=0.0):
+def bench_up(p, lift=0.0, seat_lift=0.0, floor=0.0, gap=2.0):
     """An adjustable bench: seat, a back pad raised `incline` degrees from its hinge, and the strut that
-    holds it. lift: the back pad this much further out along its own normal, cm."""
+    holds it. lift: the back pad this much further out along its own normal, cm; gap: how far up from the
+    hinge the pad starts."""
     h, inc, back, seat, w = p['h'], p['incline'], p.get('back', -1), p.get('seat', 36), p['w']
     x0, x1 = p['x'], p['x'] + w
     hx = x1 - seat if back < 0 else x0 + seat
@@ -110,7 +111,7 @@ def bench_up(p, lift=0.0, seat_lift=0.0, floor=0.0):
     # Seat and back.
     P += pad((seat - 1.5, PAD_T, PAD_W), (hx + sd * (1.5 + (seat - 1.5) / 2), top - PAD_T / 2, 0))
     R = np.stack([db, nb, np.cross(db, nb)], 1)
-    P += pad((L - 2.0, PAD_T, PAD_W), hinge + db * (2.0 + (L - 2.0) / 2) - nb * PAD_T / 2, R)
+    P += pad((L - gap, PAD_T, PAD_W), hinge + db * (gap + (L - gap) / 2) - nb * PAD_T / 2, R)
     # A spine on two feet, a post under the seat, the back's own rail and its strut.
     tail = hx + back * max(26.0, L * math.cos(D(inc)) * 0.72 + 8)
     nose = hx + sd * (seat - 9)

@@ -26,7 +26,7 @@ def mat(k):
     _M[k] = {
         'rubber': lambda: P('kit rubber', (0.030, 0.032, 0.036), 0.62, bump=(900, 0.0002, 0.35)),
         'iron': lambda: P('kit iron', (0.040, 0.043, 0.050), 0.48, metal=0.25, bump=(420, 0.0004, 0.5)),
-        'steel': lambda: P('kit steel', (0.60, 0.61, 0.63), 0.27, metal=1.0),
+        'steel': lambda: P('kit steel', (0.40, 0.41, 0.43), 0.34, metal=1.0),
         'knurl': knurl,
         'frame': lambda: P('kit frame', (0.135, 0.140, 0.152), 0.42, metal=0.25, coat=0.12),
         'wood': wood,
@@ -67,7 +67,7 @@ def knurl():
         v = n.add(n.mul(x, 2400 * d[0]), n.mul(ang, 22.0 * d[1]))
         a.append(n.math('SINE', v))
     h = n.add(a[0], a[1])
-    n.principled(Base_Color=(0.52, 0.53, 0.55), Metallic=1.0, Roughness=0.34, Normal=n.bump(h, 0.0003, 0.5))
+    n.principled(Base_Color=(0.34, 0.35, 0.37), Metallic=1.0, Roughness=0.42, Normal=n.bump(h, 0.0003, 0.5))
     return m
 
 

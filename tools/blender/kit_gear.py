@@ -29,6 +29,7 @@ GRIP = np.array([0.0, *posing.GRIP])
 CLOTH = 0.55  # cm his shirt and shorts stand off his skin
 PALM = 1.37  # cm from the wrist's middle to the palm's surface
 GIVE = 0.5  # cm a pad gives under him
+TRAPS = 1.44 + CLOTH - 0.25  # cm from the middle of a bar to his back, when it lies on it
 
 
 class Skin:
@@ -114,6 +115,23 @@ def closing(B, r, y):
         posing.GRIP = was
 
 
+def closed(T, n):
+    """Triangles T with their open ends (where his arms came off) closed by a fan, so that what's inside
+    is clear there too: the triangles, and for each new point (n, n + 1, …) the ones it's the middle of."""
+    edges = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    known = set(map(tuple, edges.tolist()))
+    after = {a: b for a, b in map(tuple, edges.tolist()) if (b, a) not in known}
+    tri, ends = T.tolist(), []
+    while after:
+        a, b = next(iter(after.items()))
+        ring = [a]
+        while ring[-1] in after:
+            ring.append(after.pop(ring[-1]))
+        tri += [[b, a, n + len(ends)] for a, b in zip(ring, ring[1:])]
+        ends.append(ring[:-1])
+    return tri, ends
+
+
 class Gear:
     def __init__(self, d, B, hands, skin, floor=0.0):
         self.d, self.B, self.skin = d, B, skin
@@ -131,7 +149,7 @@ class Gear:
         for p in d['props']:
             self.props.setdefault(p['type'], []).append(p)
         self.middle = {}  # where the middle of what each shape holds is, in the hand's own axes
-        for k, r, y in (('bar', 1.4, 7.9), ('rod', 2.0, 7.9), ('foam', 2.35, 7.9), ('cup', 3.5, 7.9), ('ball', 10.0, 6.6), ('edge', 1.75, 7.9)):
+        for k, r, y in (('bar', 1.4, 7.9), ('rod', 2.0, 7.9), ('foam', 2.35, 7.9), ('cup', 3.5, 7.9), ('ball', 10.0, 6.6), ('bell', 8.1, 6.6), ('edge', 1.75, 7.9)):
             self.middle[k] = np.array([0.0, y, PALM + r])
             if k not in B.HANDS:
                 B.HANDS[k] = closing(B, r, y)
@@ -215,6 +233,10 @@ class Gear:
             w = (1 - much) * (p - R0 @ GRIP) + much * w
         self.hold[i][s] = {'at': [float(v) for v in w], 'fingers': [float(v) for v in R[:, 1]], 'palm': [float(v) for v in R[:, 2]], 'hand': self.hands[i][s]}
 
+    def out(self, s):
+        """Which way along z is away from him, for hand s."""
+        return math.copysign(1, self.joint(0, 'sh' + s)[2] - self.joint(0, 'hip')[2])
+
     def thumb(self, s):
         """+1 when the hand's own X runs out at its thumb, -1 at its little finger."""
         return 1 if self.side(s) == 'R' else -1
@@ -235,24 +257,78 @@ class Gear:
         """All of him but his arms at picture i, to measure from: inside is less than nothing."""
         if i not in self._solids:
             if not hasattr(self, 'rest_of'):
-                self.rest_of = self.skin.tri[~(self.skin.arm | self.skin.hand)[self.skin.tri].any(1)].tolist()
-            self._solids[i] = BVHTree.FromPolygons(self.body(i).tolist(), self.rest_of)
+                T = self.skin.tri[~(self.skin.arm | self.skin.hand)[self.skin.tri].any(1)]
+                self.rest_of, self.ends = closed(T, len(self.skin.P))
+                self.rest_tri = np.array(self.rest_of)
+            P = self.body(i)
+            P = np.concatenate([P, [P[e].mean(0) for e in self.ends]])
+            A, B, C = (P[self.rest_tri[:, k]] for k in range(3))
+            N = np.zeros_like(P)
+            for k in range(3):
+                np.add.at(N, self.rest_tri[:, k], np.cross(B - A, C - A))
+            self._solids[i] = (BVHTree.FromPolygons(P.tolist(), self.rest_of), P, N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9))
         return self._solids[i]
+
+    def depth(self, i, X):
+        """How far outside him each point is (inside is less than nothing), and the way out."""
+        tree, P, N = self.solid(i)
+        loc, _, f = garments.nearest(tree, X)
+        t = self.rest_tri[f]
+        # His surface's own smooth normal there: a fold's two sides don't argue about which is out.
+        w = np.stack([np.linalg.norm(np.cross(P[t[:, (k + 1) % 3]] - loc, P[t[:, (k + 2) % 3]] - loc), axis=1) for k in range(3)], 1)
+        nor = (N[t] * w[:, :, None]).sum(1)
+        nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
+        v = X - loc
+        out = np.where((v * nor).sum(1) < 0, -1.0, 1.0)
+        d = np.linalg.norm(v, axis=1)
+        return d * out, np.where((d < 0.3)[:, None], nor, v * (out / np.maximum(d, 1e-6))[:, None])
 
     def push(self, i, X, r, flat=False, steps=40):
         """The least move that takes all the points X out of him (his arms aside) and clear by r.
         flat: only within the plane across z."""
         X, r, t = np.asarray(X, float), np.broadcast_to(r, len(X)), np.zeros(3)
         for _ in range(steps):
-            loc, nor, _ = garments.nearest(self.solid(i), X + t)
-            v = X + t - loc
-            sd = np.linalg.norm(v, axis=1) * np.where((v * nor).sum(1) < 0, -1, 1) - r
-            k = int(sd.argmin())
-            if sd[k] >= -1e-3:
+            sd, way = self.depth(i, X + t)
+            k = int((sd - r).argmin())
+            if sd[k] - r[k] >= -1e-3:
                 break
-            way = nor[k] if sd[k] + r[k] < 0.3 else v[k]
-            t = t - unit(way * (1, 1, 0) if flat else way) * sd[k] * 0.7
+            t = t - unit(way[k] * (1, 1, 0) if flat else way[k]) * (sd[k] - r[k]) * 0.7
         return t
+
+    def way_round(self, X, r, q=0):
+        """Moves, one for each picture, that keep what he holds (points X[i], clear by r) out of him along
+        one path: what passes his hip goes round it, and doesn't hop from behind it to above it.
+        q: the side it may go out to (+1 or -1 along z); 0 keeps it in the middle."""
+        ways = [unit(np.array([x, y, z * q], float)) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in ((0, 0.6, 2.0) if q else (0,)) if x or y or z]
+        order, ring = render.drape_order(self.d)
+        r, can = np.broadcast_to(r, len(X[0])), {}
+        for i in set(order):
+            P, got = np.asarray(X[i], float), []
+            short = lambda t: float((r - self.depth(i, P + t)[0]).max())
+            if short(0) <= 0.05:
+                got = [np.zeros(3)]
+            for w in ways if not got else ():
+                t = 0.0
+                while t < 26 and (lack := short(w * t)) > 0.05:
+                    t += max(0.2, lack)
+                if t < 26:
+                    got.append(w * t)
+            can[i] = np.array(got or [np.zeros(3)])
+        seq = order * 3 if ring else order
+        cost, back = np.linalg.norm(can[seq[0]], axis=1), []
+        for a, b in zip(seq, seq[1:]):
+            step = cost[:, None] + 0.25 * ((can[a][:, None] - can[b][None]) ** 2).sum(-1)
+            back.append(step.argmin(0))
+            cost = step.min(0) + np.linalg.norm(can[b], axis=1)
+        k, pick = int(cost.argmin()), []
+        for j in range(len(seq) - 1, -1, -1):
+            pick.append(k)
+            k = int(back[j - 1][k]) if j else k
+        pick = pick[::-1][len(order):2 * len(order)] if ring else pick[::-1]
+        T = np.zeros((self.n, 3))
+        for i, k in zip(order, pick):
+            T[i] = can[i][k]
+        return T
 
     def off(self, i, c, r, half=44.0):
         """Where a bar along z through c (or a ball, half 0) goes to be out of him and clear by r."""
@@ -298,28 +374,7 @@ class Gear:
             P = self.body(i)
             c = self.mean_grip(i)
             if where:
-                j = self.joint
-                f = np.array(posing._rb(self.d['unique'][i]['j']['q']['chest']).col[2])
-                f = C3I @ f
-                up = unit(j(i, 'neck') - j(i, 'hip'))
-                mid = np.abs(P[:, 2]) < 17
-                if where == 'traps':
-                    T = P[mid & self.skin.trunk]
-                    t, way = (j(i, 'neck') - 3 * up - 20 * f), f
-                    want = 1.44 + CLOTH - 0.25
-                else:
-                    T = P[mid & (self.skin.trunk | self.skin.leg)]
-                    c0 = np.array(j(i, 'hip'))
-                    t, way = c0 + 24 * f, -f
-                    want = 4.2 - 0.9
-                if rail:
-                    # The bar only goes up and down its rods: down until it lies on him.
-                    t, way = np.array([rail[0]['x'], j(i, 'neck')[1] + 22, 0.0]), -Y
-                for _ in range(240):
-                    if self.near2(T, t)[0] <= want:
-                        break
-                    t = t + way * 0.2
-                c = t
+                c = self.bar_on(i, where)
             elif rail:
                 c[0] = rail[0]['x']
             c[2] = 0.0
@@ -328,11 +383,38 @@ class Gear:
                 if rail:
                     c[0] = rail[0]['x']
             C.append(c)
+        if where and rail:
+            # The bar only goes up and down its rods: they stand where it lies on him, and it comes down to him.
+            x = self.rail = float(np.mean(C, 0)[0])
+            C = [self.slide(self.trunk_near(i), np.array([x, c[1] + 14, 0.0]), -Y, TRAPS) for i, c in enumerate(C)]
         self.bar = C = self.smooth(np.array(C))
         for i in range(self.n):
             for s in self.who(e):
                 self.close(i, s, [C[i][0], C[i][1], self.grips[i][s][0][2]], Z)
         self.pieces.append(Piece('barbell', gym.barbell(r, 17 if where == 'lap' else 0), lambda i: (np.eye(3), C[i]), see='him', holds='NF'))
+
+    def trunk_near(self, i, legs=False):
+        P = self.body(i)
+        return P[(np.abs(P[:, 2]) < 17) & (self.skin.trunk | (self.skin.leg if legs else False))]
+
+    def slide(self, T, c, way, want):
+        """A bar along z coming from c along `way` until it lies on the points T."""
+        for _ in range(300):
+            if self.near2(T, c)[0] <= want:
+                break
+            c = c + way * 0.2
+        return c
+
+    def bar_on(self, i, where):
+        """Where a bar on his upper back, or in the crease of his hips, lies."""
+        up, hip = unit(self.joint(i, 'neck') - self.joint(i, 'hip')), self.joint(i, 'hip')
+        if where == 'traps':
+            f = C3I @ np.array(posing._rb(self.d['unique'][i]['j']['q']['chest']).col[2])
+            return self.slide(self.trunk_near(i), self.joint(i, 'neck') - 3 * up - 20 * f, f, TRAPS)
+        th = unit((self.joint(i, 'knN') + self.joint(i, 'knF')) / 2 * (1, 1, 0) - hip)
+        out = unit(np.cross(Z, th) + np.cross(Z, -up))
+        out = out if out[1] > 0 else -out
+        return self.slide(self.trunk_near(i, True), hip + 34 * out, -out, 3.3)
 
     def smooth(self, A, w=1.2):
         """A path eased a little along the order the body goes through its pictures."""
@@ -400,39 +482,93 @@ class Gear:
         """Beside him, not in him: his legs are thicker than the app's figure's, so a hand at his side
         is moved out until its dumbbell is clear."""
         if e.get('hold') in ('feet', 'hip', 'chest'):
-            return
+            return None if e.get('hands') else self.lie(e, [[k, 0, 0] for k in (-11, -8, -4, 0, 4, 8, 11)], [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5])
         for s in self.who(e):
+            X = [[p + R[:, 0] * k for k in (-11, -8, -4, 0, 4, 8, 11)] for p, R in (self.grips[i][s] for i in range(self.n))]
+            self.shift(s, self.way_round(X, [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5], self.out(s)))
+
+    def lie(self, e, X, r):
+        """A weight that lies on him (or between his feet) and isn't held: on him, not in him."""
+        eq = [[x for x in u['j']['eq'] if x['type'] == e['type']] for u in self.d['unique']]
+        for k in range(len(eq[0])):
             T = []
             for i in range(self.n):
-                p, R = self.grips[i][s]
-                T.append(self.push(i, [p + R[:, 0] * k for k in (-11, -8, -4, 0, 4, 8, 11)], [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5]))
-            self.shift(s, T)
+                q = eq[i][k]
+                R = np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix())
+                T.append(self.push(i, np.array(q['p'], float) + np.array(X, float) @ R.T, r))
+            T = self.clear(T)
+            for i in range(self.n):
+                eq[i][k]['p'] = [float(v) for v in np.array(eq[i][k]['p'], float) + T[i]]
 
     def hold_kb(self, e):
+        if e.get('hold') in ('hip', 'chest') and not e.get('hands'):
+            self.lie(e, [[0, -12.8, 0]], [8.1])
+            # It rests on his hips, a hand on each side of it.
+            for i in range(self.n):
+                q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
+                c = np.array(q['p'], float) + np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix()) @ [0, -12.8, 0]
+                f = unit(self.joint(i, 'hip') - self.joint(i, 'neck'))
+                for s, z in (('N', 1), ('F', -1)):
+                    n = np.array([0, 0, -float(z)])
+                    self.hands[i][s] = {'bell': 1.0}
+                    self.close(i, s, c, R=np.stack([np.cross(f, n), f, n], 1))
+            return
+        if e.get('hold') == 'rack':
+            return self.rack(self.who(e)[0])
         if e.get('hold') not in ('arm', 'hang') or not e.get('hands'):
             return
-        T, sides = [], self.who(e)
+        X, sides = [], self.who(e)
         for i in range(self.n):
             q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
             if e['hold'] == 'arm':
                 q['p'] = [float(v) for v in self.mean_grip(i, sides)]
             R = np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix())
-            T.append(self.push(i, [np.array(q['p'], float) + R @ [0, -12.8, 0]], 8.1))
-        T = self.shift(sides, T)
+            X.append([np.array(q['p'], float) + R @ [0, -12.8, 0]])
+        # (A swing goes back between his legs, not past the outside of one.)
+        q = 0 if len(sides) > 1 else -self.out(sides[0]) if self.d['form'].startswith('swing') else self.out(sides[0])
+        T = self.shift(sides, self.way_round(X, 8.1, q))
         if T is not None:
             for i in range(self.n):
                 q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
                 q['p'] = [float(v) for v in np.array(q['p'], float) + T[i]]
 
+    def rack(self, s):
+        """One held against the back of his forearm: turned about its handle until it lies on it."""
+        eq = [next(x for x in u['j']['eq'] if x['type'] == 'kb') for u in self.d['unique']]
+        Q, A = [Quaternion((q['q'][3], *q['q'][:3])) for q in eq], []
+        for i in range(self.n):
+            P = self.body(i)[(self.skin.part == 'fa') & (self.skin.side == self.side(s))]
+            def near(a):
+                R = np.array((Q[i] @ Quaternion((1, 0, 0), a)).to_matrix())
+                return np.linalg.norm(P - eq[i]['p'] - R @ [0, -12.8, 0], axis=1).min()
+            A.append([next((a for a in np.radians(np.arange(0, 80, 2)) * q if near(a) >= 8.0), 1.4 * q) for q in (1, -1)])
+        # The same way round all along.
+        A = np.array(A)
+        A = self.smooth(A[:, [int(np.abs(A).sum(0).argmin())]], 1.5)[:, 0]
+        for i in range(self.n):
+            q = Q[i] @ Quaternion((1, 0, 0), A[i])
+            eq[i]['q'] = [q.x, q.y, q.z, q.w]
+
     def shift(self, sides, T):
         """Hands moved by T at each picture, eased along the way; nothing if they were clear all along."""
         if np.linalg.norm(T, axis=1).max() < 0.4:
             return None
-        T = self.smooth(np.array(T), 1.5)
+        T = self.clear(T)
         for i in range(self.n):
             for s in sides:
                 self.close(i, s, self.grips[i][s][0] + T[i])
         return T
+
+    def clear(self, T, w=1.5, reach=2):
+        """Moves that keep something out of him, eased along the way, and still whole where it was deepest."""
+        order, ring = render.drape_order(self.d)
+        q, m, out = np.asarray(T, float), len(order), np.array(T, float)
+        for a, i in enumerate(order):
+            near = [order[(a + k) % m if ring else min(max(a + k, 0), m - 1)] for k in range(-reach, reach + 1)]
+            k = max(near, key=lambda n: float(np.linalg.norm(q[n])))
+            if np.linalg.norm(q[k]) > np.linalg.norm(out[i]):
+                out[i] = q[k]
+        return self.smooth(out, w)
 
     # ---------------------------------------------------------------- balls
     def hold_ball(self, e):
@@ -691,8 +827,7 @@ class Gear:
             line = a + (b - a) * np.linspace(0.25, 0.75, 15)[:, None]
             k = 0.0
             while k < 24:
-                loc, nor, _ = garments.nearest(self.solid(i), line + f * k)
-                if ((line + f * k - loc) * nor).sum(1).min() < 0.5 + CLOTH:
+                if self.depth(i, line + f * k)[0].min() < 0.5 + CLOTH:
                     break
                 k += 0.4
             T.append(f * k)
@@ -915,9 +1050,7 @@ class Gear:
         for i in range(self.n):
             w = unit(c - mids[i])
             q = mids[i] + w * np.arange(0, 40, 1.0)[:, None]
-            loc, nor, _ = garments.nearest(self.solid(i), q)
-            sd = np.linalg.norm(q - loc, axis=1) * np.where(((q - loc) * nor).sum(1) < 0, -1, 1)
-            bad = np.nonzero(sd[:23] < 3.4)[0]
+            bad = np.nonzero(self.depth(i, q[:23])[0] < 3.4)[0]
             ahead.append(max(13.0, bad.max() + 1.0 if len(bad) else 0.0))
             v = (self.grips[i]['N'][0] - self.grips[i]['F'][0]) / 2
             apart.append(np.linalg.norm(v - w * (v @ w)))
@@ -962,6 +1095,18 @@ class Gear:
         self.pieces.append(Piece('rope and cable', shape=shape, see='him', holds='NF'))
 
     # ---------------------------------------------------------------- what he's on
+    def trim(self, x, w, h, soft, half=30.0, most=9.0):
+        """A box (or a bench's end) cut back where its edge would be in his shins or his back: its x and width."""
+        lo = hi = 0.0
+        for i in range(self.n):
+            P = self.body(i)[~(self.skin.arm | self.skin.hand | self.skin.foot)]
+            P = P[(P[:, 1] < h - 1.0 - soft) & (np.abs(P[:, 2]) < half)]
+            l, r = P[:, 0] - x, x + w - P[:, 0]
+            a, b = l[(l > 0) & (l < most)], r[(r > 0) & (r < most)]
+            lo, hi = max(lo, a.max() if len(a) else 0), max(hi, b.max() if len(b) else 0)
+        lo, hi = max(0.0, lo - soft + 0.1) if lo else 0.0, max(0.0, hi - soft + 0.1) if hi else 0.0
+        return x + lo, w - lo - hi
+
     def prop_box(self, p):
         x, w, h = p['x'], p['w'], p['h']
         # Its top meets the soles of the feet that are on it.
@@ -974,6 +1119,10 @@ class Gear:
                     low.append(P[:, 1].min() - h)
         if low:
             h += float(np.percentile(low, 30)) + 0.3
+        else:
+            h += min(0.0, self.rest_on(np.array([x + w / 2, h, 0]), Y, 30, (6 - w / 2, w / 2 - 6), self.skin.trunk, press=1.0))
+        if h >= 14:
+            x, w = self.trim(x, w, h, 0.3 if self.d['form'] == 'stepUp' else 0.8)
         if h < 14:
             parts = gym.step(x, w, h, floor=self.floor)
         elif self.d['form'] == 'stepUp':
@@ -1013,7 +1162,15 @@ class Gear:
             us = unit(np.cross(Z, Y))
             sg2 = math.copysign(1, us[0] * sd)
             low = self.rest_on(o, Y, 14, (sg2 * 4, sg2 * (seat - 1)), self.skin.trunk | self.skin.leg)
-            parts = gym.bench_up(p, lift, low, self.floor)
+            # Chest down on it, his thighs pass the pad's lower end: it starts above them.
+            gap = 2.0
+            if back > 0:
+                for i in range(self.n):
+                    P = self.body(i)[self.skin.leg] - o
+                    P = P[(np.abs(P[:, 2]) < 17) & (P @ nb < lift) & (P @ nb > lift - 8)]
+                    a = P @ db
+                    gap = max([gap, *(a[(a > -4) & (a < L / 2)] + 1.0)])
+            parts = gym.bench_up(p, lift, low, self.floor, gap)
         self.lift = lift
         self.pieces.append(Piece('bench', parts))
 
@@ -1028,6 +1185,7 @@ class Gear:
             self.pieces.append(Piece('rack', gym.stands(x, h, min(p.get('top', 205), 172), -1, floor=self.floor)))
 
     def prop_smith(self, p):
+        p = {**p, 'x': getattr(self, 'rail', p['x'])}
         top = p.get('top') or min(210, max(p['h'] + 48, 172))
         self.pieces.append(Piece('smith', gym.smith(p['x'], p['h'], top, floor=self.floor)))
         C = self.bar
@@ -1177,7 +1335,6 @@ class Gear:
         at = np.array([p['x'] + 3.0, p['h'] + 19.0])
         ax = unit([-0.35, 0.94, 0])
         self.hands_on_sides(at, ax, 29.0, fingers=(0.94, 0.35, 0))
-        self.pieces.append(Piece('leg press', gym_m.leg_press(p, lift, low, (at, ax, 29.0), self.floor)))
         a = math.radians(p['angle'])
         u, v = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
         R = np.stack([u, v, Z], 1)
@@ -1189,6 +1346,8 @@ class Gear:
         # Feet whole on the plate, or for a calf raise only the balls of them on its lower edge.
         c = float(np.mean(mid)) + (30.5 if p.get('calf') else 6.0)
         reach = self.smooth(np.array(reach)[:, None], 0.8)[:, 0]
+        # Its track starts just short of where the plate comes lowest: any more would hide his legs.
+        self.pieces.append(Piece('leg press', gym_m.leg_press(p, lift, low, (at, ax, 29.0), float(reach.min()) - 5, self.floor)))
         self.pieces.append(Piece('sled', gym_m.sled(), lambda i: (R, u * reach[i] + v * c)))
 
     def leg_machine(self, p, curl):
