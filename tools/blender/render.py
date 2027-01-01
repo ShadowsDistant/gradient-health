@@ -30,6 +30,7 @@ import garments  # noqa: E402
 import looks  # noqa: E402
 import muscles  # noqa: E402
 import posing  # noqa: E402
+import resting  # noqa: E402
 
 CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
@@ -153,15 +154,27 @@ def spread(d, ms):
     return K
 
 
-def ease_joints(d, ms=45.0):
+def ease_joints(d):
+    """What the bakes' joints need before he's posed by them: each eased, him raised until he rests on the
+    floor and not in it, and where his limbs' twists are counted from."""
+    if d.get('$eased'):
+        return
+    d['$eased'] = True
+    U = d['unique']
+    if len(U) > 5:
+        eased(d)
+    resting.settle(d, spread)
+    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
+    for u in U:
+        u['j']['turn'] = turn
+
+
+def eased(d, ms=45.0):
     """The bakes' limbs snap: one that locks straight stops dead a few pictures before the body does, a
     foot is on the floor the picture after it was a hand's breadth over it. Every joint eased over a few
     hundredths of a second takes that out (`spread`: a foot never goes through the floor, and what stays
     still isn't moved)."""
     U = d['unique']
-    if d.get('$eased') or len(U) < 6:
-        return
-    d['$eased'] = True
     K = spread(d, ms)
     old = [u['j'] for u in U]
     pts = [k for k, v in old[0].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
@@ -200,9 +213,6 @@ def ease_joints(d, ms=45.0):
         u['j'] = {**old[i], **{k: P[k][i].tolist() for k in pts}, 'q': {k: v[i].tolist() for k, v in Q.items()}}
         if eq:
             u['j']['eq'] = [{**old[i]['eq'][k], 'p': p[i].tolist(), 'q': q[i].tolist()} for k, (p, q) in enumerate(kit)]
-    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
-    for u in U:
-        u['j']['turn'] = turn
 
 
 # Kit comes from equipment.py's tables, by the app's own type names:
@@ -296,7 +306,8 @@ class Stage:
                 flat = 'hd' + s in u['held']
                 q = u['j']['q']['hd' + s]
                 curl = min(1, max(0, u['j']['curl'][s]))
-                h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
+                lay = 1.0 if flat else u['j'].get('lay', {}).get(s, 0.0)  # (resting.py's: on its way to the floor)
+                h[s] = {k: w for k, w in (('flat', lay), ('loose', (0.85 + 0.15 * curl) * (1 - lay)), ('open', 0.15 * (1 - curl) * (1 - lay))) if w > 0}
             out.append(h)
         # A hand opens and closes over a few pictures, never between two.
         if all(h == out[0] for h in out):

@@ -446,11 +446,10 @@ class Body:
         reach = max(0.92, min(1.06, u.length / u0.length))
         hc = SC @ self.c7 + Rc2 @ (nod @ rest_off) * reach
         hc += Rc2 @ Vector((0, 0, sp.get('chin', 0) * CM))
-        hc.z = max(hc.z, floor + 0.100)
         # On his back with his head down in the bake, it rests on the floor (it sits further forward on
         # his neck than the bakes' figure's, which would leave it hanging over the mat).
         rest_w = smoothstep(17.5, 12.8, j['head'][1]) * smoothstep(0.45, 0.8, Rh.col[2].z)
-        hc.z += (floor + 0.096 - hc.z) * rest_w
+        hc.z += (floor + 0.101 - hc.z) * rest_w
         SH = at(Rh, hc) @ inv['head']
         S['head'] = SH
         S['neck1'] = self._between(SC, SH, 0.30, (R.spine[5] + R.spine[6]) / 2)
@@ -495,7 +494,7 @@ class Body:
                 # An arm just hanging isn't straight: the elbow gives a little and the hand comes forward.
                 down = smoothstep(0.90, 0.985, -(p_el - p_sh).normalized().z)
                 flex = math.degrees(Rua.col[1].angle((p_wr - p_el).normalized()))
-                w_r = down * smoothstep(30, 14, flex)
+                w_r = down * smoothstep(30, 14, flex) * min(1.0, mix['loose'] / 0.85)
                 if w_r > 0:
                     back = Matrix.Rotation(rad(-5 * w_r), 3, Rua.col[0])
                     out3 = Matrix.Rotation(rad(3.5 * w_r) * sg, 3, Rc2.col[2])
@@ -525,9 +524,10 @@ class Body:
             base = S['clav' + d].to_3x3()
             if (hands or {}).get(n, {}).get('flat', 0) > 0:
                 # Pressed flat: the wrist a palm's thickness higher, the elbow giving a little.
-                up = hands[n]['flat'] * PALM_UP * CM
-                w2 = p_wr - Rhd.col[2] * up
-                e2 = self._mid(p_sh, p_el, w2, LEN['ua'] * CM, LEN['fa'] * CM)
+                # (As the hand comes to it, not all at once.)
+                flat = hands[n]['flat']
+                w2 = p_wr - Rhd.col[2] * flat * PALM_UP * CM
+                e2 = p_el.lerp(self._mid(p_sh, p_el, w2, LEN['ua'] * CM, LEN['fa'] * CM, -Rua.col[2], 0.016 * flat * flat), smoothstep(0, 0.5, flat))
                 Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
                 full = Rua @ F['ua' + d].to_3x3().transposed()
                 p_el, p_wr = e2, w2
@@ -726,8 +726,8 @@ class Body:
         n = v.normalized()
         off = (kn - hp) - n * (kn - hp).dot(n)
         if front is not None:
-            # A leg as good as straight: its knee still points to its front, not wherever a hair's
-            # breadth of offset says.
+            # A limb as good as straight: its knee (or elbow) still points to its front (or back), not
+            # wherever a hair's breadth of offset says.
             f = front - n * front.dot(n)
             if f.length > 1e-4:
                 off = off + f.normalized() * 0.01 * (1 - smoothstep(0.003, 0.018, off.length))
