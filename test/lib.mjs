@@ -56,15 +56,29 @@ export function done() {
 
 // Serves dist/ over http on a free port, like the app's asset host (file:// can't fetch .wasm), with
 // Range requests (the on-device model is read in slices). extra maps more paths to files on disk.
-export async function serveDist(extra = {}) {
+// The rendered clips are left out of the page it serves, whether the build has them or not, so what a
+// suite sees doesn't depend on them: every figure is the live one. clips: a folder of them to put in
+// (test/figure: test/ui-figclip.mjs). GH_CLIPS=1 node test/ui-….mjs: the build's own, left in.
+export async function serveDist(extra = {}, { clips } = {}) {
   const { createServer } = await import('node:http');
-  const { statSync, createReadStream, existsSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const { statSync, createReadStream, existsSync, readFileSync, readdirSync } = await import('node:fs');
   const { extname, normalize, sep } = await import('node:path');
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
   // (GH_DIST: another copy of the build to serve, so a suite can run on while the build is made again.)
   const base = process.env.GH_DIST || join(root, 'dist');
+  const own = process.env.GH_CLIPS && !clips, id = clips ? JSON.parse(readFileSync(join(clips, 'manifest.json'), 'utf8')).id : '';
+  if (clips) extra = Object.assign(Object.fromEntries(readdirSync(clips).map((f) => [`/media/figure/${f}`, join(clips, f)])), extra);
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if ((path === '/' || path === '/gradient-health.html') && !extra[path] && !own) {
+      let page = readFileSync(join(base, 'gradient-health.html'), 'utf8');
+      // (The script that names them, and its hash in the page's security policy.)
+      const was = /<script>(\(window\.GH = [^<]*window\.GH\.FIGURE = "\w+";)([^<]*)<\/script>/.exec(page), sha = (x) => createHash('sha256').update(x).digest('base64');
+      if (was) { const now = was[1] + (id ? ` window.GH.CLIPS = "${id}";` : ''); page = page.replace(was[0], () => `<script>${now}</script>`).replace(sha(was[1] + was[2]), () => sha(now)); }
+      res.writeHead(200, { 'content-type': 'text/html', 'content-length': Buffer.byteLength(page), 'cache-control': 'no-store' }); res.end(page);
+      return;
+    }
     const file = extra[path] || join(base, normalize(path === '/' ? 'gradient-health.html' : path).replace(/^[/\\]+/, ''));
     if (!extra[path] && !file.startsWith(base + sep)) { res.writeHead(403); res.end(); return; }
     if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); res.end(); return; }

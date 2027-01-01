@@ -18,6 +18,7 @@ import { demux } from './mp4.js';
 import { supported as gpu, use, done, keep, drop, draw, alive, lookOf, _look } from './figlook.js';
 import { phaseAt, glowFor } from './phase.js';
 import { hashOf } from './source.js';
+import { planOf, keyTime } from './figplan.js';
 
 const G = typeof window !== 'undefined' ? window : globalThis;
 const GH = (G.GH = G.GH || {});
@@ -62,49 +63,6 @@ function fileOf(name) {
 }
 const bitmapOf = (name) => fileOf(name).then((b) => createImageBitmap(new Blob([b], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
 
-/* ---------------------------------------------------------------- which picture, when */
-const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u), uneased = (s) => Math.acos(clamp(1 - 2 * s, -1, 1)) / Math.PI;
-// How far from pose a to pose b a pose is (0..1), or null if it isn't on the way. 'a~b~0.5' is halfway.
-function along(pose, a, b) {
-  if (pose === a) return 0;
-  if (pose === b) return 1;
-  const [p, q, f] = pose.split('~');
-  return p === a && q === b ? Number(f) : p === b && q === a ? 1 - Number(f) : null;
-}
-// How a move's rep runs through its clip's pictures: for each of its steps, the clip's step that goes
-// the same way, or part of it, or one that goes the other way, backwards. null: the clip can't show it.
-// at(t): which place of the rep shows t ms in, and so which picture (c.f).
-function planOf(move, c) {
-  const tl = move.$tl || GH.pose.timeline(move), rep = move.rep, n = tl.steps.length;
-  const starts = [], all = c.steps.reduce((a, s) => { starts.push(a); return a + s[1] + s[2]; }, 0);
-  const from = (list, i) => list[(i - 1 + list.length) % list.length];
-  const steps = [];
-  for (let i = 0; i < n; i++) {
-    const a = from(rep, i).to, b = rep[i].to;
-    let best = null;
-    c.steps.forEach((s, j) => {
-      const A = from(c.steps, j)[0], p = along(a, A, s[0]), q = A === s[0] && p === 0 && a === b ? 1 : along(b, A, s[0]);
-      if (p == null || q == null) return;
-      const score = (j === i ? 4 : 0) + (q > p ? 2 : 0) + Math.abs(q - p);
-      if (!best || score > best.score) best = { score, p, q, at: starts[j], nf: s[1] };
-    });
-    if (!best) return null;
-    steps.push(best);
-  }
-  const at = (t) => {
-    let r = ((t % tl.total) + tl.total) % tl.total;
-    for (let i = 0; i < n; i++) {
-      const s = tl.steps[i], k = steps[i];
-      if (r < s.ms) { const u = r / s.ms; return (k.at + Math.round((k.p === 0 && k.q === 1 ? u : uneased(k.p + (k.q - k.p) * ease(u))) * k.nf)) % all; }
-      r -= s.ms;
-      if (r < s.hold) return (k.at + Math.round(uneased(k.q) * k.nf)) % all;
-      r -= s.hold;
-    }
-    return 0;
-  };
-  return { at, n: all };
-}
-
 /* ---------------------------------------------------------------- decoding */
 // At most two at once (the workout's, and a sheet's over it): a third waits for one to close.
 const open = new Set(), waiting = [];
@@ -138,7 +96,7 @@ function byCodec(info, bytes, { frame, end, fail }) {
   return me;
 }
 // The same with a <video>, where WebCodecs can't: it's played through out of sight and each picture
-// taken as it comes up. One it skipped is caught on the next time round (three at most).
+// taken as it comes up. One it skipped is caught on another time round, slower (four at most).
 function byVideo(info, bytes, { frame, end, fail }) {
   const v = document.createElement('video'), url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), got = new Set();
   let shut = false, rounds = 0;
@@ -155,7 +113,7 @@ function byVideo(info, bytes, { frame, end, fail }) {
   v.onerror = () => quit(v.error || new Error('video'));
   v.onended = () => {
     if (!got.size) quit(new Error('no pictures'));
-    else if (got.size >= info.n || ++rounds >= 3) { me.close(); end(); } else { v.currentTime = 0; v.play().catch(quit); }
+    else if (got.size >= info.n || ++rounds >= 4) { me.close(); end(); } else { v.playbackRate = v.defaultPlaybackRate = 1 / (rounds * 2); v.currentTime = 0; v.play().catch(quit); }
   };
   whenFree(() => {
     if (shut) return;
@@ -258,13 +216,6 @@ let hooked = false;
 const sheetMoving = () => document.documentElement.hasAttribute('data-sheet-moving');
 const BACK = 3400; // ms the live figure is left alone before the clip comes back
 
-// The pose a move is known by, as a moment of its rep.
-function keyTime(move, tl) {
-  const key = move.key || move.rep[0].to;
-  let t = 0;
-  for (let i = 0; i < tl.steps.length; i++) { t += tl.steps[i].ms; if (move.rep[i].to === key) return t % tl.total; t += tl.steps[i].hold; }
-  return 0;
-}
 // The live figure's shaders, a while after the first clip plays and in a quiet moment, so a drag later
 // doesn't wait for them.
 let warmed = false;
@@ -291,7 +242,7 @@ function mount(host, move, opts) {
   const ctx = canvas.getContext('2d');
   let c = null, plan = null, pics = null, next = null, key = null, look = null, view = null; // next: pictures of another size, on their way
   let dead = false, ready = false, playing = false, still = !!o.reducedMotion, visible = true, raf = 0, W = 0, H = 0;
-  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, shown = null, lastPh = null, markSince = 0, rest = 0;
+  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, lit = 0, shown = null, lastPh = null, markSince = 0, rest = 0;
 
   const fail = (reason) => {
     if (dead) return;
@@ -302,7 +253,7 @@ function mount(host, move, opts) {
   const lost = () => fail('decode');
   const self = {
     lost: () => fail('lost'), kick,
-    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level, still, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
+    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level: lit, still, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
   };
   function teardown() {
     dead = true;
@@ -352,7 +303,8 @@ function mount(host, move, opts) {
     }
     if (!p) return false;
     if (!alive(p)) { fail('lost'); return false; }
-    if (!draw(ctx, W, H, p, view, { look, level: still ? 0.78 : level == null ? glowFor(phaseAt(move, clock), 0) : level, flip: !!o.mirrored })) { fail('draw'); return false; }
+    lit = still ? 0.78 : level == null ? glowFor(phaseAt(move, clock), 0) : level;
+    if (!draw(ctx, W, H, p, view, { look, level: lit, flip: !!o.mirrored })) { fail('draw'); return false; }
     shown = p; drawn = now();
     if (!ready) {
       ready = true;
@@ -430,8 +382,8 @@ function mount(host, move, opts) {
     }
     if (!pin && !press) soon(BACK);
     for (const x of [pics, next]) if (x) x.halt();
-    fade(fig.el, 0, 1, 120);
-    fade(canvas, 1, 0, 180).then(() => { if (me.on && turned === me) canvas.style.opacity = '0'; });
+    // (It comes in over the clip, which goes only once it's all there: never a moment with neither.)
+    fade(fig.el, 0, 1, 140).then(() => (me.on && turned === me ? fade(canvas, 1, 0, 90) : null)).then(() => { if (me.on && turned === me) canvas.style.opacity = '0'; });
   }
   function soon(ms) { clearTimeout(backTimer); backTimer = setTimeout(back, ms); }
   function back() {
@@ -442,10 +394,10 @@ function mount(host, move, opts) {
     clock = me.fig.time(); level = null; last = 0;
     me.on = false;
     delete el.dataset.live;
+    for (const a of canvas.getAnimations ? canvas.getAnimations() : []) a.cancel();
     canvas.style.opacity = '';
     shown = null;
     render();
-    fade(canvas, 0, 1, 180);
     fade(me.fig.el, 1, 0, 220).then(() => { me.fig.destroy(); if (turned === me) turned = null; });
     kick();
   }
@@ -507,7 +459,7 @@ function mount(host, move, opts) {
     },
     phase: () => phaseAt(move, clock),
     time: () => (turned && turned.on ? turned.fig.time() : clock),
-    seek(t) { clock = t; level = null; if (turned && turned.on) turned.fig.seek(t); else kick(true); },
+    seek(t) { if (still) return; clock = t; level = null; if (turned && turned.on) turned.fig.seek(t); else kick(true); },
     destroy() { if (!dead) teardown(); },
     _stats: () => self.stats(),
   };
@@ -528,8 +480,9 @@ function mount(host, move, opts) {
 // A move's still as a picture (WebP), on nothing, in the look asked for: a promise of its Blob, or null if
 // the move has no clip. o: { crop } a square that many pixels across around him, or { width, height } as
 // a figure's box shows it; { t } the moment of the rep that's wanted (the nearer of the two stills), else
-// the pose the move is known by; and the look (dark, skin, shirt, mirrored).
-function still(move, o) {
+// the pose the move is known by; and the look (dark, skin, shirt, mirrored). The picture's decoded in the
+// background; when(fn) picks the moment for the rest, a few milliseconds of the page's own time.
+function still(move, o, when) {
   const c = clipOf(move), plan = c && planOf(move, c);
   if (!plan) return null;
   let peak = true;
@@ -537,7 +490,7 @@ function still(move, o) {
   const box = peak ? c.pb : c.rb, W = o.crop || o.width, H = o.crop || o.height, token = { lost() { this.gone = true; } };
   const side = Math.max(box[2] * man.w, box[3] * man.h) * 1.1;
   const view = o.crop ? [box[0] + box[2] / 2 - side / man.w / 2, box[1] + box[3] / 2 - side / man.h / 2, side / man.w, side / man.h] : viewOf(c.box, W, H);
-  return bitmapOf(peak ? c.p : c.r).then((b) => {
+  return bitmapOf(peak ? c.p : c.r).then((b) => (when ? new Promise((r) => when(() => r(b))) : b)).then((b) => {
     let p = null;
     try {
       if (!use(token)) return null;
@@ -551,8 +504,11 @@ function still(move, o) {
   });
 }
 
+// The same as a data URL, to keep.
+const stillAsync = (move, o) => Promise.resolve(still(move, o)).then((b) => b && new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); }));
+
 GH.figclip = {
-  load, mount, still, supported: gpu,
+  load, mount, still, stillAsync, supported: gpu,
   // Whether a move has a clip: undefined until the list of them is in.
   has: (move) => (man ? !!(clipOf(move) && planOf(move, clipOf(move))) : undefined),
   // The files of the first few different moves of these, which come next, so each starts at once when its

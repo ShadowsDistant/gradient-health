@@ -14,7 +14,9 @@
  * moment (U.calm: nothing touched or scrolled for a moment); then each still is drawn in an idle
  * moment, those a screen waits for first, whenever nothing is in the person's hands (no finger on the
  * screen, the page not scrolling, no sheet or control moving) and no live figure is on screen, and
- * the ones drawn ahead when it's calm. A still holds the page's thread for a frame or two only: the
+ * the ones drawn ahead when it's calm. A move with a rendered clip (GH.CLIPS) needs none of that
+ * warm-up: its still is one of the render's own pictures in the person's look (figclip.js), decoded in
+ * the background and finished in the same free moments. A still holds the page's thread for a frame or two only: the
  * GPU's work and the encoding run in the background (figure3d.stillNow), and it shows at once. The
  * phone keeps up to KEEP; past that, the ones no week of the plan shows go, oldest first. A screen's
  * tile waits on the tile's own background, and its still fades in.
@@ -33,7 +35,7 @@
   const DB_BIG = 'gh-stills-big'; // the large tiles' (the plan builder's), apart
   const KEEP = 300; // stills kept on the phone, at most, once the ones no week shows can go
   const KEEP_BIG = 400; // large tiles' stills kept, at most (the moves in one look, and some)
-  const engine = () => GH.FIGURE || GH.BUILD || 'dev';
+  const engine = () => `${GH.FIGURE || GH.BUILD || 'dev'}${GH.CLIPS ? `.${GH.CLIPS}` : ''}`; // (and which clips)
   const mem = new Map(); // key → URL: what's kept, read in, and what's been drawn since
   const big = new Map(); // key → URL: the large tiles' stills, read in and drawn since
   const stale = new Map(); // key without the figure's id → { k, url, at }: kept by an older figure
@@ -47,6 +49,8 @@
   let readsBig = null; // the large tiles' kept stills, being read in (a promise)
   let tries = 0; // warm-ups that failed: at 3, the flat figure for this launch
   let noChunk = false; // the 3D chunk didn't load (until a figure loads it)
+  let listed = !GH.CLIPS, listing = false; // the list of clips is in (or there are none)
+  let flying = 0, landed = null; // stills from clips on their way, and who's told when one's in
   let waiting = false, warming = false, writing = 0, cost = 0, drawn = 0;
   const idle = (fn, ms = 1000) => (G.requestIdleCallback ? G.requestIdleCallback(fn, { timeout: ms }) : setTimeout(() => fn(null), 50));
   const now = () => (G.performance ? G.performance.now() : Date.now());
@@ -93,7 +97,9 @@
     return o;
   }
   // Whether screens show 3D stills: the 3D figure picked and possible here; else the flat figure.
-  const ok = () => tries < 3 && (!noChunk || !!GH.figure3d) && !!(U.figure3dOk && U.figure3dOk());
+  const live3d = () => tries < 3 && (!noChunk || !!GH.figure3d);
+  const ok = () => (!!GH.CLIPS || live3d()) && !!(U.figure3dOk && U.figure3dOk());
+  const clipped = (m) => !!(GH.CLIPS && GH.figclip && GH.figclip.has(m));
   const url = (k) => mem.get(k) || big.get(k) || null;
   // An older figure's still standing in for k, if one is kept: { k, url }.
   const standIn = (k) => stale.get(rest(k)) || staleBig.get(rest(k)) || null;
@@ -347,8 +353,13 @@
   function pump() {
     if (waiting || !(asked.size || ahead.size)) return;
     if (!ok()) { for (const j of [...asked.values(), ...ahead.values()]) done(j, null); return; }
-    const f = GH.figure3d;
-    if (!ready(f)) { warm(); return; }
+    if (!listed) { list(); return; }
+    if (!ready(GH.figure3d)) {
+      // The 3D figure's only for the moves without a clip; the others don't wait for it.
+      const todo = [...asked.values(), ...ahead.values()].filter((j) => !j.busy), solid = todo.filter((j) => j.live || !clipped(j.m));
+      if (solid.length && live3d()) warm(); else for (const j of solid) { failed.add(j.k); done(j, null); }
+      if (todo.length === solid.length && !flying) return;
+    }
     waiting = true;
     // (Calm only while no screen waits: one that asks meanwhile doesn't wait for calm.)
     whenFree((deadline) => {
@@ -359,6 +370,20 @@
       if (busy) { waiting = true; busy.then(() => { waiting = false; pump(); }); return; }
       pump();
     }, () => !urgent(), undefined, true);
+  }
+  function list() {
+    if (listing) return;
+    listing = true;
+    (U.loadClips ? U.loadClips() : Promise.resolve()).then(() => { listing = false; listed = true; pump(); });
+  }
+  // A still from the move's clip. If that fails, the 3D figure draws it.
+  function cut(job) {
+    flying++;
+    Promise.resolve(GH.figclip.still(job.m, job.o, (fn) => whenFree(fn, () => !asked.has(job.k), undefined, true))).catch(() => null).then((b) => {
+      flying--;
+      if (b) take(job, { blob: Promise.resolve(b) }); else { job.live = true; job.busy = false; }
+      if (landed) { landed(); landed = null; } else pump();
+    });
   }
   // The 3D chunk, asked for at once (it's fetched and parsed off the page's thread), and its warm-up,
   // each step in a calm moment. One that didn't get there is tried again, twice. The stills go as
@@ -384,12 +409,16 @@
     const f = GH.figure3d;
     const L = look(1);
     const t0 = now();
-    for (let n = 0; ready(f); n++) {
-      const job = next(L);
+    const land = () => new Promise((r) => { landed = r; });
+    for (let n = 0; ; n++) {
+      if (flying >= 3) return land();
+      const job = next(L, ready(f));
+      if (!job && flying) return land();
       // (One drawn ahead only once it's calm too.)
       if (!job || (!asked.has(job.k) && !calm())) return null;
       const left = deadline ? deadline.timeRemaining() : 0;
       if (n && !(left > cost + 4 || (asked.has(job.k) && n < 3 && now() - t0 + cost < 50))) return null;
+      if (!job.live && clipped(job.m)) { job.busy = true; drawn++; cut(job); continue; }
       const t1 = now();
       let r = null;
       try { r = f.stillNow(job.m, job.o); } catch (e) { r = null; }
@@ -429,11 +458,12 @@
   }
   // The next still to draw: what a screen waits for first. One in another look than the person's now
   // (the theme, skin or shirt changed since) is dropped, unless a tile on screen still waits for it
-  // (its screen wasn't drawn again: the phone's theme changing doesn't redraw it).
-  function next(L) {
+  // (its screen wasn't drawn again: the phone's theme changing doesn't redraw it). three: the 3D figure is
+  // ready; till then only the moves with a clip.
+  function next(L, three) {
     for (const list of [asked, ahead]) {
       for (const j of Array.from(list.values())) {
-        if (j.busy || j.wait) continue;
+        if (j.busy || j.wait || (!three && (j.live || !clipped(j.m)))) continue;
         const other = j.o.dark !== L.dark || (j.o.skin || 'sand') !== L.skin || (j.o.shirt || '') !== (L.shirt || '');
         if (other && !j.fns.some((fn) => !fn.host || (fn.host.isConnected && fn.host.getAttribute('data-want') === j.k))) { list.delete(j.k); continue; }
         return j;
@@ -462,7 +492,8 @@
   // (core.js: a fresh install, an update that draws it differently). With none kept, one is missing
   // for sure, so it starts without working out which.
   function prime() {
-    if (warming || !ok() || ready(GH.figure3d) || !U.S || !U.planStills) return;
+    if (!listed) { list(); return; } // (with clips, which moves need it is known once their list is in)
+    if (GH.CLIPS || warming || !ok() || ready(GH.figure3d) || !U.S || !U.planStills) return;
     load().then(() => {
       if (!mem.size) { warm(); return; }
       idle(() => {

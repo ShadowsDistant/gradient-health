@@ -234,9 +234,13 @@
   U.loadFigure = () => load3d();
   const loadClips = () => (GH.CLIPS && want3d() && GH.lazy ? GH.lazy('figclip').then((f) => f.load().then((m) => (m ? f : null))) : Promise.resolve(null)).catch(() => null);
   U.loadClips = loadClips;
+  // Whether a move's figure is a clip: undefined until the list of them is in.
+  const hasClip = (m) => (!GH.CLIPS || !want3d() || clipFails >= 3 ? false : GH.figclip ? GH.figclip.has(m) : undefined);
+  // With reduced motion a move that has a clip holds its key pose until its Play is pressed.
+  U.figHolds = (m) => U.reduced() && hasClip(m) !== false;
   U.preloadFigure = () => loadClips().then((c) => {
     const next = c ? c.ahead(nextMoves()) : [];
-    return c && next.every(c.has) ? false : load3d().then((f) => (f && f.preload ? f.preload() : false));
+    return c && next.every(c.has) ? true : load3d().then((f) => (f && f.preload ? f.preload() : false));
   });
   // The moves coming up in the workout that's on, or the ones on screen, as they're done here.
   function nextMoves() {
@@ -303,7 +307,7 @@
   // after launch shows a 3D picture at once, before the 3D chunk has even loaded.
   const STILLS_KEY = 'gh.figStills';
   const STILLS_CHARS = 700000; // data URLs kept across launches, at most (about as many bytes)
-  const stillsVersion = () => (GH.VERSION || 'dev') + ':1'; // a new app (or look) draws them afresh
+  const stillsVersion = () => `${GH.VERSION || 'dev'}:${GH.CLIPS || 1}`; // a new app (or look, or clips) draws them afresh
   let stillsMem = null; // { v, sizes: { sheet, player: [w, h] }, items: [{ k, w, h, url, at }] }
   function stills() {
     if (stillsMem) return stillsMem;
@@ -326,7 +330,7 @@
   // A kept still for this figure in a w×h box: the same move, kit, side and look, drawn at the same
   // shape (the camera frames the move by the box's shape, so it lines up with the live figure).
   function stillFor(m, o, w, h) {
-    if (!(w > 16 && h > 16)) return null;
+    if (!(w > 16 && h > 16) || U.figHolds(m)) return null;
     const k = stillKey(m, o, look()), a = w / h;
     let best = null;
     for (const it of stills().items) {
@@ -379,9 +383,10 @@
   // most, and none more on a phone slow enough that one took long (it gets the few it has).
   let stillsRun = null; // the queue being drawn
   let stillsDrawn = 0, stillsSlow = false;
+  // What draws a move's still: its clip's own pictures, else the 3D figure once it's warm, else nothing.
+  const drawerOf = (m) => { const f = GH.figure3d; return hasClip(m) ? GH.figclip : f && f.warm && f.warm() && f.still ? f : null; };
   function stillsForToday() {
-    const f = GH.figure3d;
-    if (!f || !f.warm || !f.warm() || !f.still || !want3d() || !U.S || stillsSlow || stillsDrawn >= 12) return;
+    if (!(GH.figclip || drawerOf({})) || !want3d() || !U.S || stillsSlow || stillsDrawn >= 12) return;
     const ids = new Set(stills().recent || []);
     for (const b of document.querySelectorAll('[data-act="moveInfo"][data-arg]')) ids.add(b.dataset.arg);
     const act = U.S.active;
@@ -405,7 +410,7 @@
     stillsRun = jobs;
     const later = () => setTimeout(() => idleCall(step), 1000);
     const step = () => {
-      if (!GH.figure3d || !GH.figure3d.warm() || stillsSlow || stillsDrawn >= 12) { stillsRun = null; return; }
+      if (stillsSlow || stillsDrawn >= 12) { stillsRun = null; return; }
       // Not while any figure box is showing (one may be getting its live figure ready) or a 3D figure
       // runs anywhere: stills are for later, and never take time from a figure on screen.
       const busyNow = document.hidden || document.querySelector('.fig3d[data-ready]') || [...document.querySelectorAll('.pl-fig, .sheet-fig')].some((h) => h.offsetParent);
@@ -419,14 +424,13 @@
         const j = jobs.shift();
         const m0 = M().MOVES[j.id];
         const { m, o } = figOpts({ side: j.side, item: { moveId: j.id } }, m0);
-        const [w, h] = stills().sizes[j.kind] || boxGuess(j.kind);
-        if (stillFor(m, o, w, h)) continue;
+        const [w, h] = stills().sizes[j.kind] || boxGuess(j.kind), from = drawerOf(m);
+        if (!from || U.figHolds(m) || stillFor(m, o, w, h)) continue;
         // 1.5 pixels a point: sharp enough for the moment it shows, small enough to keep. Drawn
         // now, encoded in the background (stillAsync), kept once it's back.
         const t0 = Date.now();
         const opts = Object.assign({ width: Math.round(w * 1.5), height: Math.round(h * 1.5), t: 0, mirrored: !!o.mirrored }, look());
-        const f3 = GH.figure3d;
-        (f3.stillAsync ? f3.stillAsync(m, opts) : Promise.resolve(f3.still(m, opts))).then((url) => { if (url) keepStill(m, o, w, h, url); }, () => {});
+        (from.stillAsync ? from.stillAsync(m, opts) : Promise.resolve(from.still(m, opts))).then((url) => { if (url) keepStill(m, o, w, h, url); }, () => {});
         stillsDrawn++;
         if (Date.now() - t0 > 400) stillsSlow = true;
         break; // one per idle moment
@@ -478,7 +482,8 @@
   function figure(host, m, o) {
     let inner = null, pending = null, at = host, playing = false, dead = false, is3d = false;
     let view = null, giveUp = 0, retries = 0, busy = false, flatShown = false, stayFlat = false;
-    let clips = !!GH.CLIPS && clipFails < 3 && !(GH.figclip && GH.figclip.has(m) === false); // the rendered clip is tried first, and the live figure if it can't play
+    let clips = hasClip(m) !== false; // the rendered clip is tried first, and the live figure if it can't play
+    let held = U.figHolds(m); // still, until its Play is pressed
     const ctl = {
       get el() { return inner.el; },
       get duration() { return inner.duration; },
@@ -491,19 +496,20 @@
         wake();
         upgrade();
       },
-      // (now: even with reduced motion, where a clip stays still until its Play is pressed.)
-      play(now) { playing = true; for (const f of [inner, pending]) if (f) f.play(now); upgrade(); },
+      // (now: its Play was pressed, for one that holds still with reduced motion.)
+      play(now) { playing = true; if (now) held = false; for (const f of [inner, pending]) if (f) start(f); upgrade(); },
       pause() { playing = false; inner.pause(); if (pending) pending.pause(); },
       playOnce() { if (inner.playOnce) inner.playOnce(); },
       setView(v) { view = v; if (is3d && inner.setView) inner.setView(v); },
       destroy() { dead = true; whenShownFns.delete(retry); dropPending(); inner.destroy(); },
     };
+    const start = (f) => { if (!held) f.play(true); else if (f.clip) f.play(); };
     const wake = () => { for (const f of [inner, pending]) if (f && f.wake) f.wake(); };
     const retry = () => { if (!dead) { stayFlat = false; upgrade(); } };
     const flat = () => {
       is3d = false;
       inner = GH.pose.mount(at, m, o);
-      if (playing) inner.play();
+      if (playing) start(inner);
       flatShown = false;
       G.requestAnimationFrame(() => { flatShown = true; }); // on screen from the next paint
     };
@@ -521,7 +527,7 @@
       rememberBox(host);
       if (boxKind(host) && m.id) noteRecent(m.id);
       const f = GH.figure3d;
-      if (want3d() && GH.lazy && chunkFails < 3 && !(f && f.warm && f.warm()) && !(f && !f.supported())) {
+      if (want3d() && GH.lazy && (clips || (chunkFails < 3 && !(f && f.warm && f.warm()))) && !(f && !f.supported())) {
         const st = stillFor(m, o, host.clientWidth, host.clientHeight);
         if (st) {
           is3d = false;
@@ -534,7 +540,7 @@
         if (clips) {
           inner = stillFig(at, m, '', o);
           setTimeout(() => { flatShown = true; }, 120);
-          setTimeout(() => { if (!dead) stillToFlat(); }, 600);
+          setTimeout(() => { if (!dead) stillToFlat(); }, 900);
           return;
         }
       }
@@ -558,7 +564,7 @@
       p.onPhase = (ph) => { if (!dead && ctl.onPhase) ctl.onPhase(ph); };
       if (ctl.onPhase && p.phase) ctl.onPhase(p.phase());
       if (view && p.setView) p.setView(view, true);
-      if (playing) p.play(); else p.pause();
+      if (playing) start(p); else p.pause();
       p.el.removeAttribute('aria-hidden');
       p.el.classList.remove('fig-pending');
       if (!flatShown || U.reduced() || !p.el.animate) { old.destroy(); return; }
@@ -585,7 +591,7 @@
     }
     // Mount the clip, or the 3D figure once the chunk is here and the GPU is warm, out of sight.
     function upgrade() {
-      if (dead || is3d || pending || busy || stayFlat || chunkFails >= 3 || !want3d() || !GH.lazy) return;
+      if (dead || is3d || pending || busy || stayFlat || (!clips && chunkFails >= 3) || !want3d() || !GH.lazy) return;
       if (!at || !at.isConnected) return; // tried again on the next attach() or play()
       busy = true;
       const clip = clips;
@@ -608,7 +614,7 @@
         p.clip = clip;
         p.el.classList.add('fig-pending');
         p.el.setAttribute('aria-hidden', 'true');
-        if (playing) p.play();
+        if (playing) start(p);
         // Only time in front counts: a hidden app gets a fresh 3 s once it's back.
         const check = () => {
           giveUp = 0;
@@ -701,9 +707,9 @@
   // picks it): quick to put in, so a sheet puts it in with its first frame (src/ui/moves.js).
   U.figureStillFirst = (host, moveId, side) => {
     const m0 = M().MOVES[moveId], f = GH.figure3d;
-    if (!m0 || !GH.pose || !want3d() || !GH.lazy || chunkFails >= 3 || (f && f.warm && f.warm()) || (f && !f.supported())) return false;
+    if (!m0 || !GH.pose || !want3d() || !GH.lazy || (f && !f.supported())) return false;
     const { m, o } = figOpts({ side, item: { moveId } }, m0);
-    return !!stillFor(m, o, host.clientWidth, host.clientHeight);
+    return (hasClip(m) !== false || (chunkFails < 3 && !(f && f.warm && f.warm()))) && !!stillFor(m, o, host.clientWidth, host.clientHeight);
   };
 
   /* ---------------------------------------------------------------- live events */
