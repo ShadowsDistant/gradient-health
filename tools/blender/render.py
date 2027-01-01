@@ -163,7 +163,23 @@ class Stage:
                 curl = min(1, max(0, u['j']['curl'][s]))
                 h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
             out.append(h)
-        return out
+        # A hand opens and closes over a few pictures, never between two.
+        loop = [p['f'] for p in self.d['loop']]
+        if all(h == out[loop[0]] for h in out):
+            return out
+        reach = 5
+        bell = [math.exp(-0.5 * (k / 2.2) ** 2) for k in range(-reach, reach + 1)]
+        eased = [{'N': {}, 'F': {}} for _ in out]
+        for at, i in enumerate(loop):
+            for k, w in zip(range(-reach, reach + 1), bell):
+                for s, mix in out[loop[(at + k) % len(loop)]].items():
+                    for shape, v in mix.items():
+                        eased[i][s][shape] = eased[i][s].get(shape, 0.0) + w * v
+        for h in eased:
+            for s in 'NF':
+                total = sum(h[s].values()) or 1.0
+                h[s] = {k: v / total for k, v in h[s].items() if v / total > 1e-3}
+        return eased
 
     def _kit(self):
         d = self.d

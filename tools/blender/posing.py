@@ -489,7 +489,10 @@ class Body:
             fy = (p_wr - p_el).normalized()
             hinge = Rua.col[1].rotation_difference(fy).to_matrix() @ Rua
             tw = R.palm_twist(hinge, Rhd) - R.tw[s]
-            tw = (tw + math.pi) % (2 * math.pi) - math.pi
+            # Forearms turn from about 140 degrees one way to well past a half turn the other (from rest):
+            # the count starts over where no arm goes.
+            cut = rad(140)
+            tw = ((tw * sg + cut) % (2 * math.pi) - cut) * sg
             fs = hinge @ F['el' + d].to_3x3().transposed()
             for i, k in enumerate((0.18, 0.55, 0.92)):
                 r = Matrix.Rotation(tw * k, 3, fy) @ fs
@@ -507,7 +510,7 @@ class Body:
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
             Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, 1.0 if feet is None else feet.get(n, 0.0))
             if low or (p_an2 - p_an).length > 1e-5:
-                p_kn2 = self._knee(p_hp, p_kn, p_an2)
+                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2])
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
                 p_kn, p_an = p_kn2, p_an2
@@ -537,7 +540,11 @@ class Body:
         ax = F0.to_3x3().col[1]
         rel = base.transposed() @ full
         tw = twist_of(rel, ax)
+        # Swung nearly all the way over (arms overhead), how much of that is twist has no answer: the
+        # whole limb then turns as one.
+        far = smoothstep(125, 160, math.degrees((rel @ ax).angle(ax)))
         for i, k in enumerate(parts):
+            k = k + (1 - k) * far
             r = base @ rel @ Matrix.Rotation(-tw * (1 - k), 3, ax)
             # The piece still points from joint to joint.
             r = (r @ ax).rotation_difference(b - a).to_matrix() @ r
@@ -582,8 +589,10 @@ class Body:
         turn, the toes' bend (radians) and the ankle. down: 1 for a foot that's planted, 0 for one that
         never is (a swinging leg only passes the floor), between as a stepping foot leaves it."""
         y, z = Rft.col[1], Rft.col[2]
-        if z.z < -0.15 and an.z < floor + 0.14:
-            return self._laid(Rft, an, floor), 0.0, an
+        # Its top toward the floor and the ankle low: it lies there (more and more, as it gets there).
+        lie = smoothstep(-0.30, -0.62, z.z) * smoothstep(0.26, 0.14, an.z - floor)
+        if lie > 0:
+            return slerp_rot(Rft, self._laid(Rft, an, floor), lie), 0.0, an
         if down <= 0:
             return Rft, 0.0, an
         tip = an + y * self.TIP - z * (self.SOLE - 0.012)
@@ -642,12 +651,12 @@ class Body:
         return Rft
 
     @staticmethod
-    def _knee(hp, kn, an):
+    def _knee(hp, kn, an, front):
         """The knee on the side it was, with the ankle moved."""
-        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM)
+        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front)
 
     @staticmethod
-    def _mid(hp, kn, an, a, b):
+    def _mid(hp, kn, an, a, b, front=None):
         v = an - hp
         # Near straight, a millimetre of reach is centimetres of knee: the last bit of it comes in softly.
         full, near = a + b, 0.016
@@ -656,6 +665,12 @@ class Body:
             dist = full - near * math.exp(-(dist - (full - near)) / near)
         n = v.normalized()
         off = (kn - hp) - n * (kn - hp).dot(n)
+        if front is not None:
+            # A leg as good as straight: its knee still points to its front, not wherever a hair's
+            # breadth of offset says.
+            f = front - n * front.dot(n)
+            if f.length > 1e-4:
+                off = off + f.normalized() * 0.01 * (1 - smoothstep(0.003, 0.018, off.length))
         x = (a * a - b * b + dist * dist) / (2 * dist)
         h = math.sqrt(max(0.0, a * a - x * x))
         return hp + n * x + (off.normalized() * h if off.length > 1e-6 else Vector())
