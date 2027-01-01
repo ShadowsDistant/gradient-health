@@ -1,7 +1,7 @@
 // The rendered figure's sources and sums (tools/blender/): what gets rendered for every move, how the
 // back bends in the families that say so, and how a clip takes a skin tone, a shirt color and a theme.
 // No Blender and no clips here: node test/figureclip.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, section, done } from './lib.mjs';
 import { root, engine, entries, families } from '../tools/blender/lib.mjs';
@@ -68,6 +68,27 @@ for (const e of all) {
   }
 }
 sum(`all the kit of all ${all.length} motions is modelled (kit_check.py measures how he holds it)`);
+
+section('What the checks let through');
+// What a check lets through is said in a sentence, and no check is looser than the eye is.
+const num = (f, name) => Number(new RegExp(`^${name} = ([\\d.]+)`, 'm').exec(py(f))?.[1] ?? NaN);
+const says = (w) => w.length > 25 && /^[a-z]/.test(w) && !/[\u2013\u2014]/.test(w);
+for (const [k, v] of Object.entries(views)) if (k[0] !== '$' && v.length > 2) ok(says(v[2]), `views.json: "${k}" hides its muscle and doesn't say why: "${v[2]}"`);
+const looked = [...py('continuity.py').matchAll(/^ {4}'([^']+)': \((\d+), (['"])(.*)\3\),$/gm)];
+for (const [, k, mm, , why] of looked) ok(all.some((e) => e.name === k) && Number(mm) <= 26 && says(why), `continuity.py: LOOKED "${k}" isn't a move, or may jump ${mm} mm, or doesn't say why`);
+ok(looked.length === (py('continuity.py').match(/^ {4}'[^']+': \(/gm) || []).length, 'continuity.py: LOOKED isn\'t {move: (mm, why)}');
+ok(num('continuity.py', 'LIMIT') <= 1.5 && num('continuity.py', 'SEEN') <= 12 && num('continuity.py', 'SEEN_SMALL') <= 16, 'continuity.py lets a jump through that shows');
+ok(num('visible.py', 'UNDER') >= 0.35 && num('visible.py', 'CLEAR') >= 0.03, 'visible.py lets a camera hide the muscle or cut him off');
+ok(num('resting.py', 'DEEP') <= 1.5, 'resting.py lets him sink into the floor');
+ok(num('render.py', 'TOP') <= 1 - 2 * 0.03 && num('render.py', 'EDGE') <= 1 - 2 * 0.01, 'render.py frames him nearer the edge than visible.py lets him be');
+sum('a camera or a jump that is let through says why, and the limits stay where the eye is');
+// Every check sees the man that's rendered: what poses him eases him first, and every check is in the report.
+for (const f of readdirSync(join(root, 'tools/blender')).filter((n) => n.endsWith('.py'))) if (/\bB\.solve\(\w[^\n]*\['j'\]/.test(py(f))) ok(/\bease_joints\(/.test(py(f)), `${f} poses him without render.ease_joints`);
+const checks = [...py('gates.py').split('Writes {')[0].matchAll(/^ {2}([a-z]+) {2,}/gm)].map((m) => m[1]);
+const listed = report(null, {}, { a: {} }).match(/^- \w+(?=: \d)/gm).map((l) => l.slice(2));
+ok(checks.includes('floor') && checks.includes('jump') && checks.join() === listed.join(), `gates.py checks ${checks}, the report lists ${listed}`);
+for (const g of checks) ok(py('gates.py').includes(`'${g}'`), `gates.py says it checks ${g} and doesn't`);
+sum('every check poses him as the renders do, and the report has a line for each');
 
 section('One clip, every look');
 const near = (a, b, e) => a.every((v, i) => Math.abs(v - b[i]) < e);
