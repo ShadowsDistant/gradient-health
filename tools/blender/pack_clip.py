@@ -89,8 +89,8 @@ def spread(x, s):
 
 
 def warm(glow, kinds, solid, s):
-    """The glow as light scattered under a surface: no crisp edge anywhere, but it stays in the
-    material it's in, so a chest's glow doesn't land on the arm in front of it."""
+    """The last of the glow's crispness off, within the material it's in, so a chest's glow doesn't land on
+    the arm in front of it. (Its softness is the surface's own, render.py: a wider blur here would spill.)"""
     if not (glow > 0.01).any():
         return glow
     out = np.zeros_like(glow)
@@ -133,7 +133,7 @@ def frame(path, scene):
     shine = np.minimum(blur(np.minimum(shine, 2.0), 1), rgb.mean(-1)) * edge
     marks = inside(np.stack([c['skin.X'], c['shirt.X'], c['glow.X']], -1), solid)
     sk, sh = np.clip(marks[..., 0], 0, 1), np.clip(marks[..., 1], 0, 1)
-    marks[..., 2] = warm(marks[..., 2], (sk, sh, np.clip(1 - sk - sh, 0, 1)), solid, 6.5 * h / 720)
+    marks[..., 2] = warm(marks[..., 2], (sk, sh, np.clip(1 - sk - sh, 0, 1)), solid, 2.6 * h / 720)
     out = np.zeros((h * 3 // 2, w * 2, 3), np.float32)
     out[:h, :w] = to_srgb(rgb * HEADROOM)
     out[:h, w:] = a2[..., None]

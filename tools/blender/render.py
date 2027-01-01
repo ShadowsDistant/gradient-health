@@ -35,6 +35,23 @@ VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
 
 
+def spread_over(P, N, g, reach):
+    """A glow (0..1) at points P (raw, cm) softened over `reach` cm of the surface that faces the same
+    way, and brought back to full over the brightest muscle."""
+    if g.max() < 0.01:
+        return g
+    from scipy.spatial import cKDTree
+    area = np.maximum(1e-3, cKDTree(P).query(P, k=7)[0][:, 1:].mean(1)) ** 2  # a dense patch of points counts no more
+    lit = np.clip(1.5 * g, 0, 1)
+    out = np.zeros(len(P))
+    for i, near in enumerate(cKDTree(P).query_ball_point(P, 2.6 * reach)):
+        near = np.array(near)
+        w = np.exp(-0.5 * ((P[near] - P[i]) ** 2).sum(1) / reach ** 2) * np.clip(N[near] @ N[i], 0, 1) * area[near]
+        out[i] = (w @ lit[near]) / w.sum()
+    # A lone small muscle would fade to little: each keeps its light, and a big one doesn't flood.
+    return np.clip(out / max(0.35, np.percentile(out[out > 0.02], 96)), 0, 1)
+
+
 def drape_order(d):
     """The pictures in the order the body passes through them: from one pose to the other where a rep
     has two (so the way there and the way back are one way), else once round the loop, which closes."""
@@ -230,15 +247,23 @@ class Stage:
             loc, nor, f = garments.nearest(bvh, P)
             q = self._raw_at(me, raw, loc, f)
             m = garments.Mesh(garments.polys(ob.data), len(P))
-            # The top lights for the trunk, shoulders and arms, the shorts for the hips and legs.
-            low = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}
-            mine = {k: v for k, v in which.items() if (k in low) == (ob is self.shorts)}
-            for k, v in zip(('glow', 'fibre', 'along'), muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), mine)):
-                if k == 'glow':
-                    # Gone before a seam or an edge: what shows is light through cloth, not paint on it.
-                    edge = np.min([character.read(ob.data, e) for e in ('from_hem', 'from_neck', 'from_waist') if e in ob.data.attributes], axis=0)
-                    t = np.clip((edge - 0.004) / 0.030, 0, 1)
-                    v = m.smooth(v, 10) * t * t * (3 - 2 * t)
+            # The top lights for the trunk and shoulders, the shorts for the hips and legs. An arm's
+            # muscles show on the arm, below the sleeve: through it they'd be a stray patch.
+            low, arms = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}, {'biceps', 'triceps', 'forearms'}
+            mine = {k: v for k, v in which.items() if k not in arms and (k in low) == (ob is self.shorts)}
+            g, fibre, along = muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), mine)
+            # Cloth spreads the light: neighbors (chest and front shoulder) run into one soft shape, bright
+            # in the middle. It's spread over the cloth itself, not over the picture, so it never lands on
+            # what's behind.
+            # (The shorts hold big muscles side by side: spread as wide, they'd only look tan.)
+            g = spread_over(q, m.smooth(nor, 4), g, 3.4 if ob is self.shirt else 2.0) ** (1.25 if ob is self.shirt else 1.9)
+            # It eases off at the edges, all the way at the neck and the waistband. At a hem some of it
+            # stays: the muscle goes on below, and an unlit band there reads as a dark ring.
+            for e, gone in (('from_hem', 0.35 if ob is self.shirt else 0.72), ('from_neck', 0.0), ('from_waist', 0.0)):
+                if e in ob.data.attributes:
+                    t = np.clip((character.read(ob.data, e) - 0.002) / 0.034, 0, 1)
+                    g = g * (gone + (1 - gone) * t * t * (3 - 2 * t))
+            for k, v in (('glow', g), ('fibre', fibre), ('along', along)):
                 character.attribute(ob.data, k, v)
 
     @staticmethod
@@ -379,15 +404,24 @@ class Stage:
         return np.concatenate(out)
 
     FILL = 0.885  # how much of the frame's height or width he takes at his largest
+    # Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
+    # he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
+    STAND, HEAD_Y = 5.42, 0.76
+
+    def standing(self, i=0):
+        u = self.d['unique'][i]['j']
+        return not self.lying and u['hip'][1] > 72 and u['head'][1] - u['hip'][1] > 45 and not any(p['type'] in ('bench', 'machine') for p in self.d['props'])
+
     def fit(self, az, el, aspect, every=6):
         """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
         fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
         idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
-        him, rest = [], []
+        him, rest, heads = [], [], []
         for i in idx:
-            self.pose(i, drape=False)
+            S = self.pose(i, drape=False)
             bpy.context.view_layer.update()
             him.append(self.points(i))
+            heads.append(np.array(S['head'] @ self.B.R.head_c))
         for n in ('chair', 'mat'):
             if n in bpy.data.objects:
                 rest.append(character.verts(bpy.data.objects[n].data))
@@ -414,9 +448,18 @@ class Stage:
             h0, h1, v0, v1 = seen(P, t, D)
             all_in = max((x1 - x0) / 2, (y1 - y0) / 2) / 0.985
             D *= max(max((h1 - h0) / 2, (v1 - v0) / 2) / self.FILL, all_in)
+        if self.standing() and D < self.STAND * 1.12:
+            # (Arms or a bar overhead need more room than that: those keep their own fit.)
+            top = heads[int(np.argmax([h[2] for h in heads]))]
+            D = self.STAND
+            for _ in range(12):
+                x0, x1, _, _ = seen(Q, t, D)
+                h = seen(top[None], t, D)[2]
+                t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
         h0, h1, v0, v1 = seen(P, t, D)
         x0, x1, y0, y1 = seen(Q, t, D)
         self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
+        self.frame = [float(v) for v in (x0, x1, y0, y1, h0, h1, v0, v1)]
         # What of the frame he and his shadow can reach (0..1, from the bottom left).
         self.reach = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
         return Vector(t), D
@@ -554,7 +597,7 @@ def main(argv):
     r.use_border, r.use_crop_to_border = True, False
     r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = st.reach
     with open(os.path.join(out, 'scene.json'), 'w') as f:
-        json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'fills': [float(v) for v in st.fills], 'samples': int(opt.get('samples', 48))}, f)
+        json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'fills': [float(v) for v in st.fills], 'frame': st.frame, 'samples': int(opt.get('samples', 48))}, f)
     print(f'{d["name"]}: {len(todo)} pictures to render, set up in {time.time() - t0:.0f} s (clothes {td:.0f} s)', flush=True)
     for i in todo:
         t, c = time.time(), resource.getrusage(resource.RUSAGE_SELF)

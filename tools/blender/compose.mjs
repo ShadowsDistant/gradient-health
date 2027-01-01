@@ -21,11 +21,20 @@ const LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i / 255));
 const SRGB = Uint8Array.from({ length: 4097 }, (_, i) => { const l = i / 4096; return Math.round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055)); });
 export const hex = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
 
+// The glow through cloth: amber over the muscle, and where it fades a color that suits the cloth, because
+// amber halfway to a blue is a muddy mauve, and halfway to grey it's khaki. Ember red-orange on grey, black,
+// white and red, nearly white light on blue, yellow on green.
+const AMBER = [1.0, 0.55, 0.13], HOT = [1.0, 0.42, 0.07], EMBER = [1.0, 0.27, 0.03], PALE = [0.86, 0.94, 0.80], YELLOW = [1.0, 0.80, 0.14];
+function edgeOf(top) {
+  const most = Math.max(...top, 1e-4), b = Math.max(0, top[2] - Math.max(top[0], top[1])) / most, g = Math.max(0, top[1] - Math.max(top[0], top[2])) / most;
+  return EMBER.map((v, i) => v * (1 - b - g) + PALE[i] * b + YELLOW[i] * g);
+}
+
 export function lookOf(o = {}) {
-  const dark = !!o.dark;
+  const dark = !!o.dark, top = hex(o.shirt || '#3b5bdb');
   return {
     skin: hex(SKINS[o.skin] || o.skin || SKINS.sand).map((v, i) => v / BASE.skin[i]),
-    shirt: hex(o.shirt || '#3b5bdb').map((v) => v / BASE.shirt),
+    shirt: top.map((v) => v / BASE.shirt), edge: edgeOf(top),
     glow: hex(o.glow || '#ff9f43'), bg: hex(o.bg || (dark ? '#17181e' : '#ffffff')), dark,
   };
 }
@@ -36,19 +45,26 @@ export function shade(L, c0, c1, c2, a, sk, sh, gl, sp, level, out) {
   const rest = Math.max(0, 1 - sk - sh);
   const lum = 0.2126 * c0 + 0.7152 * c1 + 0.0722 * c2;
   const s = Math.min(sp, lum), keep = s * (1 - 0.35 * sh);
-  // The glow: warm light from the muscle under the surface. It adds to what's there, so his form, the
-  // folds and the cloth's own color stay; it's brightest over the muscle's belly, and weaker through
-  // cloth than through skin.
-  const cloth = Math.min(1, sh + rest), g = gl * (0.42 + 0.58 * level), k = g * (0.82 - 0.09 * cloth);
-  // How lit this spot is, against its own color (the shirt is darker than the skin, the shorts darker still).
-  const light = Math.min(1.2, lum * (1 + 1.9 * sh + 8 * rest)), lamp = k * ((0.24 + 0.14 * cloth) * a * a + 1.06 * light);
   let r = Math.max(0, c0 - s) * (sk * L.skin[0] + sh * L.shirt[0] + rest) + keep;
   let gr = Math.max(0, c1 - s) * (sk * L.skin[1] + sh * L.shirt[1] + rest) + keep;
   let b = Math.max(0, c2 - s) * (sk * L.skin[2] + sh * L.shirt[2] + rest) + keep;
-  // Warm light takes the blue out of what it passes through; without that, orange over a blue shirt is pink.
-  r = r * (1 - 0.45 * k) + L.glow[0] * lamp;
-  gr = gr * (1 - 0.45 * k) + L.glow[1] * (0.74 + 0.36 * g) * lamp;
-  b = b * (1 - Math.min(1, (1.25 + 1.15 * sh) * k)) * (1 - 0.35 * k) + L.glow[2] * (0.5 + 0.6 * g) * lamp;
+  if (gl > 0) {
+    // Warm light from the muscle under the surface, brightest over its belly, in step with the light
+    // that falls on him there, so his form and the folds stay.
+    const g = gl * (0.5 + 0.5 * level), cl = Math.min(1, sh + rest);
+    // How lit this spot is, against its own color (the shirt is darker than the skin, the shorts darker still).
+    const light = Math.min(1.2, lum * (1 + 1.9 * sh + 8 * rest));
+    // On skin it adds to what's there and takes some blue out.
+    const k = g * 0.82, lamp = k * (0.24 * a * a + 1.06 * light);
+    const r1 = r * (1 - 0.45 * k) + L.glow[0] * lamp, g1 = gr * (1 - 0.45 * k) + L.glow[1] * (0.74 + 0.36 * g) * lamp;
+    const b1 = b * (1 - Math.min(1, 1.25 * k)) * (1 - 0.35 * k) + L.glow[2] * (0.5 + 0.6 * g) * lamp;
+    // Through cloth it takes over from the cloth's color, always toward something lighter. (Mixed in
+    // steps the eye sees as even, so it fades as softly on a black top as on a white one.)
+    const q = 0.90 * g, far = (1 - q) ** 1.5, lit = 0.46 * a * a + (0.86 - 0.16 * rest) * light, top = cl > 0 ? sh / cl : 0;
+    const to = (v, i) => { const e = EMBER[i] + (L.edge[i] - EMBER[i]) * top, core = AMBER[i] + (HOT[i] - AMBER[i]) * (1 - top); return (Math.sqrt(Math.max(0, v)) * (1 - q) + Math.sqrt((core + (e - core) * far) * lit) * q) ** 2; };
+    const r2 = to(r, 0), g2 = to(gr, 1), b2 = to(b * (1 - 0.5 * q), 2);
+    r = r1 + (r2 - r1) * cl; gr = g1 + (g2 - g1) * cl; b = b1 + (b2 - b1) * cl;
+  }
   // A soft shoulder on brightness, colors easing toward white as they get there.
   const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b, t = (y * (1 + y * 0.2066)) / (1 + y * 0.45);
   const m = y > 1e-5 ? t / y : 1, sat = 0.86 - 0.25 * Math.max(0, Math.min(1, t - 0.45));

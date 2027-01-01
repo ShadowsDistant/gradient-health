@@ -162,7 +162,7 @@ def skin():
     col = n.mix(stub, col, n.mix(1.0, col, (0.40, 0.42, 0.46), 'MULTIPLY'))
     col = n.mix(n.mul(shade, 0.42), col, n.mix(1.0, col, (0.30, 0.25, 0.22), 'MULTIPLY'))
     col = n.mix(n.mul(lips, 0.66), col, tuple(c * k for c, k in zip(SKIN, (0.70, 0.49, 0.50))))
-    col = n.mix(n.mul(n.attr('scalp'), 0.80), col, tuple(c * 2.2 for c in HAIR))
+    col = n.mix(n.mul(n.math('POWER', n.attr('scalp'), 1.7), 0.80), col, tuple(c * 2.2 for c in HAIR))
     col = n.mix(n.mul(n.attr('nail'), 0.6), col, tuple(c * k for c, k in zip(SKIN, (1.12, 1.08, 1.12))))
     rough = n.add(n.ramp(fine, 0.2, 0.8, 0.43, 0.56), n.add(n.mul(lips, -0.10), n.mul(n.attr('nail'), -0.14)))
     h = n.add(n.mul(n.noise(raw, 14.0, 2.0, 0.6), 0.5), n.mul(fine, 0.5))
@@ -343,10 +343,13 @@ def studio(az, el, target, size, floor=0.0):
         sc.collection.objects.link(o)
         o.visible_camera = False
         return o
-    area('key', -50, 44, 2.6, 1.3, 1.3, 92, (1.0, 0.955, 0.90))
+    # The key is two lamps in one place. One goes through the shorts: alone, the other draws a dark ring
+    # on the thigh where the hem stands off it.
+    area('key', -50, 44, 2.6, 1.3, 1.3, 34, (1.0, 0.955, 0.90))
+    soft = area('key through', -50, 44, 2.6, 1.3, 1.3, 58, (1.0, 0.955, 0.90))
     area('fill', 48, 14, 3.0, 2.2, 2.0, 9, (0.90, 0.95, 1.0))
     area('rim', 152, 34, 2.6, 0.7, 1.7, 28, (0.93, 0.96, 1.0))
-    area('rim2', -150, 30, 2.8, 0.7, 1.6, 26, (1.0, 0.97, 0.93))
+    area('rim2', -150, 30, 2.8, 0.7, 1.6, 19, (1.0, 0.97, 0.93))
     w = sc.world or bpy.data.worlds.new('world')
     sc.world = w
     t = w.node_tree
@@ -377,6 +380,12 @@ def studio(az, el, target, size, floor=0.0):
     for o in bpy.data.objects:
         if o.name.startswith('studio') and o.type == 'LIGHT' and o is not top:
             o.light_linking.receiver_collection = rest
+    hems = bpy.data.collections.get('studio no hem shadow') or bpy.data.collections.new('studio no hem shadow')
+    if 'shorts' in bpy.data.objects:
+        if not hems.objects:
+            hems.objects.link(bpy.data.objects['shorts'])
+        hems.collection_objects[0].light_linking.link_state = 'EXCLUDE'
+        soft.light_linking.blocker_collection = hems
 
 
 def camera(az, el, target, dist, lens=72.0):

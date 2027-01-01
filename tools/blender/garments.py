@@ -58,7 +58,8 @@ def cut(points, faces, W, names, keep, cuts, name, bow=None):
             for v in bm.verts:
                 v.co.z -= curve(v)
         fs = [f for f in bm.faces if sum(v[layer] for v in f.verts) / len(f.verts) > 0.5]
-        geom = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
+        # (In order, not from a set: a build must give the same clothes every time, on any machine.)
+        geom = list(dict.fromkeys(v for f in fs for v in f.verts)) + list(dict.fromkeys(e for f in fs for e in f.edges)) + fs
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=p, plane_no=n, clear_outer=True, dist=1e-5)
         if curve:
             for v in bm.verts:

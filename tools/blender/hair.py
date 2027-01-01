@@ -30,9 +30,14 @@ smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - 
 def hairline(az):
     """The height of the hair's edge (cm) by the way round the head, 0 the face, 180 the back."""
     a = np.abs(az)
-    xs = [0, 14, 27, 38, 48, 58, 66, 73, 80, 88, 97, 108, 116, 126, 140, 160, 180]
-    zs = [164.5, 164.6, 164.8, 164.5, 163.1, 161.3, 159.2, 156.4, 155.4, 158.6, 159.0, 158.7, 156.6, 153.6, 151.6, 150.9, 150.7]
-    return np.interp(a, xs, zs)
+    xs = [0, 7, 15, 24, 32, 40, 48, 58, 66, 73, 80, 88, 97, 108, 116, 126, 140, 160, 180]
+    zs = [164.3, 164.4, 164.6, 164.8, 164.7, 164.2, 163.0, 161.2, 159.1, 156.4, 155.4, 158.6, 159.0, 158.7, 156.6, 153.6, 151.6, 150.9, 150.7]
+    return np.interp(a, xs, zs) + uneven(az) * np.interp(a, [0, 62, 74], [1, 1, 0])
+
+
+def uneven(az):
+    """Nobody's hairline is a clean line: up and down by a few millimetres, never the same twice."""
+    return 0.20 * np.sin(az * 0.23 + 1.1) + 0.17 * np.sin(az * 0.57 + 4.0) + 0.14 * np.sin(az * 1.31 + 0.4) + 0.10 * np.sin(az * 2.9 + 2.2)
 
 
 def azimuth(q):
@@ -43,9 +48,9 @@ def scalp(q):
     """How much hair grows at a raw point (0..1), thinning out over the last bit of the edge."""
     az = azimuth(q)
     d = q[..., 2] - hairline(az)
-    edge = np.where(np.abs(az) < 60, 0.55, 1.5)
+    edge = np.interp(np.abs(az), [0, 20, 32, 60, 75], [0.85, 1.0, 1.1, 1.0, 1.5])
     ear = (np.abs(q[..., 0]) > 7.75) & (q[..., 2] < 158.3) & (q[..., 1] > -5.6) & (q[..., 1] < -1.3)
-    return np.where(ear, 0, np.clip(d / edge, 0, 1))
+    return np.where(ear, 0, np.clip(d / edge, 0, 1) ** 1.35)
 
 
 def strands(name, pts, radii, mat):
@@ -88,7 +93,7 @@ def grow(R, P, tris, N, mat, count=46000, seed=7):
     front = smooth(-7.5, -11.5, r[:, 1]) * up
     side = np.interp(r[:, 2], [150.5, 154, 158, 161, 163.5], [0.22, 0.38, 0.75, 1.35, 2.1])
     length = side * (1 - up) + (2.9 + 0.8 * front) * up
-    length *= 0.55 + 0.45 * np.minimum(1, s * 1.3)
+    length *= 0.34 + 0.66 * np.minimum(1, s * 1.3)
     length *= rng.uniform(0.80, 1.05, count)
     # The way it's combed: back along the top, down the sides and the nape, a little to his right.
     flow = np.stack([-0.10 * up + 0 * az, 0.35 + 0.75 * up, -(1 - up) * 1.05 - 0.05], 1)
@@ -121,7 +126,7 @@ def grow(R, P, tris, N, mat, count=46000, seed=7):
     pts = pts * (1 - pull) + (pts[near] + (p - p[near])[:, None] * 0.35) * pull
     # None of it inside the head.
     bvh = BVHTree.FromPolygons([tuple(x) for x in P], [tuple(int(v) for v in t) for t in tris])
-    rad = np.linspace(1, 0.35, k)[None, :] * np.where(up > 0.4, 0.000085, 0.000072)[:, None]
+    rad = np.linspace(1, 0.35, k)[None, :] * (np.where(up > 0.4, 0.000085, 0.000072) * (0.6 + 0.4 * s))[:, None]
     ok = np.ones(count, bool)
     for a in np.nonzero(up < 0.9)[0]:
         for j in (3, 7):
