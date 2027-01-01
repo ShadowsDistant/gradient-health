@@ -258,6 +258,8 @@ await part('In the workout', async () => {
   await onTo(x, resting);
   await x.settle(1200);
   check('a rest: the number is inside the ring, and the ring, the time and the rest are where they were', (await chip(x.ev)).at === 'rest' && JSON.stringify((await x.ev(places)).filter((p) => !/pl-count/.test(p))) === JSON.stringify(restAt.filter((p) => !/pl-count/.test(p))), [await x.ev(places), restAt]);
+  // (Time enough in it for all of what follows: the plan's own can be a 20-second change of exercise.)
+  await x.ev(() => { for (let i = 0; i < 16; i++) window.GH.ui.act.plMore(); });
   await x.settle(4000);
   await x.ev(() => { window.__hr.bpm = 139; }); await x.settle(5000);
   await x.ev(() => { window.__hr.bpm = 127; }); await x.settle(6000);
@@ -268,8 +270,7 @@ await part('In the workout', async () => {
   // A dropout: no old number, then it comes back.
   await x.ev(() => { window.__hr.away = true; }); await x.settle(8000);
   const held = await chip(x.ev);
-  // (Long enough a rest to sit through the rest of this, whatever length the plan gives it.)
-  await x.ev(() => { for (let i = 0; i < 16; i++) window.GH.ui.act.plMore(); }); await x.settle(5000);
+  await x.ev(() => window.GH.ui.act.plMore()); await x.settle(5000);
   c = await chip(x.ev);
   check('out of reach: "No signal" within seconds, never an old number', held.n === '127' && c.none && c.n === '–' && c.sub === 'No signal' && /no signal/.test(c.label), [held, c]);
   await x.shot('lost');
