@@ -249,3 +249,64 @@ def set_points(ob, parts):
     V = np.concatenate([np.asarray(p[0], float) for p in parts]) @ _C3.T * CM
     ob.data.vertices.foreach_set('co', V.astype(np.float32).ravel())
     ob.data.update()
+
+
+# ------------------------------------------------------------------------------------ flush faces
+def flats(v, f):
+    """A part's flat faces of a square centimetre or more that could be seen: (corners, normal)."""
+    v = np.asarray(v, float)
+    for q in f:
+        p = v[list(q)]
+        n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2
+        a = np.linalg.norm(n)
+        if a >= 1 and n[1] > -0.95 * a:
+            yield p, n / a
+
+
+def shared(p, q, n):
+    """How much of face p (corners in turn round its normal n) face q covers: p cut by q's sides."""
+    for a, b in zip(q, np.roll(q, -1, 0)):
+        side = (p - a) @ np.cross(n, b - a)
+        out = []
+        for k in range(len(p)):
+            x, y, s, t = p[k - 1], p[k], side[k - 1], side[k]
+            if (s > 0) != (t > 0):
+                out.append(x + (y - x) * s / (s - t))
+            if t > 0:
+                out.append(y)
+        if len(out) < 3:
+            return 0.0
+        p = np.array(out)
+    return float(np.linalg.norm(np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0)) / 2)
+
+
+def flush(parts, least=0.3):
+    """Where two parts have faces in one plane, both looking the same way, which would render black (each
+    shades the other): (cm2 they share, one part, the other, the way they look)."""
+    F = [(k, p, n) for k, (v, f, _) in enumerate(parts) for p, n in flats(v, f)]
+    who, N = np.array([k for k, _, _ in F]), np.array([n for _, _, n in F])
+    off, out = np.array([p.mean(0) @ n for _, p, n in F]), []
+    for a in range(len(F)):
+        for b in np.nonzero((who > who[a]) & (N @ N[a] > 0.9999) & (np.abs(off - off[a]) < 0.02))[0]:
+            k = shared(F[a][1], F[b][1], N[a])
+            if k > least:
+                out.append((k, int(who[a]), int(who[b]), N[a]))
+    return out
+
+
+def apart(parts):
+    """The parts with none flush: where two are, the second is made thinner by a millimetre or so."""
+    parts = list(parts)
+    for _ in range(8):
+        thin = {}
+        for _, a, b, n in flush(parts):
+            thin.setdefault((b, tuple(np.abs(n).round(2))), n)
+        for (b, _), n in thin.items():
+            v, f, m = parts[b]
+            v = np.asarray(v, float)
+            t = v @ n
+            mid, half = (t.max() + t.min()) / 2, (t.max() - t.min()) / 2
+            parts[b] = (v - np.outer((t - mid) / half * 0.07, n), f, m)
+        if not thin:
+            break
+    return parts
