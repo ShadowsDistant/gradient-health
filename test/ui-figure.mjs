@@ -293,7 +293,7 @@ section('Warm-up and frame rate');
 // counts: in software GL each still is this machine's CPU doing the GPU's work, and on one that's
 // busy a single next still came in anywhere from half to twice its usual time, which failed the
 // comparison (or would have passed a slow first one) by luck.
-const kit = await page.evaluate(async () => {
+const measure = async () => {
   const f = await window.GH.lazy('figure3d');
   const ok = await f.preload();
   const origs = [];
@@ -311,9 +311,19 @@ const kit = await page.evaluate(async () => {
   for (const [C, o] of origs) C.prototype.linkProgram = o;
   HTMLCanvasElement.prototype.toDataURL = enc;
   return { ok, first: first[0], second: second[0], next, drawn: first[1] && second[1] && wall[1] && door[1], links: links - linksFirst, linksFirst };
-});
+};
+const kit = await page.evaluate(measure);
 check('with the figure warm, stills of a move at a wall and of one at a door compile no shaders', kit.ok && kit.drawn && kit.links === 0, kit);
-check(`and the first still costs about what the next ones do (the warm-up drew one): ${kit.first} ms, then ${kit.next.join(', ')} ms`, kit.first <= Math.max(...kit.next) * 2.5 + 50, kit);
+// (One slow first still isn't the warm-up's doing: on a busy machine the first takes 350 ms instead of 120
+// in a third of fresh pages, whatever the build. A warm-up that didn't pay for the first copy costs every
+// page, so it has to be slow in three of them.)
+const slow = (k) => k.first > Math.max(...k.next) * 2.5 + 50, tries = [kit];
+while (tries.length < 3 && slow(tries[tries.length - 1])) {
+  const o = await open();
+  tries.push(await o.page.evaluate(measure));
+  await o.ctx.close();
+}
+check(`and the first still costs about what the next ones do (the warm-up drew one): ${tries.map((k) => `${k.first} ms, then ${k.next.join(', ')}`).join('; ')} ms`, !slow(tries[tries.length - 1]), tries);
 const warm = await page.evaluate(async () => {
   const f = await window.GH.lazy('figure3d');
   const ok = await f.preload();
@@ -467,7 +477,8 @@ await page.waitForFunction(() => !!document.querySelector('dialog[open] .sheet-f
 check('after one loss, the next figure is 3D again', await figKind(page, 'dialog[open] .sheet-fig') === '3d');
 await page.waitForTimeout(900); // let the sheet finish opening before closing it
 await page.evaluate(() => window.GH.ui.closeSheets());
-await page.waitForFunction(() => { const s = window.GH.figure3d._stats(); return s.live === 0 && !s.renderer; }, null, { timeout: 8000 }).catch(() => {});
+// (A warm-up started again after the loss holds the context until it's done, over 8 s on a busy machine.)
+await page.waitForFunction(() => { const s = window.GH.figure3d._stats(); return s.live === 0 && !s.renderer; }, null, { timeout: 40000 }).catch(() => {});
 check('with no figure left, the GPU context is handed back', await page.evaluate(() => { const s = window.GH.figure3d._stats(); return s.live === 0 && !s.renderer; }), await page.evaluate(() => JSON.stringify(window.GH.figure3d._stats()) + ' in: ' + [...document.querySelectorAll('.fig3d')].map((e) => e.parentElement.className).join(',')));
 await page.evaluate(() => window.GH.ui.moveSheet('sq_bw'));
 await page.waitForFunction(() => !!document.querySelector('dialog[open] .sheet-fig .fig3d:not(.fig-pending) canvas'), null, { timeout: 15000 }).catch(() => {});
