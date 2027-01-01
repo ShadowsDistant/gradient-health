@@ -184,12 +184,6 @@
       "ankle": "the ankle goes past its range: anF 55°@420ms (18.4 past)"
     }
   },
-  "stepUp": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 40°@33ms (2.8 past)",
-      "jumps": "a joint jumps between two frames: knF 7.4 cm in a frame@300ms (1.5 past)"
-    }
-  },
   "walk": {
     "open": {
       "floor": "a part dips below the floor: soleN@167ms (0.4 past)"

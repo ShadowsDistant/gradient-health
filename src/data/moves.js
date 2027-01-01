@@ -289,8 +289,8 @@
   F.stepUp = {
     view: 'side', pin: { joint: 'hip' }, key: 'b', props: [{ type: 'box', x: -20, w: 46, h: 40 }],
     poses: {
-      a: { at: [-14, -93], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-30, -11] } },
-      b: { at: [-2, -131], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-22, -55] } },
+      a: { at: [-18, -92], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 20 }, ik: { anN: [0, -48], anF: [-42, -11] } },
+      b: { at: [-2, -132.5], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 12 }, ik: { anN: [0, -48], anF: [-29, -60] } },
     },
     rep: ce('a', 'b', { con: 1100, ecc: 1500 }), muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };

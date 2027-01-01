@@ -3907,19 +3907,19 @@
   "bytes": 814
  },
  "stepUp": {
-  "hash": "a20z8vggpj",
-  "inputs": "1lp7og95o1x",
+  "hash": "kl3gsccqlm",
+  "inputs": "1nrntwcb1h",
   "form": "stepUp",
   "moves": [
    "sq_stepup",
    "sq_stepup_power"
   ],
-  "keys": "a>b:5",
+  "keys": "a>b:4",
   "off": [
-   0.33,
-   0.9
+   0.32,
+   0.8
   ],
-  "bytes": 427
+  "bytes": 358
  },
  "superman": {
   "hash": "85m2aalhl9",

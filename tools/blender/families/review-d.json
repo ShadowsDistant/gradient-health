@@ -2083,5 +2083,51 @@
     },
     "reviewed": "2027-01-01: start and peak of the rep from in front and behind, before and after, on the rendered figure",
     "notes": "He now sits as in seatSqueeze. The shins sloped 56 degrees back under the seat and the feet stood inside the machine's post. The arms were right."
+  },
+  "stepUp": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Step-up (the whole foot on the box, close to it, the trunk leaning forward a little; the weight shifted to the front leg, no push off the back foot; the hips and knees extended until standing tall on the box; the back foot lifted up behind onto it)",
+    "rules": [
+      {
+        "say": "The front foot stays flat on the box",
+        "m": "footHeight.N",
+        "lo": 39.5,
+        "hi": 40.5
+      },
+      {
+        "say": "The back foot stands clear behind the box, a step away",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 54,
+        "hi": 64
+      },
+      {
+        "say": "The trunk leans forward at the start, a little",
+        "m": "trunkLean",
+        "when": "a",
+        "lo": 8,
+        "hi": 30
+      },
+      {
+        "say": "Stand tall on the box",
+        "m": "trunkTilt",
+        "when": "b",
+        "hi": 8
+      },
+      {
+        "say": "The front hip and knee straighten at the top",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 20
+      }
+    ],
+    "rig": {
+      "smooth": [
+        "th",
+        "sn",
+        "ft"
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from the side, before and after, on the rendered figure",
+    "notes": "The back foot stood 30 cm behind the front one, its toes already under the box's edge, and rose through it, 3 cm deep; its knee popped 7.4 cm in a frame as the leg left the floor. It starts 12 cm further back, clears the edge and hangs just behind it at the top, and he stands tall there (the front knee kept 25 degrees)."
   }
 }
