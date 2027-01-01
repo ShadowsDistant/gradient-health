@@ -558,7 +558,7 @@ class Body:
             Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, *((1.0, True) if feet is None else feet[n]))
             moved = (p_an2 - p_an).length
             if low or moved > 1e-5:
-                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2]) if low else self.follows(p_hp, p_kn, p_an, p_hp, p_an2, LEN['th'] * CM, LEN['sn'] * CM)
+                p_kn2 = self.follows(p_hp + Vector((0, 0, low * CM)), p_kn, p_an, p_hp, p_an2, LEN['th'] * CM, LEN['sn'] * CM)
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
                 p_kn, p_an = p_kn2, p_an2
@@ -711,11 +711,6 @@ class Body:
             low = math.atan2(-s, -c)  # the bend that has it lowest
             turn = min(turn, low - math.acos(max(-1.0, min(1.0, (an.z - floor - 0.001) / r))))
         return Rft @ Matrix.Rotation(max(turn, -0.5), 3, 'X')
-
-    @staticmethod
-    def _knee(hp, kn, an, front):
-        """The knee on the side it was, with the ankle moved."""
-        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front)
 
     @staticmethod
     def follows(a, b, c, a2, c2, up, low):
