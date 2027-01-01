@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from kit_gym import D, PAD_T, foot, turn_z
+from kit_gym import D, PAD_T, foot, plate, turn_z
 from kit_parts import X, Y, Z, beam, bolt, box, fillet, lathe, moved, pad, pipe, rod, torus, unit
 
 STEEL = 'frame'
@@ -92,9 +92,7 @@ def sled(w=50.0, h=54.0):
         P.append(box((16, 9, 5), 0.9, (9, -6, s * TRACK), mat=STEEL))
         P.append(beam((24, 3, s * TRACK), (12, -h / 2 + 4, s * TRACK), 5, 5))
         P.append(rod((24, 1, s * TRACK), (24, 1, s * 41), 2.4, 'steel'))
-        t = 4.6
-        from kit_gym import plate
-        P += [moved(q, None, (24, 1, 0)) for q in plate(s * 30.5, 17.5, t, s)]
+        P += [moved(q, None, (24, 1, 0)) for q in plate(s * 30.5, 17.5, 4.6, s)]
     P.append(rod((24, 1, -TRACK), (24, 1, TRACK), 2.8, STEEL))
     return P
 

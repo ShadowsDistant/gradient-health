@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from kit_parts import Y, Z, box, disc, frames, grid, lathe, moved, strap_section, sweep, torus, unit
+from kit_parts import Y, Z, disc, grid, lathe, strap_section, sweep, torus, unit
 
 
 def along(P, n):
@@ -54,7 +54,7 @@ def taut(pts, around=None, gap=1.2, n=56, free=0.0):
     a, b = np.array(pts[0], float), np.array(pts[-1], float)
 
     def push(X, soft=1.0):
-        v, need = around.clear(X[1:-1], gap)
+        v, _ = around.clear(X[1:-1], gap)
         if free:
             e = np.minimum(np.linalg.norm(X[1:-1] - a, axis=1), np.linalg.norm(X[1:-1] - b, axis=1))
             v = v * np.clip((e - free) / 2.0, 0, 1)[:, None]

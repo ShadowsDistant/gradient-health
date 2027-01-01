@@ -166,8 +166,13 @@ def skin():
     col = n.mix(n.mul(n.attr('nail'), 0.6), col, tuple(c * k for c, k in zip(SKIN, (1.12, 1.08, 1.12))))
     rough = n.add(n.ramp(fine, 0.2, 0.8, 0.43, 0.56), n.add(n.mul(lips, -0.10), n.mul(n.attr('nail'), -0.14)))
     h = n.add(n.mul(n.noise(raw, 14.0, 2.0, 0.6), 0.5), n.mul(fine, 0.5))
-    n.principled(Base_Color=col, Roughness=rough, Specular_IOR_Level=0.42, Subsurface_Weight=0.30, Subsurface_Radius=(1.0, 0.32, 0.16), Subsurface_Scale=0.010,
-                 Coat_Weight=0.05, Coat_Roughness=0.35, Normal=n.bump(h, 0.0004, 0.35))
+    # Seen edge on, skin mirrors the lamps behind him almost white. That's the light which shapes his
+    # arms, shoulders and legs, but on a face it reads as a stain: there the gloss goes as it turns away.
+    edge = n.node('LayerWeight')
+    edge.inputs[0].default_value = 0.5
+    matte = n.sub(1.0, n.mul(n.ramp(n.math('DIVIDE', z, 200.0), 0.695, 0.72), n.ramp(edge.outputs[1], 0.25, 0.55)))
+    n.principled(Base_Color=col, Roughness=rough, Specular_IOR_Level=n.mul(matte, 0.42), Subsurface_Weight=0.30, Subsurface_Radius=(1.0, 0.32, 0.16), Subsurface_Scale=0.010,
+                 Coat_Weight=n.mul(matte, 0.05), Coat_Roughness=0.35, Normal=n.bump(h, 0.0004, 0.35))
     n.aov('skin', n.sub(1.0, n.mul(n.attr('scalp'), 0.75)))
     glow(n)
     return m

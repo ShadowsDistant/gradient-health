@@ -9,7 +9,8 @@
   clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
            only with --clothes, over a few poses. render_entry.py checks every picture of it anyway)
 
-Writes {name: {gate: what's wrong}} with a line for every move, empty for one that's ready.
+Writes {name: {gate: what's wrong}} with a line for every move, empty for one that's ready, and with
+--clothes the cloth's own numbers beside it (<out.json>.csv: the move, then clothes.py's MEASURES).
 render-set.json's "force" renders a move whatever this says.
 """
 import json
@@ -20,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def check(blend, src, names, clothes_too):
+def check(blend, src, names, clothes_too, numbers):
     sys.path.insert(0, HERE)
     import clothes
     import continuity
@@ -47,9 +48,12 @@ def check(blend, src, names, clothes_too):
         if seen and visible.hidden(seen):
             out[n]['camera'] = visible.hidden(seen)
     if clothes_too:
-        for n, r in clothes.rows(fig, src, names):
+        got = dict(clothes.rows(fig, src, names))
+        for n, r in got.items():
             if clothes.faults(r):
                 out[n]['clothes'] = '; '.join(clothes.faults(r))
+        with open(numbers, 'w') as f:
+            f.write(clothes.table(got))
     return out
 
 
@@ -60,17 +64,29 @@ def main(argv):
     names = pos[3:] or sorted(f[:-5] for f in os.listdir(src) if f.endswith('.json'))
     jobs = min(int(opt.get('jobs', 1)), len(names))
     if jobs <= 1:
-        got = check(blend, src, names, 'clothes' in opt)
+        got = check(blend, src, names, 'clothes' in opt, dest + '.csv')
     else:
         env = {**os.environ, 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'}
-        parts = [f'{dest}.{k}' for k in range(jobs)]
-        runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), blend, src, parts[k], *names[k::jobs], *(['--clothes'] if 'clothes' in opt else [])], env=env) for k in range(jobs)]
-        if any([r.wait() for r in runs]):  # (a list, so every one is waited for)
-            raise SystemExit('gates.py: a part of the checks failed')
+        # Blender holds on to some of every move it has looked at, so each run takes 40 at most.
+        sets = [names[k::jobs] for k in range(jobs)]
+        sets = [s[i:i + 40] for i in range(0, max(map(len, sets)), 40) for s in sets if s[i:]]
+        parts = [f'{dest}.{k}' for k in range(len(sets))]
+        for i in range(0, len(sets), jobs):
+            runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), blend, src, part, *s, *(['--clothes'] if 'clothes' in opt else [])], env=env) for part, s in zip(parts[i:i + jobs], sets[i:i + jobs])]
+            if any([r.wait() for r in runs]):  # (a list, so every one is waited for)
+                raise SystemExit('gates.py: a part of the checks failed')
         got = {}
         for f in parts:
             got.update(json.load(open(f)))
             os.remove(f)
+        if 'clothes' in opt:
+            with open(dest + '.csv', 'w') as f:
+                for p in parts:
+                    f.write(open(p + '.csv').read())
+                    os.remove(p + '.csv')
+    lost = [n for n in names if n not in got]
+    if lost:
+        raise SystemExit(f'gates.py: no answer for {", ".join(lost)}')
     with open(dest, 'w') as f:
         json.dump({n: got[n] for n in names}, f, indent=1)
     if jobs > 1 or 'jobs' not in opt:
