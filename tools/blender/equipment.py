@@ -26,11 +26,30 @@ def mat(k):
     _M[k] = {
         'rubber': lambda: P('kit rubber', (0.030, 0.032, 0.036), 0.62, bump=(900, 0.0002, 0.35)),
         'iron': lambda: P('kit iron', (0.040, 0.043, 0.050), 0.48, metal=0.25, bump=(420, 0.0004, 0.5)),
-        'steel': lambda: P('kit steel', (0.60, 0.61, 0.63), 0.27, metal=1.0),
+        'steel': lambda: P('kit steel', (0.40, 0.41, 0.43), 0.34, metal=1.0),
         'knurl': knurl,
-        'frame': lambda: P('kit frame', (0.10, 0.105, 0.115), 0.45, metal=0.3),
+        'frame': lambda: P('kit frame', (0.135, 0.140, 0.152), 0.42, metal=0.25, coat=0.12),
         'wood': wood,
         'fabric': lambda: P('kit fabric', (0.20, 0.21, 0.23), 0.9, sheen=0.3, bump=(700, 0.0004, 0.5)),
+        'vinyl': lambda: P('kit vinyl', (0.046, 0.048, 0.054), 0.42, spec=0.45, bump=(520, 0.0003, 0.35), sheen=0.12),
+        'foam': lambda: P('kit foam', (0.040, 0.042, 0.047), 0.78, spec=0.3, bump=(900, 0.0003, 0.4), sheen=0.1),
+        'grip': lambda: P('kit grip', (0.036, 0.038, 0.043), 0.68, spec=0.35, sheen=0.1),
+        'ply': ply,
+        'hole': lambda: P('kit hole', (0.006, 0.006, 0.007), 0.9, spec=0.1),
+        'shell': lambda: P('kit shell', (0.27, 0.28, 0.30), 0.40, coat=0.15),
+        'screen': lambda: P('kit screen', (0.010, 0.011, 0.014), 0.12, coat=0.6),
+        'belt': lambda: P('kit belt', (0.035, 0.036, 0.040), 0.75, spec=0.3, bump=(1400, 0.0002, 0.4)),
+        'tread': lambda: P('kit tread', (0.055, 0.057, 0.063), 0.72, spec=0.3, bump=(1100, 0.0003, 0.5)),
+        'ball': lambda: P('kit ball', (0.050, 0.053, 0.060), 0.58, spec=0.4, bump=(380, 0.0005, 0.45)),
+        'door': lambda: P('kit door', (0.50, 0.505, 0.52), 0.42, spec=0.35),
+        'trim': lambda: P('kit trim', (0.40, 0.405, 0.42), 0.45, spec=0.35),
+        'groove': lambda: P('kit groove', (0.34, 0.345, 0.36), 0.5, spec=0.3),
+        # What stretches moves through its own space, so it has no grain to swim over it.
+        'band': lambda: P('kit band', (0.150, 0.155, 0.168), 0.50, spec=0.4, sheen=0.15),
+        'strap': lambda: P('kit strap', (0.060, 0.062, 0.070), 0.80, spec=0.25, sheen=0.3),
+        'rope': lambda: P('kit rope', (0.085, 0.085, 0.090), 0.85, spec=0.25, sheen=0.5),
+        'cable': lambda: P('kit cable', (0.022, 0.023, 0.026), 0.35, spec=0.5, coat=0.2),
+        'towel': lambda: P('kit towel', (0.60, 0.60, 0.61), 0.95, spec=0.15, sheen=0.7),
         'mat': mat_foam,
         'wall': lambda: P('kit wall', (0.62, 0.63, 0.65), 0.95, spec=0.2, bump=(60, 0.0006, 0.25)),
     }[k]()
@@ -48,7 +67,7 @@ def knurl():
         v = n.add(n.mul(x, 2400 * d[0]), n.mul(ang, 22.0 * d[1]))
         a.append(n.math('SINE', v))
     h = n.add(a[0], a[1])
-    n.principled(Base_Color=(0.52, 0.53, 0.55), Metallic=1.0, Roughness=0.34, Normal=n.bump(h, 0.0003, 0.5))
+    n.principled(Base_Color=(0.34, 0.35, 0.37), Metallic=1.0, Roughness=0.42, Normal=n.bump(h, 0.0003, 0.5))
     return m
 
 
@@ -61,6 +80,19 @@ def wood():
     s.inputs['Scale'].default_value = (1.2, 7, 7)
     g = n.noise(s.outputs[0], 3.0, 2.0, 0.5)
     n.principled(Base_Color=n.mix(n.ramp(g, 0.3, 0.7), (0.46, 0.31, 0.18), (0.56, 0.39, 0.24)), Roughness=0.45, Coat_Weight=0.25, Coat_Roughness=0.3)
+    return m
+
+
+def ply():
+    """Birch plywood: pale and close-grained."""
+    m = looks.material('kit ply')
+    n = looks.N(m)
+    o = n.node('TexCoord').outputs['Object']
+    s = n.node('Mapping')
+    n.put(s.inputs[0], o)
+    s.inputs['Scale'].default_value = (3, 3, 16)
+    g = n.noise(s.outputs[0], 2.4, 3.0, 0.55)
+    n.principled(Base_Color=n.mix(n.ramp(g, 0.3, 0.7), (0.47, 0.36, 0.24), (0.56, 0.44, 0.31)), Roughness=0.55, Specular_IOR_Level=0.35)
     return m
 
 
@@ -208,4 +240,11 @@ def place(ob, p, q):
     ob.rotation_quaternion = R.to_quaternion()
 
 
+def gear(spec, d, stage):
+    import kit_gear
+    return kit_gear.on_stage(d, stage)
+
+
 MAKERS = {'db': dumbbell, 'kb': kettlebell}
+# Everything he holds on to, lies on or pulls at is worked out together, for the whole move (kit_gear.py).
+MOVING = {k: gear for k in ('db', 'kb', 'bb', 'ez', 'bar', 'dip', 'rack', 'smith', 'bench', 'box', 'table', 'door', 'band', 'towel', 'cable', 'rope', 'handle', 'latbar', 'machine', 'ball', 'bike', 'rower', 'treadmill')}

@@ -193,7 +193,8 @@ class Stage:
         """On the floor: the trunk near level, or hands or knees down. It gets a mat."""
         u = self.d['unique'][0]['j']
         low = max(u['shN'][1], u['hip'][1]) < 75
-        return low and not any(p['type'] in ('bench', 'box', 'chair') for p in self.d['props'])
+        raised = {'bench', 'box', 'chair', 'machine', 'rower', 'bike', 'treadmill'} & {p['type'] for p in self.d['props']}
+        return low and (not raised or u['hip'][1] < 20)
 
     def _hands(self):
         """What each hand does in each picture: a mix of posing.Body.HANDS shapes."""
@@ -239,7 +240,7 @@ class Stage:
 
     def _kit(self):
         d = self.d
-        self.kit = []
+        self.kit, self.gear = [], None
         for i, e in enumerate(d['unique'][0]['j'].get('eq') or []):
             make = equipment.MAKERS.get(e['type'])
             if make:
@@ -325,7 +326,8 @@ class Stage:
     # ---------------------------------------------------------------- posing
     def solve(self, i):
         u = self.d['unique'][i]
-        return self.B.solve(u['j'], self.d['nRight'], self.d.get('spine'), u['pose'], self.hands[i], 0.0, feet_down(self.d, i))
+        spine = self.gear.source(i) if self.gear else self.d.get('spine')
+        return self.B.solve(u['j'], self.d['nRight'], spine, u['pose'], self.hands[i], 0.0, feet_down(self.d, i))
 
     def body_now(self, normals=False):
         ev = self.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -452,6 +454,8 @@ class Stage:
             m = np.array(ob.matrix_world)
             co = character.verts(ob.data)
             out.append((np.c_[co, np.ones(len(co))] @ m.T)[:, :3])
+        if self.gear:
+            out.append(self.gear.points(i, 'him'))
         return np.concatenate(out)
 
     FILL = 0.885  # how much of the frame's height or width he takes at his largest
@@ -467,12 +471,15 @@ class Stage:
         """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
         fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
         idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
-        him, rest, heads = [], [], []
+        him, rest, heads, cut = [], [], [], []
         for i in idx:
             S = self.pose(i, drape=False)
             bpy.context.view_layer.update()
             him.append(self.points(i))
             heads.append(np.array(S['head'] @ self.B.R.head_c))
+            if self.gear:
+                rest.append(self.gear.points(i, 'in'))
+                cut.append(self.gear.points(i, 'cut'))
         for n in ('chair', 'mat'):
             if n in bpy.data.objects:
                 rest.append(character.verts(bpy.data.objects[n].data))
@@ -507,7 +514,7 @@ class Stage:
                 x0, x1, _, _ = seen(Q, t, D)
                 h = seen(top[None], t, D)[2]
                 t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
-            if max(abs(v) for v in seen(P, t, D)) > 0.98:
+            if max(abs(v) for v in seen(P, t, D)) > 0.98 or self.gear and max(abs(v) for v in seen(Q, t, D)) > 0.995:
                 # Never cut off.
                 print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
                 t, D = own
@@ -515,6 +522,11 @@ class Stage:
         x0, x1, y0, y1 = seen(Q, t, D)
         self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
         self.frame = [float(v) for v in (x0, x1, y0, y1, h0, h1, v0, v1)]
+        if self.gear:
+            # Kit that runs out of the frame, and the shadow of what stands on the floor.
+            Q = np.concatenate([Q, *cut])
+            Q = np.concatenate([Q, Q[Q[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), self.floor_z)])
+            x0, x1, y0, y1 = seen(Q, t, D)
         # What of the frame he and his shadow can reach (0..1, from the bottom left).
         self.reach = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
         return Vector(t), D
@@ -552,7 +564,8 @@ def drape_all(st, out, f=None):
     f = f or os.path.join(out, 'drape.npz')
     n = len(st.d['unique'])
     # Only for this motion on this figure (a rebuilt one has other clothes), with this spine and code.
-    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine')], sort_keys=True).encode())
+    gear = [st.gear.hold, st.gear.hands] if st.gear else []
+    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine'), *gear], sort_keys=True).encode())
     for code in ('posing.py', 'garments.py'):
         key.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), code), 'rb').read())
     for ob in (st.body, st.shirt, st.shorts):

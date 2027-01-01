@@ -53,6 +53,22 @@ for (const k of Object.keys(views)) ok(k[0] === '$' || ((forms.has(k) || all.som
 
 sum('every camera is for a real family or move');
 
+section('What he does it with');
+// equipment.py's tables by name, and a method in kit_gear.py for what those need worked out.
+const py = (f) => readFileSync(join(root, 'tools/blender', f), 'utf8');
+const keys = (src, name) => [...(new RegExp(`^${name} = (.*)$`, 'm').exec(src)?.[1] || '').matchAll(/'(\w+)'/g)].map((m) => m[1]);
+const made = new Set([...keys(py('equipment.py'), 'MAKERS'), ...keys(py('equipment.py'), 'PROPS'), ...keys(py('equipment.py'), 'MOVING'), ...keys(py('render.py'), 'STANDING')]);
+const worked = new Set(keys(py('equipment.py'), 'MOVING')), gear = new Set([...py('kit_gear.py').matchAll(/^ {4}def (\w+)\(/gm)].map((m) => m[1]));
+for (const e of all) {
+  const d = framesOf(GH, e, fams, sp);
+  for (const [list, how] of [[d.equip, 'hold'], [d.props, 'prop']]) for (const k of list) {
+    ok(made.has(k.type), `${e.name}: no ${k.type} is modelled`);
+    if (worked.has(k.type)) ok(gear.has(`${how}_${k.type}`), `${e.name}: kit_gear.py has no ${how}_${k.type}`);
+    if (k.type === 'machine') ok(gear.has(`machine_${k.kind}`), `${e.name}: kit_gear.py has no machine_${k.kind}`);
+  }
+}
+sum(`all the kit of all ${all.length} motions is modelled (kit_check.py measures how he holds it)`);
+
 section('One clip, every look');
 const near = (a, b, e) => a.every((v, i) => Math.abs(v - b[i]) < e);
 const px = (L, c, a, sk, sh, gl, s, lv) => { const o = [0, 0, 0]; shade(L, ...c, a, sk, sh, gl, s, lv, o); return o; };
