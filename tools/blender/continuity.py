@@ -42,7 +42,7 @@ def worst(B, ends, d):
         v = np.roll(X, -1, 0) - X
         size = lambda a: np.linalg.norm(a.reshape(n, len(pts), 3), axis=2).max(1)
         change, speed = size(np.roll(v, -1, 0) - v), size(v)
-        pace = np.maximum(4.0, 0.55 * np.maximum.reduce([np.roll(speed, 1), np.roll(speed, -1), np.roll(speed, 2)]))
+        pace = np.maximum(4.0, 0.55 * np.maximum.reduce([np.roll(speed, 1), np.roll(speed, -1), np.roll(speed, 2), np.roll(speed, -2)]))
         bad = np.where(change > 6, change / pace, 0)
         t = int(bad.argmax())
         if bad[t] > out[0]:

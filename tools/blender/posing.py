@@ -508,9 +508,11 @@ class Body:
             # Legs.
             Rth, Rsn, Rft = _rb(q['th' + n]), _rb(q['sh' + n]), _rb(q['ft' + n])
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
-            Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, 1.0 if feet is None else feet.get(n, 0.0))
-            if low or (p_an2 - p_an).length > 1e-5:
-                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2])
+            Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, *((1.0, True) if feet is None else feet[n]))
+            moved = (p_an2 - p_an).length
+            if low or moved > 1e-5:
+                # (Straight legs give at the knee as their feet do, not all at once.)
+                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2], 1.0 if low else smoothstep(0, 0.012, moved))
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
                 p_kn, p_an = p_kn2, p_an2
@@ -578,35 +580,40 @@ class Body:
     # ------------------------------------------------------------------ toes
     BALL, TIP, SOLE = 11.3 * CM, 18.4 * CM, 7.9 * CM
     GIVE = 3.6 * CM  # how far an ankle may settle so its toes lie down
+    POINT = math.radians(40)  # how far a loose foot points
 
     def _ball(self, s):
         m = self.R.F['foot.' + s]
         return m @ Vector((0, self.BALL, -self.SOLE + 0.012))
 
-    def _toes(self, Rft, an, hp, floor, down=1.0):
+    def _toes(self, Rft, an, hp, floor, down=1.0, lies=True):
         """A foot up on its toes: the bakes' stiff shoe stands on its tip. Lay the toes down: bend the
         shoe at the ball and bring the ankle back onto a foot that stands on it. Returns the foot's
         turn, the toes' bend (radians) and the ankle. down: 1 for a foot that's planted, 0 for one that
-        never is (a swinging leg only passes the floor), between as a stepping foot leaves it."""
-        y, z = Rft.col[1], Rft.col[2]
+        never is (a swinging leg only passes the floor), between as a stepping foot leaves it. lies: it's
+        one that rests on its top somewhere in the move."""
+        x, y, z = Rft.col[0], Rft.col[1], Rft.col[2]
         # Its top toward the floor and the ankle low: it lies there (more and more, as it gets there).
-        lie = smoothstep(-0.30, -0.62, z.z) * smoothstep(0.26, 0.14, an.z - floor)
+        # Only a foot that lies in this move: one under a lunge or a climber hangs as low, and doesn't.
+        lie = smoothstep(-0.30, -0.62, z.z) * smoothstep(0.40, 0.14, an.z - floor) if lies else 0.0
+        r, toe, an2 = self._tiptoe(Rft, an, floor, down * (1 - smoothstep(0.4, 0.75, abs(x.z))))
         if lie > 0:
-            return slerp_rot(Rft, self._laid(Rft, an, floor), lie), 0.0, an
-        if down <= 0:
-            return Rft, 0.0, an
+            return slerp_rot(r, self._laid(Rft, an, floor), lie), toe * (1 - lie), an2.lerp(an, lie)
+        return r, toe, an2
+
+    def _tiptoe(self, Rft, an, floor, down):
+        """What _toes does with a foot that's up on its toes."""
+        x, y, z = Rft.col[0], Rft.col[1], Rft.col[2]
         tip = an + y * self.TIP - z * (self.SOLE - 0.012)
-        pitch = math.asin(max(-1, min(1, -y.z)))  # heel up: +
+        pitch = math.atan2(-y.z, z.z)  # heel up: +, and past a right angle when it's over its toes
         if down < 1:
             down *= 1 - smoothstep(0.004, 0.06, tip.z - floor - 0.0125)
         down *= smoothstep(6, 22, math.degrees(pitch))
         if down <= 1e-3:
             return Rft, 0.0, an
-        x = Rft.col[0]
-        flat = Vector((y.x, y.y, 0))
-        if flat.length < 0.05:
-            flat = Vector((-z.x, -z.y, 0)) if z.z < 0 else Vector((z.x, z.y, 0))
-        flat.normalize()
+        # The way his toes point along the floor, however far the foot has tipped over them.
+        flat = y * z.z - z * y.z
+        flat = Vector((flat.x, flat.y, 0)).normalized()
         L = self.TIP - self.BALL
         # `tip` runs through the middle of the sole's front: it lies half a sole above the floor.
         tip = Vector((tip.x, tip.y, max(tip.z, floor + 0.0125)))
@@ -620,8 +627,11 @@ class Body:
             an2 = ball + d.normalized() * arm.length
             return (an2 - an).length, ball, an2
         # As flat as they go with the ankle coming no further than GIVE (found smoothly: two pictures
-        # next to each other get toes next to each other).
-        lo, hi = math.radians(4), max(pitch, math.radians(5))
+        # next to each other get toes next to each other), and bent no further than toes do: less and
+        # less as the foot goes over them, onto its top.
+        most = math.radians(86) * (1 - smoothstep(math.radians(95), math.radians(160), pitch))
+        lo = max(math.radians(4), pitch - most)
+        hi = max(pitch, lo)
         if lay(lo)[0] > self.GIVE:
             for _ in range(24):
                 m = (lo + hi) / 2
@@ -634,34 +644,37 @@ class Body:
             g = lo
         miss, ball, an2 = lay(g)
         # The foot from its ball to the ankle.
-        v0 = Rft @ arm
-        r = v0.rotation_difference(ball - an2).to_matrix() @ Rft
-        p2 = math.asin(max(-1, min(1, -r.col[1].z)))
+        r = (Rft @ arm).rotation_difference(ball - an2).to_matrix() @ Rft
+        bend = max(0.0, math.atan2(-r.col[1].z, r.col[2].z) - g)
         if down < 1:
-            return slerp_rot(Rft, r, down), max(0.0, p2 - g) * down, an.lerp(an2, down)
-        return r, max(0.0, p2 - g), an2
+            return slerp_rot(Rft, r, down), bend * down, an.lerp(an2, down)
+        return r, bend, an2
 
     def _laid(self, Rft, an, floor):
-        """Kneeling or face down: the foot's top rests on the floor, its toes down where they touch."""
-        tops = [Vector(p) * CM for p in ((0, 18.6, -5.3), (0, 15.0, -4.3), (0, 11.5, -3.3))]
-        for deg in range(0, 75):
-            r = Rft @ Matrix.Rotation(math.radians(deg), 3, 'X')
-            if min((an + r @ p).z for p in tops) <= floor + 0.001:
-                return r
-        return Rft
+        """Kneeling or face down: the foot's top rests on the floor, its toes down where they touch. One
+        too high up to touch just points, as far as a loose foot does (POINT)."""
+        y, z = Rft.col[1].z, Rft.col[2].z
+        turn = self.POINT
+        for a, b in ((18.6, -5.3), (15.0, -4.3), (11.5, -3.3)):
+            # This point's height, the foot bent down by t: an.z + c cos t + s sin t. When it comes to the floor:
+            c, s = (y * a + z * b) * CM, (z * a - y * b) * CM
+            r = math.hypot(c, s)
+            low = math.atan2(-s, -c)  # the bend that has it lowest
+            turn = min(turn, low - math.acos(max(-1.0, min(1.0, (an.z - floor - 0.001) / r))))
+        return Rft @ Matrix.Rotation(max(turn, -0.5), 3, 'X')
 
     @staticmethod
-    def _knee(hp, kn, an, front):
+    def _knee(hp, kn, an, front, give):
         """The knee on the side it was, with the ankle moved."""
-        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front)
+        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front, 0.016 * give * give)
 
     @staticmethod
-    def _mid(hp, kn, an, a, b, front=None):
+    def _mid(hp, kn, an, a, b, front=None, near=0.016):
         v = an - hp
         # Near straight, a millimetre of reach is centimetres of knee: the last bit of it comes in softly.
-        full, near = a + b, 0.016
-        dist = v.length
-        if dist > full - near:
+        full = a + b
+        dist = min(v.length, full)
+        if near > 1e-9 and dist > full - near:
             dist = full - near * math.exp(-(dist - (full - near)) / near)
         n = v.normalized()
         off = (kn - hp) - n * (kn - hp).dot(n)
