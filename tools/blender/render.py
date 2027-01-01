@@ -461,8 +461,8 @@ class Stage:
                 x0, x1, _, _ = seen(Q, t, D)
                 h = seen(top[None], t, D)[2]
                 t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
-            if max(abs(v) for v in seen(P, t, D)) > 0.97:
-                # Never cut off: a foot that swings at the camera may want it lower down (views.json).
+            if max(abs(v) for v in seen(P, t, D)) > 0.98:
+                # Never cut off.
                 print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
                 t, D = own
         h0, h1, v0, v1 = seen(P, t, D)
