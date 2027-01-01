@@ -613,7 +613,7 @@ class Gear:
                 self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i], turned=max(held[i], soon[i]))
                 # (A ball that's leaving doesn't pull his arms longer after it.)
                 w, sh = np.array(self.hold[i][s]['at']), self.joint(i, 'sh' + s)
-                self.hold[i][s]['at'] = [float(v) for v in w - unit(w - sh) * self.longer(i, s)]
+                self.hold[i][s]['at'] = [float(v) for v in w - unit(w - sh) * self.longer(i, s) * min(1, 5 * (1 - held[i]))]
         self.pieces.append(Piece('ball', gym.ball(r), lambda i: (self.roll[i], C[i]), see='him', holds='NF'))
         self.roll = []
         for i in range(self.n):
