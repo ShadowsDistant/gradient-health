@@ -416,15 +416,15 @@ const in2 = await held();
 check(`nor does changing exercise ${first * 10} times leave anything (${first} moves in turn)`, first === 3 && in2.clips === in0.clips && in2.contexts === 1 && !in2.decoders && !in2.frames && !in2.bitmaps && in2.urls <= in0.urls && in2.canvases === in0.canvases, { in0, in2 });
 await page.evaluate(() => GH.figclip._look.linger(100)); // (a context each time, then, as if a minute passed between)
 await shut();
-const out0 = await held();
+// (Put away, Today draws its own pictures, and the GPU's given back after them: 15 s at most.)
+const given = async () => { await page.waitForFunction(() => { const h = window.heldNow(); return !h.contexts && !h.decoders && !h.bitmaps; }, null, { timeout: 15000, polling: 100 }).catch(() => {}); return page.evaluate(() => window.heldNow()); };
+const out0 = await given();
 for (let i = 0; i < 30; i++) { await page.evaluate(() => GH.ui.act.resumeWorkout()); await page.waitForTimeout(i % 3 ? 150 : 800); await shut(); }
-const out1 = await held();
-check('nor does opening and closing the workout 30 times', out1.clips === out0.clips && out1.contexts === 0 && out1.contexts3d <= 1 && out1.live3d === out0.live3d && !out1.decoders && !out1.frames && !out1.bitmaps && out1.urls <= out0.urls && out1.canvases === out0.canvases, { out0, out1 });
+const out1 = await given();
+check('nor does opening and closing the workout 30 times', out1.clips === 0 && out1.contexts === 0 && out1.contexts3d <= 1 && out1.live3d === out0.live3d && !out1.decoders && !out1.frames && !out1.bitmaps && out1.urls <= out0.urls && out1.canvases === out0.canvases, { out0, out1 });
 check('each time in a GPU context of its own, given back before the next', out1.most === 1 && await page.evaluate(() => GH.figclip._stats().made > 20), { out1, made: await page.evaluate(() => GH.figclip._stats().made) });
 await page.evaluate(() => GH.ui.act.plCancel());
-// (Today's own pictures are drawn first, and the GPU's given back after them.)
-await page.waitForFunction(() => { const h = window.heldNow(); return !h.contexts && !h.decoders; }, null, { timeout: 15000, polling: 100 }).catch(() => {});
-const end = await page.evaluate(() => window.heldNow());
+const end = await given();
 check('and the workout over, nothing\'s held at all', end.clips === 0 && end.contexts === 0 && !end.decoders && !end.frames && !end.bitmaps, end);
 await ctx.close();
 

@@ -212,7 +212,8 @@ node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling e
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
 GH_MEDIA=<dir> npm run build   # with the exercise clips in another folder than media/figure
 GH_CLIPS=1 node test/ui-<name>.mjs   # a screen suite with the build's clips left in (without it they're
-                  # left out, so the suites about the figure drawn on the phone go on testing that one)
+                  # left out, so the suites about the figure drawn on the phone go on testing that one;
+                  # ui-figure is about nothing else, so it can't pass with them in)
 node test/media.mjs [--strict] [<dir>]   # the exercise clips: a folder of them, and every move has one
 node test/pace.mjs   # shows what the timing checks do on this machine now: as it is, and 30% slower
 GH_SLOW=1.3 node test/<suite>.mjs   # a timing suite with what it measures slowed 30%, which fails
