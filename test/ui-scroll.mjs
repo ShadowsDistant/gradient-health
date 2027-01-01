@@ -38,7 +38,7 @@ import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { check, section, done, serveDist, load } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
-import { scrollYard, scrolled, glass, cpu, together, busyness, spare, between, QUIET } from './pace-ui.mjs';
+import { yardstick, SLOW, scrollYard, scrolled, glass, cpu, together, busyness, spare, between, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -462,7 +462,9 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   // one again.)
   await ev('window.GH.ui.stills.clear().then(() => 1)');
   await ev(`(() => { const L = window.__loaf = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) L.push({ t: Math.round(e.startTime), d: Math.round(e.duration), block: Math.round(e.blockingDuration || 0), scripts: (e.scripts || []).filter((x) => x.duration >= 20).map((x) => \`\${x.invoker || ''} \${x.sourceFunctionName || ''}@\${x.sourceCharPosition} \${Math.round(x.duration)} ms\`) }); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { /* unsupported */ } return 1; })()`);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  // (How slow the machine is just now, before and after: the longest task is divided by it.)
+  const pace = await yardstick(gpuBrowser, CPU), before = await pace.tap();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU * SLOW });
   // Plan, by a tap on its tab, and a fling 400 ms after it's in (its tiles have queued a 3D still each).
   const tab = await ev(`(() => { const r = document.querySelector('#tabbar .rf-tab[data-tab="plan"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tab[0], y: tab[1], id: 1 }] });
@@ -481,10 +483,12 @@ if (!measureOnly && (!ONLY.length || ONLY.includes('plan'))) {
   const end = (stopped === null ? flick + 5000 : stopped) + 1100;
   const after = await ev(`window.__loaf.filter((x) => x.t + x.d > ${flick} && x.t < ${end})`);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  const blocking = after.reduce((m, x) => Math.max(m, x.block), 0);
-  // At 4x CPU: a task of 120 ms (blocking 70) is about 30 ms on the phone, a frame or two.
+  const slow = (before + await pace.tap()) / 2;
+  await pace.close();
+  // At 4x CPU: a task of 120 ms (50 ms more than what's blocking) is about 30 ms on the phone, a frame or two.
+  const longest = after.reduce((m, x) => Math.max(m, x.block > 0 ? (x.block + 50) / slow : 0), 0);
   check(`the fling ends (${stopped === null ? 'never' : `${Math.round(stopped - flick)} ms after the flick`})`, stopped !== null, stopped);
-  check('from the flick until 1.1 s after the page stops, no task holds the page\'s thread for 120 ms or more (4x CPU)', blocking < 70, `frames (start after the flick, ms, blocking, scripts): ${JSON.stringify(after.filter((x) => x.block > 0).map((x) => ({ ...x, t: x.t - Math.round(flick) })).slice(0, 8))}`);
+  check('from the flick until 1.1 s after the page stops, no task holds the page\'s thread for 120 ms or more (4x CPU)', longest < 120, `${Math.round(longest)} ms on a machine ${slow.toFixed(2)} times slower, frames (start after the flick, ms, blocking, scripts): ${JSON.stringify(after.filter((x) => x.block > 0).map((x) => ({ ...x, t: x.t - Math.round(flick) })).slice(0, 8))}`);
   const quietAt = await ev('(() => { const U = window.GH.ui; return U.quiet ? U.quiet() : null; })()');
   check('it isn\'t "quiet" yet (deferred work waits 1.5 s after the last scroll)', quietAt === false, quietAt);
   // Left alone, the tiles get their 3D stills.
