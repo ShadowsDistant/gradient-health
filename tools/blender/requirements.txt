@@ -1,0 +1,16 @@
+# What the rendered figure's tools need (Python 3.13). bpy is Blender itself, as a module, from PyPI.
+attrs==26.2.0
+bpy==5.3.1
+cattrs==26.2.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+Cython==3.3.2
+idna==3.22
+numpy==2.6.0
+OpenEXR==3.5.5
+pillow==13.0.0
+requests==2.34.2
+scipy==1.18.1
+typing_extensions==4.16.0
+urllib3==2.8.1
+zstandard==0.26.0

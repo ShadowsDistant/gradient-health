@@ -165,13 +165,35 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
 - **`continuity.py`** finds the moves where a bone would jump from one picture to the next, in seconds
-  and without rendering. Run it before any big render.
+  and without rendering. Run it before any big render. Two more of the same kind: **`visible.py`**
+  lists the moves whose camera hides the muscle they're for, with a better camera (put it in
+  `views.json`), and **`clothes.py`** the ones where the top would be torn, spiked, folded through
+  itself or standing off his neck. Nobody looks at every picture of 310 moves at full size; these do.
 - **`muscles.py`** has the app's muscles in their real shapes; `render.py` lights the move's own.
 - **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
 - **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**
   (`shade`) is the sum that gives it a skin tone, a shirt color, a theme and the glow. The app does the
-  same sum per pixel. The glow through cloth fades into a color that suits the cloth (`edgeOf`): orange
-  halfway to a blue top is a muddy mauve.
+  same sum per pixel. The glow is amber light added over cloth that darkens under it (blue first), so
+  it never turns mauve or grey on the way out; its color and strength need no new render.
+
+### Rendering on GitHub
+
+The full set takes days on one machine, so GitHub's runners do it: `.github/workflows/render-figure.yml`,
+started by pushing a change to `render-set.json` on a `claude/**` branch. `render-set.mjs` explains the
+settings: which moves to check, which to render, how many samples, how many machines (20 at most).
+
+1. **prep** builds the figure once, so every machine draws the same one, and runs `gates.py` on the moves
+   to render: is their kit modelled, does anything jump, does the camera show the muscle. A move that fails
+   is skipped and listed, unless `force` names it. The rest are shared out by how long they should take.
+2. **render**: each machine takes its moves one at a time (`render_entry.py`): the clothes first, checked
+   at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
+   `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,
+   `strip.jpg` to look at, the camera and the timings. Running the failed jobs again skips what's uploaded.
+3. **check** runs every gate over the moves in `check`, clothes included, and **summary** writes what
+   finished, what didn't and why, with the sizes, on the run's page and in `report-<label>`.
+
+The same tools run here: `render_entry.py figure.blend in/curl1.json out/curl1` is one move from start to
+finish, and `gates.py figure.blend in gates.json --clothes --jobs=4` every check.
 
 `test/figureclip.mjs` checks the exporter, the spine sources, the cameras and `shade`, without Blender.
 To change how he looks, change `looks.py`, `hair.py` or `garments.py` and build him again. To fix how a

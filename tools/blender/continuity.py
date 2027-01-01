@@ -50,19 +50,27 @@ def worst(B, ends, d):
     return out
 
 
-def main(argv):
-    pos = [a for a in argv if not a.startswith('--')]
-    opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
-    src = pos[0]
-    names = pos[1:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(src, '*.json')))]
+def rows(src, names):
+    """{name: worst()} for the moves that jump, and how many were looked at."""
     B = posing.Body()
     # Each bone by its far end and two points beside it, so a turn about its own length shows too.
     ends = {b: (t, t + Vector((0.06, 0, 0)), t + Vector((0, 0.06, 0))) for b, (h, t) in posing.bones(B.R).items()}
-    found = {n: worst(B, ends, json.load(open(os.path.join(src, n + '.json')))) for n in names}
-    bad = sorted(((w, n) for n, w in found.items() if w[0] > LIMIT), reverse=True)
+    out = {}
+    for n in names:
+        w = worst(B, ends, json.load(open(os.path.join(src, n + '.json'))))
+        if w[0] > LIMIT:
+            out[n] = w
+    return out
+
+
+def main(argv):
+    pos = [a for a in argv if not a.startswith('--')]
+    opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
+    names = pos[1:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[0], '*.json')))]
+    bad = sorted(((w, n) for n, w in rows(pos[0], names).items()), reverse=True)
     for w, n in bad[:int(opt.get('top', 40))]:
         print(f'{n:34s} {w[1]:10s} at picture {w[2]:3d}: {w[3]:5.0f} mm of change (speed {w[4]:.0f} to {w[5]:.0f} mm a picture)')
-    print(f'{len(bad)} of {len(found)} moves jump')
+    print(f'{len(bad)} of {len(names)} moves jump')
     return 1 if bad else 0
 
 

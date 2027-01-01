@@ -1,0 +1,72 @@
+"""What has to be right about a move before its pictures are worth rendering, checked without rendering.
+
+  python gates.py <figure.blend> <entries dir> <out.json> [name …] [--clothes] [--jobs=4]
+
+  kit      all the kit it uses is modelled (equipment.py)
+  jump     nothing of him jumps from one picture to the next (continuity.py)
+  camera   the camera shows the muscle the move is for (visible.py)
+  clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
+           only with --clothes, over a few poses. render_entry.py checks every picture of it anyway)
+
+Writes {name: {gate: what's wrong}} with a line for every move, empty for one that's ready.
+render-set.json's "force" renders a move whatever this says.
+"""
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def check(blend, src, names, clothes_too):
+    sys.path.insert(0, HERE)
+    import clothes
+    import continuity
+    import render
+    import visible
+    out = {n: {} for n in names}
+    for n in names:
+        missing = render.kit_missing(json.load(open(os.path.join(src, n + '.json'))))
+        if missing:
+            out[n]['kit'] = 'not modelled: ' + ', '.join(missing)
+    for n, w in continuity.rows(src, names).items():
+        out[n]['jump'] = f'{w[1]} by {w[3]:.0f} mm at picture {w[2]}'
+    fig = visible.Figure(blend)
+    for r in visible.rows(fig, src, names):
+        if visible.hidden(r):
+            out[r['name']]['camera'] = visible.hidden(r)
+    if clothes_too:
+        for n, r in clothes.rows(fig, src, names):
+            if clothes.faults(r):
+                out[n]['clothes'] = '; '.join(clothes.faults(r))
+    return out
+
+
+def main(argv):
+    pos = [a for a in argv if not a.startswith('--')]
+    opt = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '1') for a in argv if a.startswith('--'))
+    blend, src, dest = pos[:3]
+    names = pos[3:] or sorted(f[:-5] for f in os.listdir(src) if f.endswith('.json'))
+    jobs = min(int(opt.get('jobs', 1)), len(names))
+    if jobs <= 1:
+        got = check(blend, src, names, 'clothes' in opt)
+    else:
+        env = {**os.environ, 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'}
+        parts = [f'{dest}.{k}' for k in range(jobs)]
+        runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), blend, src, parts[k], *names[k::jobs], *(['--clothes'] if 'clothes' in opt else [])], env=env) for k in range(jobs)]
+        if any([r.wait() for r in runs]):  # (a list, so every one is waited for)
+            raise SystemExit('gates.py: a part of the checks failed')
+        got = {}
+        for f in parts:
+            got.update(json.load(open(f)))
+            os.remove(f)
+    with open(dest, 'w') as f:
+        json.dump({n: got[n] for n in names}, f, indent=1)
+    if jobs > 1 or 'jobs' not in opt:
+        bad = {n: g for n, g in got.items() if g}
+        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'jump', 'camera', 'clothes')))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

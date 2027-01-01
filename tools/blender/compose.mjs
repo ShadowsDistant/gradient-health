@@ -4,6 +4,7 @@
 //
 //   node tools/blender/compose.mjs clip  <clip.mp4> <entry.json> <out.mp4> [look options] [--loops=2]
 //   node tools/blender/compose.mjs still <clip.mp4|packed.png> <entry.json> <out.png> [look options] [--at=<picture>]
+//   node tools/blender/compose.mjs strip <clip.mp4> <entry.json> <out.jpg>   six moments, light over dark
 //   node tools/blender/compose.mjs grid  <dir of clips and entries> <name,name…> <out.mp4> [--seconds=15] [--cell=640x480]
 //
 // still --clear: on nothing (a .webp or .png with its own outline), for laying over other pictures.
@@ -147,6 +148,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const e = encoder(out, W, H, d.fps);
     for (let k = 0; k < Number(opt.loops || 1); k++) for (let i = 0; i < frames.length; i++) await e.write(compose(frames[i], W, H, L, d.loop[i].g, !!opt.flip));
     await e.end();
+  } else if (mode === 'strip') {
+    const d = JSON.parse(readFileSync(second, 'utf8')), { W, H, frames } = framesOf(src), n = 6, buf = Buffer.alloc(n * W * 2 * H * 3);
+    for (const [row, dark] of [false, true].entries()) for (let k = 0; k < n; k++) {
+      const i = Math.floor((k * frames.length) / n), im = compose(frames[i], W, H, lookOf({ ...opt, dark }), d.loop[i].g, !!opt.flip);
+      for (let y = 0; y < H; y++) im.copy(buf, ((row * H + y) * n * W + k * W) * 3, y * W * 3, (y + 1) * W * 3);
+    }
+    const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${n * W}x${2 * H}`, '-i', '-', '-vf', `scale=${n * 320}:-2:flags=area`, '-frames:v', '1', '-q:v', '3', '-update', '1', out], { input: buf });
+    if (r.status) throw new Error(String(r.stderr));
   } else if (mode === 'grid') {
     // Every clip looping at its own tempo in a labelled grid: light for the first half, then dark.
     const names = second.split(','), secs = Number(opt.seconds || 15), flips = String(opt.flip || '').split(',');
@@ -178,5 +187,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     }
     await e.end();
     rmSync(tmp, { recursive: true, force: true });
-  } else { console.error('compose.mjs clip|still|grid …'); process.exit(1); }
+  } else { console.error('compose.mjs clip|still|strip|grid …'); process.exit(1); }
 }

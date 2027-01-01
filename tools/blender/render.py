@@ -147,6 +147,25 @@ def ease_joints(d, ms=45.0):
             j['q'][q] = [float(x) for x in v / np.linalg.norm(v)]
 
 
+# Kit comes from equipment.py's tables, by the app's own type names:
+#   MAKERS  {type: make()}               what he holds; the bake says where it is in every picture
+#   PROPS   {type: make(p, d)}           what stands in the room: p the move's prop, d the whole entry
+#   MOVING  {type: make(spec, d, stage)} what stretches or travels (bands, ropes, cables): returns
+#                                        update(stage, i), called once he's posed in picture i
+STANDING = {'chair': lambda p, d: equipment.chair(p), 'wall': lambda p, d: equipment.wall(p, d['view'] == 'front'), 'mat': lambda p, d: None}
+
+
+def standing_kit():
+    return {**STANDING, **getattr(equipment, 'PROPS', {})}
+
+
+def kit_missing(d):
+    """The types of kit a move uses that nobody has modelled yet."""
+    moving = getattr(equipment, 'MOVING', {})
+    return sorted({e['type'] for e in d['equip'] if e['type'] not in equipment.MAKERS and e['type'] not in moving}
+                  | {p['type'] for p in d['props'] if p['type'] not in standing_kit() and p['type'] not in moving})
+
+
 class Stage:
     """The figure, its clothes and its kit, ready to take any picture of one entry."""
 
@@ -225,11 +244,13 @@ class Stage:
             make = equipment.MAKERS.get(e['type'])
             if make:
                 self.kit.append((i, make()))
-        for p in d['props'] + (d.get('spine') or {}).get('kit', []):
-            if p['type'] == 'chair':
-                equipment.chair(p)
-            elif p['type'] == 'wall':
-                equipment.wall(p, d['view'] == 'front')
+        props = d['props'] + (d.get('spine') or {}).get('kit', [])
+        for p in props:
+            make = standing_kit().get(p['type'])
+            if make:
+                make(p, d)
+        moving = getattr(equipment, 'MOVING', {})
+        self.moving = [moving[e['type']](e, d, self) for e in d['equip'] + props if e['type'] in moving]
         if self.lying or any(p['type'] == 'mat' for p in d['props']):
             lo = []
             for u in d['unique']:
@@ -366,6 +387,8 @@ class Stage:
         eq = self.d['unique'][i]['j'].get('eq') or []
         for k, ob in self.kit:
             self._hold(ob, eq[k])
+        for update in self.moving:
+            update(self, i)
         return S
 
     def tuck(self, c):
@@ -499,8 +522,9 @@ class Stage:
 
 def default_view(d):
     v = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'views.json')))
-    if d['form'] in v:
-        return v[d['form']]
+    for k in (d['name'], d['form']):
+        if k in v:
+            return v[k][:2]
     if d.get('cam'):
         return d['cam']
     # As the app picks it (figure3d.js View): lying moves from higher up, a wall in front of him from
@@ -613,6 +637,9 @@ def main(argv):
     target, dist = st.fit(az, el, w / h)
     # --quick drapes only what's asked for, each from scratch: for a look at one picture.
     td = 0.0 if 'quick' in opt else drape_all(st, out, opt.get('drape'))
+    if 'clothes' in opt:  # just the clothes, for clothes.py to look at before any picture is made
+        print(f'{d["name"]}: clothes {td:.0f} s', flush=True)
+        return
     looks.engine(int(opt.get('samples', 48)), int(opt.get('threads', 0)))
     looks.camera(az, el, target, dist, LENS)
     looks.studio(az, el, target, 1.0, st.floor_z, float(opt.get('rim', 1)))
