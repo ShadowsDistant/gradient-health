@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module';
 import { check, section, done, serveDist } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
+import { scrollYard, scrolled, SLOW, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -27,7 +28,7 @@ const width = Number((process.argv.find((a) => a.startsWith('--width=')) || '--w
 const cpu = Number((process.argv.find((a) => a.startsWith('--cpu=')) || '--cpu=4').split('=')[1]); // how much slower the drags' CPU is
 const server = await serveDist();
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
+const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2 * Math.sqrt(SLOW), isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -64,7 +65,8 @@ const wait = (ms) => page.waitForTimeout(ms);
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Performance.enable');
 const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
-const throttle = (rate) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
+// (A slowed run, GH_SLOW=1.3, is slowed here: the yardsticks' pages aren't.)
+const throttle = (rate) => cdp.send('Emulation.setCPUThrottlingRate', { rate: rate > 1 ? rate * SLOW : rate });
 
 // The top sheet: its size, detent, and where its panel is.
 const sheet = () => page.evaluate(() => {
@@ -283,8 +285,14 @@ section(`What a drag costs (${cpu}x slower CPU)`);
 // Frame times (first touch to settled) depend on the machine as well as the page (the tests may share
 // it with other work), so a slow first set of drags is tried again, up to twice, and the best set
 // counts. Layout and style work doesn't depend on the machine: every set must be clean.
+// A page that never changes, dragged the same way just then (test/pace-ui.mjs), says how long a frame
+// takes this machine at best: what it's over 60 a second is allowed for.
+const yard = await scrollYard(browser, cpu);
+const gapNow = async () => { const g = await yard.frames(); await page.bringToFront(); return Math.max(0, g - 1000 / 60); };
 const runs = [run1];
-while (stats(runs[runs.length - 1].cost).p95 >= 20 && runs.length < 3) runs.push(await fourDrags());
+run1.over = await gapNow();
+const slowBy = (run) => stats(run.cost).p95 - run.over;
+while (slowBy(runs[runs.length - 1]) >= 20 && runs.length < 3) { const r = await fourDrags(); r.over = await gapNow(); runs.push(r); }
 await throttle(1);
 const ms = (x) => x.toFixed(1);
 runs.forEach((run, i) => {
@@ -298,8 +306,8 @@ check('no layout while dragging', sets.every((t) => t.layouts === 0), sets.map((
 // Writing the panel's transform is itself one recalc of that element a frame (so is a running
 // animation): anything past that, in number or in time, would be work the drag caused.
 check('no style work past the one transform a frame', sets.every((t) => t.styles <= t.moving + 8), sets.map((t) => `${t.styles}/${t.moving}`));
-const best = Math.min(...sets.map((t) => t.p95));
-check('frame time p95 under 20 ms, settles included', best < 20, sets.map((t) => ms(t.p95)).join(', '));
+const best = Math.min(...runs.map(slowBy));
+check('frame time p95 under 20 ms, settles included (past what a plain page takes just then)', best < 20, runs.map((r) => `${ms(stats(r.cost).p95)}, a plain page ${ms(r.over)} over`).join('; '));
 // And that recalc touches only what the drag writes to (the panel and the scrim), never the content
 // or the page: a trace of one drag, frame by frame (the frame a move starts in also switches the
 // material and pauses animations, a few elements more). The drag ends where its release (480 ms for
@@ -682,39 +690,39 @@ async function sheetScroll(expr) {
   await open(expr);
   await scrollTo(60, 600);
   await throttle(4);
-  await browser.startTracing(page, { categories: ['cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame'] });
-  for (const dy of [-1600, 1500, -1600]) {
-    await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 560, xDistance: 0, yDistance: dy, speed: 2400, gestureSourceType: 'mouse' });
-    await wait(300);
-  }
-  const evs = JSON.parse((await browser.stopTracing()).toString()).traceEvents || [];
+  const f = await scrolled(browser, page, cdp, { y: 560, far: 1600 });
   await throttle(1);
   await closeAll();
-  let presented = 0, dropped = 0;
-  for (const e of evs) {
-    const fr = e.name === 'PipelineReporter' && e.ph === 'b' && e.args && e.args.frame_reporter;
-    if (!fr || !fr.scroll_state || fr.scroll_state === 'SCROLL_NONE') continue;
-    if (fr.state === 'STATE_DROPPED') dropped++; else if (/^STATE_PRESENTED/.test(fr.state)) presented++;
-  }
-  const started = new Map(), draws = [];
-  for (const e of evs) {
-    if (e.name !== 'StartDrawToSwapStart') continue;
-    const key = `${e.pid}:${(e.id2 && (e.id2.local || e.id2.global)) || e.id}`;
-    if (e.ph === 'b') started.set(key, e.ts);
-    else if (e.ph === 'e' && started.has(key)) { draws.push((e.ts - started.get(key)) / 1000); started.delete(key); }
-  }
-  const sorted = draws.slice().sort((a, b) => a - b);
-  return { frames: presented + dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), p95: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0 };
+  // (Held against a page that never changes, scrolled the same way just then: test/pace-ui.mjs.)
+  const y = await yard.scroll();
+  await page.bringToFront();
+  return { frames: f.frames, droppedPct: f.droppedPct, p95: f.drawP95, cost: f.cost / y.cost, busy: y.busy };
 }
-for (const [name, expr, budget] of [['Privacy, full height', PRIVACY, 14], ['the fit sheet, frosted at rest', LONG_FIT, null]]) {
+for (const [name, expr, budget, was] of [['Privacy, full height', PRIVACY, 14, 1], ['the fit sheet, frosted at rest', LONG_FIT, null, 1]]) {
   // (Like the drags: a machine busy with other work makes a slow pair, so it gets one more try.)
   const tries = [await sheetScroll(expr), await sheetScroll(expr)];
   if (budget && Math.min(...tries.map((x) => x.p95)) > budget) tries.push(await sheetScroll(expr));
-  const b = tries.reduce((m, x) => (x.p95 < m.p95 ? x : m));
-  console.log(`      ${name}: dropped ${b.droppedPct.toFixed(1)}% of ${b.frames} frames, draw p95 ${b.p95.toFixed(1)} ms (runs: ${tries.map((x) => `${x.p95.toFixed(1)} ms, ${x.droppedPct.toFixed(1)}%`).join('; ')})`);
+  const b = tries.reduce((m, x) => (x.p95 < m.p95 ? x : m)), cost = Math.min(...tries.map((x) => x.cost));
+  console.log(`      ${name}: dropped ${b.droppedPct.toFixed(1)}% of ${b.frames} frames, draw p95 ${b.p95.toFixed(1)} ms, a frame costs ${cost.toFixed(2)} of a plain page's (runs: ${tries.map((x) => `${x.p95.toFixed(1)} ms, ${x.droppedPct.toFixed(1)}%, ${x.cost.toFixed(2)}, the machine ${x.busy.toFixed(1)} times its best`).join('; ')})`);
+  check(`${name}: a frame costs no more to draw than it did, and a fifth`, b.frames > 20 && cost > 0 && cost <= was * 1.2, `${cost.toFixed(2)}, was ${was}`);
+  // (Frames dropped and how long one takes: when the machine is free to draw them.)
+  if (b.busy > QUIET) { console.log(`      (this machine is ${b.busy.toFixed(1)} times its best just now, so the frames' times are printed, not held to)`); continue; }
   check(`${name}: 10% of frames or fewer dropped while it scrolls`, b.frames > 40 && b.droppedPct <= 10, b);
   if (budget) check(`${name}: a frame draws in ${budget} ms or less (p95)`, b.p95 <= budget, b);
 }
+
+section('The status bar over a tall sheet');
+{
+  // The page behind is set back on black: the phone's own icons go light with it, and back.
+  const over = () => page.evaluate(() => window.__overDark);
+  await page.evaluate(() => { window.__overDark = undefined; });
+  await open(PRIVACY);
+  check('a sheet at full height turns the status bar\'s icons light', (await over()) === true, await over());
+  await closeAll();
+  check('and closing it gives them back', (await over()) === false, await over());
+}
+
+await yard.close();
 
 section('Reduced motion');
 await page.evaluate(() => window.Refract.setMotion('reduced'));

@@ -85,3 +85,7 @@
 @media (min-width: 700px) {
   .pw-seg { max-width: 680px; margin-inline: auto; box-sizing: border-box; }
 }
+
+/* "just now", starting its own line */
+.set-cap { display: inline-block; }
+.set-cap::first-letter { text-transform: uppercase; }

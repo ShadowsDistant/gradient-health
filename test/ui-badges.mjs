@@ -127,6 +127,7 @@ await until(() => { const r = document.querySelector('#screen [data-on="badgeFil
 {
   // A locked medal says what it's for: its design stands out from its face, in light and in dark.
   const lum = await S(async () => {
+    await window.GH.lazy('figure3d');
     const A = window.GH.achievements, M = window.GH.ui.medals, def = A.DEFS.find((d) => d.glyph && !d.secret && d.shape === 'circle' && !d.ribbon) || A.DEFS[0], out = {};
     for (const dark of [false, true]) {
       const cv = window.GH.medal3d.still(M.spec(def, false), { px: 204, dark });

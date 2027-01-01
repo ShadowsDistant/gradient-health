@@ -9,8 +9,14 @@
 // The best of the runs (by draw time) is kept.
 //
 // Headless Chromium draws the GPU's work in software (on the CPU), so a frame here costs far more
-// than on a phone's GPU and every number is only good for comparing builds on the same machine. The
-// budgets are what 1.7.0 reached plus a margin, to catch the next slowdown.
+// than on a phone's GPU and every number is only good for comparing builds on the same machine, and the
+// times change with what else it's doing. So each run is held against a page that never changes,
+// scrolled the same way just before and after it (test/pace-ui.mjs, scrollYard). What a frame costs to
+// draw, in the GPU process's own CPU time over the yardstick's, hardly changes on a busy machine: each
+// screen is held to what it cost when last looked at (WAS) and half as much again, and all of them
+// together to a fifth more, which a slowdown of 30% fails (GH_SLOW=1.3 shows it: 30% more pixels to
+// draw). The times themselves, and the frames dropped, are held to 1.7.0's plus a margin when the
+// yardstick says the machine is free.
 //
 // At rest on Today, nothing may animate forever unless the compositor can run it alone (transform and
 // opacity): anything else repaints every frame and keeps the phone from idling.
@@ -28,10 +34,11 @@
 //              glow hidden or kept), noglass (no backdrop, lens or glass fill). With --vs, only
 //              A is ablated: --dist=X --vs=X --ablate=lens is what the lens costs, A/B.
 import { createRequire } from 'node:module';
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { check, section, done, serveDist, load } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
+import { scrollYard, scrolled, cpu, together, SLOW, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -136,40 +143,22 @@ function asyncBridge() {
   if (window.AndroidBridge) window.AndroidBridge.saveAsync = () => true;
 }
 
+// What a frame of each screen costs to draw, over the yardstick's, when last looked at: the line "was:"
+// a run prints.
+const WAS = { today: 1 };
+
 // The build measured (checked against the budgets), and with --vs the one it's compared with.
 const builds = [{ name: arg('dist', '') ? `${arg('dist', '')}` : 'dist', server: await serve(arg('dist', '')) }];
 if (arg('vs', '')) builds.push({ name: arg('vs', ''), server: await serve(arg('vs', '')) });
 const server = builds[0].server;
 const browser = await chromium.launch();
-const ctxOpts = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' };
+const ctxOpts = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 * Math.sqrt(SLOW), isMobile: true, hasTouch: true, colorScheme: 'light' };
 const errors = [];
 const watch = (page) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 };
-const pct = (xs, p) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil(s.length * p) - 1)] : 0; };
 const r1 = (x) => Math.round(x * 10) / 10;
-
-// CPU time (ms) of this browser's GPU and renderer processes, from /proc (Linux; elsewhere nothing).
-// Only this test's own (the processes under this node process): another Chromium running on the
-// same machine (a test in another checkout) isn't counted.
-function cpu() {
-  const out = {};
-  let dirs = [];
-  try { dirs = readdirSync('/proc').filter((d) => /^\d+$/.test(d)); } catch (e) { return out; }
-  const info = new Map(); // pid → [parent pid, utime + stime in ms, process type]
-  for (const d of dirs) {
-    try {
-      const f = readFileSync(`/proc/${d}/stat`, 'utf8').split(') ')[1].split(' ');
-      const cmd = readFileSync(`/proc/${d}/cmdline`, 'utf8');
-      const type = /chrom|headless_shell/i.test(cmd) ? (cmd.match(/--type=(gpu-process|renderer)/) || [])[1] : null;
-      info.set(Number(d), [Number(f[1]), (Number(f[11]) + Number(f[12])) * 10, type]);
-    } catch (e) { /* gone */ }
-  }
-  const mine = (pid) => { for (let p = pid, n = 0; p > 1 && n < 64; n++) { if (p === process.pid) return true; const i = info.get(p); if (!i) return false; p = i[0]; } return false; };
-  for (const [pid, [, ms, type]] of info) if (type && mine(pid)) out[type] = (out[type] || 0) + ms;
-  return out;
-}
 
 // The state: five weeks of history, built by the app itself on a first run. The flat exercise
 // figure: the 3D one's warm-up runs in software here (seconds a phone's GPU doesn't spend).
@@ -224,37 +213,13 @@ async function scroll(page, cdp) {
     sc.addEventListener('scroll', () => { F.max = Math.max(F.max, Math.abs(sc.scrollTop - F.start)); }, { passive: true });
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
-  await browser.startTracing(page, { categories: ['cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame'] });
-  const c0 = cpu();
-  const t0 = Date.now();
-  for (const dy of [-2400, 2400, -2400]) {
-    await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 520, xDistance: 0, yDistance: dy, speed: 2400, gestureSourceType: 'mouse' });
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  const secs = (Date.now() - t0) / 1000;
-  const c1 = cpu();
-  const trace = JSON.parse((await browser.stopTracing()).toString());
+  const t0 = Date.now(), c0 = cpu();
+  const f = await scrolled(browser, page, cdp);
+  const secs = (Date.now() - t0) / 1000, c1 = cpu();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  const evs = trace.traceEvents || trace;
-  // Frames while scrolling: presented (all or partly) or dropped.
-  let presented = 0, dropped = 0;
-  for (const e of evs) {
-    const fr = e.name === 'PipelineReporter' && e.ph === 'b' && e.args && e.args.frame_reporter;
-    if (!fr || fr.scroll_state === 'SCROLL_NONE' || fr.scroll_state === undefined) continue;
-    if (fr.state === 'STATE_DROPPED') dropped++;
-    else if (/^STATE_PRESENTED/.test(fr.state)) presented++;
-  }
-  // The GPU's draw of each frame: begin and end of StartDrawToSwapStart, paired by id.
-  const open = new Map(), draws = [];
-  for (const e of evs) {
-    if (e.name !== 'StartDrawToSwapStart') continue;
-    const key = `${e.pid}:${(e.id2 && (e.id2.local || e.id2.global)) || e.id}`;
-    if (e.ph === 'b') open.set(key, e.ts);
-    else if (e.ph === 'e' && open.has(key)) { draws.push((e.ts - open.get(key)) / 1000); open.delete(key); }
-  }
   const page2 = await page.evaluate(() => ({ moved: window.__scroll.max, range: window.__scroll.range, blocking: window.__scroll.loaf.reduce((s, x) => s + x, 0) }));
   const per = (k) => ((c1[k] || 0) - (c0[k] || 0)) / secs;
-  return { presented, dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((s, x) => s + x, 0) / Math.max(1, draws.length), gpu: per('gpu-process'), renderer: per('renderer'), ...page2 };
+  return { ...f, gpu: per('gpu-process'), renderer: per('renderer'), ...page2 };
 }
 
 // What animates forever at rest that the compositor can't run on its own.
@@ -275,8 +240,10 @@ async function idleAnimations(page) {
 
 section(`Scrolling (CPU ${CPU}x slower, best of ${RUNS}${ABLATE ? `, without ${ABLATE}` : ''}${builds.length > 1 ? `; A: ${builds[0].name}, B: ${builds[1].name}, in turn` : ''})`);
 const results = builds.map(() => ({}));
+const yard = await scrollYard(browser, CPU);
+await yard.scroll(); // (compiled and its tiles drawn first)
 let idle = null;
-const line = (b, runs) => `dropped ${r1(b.droppedPct)}% of ${b.presented + b.dropped} frames, draw p95 ${r1(b.drawP95)} ms (mean ${r1(b.drawMean)}), GPU ${Math.round(b.gpu)} ms/s, renderer ${Math.round(b.renderer)} ms/s, blocking ${Math.round(b.blocking)} ms, moved ${Math.round(b.moved)} px (runs: ${runs.map((x) => `${r1(x.drawP95)} ms, ${r1(x.droppedPct)}%`).join('; ')})`;
+const line = (b, runs) => `dropped ${r1(b.droppedPct)}% of ${b.presented + b.dropped} frames, draw p95 ${r1(b.drawP95)} ms (mean ${r1(b.drawMean)}), GPU ${Math.round(b.gpu)} ms/s, renderer ${Math.round(b.renderer)} ms/s, blocking ${Math.round(b.blocking)} ms, moved ${Math.round(b.moved)} px (runs: ${runs.map((x) => `${r1(x.drawP95)} ms, ${r1(x.droppedPct)}%, costs ${x.cost.toFixed(2)}, the machine ${x.busy.toFixed(1)} times its best`).join('; ')})`;
 for (const id of SCREENS) {
   const runs = builds.map(() => []);
   // Run by run, each build in turn (A, B, A, B...), so a slower minute falls on both.
@@ -285,16 +252,25 @@ for (const id of SCREENS) {
       const { ctx, page, cdp } = await open(builds[k]);
       await show(page, id);
       if (k === 0 && id === 'today' && idle === null) idle = await idleAnimations(page);
-      runs[k].push(await scroll(page, cdp));
+      // The yardstick before and after it: what's left is the page's own.
+      const y1 = await yard.scroll();
+      await page.bringToFront();
+      const r = await scroll(page, cdp);
       await ctx.close();
+      const y2 = await yard.scroll();
+      r.busy = Math.max(y1.busy, y2.busy);
+      r.cost /= (y1.cost + y2.cost) / 2;
+      runs[k].push(r);
     }
   }
   builds.forEach((_, k) => {
-    const b = runs[k].reduce((m, x) => (x.drawP95 < m.drawP95 ? x : m), runs[k][0]);
+    const b = Object.assign({}, runs[k].reduce((m, x) => (x.drawP95 < m.drawP95 ? x : m), runs[k][0]), { cost: Math.min(...runs[k].map((x) => x.cost)) });
     results[k][id] = b;
     console.log(`  ${id}${builds.length > 1 ? ` ${'AB'[k]}` : ''}: ${line(b, runs[k])}`);
   });
 }
+await yard.close();
+console.log(`  was: ${JSON.stringify(Object.fromEntries(Object.entries(results[0]).map(([k, v]) => [k, Number(v.cost.toFixed(2))])))}`);
 console.log(`  idle on Today: ${idle && idle.length ? idle.join('; ') : 'nothing animating forever that the compositor can\'t run'}`);
 const summary = (res) => Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { dropped: r1(v.droppedPct), drawP95: r1(v.drawP95), gpu: Math.round(v.gpu), renderer: Math.round(v.renderer), blocking: Math.round(v.blocking) }]));
 builds.forEach((b, k) => console.log(`  json${builds.length > 1 ? ` ${'AB'[k]}` : ''}: ${JSON.stringify(summary(results[k]))}`));
@@ -313,9 +289,17 @@ if (!measureOnly) {
     // 300 px, or to the end of a page that's shorter than that (You is about one screen since 1.16),
     // and never less than 100 px.
     check(`${id}: the scroll moved the page`, v.moved > 300 || (v.moved > 100 && v.moved >= v.range - 2), `${Math.round(v.moved)} of ${Math.round(v.range)} px`);
+    check(`${id}: a frame costs no more to draw than it did, and half as much again`, v.cost > 0 && v.cost <= WAS[id] * 1.5, `${v.cost.toFixed(2)} of the yardstick's, was ${WAS[id]}`);
+    // How many frames make it, and how long one waits, are the machine's as much as the page's: held
+    // to when the yardstick says it's free to draw (test/pace-ui.mjs, QUIET).
+    if (v.busy > QUIET) { console.log(`      (${id}: this machine is ${v.busy.toFixed(1)} times its best just now, so its frames' times are printed, not held to)`); continue; }
     check(`${id}: ${BUDGET.droppedPct}% of frames or fewer dropped while scrolling`, v.droppedPct <= BUDGET.droppedPct, `${r1(v.droppedPct)}%`);
     const draw = BUDGET.drawP95Ms[id];
     check(`${id}: a frame draws in ${draw} ms or less (p95)`, v.drawP95 <= draw, `${r1(v.drawP95)} ms`);
+  }
+  if (!ONLY.length) {
+    const all = together(Object.fromEntries(Object.entries(results[0]).map(([k, v]) => [k, v.cost])), WAS);
+    check(`the screens together cost no more to draw than they did: ${all.text}`, all.ok, all.mean.toFixed(2));
   }
   if (idle !== null) check('at rest on Today, nothing animates forever that the compositor can\'t run alone', idle.length === 0, idle);
 }
@@ -409,15 +393,21 @@ async function touchScroll(build, id) {
 }
 if (TOUCH.length) {
   section(`Touch scrolling (CPU ${CPU}x slower, at 3x, best of ${RUNS})`);
+  // (The same flings on the page that never changes: what this machine drops just now.)
+  if (!gpuBrowser) gpuBrowser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const plain = await scrollYard(gpuBrowser, CPU, 3);
+  const flings = async (cdp) => { for (const [y0, dy] of [[650, -400], [650, -400], [250, 500]]) { await fling(cdp, y0, dy); await sleep(1500); } };
+  await plain.scroll({ fling: flings });
   for (const id of TOUCH) {
     const runs = [];
-    for (let i = 0; i < RUNS; i++) runs.push(await touchScroll(builds[0], id));
+    for (let i = 0; i < RUNS; i++) { const r = await touchScroll(builds[0], id); r.busy = (await plain.scroll({ fling: flings })).busy; runs.push(r); }
     const b = runs.reduce((m, x) => (x.droppedPct < m.droppedPct ? x : m), runs[0]);
-    console.log(`  ${id}: dropped ${r1(b.droppedPct)}% of ${b.dropped + b.presented} frames, ${b.compositor} frames scrolled on the compositor, ${b.mainThread} on the main thread (runs: ${runs.map((x) => `${r1(x.droppedPct)}%`).join(', ')})`);
+    console.log(`  ${id}: dropped ${r1(b.droppedPct)}% of ${b.dropped + b.presented} frames, ${b.compositor} frames scrolled on the compositor, ${b.mainThread} on the main thread (runs: ${runs.map((x) => `${r1(x.droppedPct)}%, the machine ${x.busy.toFixed(1)} times its best`).join('; ')})`);
     if (!measureOnly) {
       check(`${id}: no blocking touch or wheel listener on the page`, b.blocking.length === 0, b.blocking);
       check(`${id}: a touch scroll runs on the compositor, never the main thread`, b.compositor > 20 && b.mainThread === 0, b);
-      check(`${id}: ${TOUCH_BUDGET[id]}% of frames or fewer dropped while touch-scrolling`, b.droppedPct <= TOUCH_BUDGET[id], `${r1(b.droppedPct)}%`);
+      if (b.busy > QUIET) console.log(`      (${id}: this machine is ${b.busy.toFixed(1)} times its best just now, so the frames dropped are printed, not held to)`);
+      else check(`${id}: ${TOUCH_BUDGET[id]}% of frames or fewer dropped while touch-scrolling`, b.droppedPct <= TOUCH_BUDGET[id], `${r1(b.droppedPct)}%`);
       if (id === 'today') {
         const s = b.sum;
         check('today: the scroll diagnostics\' trace summary reads a real fling\'s trace: the frames while scrolling, the flings, their speeds and ticks, and each scroll update\'s stages', s.events > 1000 && !s.unreadable && s.frames.scroll >= 20 && s.flings >= 2 && s.flingSpeeds.length === 3 && s.gaps.length >= 10 && s.lat.fling && s.lat.fling.total.length >= 10 && !!s.lat.fling.stages.RendererCompositorQueueingDelay && s.threads.some((t) => /^Compositor/.test(t.name)), { events: s.events, unreadable: s.unreadable, frames: s.frames.scroll, flings: s.flings, speeds: s.flingSpeeds, ticks: s.gaps.length, lat: Object.fromEntries(Object.entries(s.lat).map(([k, v]) => [k, v.total.length])) });
