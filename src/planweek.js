@@ -223,5 +223,6 @@
   }
   planWeek.clear = () => { memo = new WeakMap(); };
   planWeek.stats = stats;
+  planWeek.log = logSummary; // (a saved workout from any week, for the day Progress's calendar opens)
   GH.planWeek = planWeek;
 })(typeof window !== 'undefined' ? window : globalThis);

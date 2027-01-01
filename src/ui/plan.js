@@ -199,13 +199,19 @@
     const l = e.log;
     const bits = [l.kind ? '' : `${l.doneSets} of ${l.planned} sets`]; // (another kind of session: its minutes, above)
     if (l.rating) bits.push(RATING[l.rating] || '');
-    return `${top('check-circle', `Done · ${when(e, day)}`, 'positive', l.minutes ? minutes(l.minutes, `${l.minutes} minutes`) : '')}
+    return `${top(l.counted ? 'check-circle' : 'flag', `${l.counted ? 'Done' : 'Cut short'} · ${when(e, day)}`, l.counted ? 'positive' : '', l.minutes ? minutes(l.minutes, `${l.minutes} minutes`) : '')}
       <h2 class="t-title-2 pw-title">${U.esc(e.title)}</h2>
       <p class="t-callout rf-muted">${U.esc(bits.filter(Boolean).join(' · '))}</p>
       ${tags(e.groups)}
       ${logList(l)}
       ${U.hrLog(e.day)}`;
   }
+  // A saved workout from any day as its card here shows it, for the day Progress's calendar opens
+  // (src/ui/day.js), and its tiles' pictures once it's on screen.
+  U.dayLog = {
+    html(l) { const log = GH.planWeek.log(l); return doneBody({ day: l.day, title: l.title || 'Workout', log, groups: log.groups, isToday: l.day === U.today(), date: U.fmtDay(l.day) }, U.today()); },
+    draw: (root, S, day) => drawThumbs(root, S, day),
+  };
   function missedBody(w, e, day) {
     const frozen = e.kind === 'frozen';
     const l = e.log;

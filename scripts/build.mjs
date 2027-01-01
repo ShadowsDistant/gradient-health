@@ -356,6 +356,8 @@ export const APP_CHUNKS = [
   // Claude's page and pickers: the model and thinking level, the spending limits and the usage, for
   // someone who added an API key.
   { name: 'claudeUi', scripts: ['src/ui/claudeset.js'] },
+  // A day from Progress's calendar: what was done on it, in a sheet.
+  { name: 'day', scripts: ['src/ui/day.js'] },
   // What notifications to send and when (GH.notify): planned as the app is left or opened, only for
   // someone who turned them on (src/ui/notify.js loads it).
   { name: 'notify', scripts: ['src/notify.js'] },

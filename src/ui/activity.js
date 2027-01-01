@@ -113,7 +113,7 @@
     const P = projector(A().boundsOf(route), 360, 240, 22), at = (p) => P(p.lat, p.lon);
     const near = (a, b, px) => Math.hypot(a[0] - b[0], a[1] - b[1]) < px;
     const ends = [at(route[0]), at(route[route.length - 1])], kept = [];
-    return out.filter((m) => { const q = at(m); if (ends.some((e) => near(q, e, 17)) || kept.some((k) => near(q, k, 13))) return false; kept.push(q); return true; });
+    return out.filter((m) => { const q = at(m); if (ends.some((e) => near(q, e, 17)) || kept.some((k) => near(q, k, 17))) return false; kept.push(q); return true; });
   }
   // The route as SVG: a soft casing, the line (by pace, or one colour), start and end markers and a
   // marker at each km or mile. o: { W, H, pace, marks, live (a current-position dot), cls }.

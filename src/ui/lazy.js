@@ -127,6 +127,9 @@
     return '';
   };
 
+  /* ---------------------------------------------------------------- a day from Progress's calendar (src/ui/day.js) */
+  stand(U.act, 'dayOpen', 'day');
+
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
 
