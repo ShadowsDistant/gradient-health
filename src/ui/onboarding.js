@@ -1599,7 +1599,7 @@
     const words = ['Standard', 'Higher', 'Highest'];
     return [0.7, 0.8, 1].map((per, i) => [per, kg ? `${Math.round(per * kg * B().LB_PER_KG / 5) * 5} g` : words[i]]);
   }
-  const proteinFoot = () => (Q._w > 0 ? 'About that much a day, from your weight. More helps keep muscle while you lose fat.' : 'Add your weight to see grams a day.');
+  const proteinFoot = () => (Q._w > 0 ? `About that much a day, from your weight.${H().noLoss({ profile: draftProfile() }) ? '' : ' More helps keep muscle while you lose fat.'}` : 'Add your weight to see grams a day.');
   // Pace: how much a week, in the person's units when the weight is known.
   function paceOpts() {
     const lb = Q.units !== 'kg';
@@ -1650,7 +1650,7 @@
     notes.push('An easier week about every 5th week, sooner if you\'re run down.');
     if (proteinG) notes.push(`Protein goal: about ${proteinG} g a day.`);
     if (H().connected(H().status())) notes.push('Health Connect adjusts each day to your sleep, heart rate and activity.');
-    if (p.goals.includes('abs')) notes.push('Training builds abs. Seeing them depends on body fat, which food and daily movement change over months, so there\'s no promised date. Watch your waist, weight trend and ab levels in Progress.');
+    if (p.goals.includes('abs')) notes.push(H().noLoss({ profile: p }) ? 'Training builds abs. Track your ab levels in Progress.' : 'Training builds abs. Seeing them depends on body fat, which food and daily movement change over months, so there\'s no promised date. Watch your waist, weight trend and ab levels in Progress.');
     const ac = A();
     const around = ac ? ac.plannedAround(p) : null;
     const lines = ac ? ac.planLines(p) : [];

@@ -195,6 +195,8 @@
   // At most two for a question, from what it's about (the built-in coach's topic), only with data.
   function forQuestion(S, day, question) {
     const topic = GH.coach ? GH.coach.topicOf(question) : null;
+    // (No weight chart under an answer that turns losing weight down: GH.coach.asksLoss.)
+    if (GH.coach && GH.coach.asksLoss(S, day, question)) return [];
     let list = { sleep: ['sleep'], steps: ['steps'], weight: ['weight'], protein: ['protein'], heart: ['rhr', 'hrv'], streak: ['streak', 'workouts'], deload: ['workouts'], focus: ['workouts', 'muscles'] }[topic] || [];
     if (topic === 'today') {
       const kinds = B().readiness(S, day).reasons.map((x) => ({ sleep: 'sleep', rhr: 'rhr', hrv: 'hrv' })[x.kind]).filter(Boolean);

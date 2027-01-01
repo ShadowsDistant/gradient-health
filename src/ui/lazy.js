@@ -142,9 +142,9 @@
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves
   // is everywhere), how to do each move (src/ui/howto.js: a new move's walk-through in the workout
   // player), who this is for a model (the coach, the plan features and What gets sent all
-  // read it), the plan review (Plan and You), How it works (the Why links) and the share card
+  // read it), what's an emergency (read before any question goes to a model), the plan review (Plan and You), How it works (the Why links) and the share card
   // (badges). Set-up only loads for someone who needs it.
-  const WARM = ['moments', 'howto', 'person', 'review', 'science', 'shareCard'];
+  const WARM = ['moments', 'howto', 'person', 'safety', 'review', 'science', 'shareCard'];
   const idle = (fn) => (G.requestIdleCallback ? G.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
   function warm(list) {
     const next = list.find((n) => !GH[n]);

@@ -17,6 +17,8 @@ export function load(...files) {
     // it's in the plan builder's part, which decode() waits for. What sharing needs beyond the link
     // (src/planshare.js) is in that part too.
     if (f === 'src/customplan.js') { require(join(root, 'src/data/plancode-moves.js')); require(join(root, 'src/plancode.js')); require(join(root, 'src/planshare.js')); }
+    // What's an emergency (src/safety.js) goes with the coach, as in the page.
+    if (f === 'src/coach.js' || f === 'src/ai.js' || f === 'src/devicecoach.js') require(join(root, 'src/safety.js'));
     // 1.16's moves for the other kinds of session come with the library, as in the page.
     if (f === 'src/data/moves-access.js') require(join(root, 'src/data/moves-kinds.js'));
   }

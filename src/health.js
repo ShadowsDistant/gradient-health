@@ -748,7 +748,7 @@
     const lim = (t) => (t.rel != null ? t.rel : t.abs);
     out.dir = size(m.near) < lim(m.near) ? 'flat' : out.delta > 0 ? 'up' : 'down';
     let better = m.better;
-    const goal = (S.profile && S.profile.weightGoal) || 'maintain';
+    const goal = aimOf(S, day);
     if (better === 'goal') better = goal === 'lose' ? 'down' : goal === 'gain' ? 'up' : null;
     const far = size(m.far) >= lim(m.far);
     if (out.dir === 'flat') out.tone = m.better === 'goal' && goal === 'maintain' ? 'good' : 'neutral';
@@ -779,6 +779,29 @@
     if (isMeasure(key)) return S.measurements.some((x) => x.day === day && x[key] != null);
     const m = S.health.manual[day];
     return !!(m && m[key] != null);
+  }
+
+  /* ---------------------------------------------------------------- losing weight, and who not */
+  // Body mass index from their latest weight and their height, or null without both.
+  function bmi(S, day) {
+    const p = (S && S.profile) || {};
+    const h = Number(p.heightCm) / 100, kg = Number((day != null && B().weightStats(S, day).current) || p.weightKg);
+    return h > 1 && kg > 25 ? kg / (h * h) : null;
+  }
+  // Losing weight is off the table for someone under 18, or lean for their height (an index under
+  // 21): nothing the app writes talks of losing weight or eating less to them, whatever they picked
+  // as a goal, and no model may either (GH.person.strict is this). (research_notes: ai_made_plans 6,
+  // low_protein_diet 8.)
+  function noLoss(S, day) {
+    const p = (S && S.profile) || {};
+    if (p.age > 0 && p.age < 18) return true;
+    const x = bmi(S, day);
+    return x != null && x < 21;
+  }
+  // The weight goal the app's words go by: theirs, except that losing isn't one where noLoss says so.
+  function aimOf(S, day) {
+    const g = (S && S.profile && S.profile.weightGoal) || 'maintain';
+    return g === 'lose' && noLoss(S, day) ? 'maintain' : g;
   }
 
   /* ---------------------------------------------------------------- writing workouts */
@@ -901,6 +924,6 @@
     background, setBackground, requestBackground, onBackground, pending, ingestPending, drainPending, clearPending,
     canWrite, workoutRecord, writeWorkout, writeRecent, onWrite, canWriteFood, writeFood, granted, missingTypes, NEW_TYPES,
     addMeasurement, removeMeasurement, measureDue, value, latest, series, stats, baseline, weightOn, activity, activeMinutes, appWorkouts, today, afterSync, prettyType, CHIP_MIN,
-    METRICS, MEASURES, SOURCE, unitOf, toDisplay, fromDisplay, format, formatParts, formatDelta, hm, entry, history, latestEntry, rangeStats, versus, setManual, clearManual, hasManual,
+    METRICS, MEASURES, SOURCE, unitOf, toDisplay, fromDisplay, format, formatParts, formatDelta, hm, entry, history, latestEntry, rangeStats, versus, setManual, clearManual, hasManual, bmi, noLoss, aimOf,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

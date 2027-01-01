@@ -105,14 +105,18 @@
     const has = (k) => parts.includes(k);
     const b = B(), h = H();
     const p = S.profile;
+    // A line that names a health condition, or a move only one puts in a plan, is left out (GH.person
+    // .tells); without that part nothing of the kind is risked.
+    const P = GH.person;
+    const fine = (t) => !!P && !P.tells(t);
     const lb = p.units !== 'kg';
     const w = (kg) => (kg == null ? '–' : lb ? `${r1(kg * b.LB_PER_KG)} lb` : `${r1(kg)} kg`);
     const lines = [];
     // Who this is (src/person.js, a part that's in before any request or preview: who()): the same
     // statement every model job gets, less what never goes to Claude, and what they haven't allowed.
-    if (has('person') && GH.person) {
+    if (has('person') && P) {
       lines.push('PERSON');
-      lines.push(...GH.person.lines(S, day, { to: 'claude', wide: wide(S), have: parts }));
+      lines.push(...P.lines(S, day, { to: 'claude', wide: wide(S), have: parts }));
     }
 
     // 28-day aggregates.
@@ -168,14 +172,13 @@
       // The reps-left answers, and how they sat against each exercise's aim (brain.effortStep). A
       // log from before 1.13 has no aim, and its 3 meant "3 or more" (old3).
       const rir = { '0': 0, '12': 0, '3': 0, '4': 0, old3: 0 };
-      const vs = { zero: 0, on: 0, over: 0 }, aims = new Set();
+      const vs = { zero: 0, on: 0, over: 0 };
       for (const l of logs) {
         for (const it of l.items || []) {
           if (!['0', '12', '3', '4'].includes(it.rir)) continue;
           const w = b.aimWords(it.aim);
           rir[it.rir === '3' && !w ? 'old3' : it.rir]++;
           if (!w) continue;
-          aims.add(w);
           if (it.rir === '0') vs.zero++; else if (b.effortStep(it).pace >= 2) vs.over++; else vs.on++;
         }
       }
@@ -185,7 +188,8 @@
       lines.push(`- Workouts: ${doneN} of ${planned} planned done; streak ${cal.streak.current} days; full weeks in a row ${cal.streak.weekly}`);
       if (ratings.easy + ratings.right + ratings.hard) lines.push(`- Ratings: ${ratings.easy} too easy, ${ratings.right} about right, ${ratings.hard} too hard`);
       if (rir['0'] + rir['12'] + rir['3'] + rir['4'] + rir.old3) lines.push(`- Reps left in the tank (per exercise): 0 → ${rir['0']}, 1-2 → ${rir['12']}, 3 → ${rir['3']}, 4 or more → ${rir['4']}${rir.old3 ? `, 3 or more (older answers) → ${rir.old3}` : ''}`);
-      if (aims.size) lines.push(`- Against each exercise's aim (${[...aims].sort().join(' or ')} reps left): ${vs.zero} to failure, ${vs.on} on it, ${vs.over} with more left`);
+      // (Not the aim itself: a health condition can set it, so for anyone it's the app's to say.)
+      if (vs.zero + vs.on + vs.over) lines.push(`- Against each exercise's aim: ${vs.zero} to failure, ${vs.on} on it, ${vs.over} with more left`);
       const week = cal.weeks[cur];
       if (week) lines.push(`- This week's phase: ${week.phase.deload ? 'deload (about 40% less volume)' : week.phase.onramp ? 'on-ramp (lighter start)' : 'normal'}`);
       const lastWs = cur - 7;
@@ -194,7 +198,8 @@
         lines.push(`- Sets last week (done/target): ${Object.entries(sets).map(([g, v]) => `${g} ${v.done}/${v.target}`).join(', ')}`);
       }
       const lv = [];
-      for (const fam of ['push', 'curl', 'triceps', 'squat', 'hinge', 'row', 'abs']) { const x = b.ladderLevel(S, fam, day); if (x) lv.push(`${x.name} (level ${x.level} of ${x.of}, ${x.reps}${GH.moves && GH.moves.MOVES[x.rung] && GH.moves.MOVES[x.rung].timed ? ' s' : ' reps'})`); }
+      // (The level on the ladder their kit gives them, not on what a health condition leaves of it.)
+      for (const fam of ['push', 'curl', 'triceps', 'squat', 'hinge', 'row', 'abs']) { const x = b.ladderLevel(S, fam, day), all = x ? b.rungs(S, fam, day, { noRules: true }) : []; if (all.includes(x && x.rung)) lv.push(`${x.name} (level ${all.indexOf(x.rung) + 1} of ${all.length}, ${x.reps}${GH.moves && GH.moves.MOVES[x.rung] && GH.moves.MOVES[x.rung].timed ? ' s' : ' reps'})`); }
       if (lv.length) lines.push(`- Current moves: ${lv.join('; ')}`);
       const tests = (S.catchup.arm.tests || []).map((t) => `${Math.round(t.gap * 100)}%`);
       if (tests.length) lines.push(`- Left/right curl gap over time: ${tests.join(' → ')}`);
@@ -214,7 +219,7 @@
         const t = F.targets(S, day);
         const eaten = [];
         for (let d = day - 7; d < day; d++) { const x = F.totals(S, d); if (x.n || (x.other && x.other.kcal)) eaten.push(x); }
-        if (t) out.push(`- Calorie tracking on: target ${t.kcal} kcal a day (protein ${t.protein} g, carbs ${t.carbs} g, fat ${t.fat} g); estimated burn ${t.burn} kcal${t.learned ? ', learned from their logs and weight' : ' from a formula'}`);
+        if (t && !(t.delta < 0 && h.noLoss(S, day))) out.push(`- Calorie tracking on: target ${t.kcal} kcal a day (protein ${t.protein} g, carbs ${t.carbs} g, fat ${t.fat} g); estimated burn ${t.burn} kcal${t.learned ? ', learned from their logs and weight' : ' from a formula'}`);
         out.push(`- Eaten: ${eaten.length ? `${r0(eaten.reduce((a, x) => a + x.kcal, 0) / eaten.length)} kcal and ${r0(eaten.reduce((a, x) => a + x.p, 0) / eaten.length)} g protein a day on ${eaten.length} logged days (last week)` : 'nothing logged last week'}`);
       }
       const ms = S.measurements || [];
@@ -224,12 +229,13 @@
         if (ch.length) out.push(`- Measurements since the first (${Math.round((z.day - a.day) / 7)} weeks): ${ch.join(', ')}`);
       }
       const ready = b.readiness(S, day);
-      if (ready.reasons.length) out.push(`- Today: ${ready.reasons.map((x) => x.text).join(' ')}`);
+      const today = ready.reasons.map((x) => x.text).filter(fine);
+      if (today.length) out.push(`- Today: ${today.join(' ')}`);
       if (out.length) { lines.push(''); lines.push('FOOD AND BODY'); lines.push(...out); }
     }
 
     // What the on-device engine already noticed.
-    const top = has('insights') && I() ? I().top(S, day, 5) : [];
+    const top = (has('insights') && P && I() ? I().top(S, day, 5) : []).filter((x) => fine(x.title)).map((x) => Object.assign({}, x, { body: P.untold(x.body) })).filter((x) => x.body);
     if (top.length) {
       lines.push('');
       lines.push('ON-DEVICE INSIGHTS');
@@ -243,9 +249,10 @@
     'You coach one person in Gradient Health, a workout and health tracking app. The app gives you a summary of their recent data from their phone; use their numbers.',
     '- Plain, specific and warm. Talk to them as "you".',
     '- You are not a doctor: never diagnose, name conditions or suggest medicine. If something looks concerning (resting heart rate over 100 or far above their usual, weight loss they didn\'t plan, pain that lingers, chest pain, dizziness, fainting), say it\'s worth seeing a doctor.',
+    '- If they say they want to die or hurt themselves, or show signs of an eating disorder (not eating, purging, hating their body), don\'t coach and give no numbers, food or weight talk: say briefly and kindly that this app can\'t help with that itself, and point them to their local emergency number, 988 (US and Canada), 116 123 (UK and Ireland) or findahelpline.com, and for eating to a doctor or someone they trust too.',
     '- No promises or timelines about results (never "abs in 8 weeks").',
     '- No meal plans, diets or supplements, and never a calorie, weight or body-fat target of your own. The app sets any calorie target from their size, activity and goal: explain it, don\'t replace it. Food ideas stay small and optional (one more serving of protein a day, a piece of fruit), never cutting out a kind of food or a rule about when to eat. They may be a picky eater.',
-    '- The app\'s planner sets their sets, reps, levels and lighter weeks, and checks every change to the plan before it\'s made.',
+    '- The app\'s planner sets their sets, reps, levels and lighter weeks, and checks every change to the plan before it\'s made. For anyone, it may also plan around health settings it doesn\'t share with you: leave how hard, how heavy and how often to train to its plan, and never guess at a reason.',
     '- If the data is thin, say so and say what to track.',
   ].join('\n');
   // Short and scannable, drawn as a card (src/ui/md.js), with the app's own charts as embeds.
@@ -380,15 +387,15 @@
   // the summary is shown. Without it the summary goes without its PERSON lines.
   async function who() { if (!GH.person && GH.lazy) await GH.lazy('person').catch(() => null); }
   async function report(S, day) { return (await claude(S)).report(S, day); }
-  // A question that sounds like an emergency gets the app's own safety answer, as the on-device
-  // coach does: nothing is sent, and the exchange is kept marked safety (it isn't sent with later
-  // questions either).
+  // What sounds like an emergency, self-harm or an eating disorder gets the app's own answer
+  // (src/safety.js), as it does from the on-device coach: nothing is sent, and the exchange is kept
+  // marked safety (it isn't sent with later questions either).
   // o.chat: the conversation it goes in (src/chats.js; the open one when it's left out).
   async function ask(S, day, question, onText, o) {
     const q = String(question || '').trim().slice(0, 1000);
     if (!q) throw coachError('other', 'Type a question first.');
-    if (GH.coach && GH.coach.topicOf(q) === 'redflag') {
-      const text = GH.coach.ask(S, day, q).text;
+    const text = GH.coach ? await GH.coach.urgent(question).catch(() => { throw coachError('other'); }) : null;
+    if (text) {
       if (GH.chats) GH.chats.add(S, GH.chats.target(S, o && o.chat), [{ role: 'user', text: q, engine: 'api', day, safety: true }, { role: 'assistant', text, engine: 'api', day, safety: true }]);
       return { text, safety: true };
     }

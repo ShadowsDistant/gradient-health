@@ -378,6 +378,10 @@ export const APP_CHUNKS = [
   // words, for Claude's summary, the on-device coach's brief, the plan review and Build me a plan.
   // Each loads it before it writes a request (GH.ai.who), and it warms after launch.
   { name: 'person', scripts: ['src/kindswhy.js', 'src/person.js'] },
+  // What isn't a coaching question (GH.safety): an emergency, self-harm, signs of an eating disorder, and
+  // the app's own answers to them. In before anything typed goes to a model (GH.coach.urgent), which is
+  // never asked without it; it loads as the chat opens, and warms after launch.
+  { name: 'safety', scripts: ['src/safety.js'] },
   // Home-screen widgets (GH.widget): what they show, worked out a moment after launch and after each
   // saved change, and handed to the Android app (src/ui/lazy.js loads it there, nowhere else).
   { name: 'widget', scripts: ['src/widget.js'] },
