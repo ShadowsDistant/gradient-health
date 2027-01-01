@@ -53,7 +53,11 @@ def side_handles(at, axis, out=27.0, half=7.0, root=None):
 
 
 # ------------------------------------------------------------------------------------ legs
-def leg_press(p, lift, seat_lift, handles, floor=0.0):
+TRACK = 23.0  # cm from the middle to each rail of the leg press: his shins go between them
+
+
+def leg_press(p, lift, seat_lift, handles, start, floor=0.0):
+    """start: how far along the track's own line its rails begin."""
     x, h, back, L, seat = p['x'], p['h'], p['back'], p['len'], p['seat']
     P, db, nb = back_pad((x, h, 0), back, L, 42, lift=lift, gap=11.0)
     P += pad((seat, PAD_T, 40), (x + 1.5 + seat / 2, h + seat_lift - PAD_T / 2, 0))
@@ -66,15 +70,15 @@ def leg_press(p, lift, seat_lift, handles, floor=0.0):
         P.append(beam(a + Z * s * 11, b + Z * s * 11, 5.5, 5.5))
         # The track the plate rides on, under his feet and out past them.
         r0, r1 = t0 - u * 62 + dn * 33, t0 + u * 66 + dn * 33
-        r0 = r0 + u * max(0.0, (floor + 6 - r0[1]) / u[1])
-        P.append(beam(r0 + Z * s * 17, r1 + Z * s * 17, 6.5, 5.5, side=Z))
-        P.append(rod(r0 + u * 30 - dn * 4.6 + Z * s * 17, r1 - u * 2 - dn * 4.6 + Z * s * 17, 1.35, 'steel'))
-        P.append(beam(r1 - u * 9 + Z * s * 17, np.array([r1[0] - 7, floor + 4, s * 17]), 6, 5.5))
-        P.append(along_x(b[0] - 2, r1[0] + 4, floor + 3.6, s * 17))
-        P.append(beam(b + Z * s * 11, np.array([b[0] + 3, floor + 4, s * 17]), 5.5, 5.5))
-        P.append(beam(np.array([x + seat * 0.6, h + seat_lift - PAD_T, s * 11]), np.array([x + seat * 0.6, floor + 4, s * 17]), 5.5, 5.5))
+        r0 = r0 + u * max(0.0, (floor + 6 - r0[1]) / u[1], start - r0 @ u)
+        P.append(beam(r0 + Z * s * TRACK, r1 + Z * s * TRACK, 6.5, 5.5, side=Z))
+        P.append(rod(r0 + u * 2 - dn * 4.6 + Z * s * TRACK, r1 - u * 2 - dn * 4.6 + Z * s * TRACK, 1.35, 'steel'))
+        P.append(beam(r1 - u * 9 + Z * s * TRACK, np.array([r1[0] - 7, floor + 4, s * TRACK]), 6, 5.5))
+        P.append(along_x(b[0] - 2, r1[0] + 4, floor + 3.6, s * TRACK))
+        P.append(beam(b + Z * s * 11, np.array([b[0] + 3, floor + 4, s * TRACK]), 5.5, 5.5))
+        P.append(beam(np.array([x + seat * 0.6, h + seat_lift - PAD_T, s * 11]), np.array([x + seat * 0.6, floor + 4, s * TRACK]), 5.5, 5.5))
     for q in (b[0] + 2, r1[0] - 6):
-        P.append(box((6.5, 6.5, 40), 1.0, (q, floor + 3.6, 0), mat=STEEL))
+        P.append(box((6.5, 6.5, 2 * TRACK + 6), 1.0, (q, floor + 3.6, 0), mat=STEEL))
     P += side_handles(handles[0], handles[1], handles[2], root=(x + 6, h + seat_lift - PAD_T - 3))
     return P
 
@@ -85,13 +89,13 @@ def sled(w=50.0, h=54.0):
     for k in range(-4, 5):
         P.append(box((0.5, 0.9, w - 8), 0.2, (-0.28, k * 5.4, 0), mat='tread'))
     for s in (1, -1):
-        P.append(box((16, 9, 5), 0.9, (9, -6, s * 17), mat=STEEL))
-        P.append(beam((24, 3, s * 17), (12, -h / 2 + 4, s * 17), 5, 5))
-        P.append(rod((24, 1, s * 14), (24, 1, s * 41), 2.4, 'steel'))
+        P.append(box((16, 9, 5), 0.9, (9, -6, s * TRACK), mat=STEEL))
+        P.append(beam((24, 3, s * TRACK), (12, -h / 2 + 4, s * TRACK), 5, 5))
+        P.append(rod((24, 1, s * TRACK), (24, 1, s * 41), 2.4, 'steel'))
         t = 4.6
         from kit_gym import plate
         P += [moved(q, None, (24, 1, 0)) for q in plate(s * 30.5, 17.5, t, s)]
-    P.append(rod((24, 1, -17), (24, 1, 17), 2.8, STEEL))
+    P.append(rod((24, 1, -TRACK), (24, 1, TRACK), 2.8, STEEL))
     return P
 
 
