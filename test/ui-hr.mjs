@@ -176,7 +176,7 @@ await part('Connecting, when it doesn\'t go that way', async () => {
   check('a no for good: Android\'s settings are the way, and it says what to allow there', /Android won't ask again\. Allow Nearby devices/.test(s.text) && s.btns[0] === 'Open settings', s);
   await x.shot('denied');
   await x.ev(() => { window.__hr.allowed = 'granted'; window.__gh.onResume(); }); await x.settle(2500);
-  check('allowed there and back in the app: it goes on by itself', (await sheet(x.ev)).rows.length === 1 || /Looking/.test((await sheet(x.ev)).text), await sheet(x.ev));
+  check('allowed there and back in the app: it goes on by itself', (await sheet(x.ev)).rows.join() === 'Polar H10 2F81', await sheet(x.ev));
   await x.ctx.close();
 
   x = await tries({ allowed: 'granted', bluetooth: false });
@@ -364,6 +364,14 @@ await part('Bluetooth off, in the middle of a workout', async () => {
   check('it says so, in the number\'s place', (await chip(x.ev)).sub === 'Bluetooth is off', await chip(x.ev));
   await x.ev(() => window.__hr.radio(true)); await x.settle(3500);
   check('and it comes back with it', (await chip(x.ev)).n === '118', await chip(x.ev));
+  await x.ev(() => { window.__hr.allowed = 'ask'; window.__hr.radio(true); window.__gh.onResume(); window.GH.ui.act.plKeep(); }); await x.settle(1500);
+  await train(x);
+  const r0 = (await rows(x.ev))[0];
+  check('Settings says what it needs, with a button for it', r0.sub === 'Needs permission' && r0.btn === 'Allow', r0);
+  await x.page.click('#set-train-hr + ul [data-act="hrConnect"]'); await x.settle(900);
+  await x.page.click('[data-act="hrAllow"]'); await x.settle(4000);
+  check('allowed again: the sheet goes, and the same device is back with nothing to pick', (await sheet(x.ev)) === null && /^\d+ bpm now/.test((await rows(x.ev))[0].sub) && !(await calls(x.ev, 'hrLook')).some((c) => c[0] === true), await rows(x.ev));
+  await x.ev(() => window.GH.ui.openPlayer()); await x.settle(3000);
   await x.ev(() => { window.__hr.allowed = 'denied'; window.__hr.radio(true); }); await x.settle(12000);
   check('the permission taken away: the workout goes on, and it says it isn\'t allowed', (await chip(x.ev)).none && (await x.ev(() => !document.querySelector('dialog[open]') && !!document.querySelector('.player .pl-name'))), await chip(x.ev));
   await x.ctx.close();
@@ -378,6 +386,11 @@ await part('An activity', async () => {
   check('its live screen has a tile: the number and its zone', /Heart rate ?Zone 3 · Moderate ?148 ?bpm/.test(await tile()), await tile());
   await x.settle(60000);
   await x.shot('activity');
+  await x.ev(() => window.GH.ui.act.alPause()); await x.ev(() => { window.__hr.bpm = 214; }); await x.settle(42000);
+  check('paused with a heart rate far too high for it: the same calm line', /High for a rest\. Stop and sit down/.test(await tile()), await tile());
+  await x.shot('activity-high');
+  await x.ev(() => { window.__hr.bpm = 148; window.GH.ui.act.alResume(); }); await x.settle(8000);
+  check('gone as it goes on', /Zone 3/.test(await tile()), await tile());
   // The page asleep for two minutes: Android keeps the readings.
   await x.ev(() => { window.__hr.onHr = window.__gh.onHr; window.__gh.onHr = () => {}; window.__hr.bpm = 166; });
   await x.settle(120000);

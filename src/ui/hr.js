@@ -51,6 +51,8 @@
     // (The workout that's open stays until its done or close, which come once S.active is gone.)
     if (work && !open && work.of !== (U.S && U.S.active)) work = null;
   }
+  // Whether an activity's clock was stopped then (what the heart does in a pause isn't the activity's).
+  const held = (a, t) => (a.pauses || []).some(([x, y]) => t >= x && (y == null || t < y));
   // The readings since the last one taken, however long the page was asleep.
   function pull() {
     follow();
@@ -61,7 +63,7 @@
       for (const r of list) {
         taken = Math.max(taken, r[0]);
         const x = mon.add(r);
-        if (x) { if (work && (open || leftAt > x[0])) work.rec.add(x[0], x[1]); if (act) act.rec.add(x[0], x[1]); }
+        if (x) { if (work && (open || leftAt > x[0])) work.rec.add(x[0], x[1]); if (act && !held(act.of, x[0])) act.rec.add(x[0], x[1]); }
       }
       if (list.length < 4000) break;
     }
@@ -75,14 +77,30 @@
   let timer = 0, sheet = null;
   const onPage = () => !!(U.route && U.route.view === 'settings' && U.route.arg === 'train' && !doc.hidden);
   const wanted = () => !!(open || (leftAt && now() - leftAt < LINGER) || (U.actIsLive && U.actIsLive()) || sheet || (st.device && onPage()));
-  function check0() {
+  // Asks Android for the connection, or lets it go, as what's open changes.
+  function keepUp() {
     const w = has() && wanted();
     if (w !== on) { on = w; call('hrRun', w); if (w) { mon.reset(); taken = 0; } }
     if (on && !timer) timer = setInterval(tick, 1000);
     if (!on && timer) { clearInterval(timer); timer = 0; }
   }
-  function tick() { check0(); pull(); paint(); }
-  hooks.onHr = (raw) => { const was = JSON.stringify(st); st = H.state(raw); pull(); paint(); if (JSON.stringify(st) !== was) changed(); };
+  function tick() { keepUp(); pull(); paint(); }
+  const ready = () => st.allowed === 'granted' && st.bluetooth;
+  // What Android says now: each change as it comes, and asked for as the app comes back to the front.
+  function hear(raw) {
+    const was = JSON.stringify(st), could = ready();
+    st = H.state(raw);
+    pull();
+    paint();
+    if (sheet && asked === 'now') asked = true; // (a no changes nothing in what Android says)
+    else if (JSON.stringify(st) === was) return;
+    // Allowed, or Bluetooth on, with the sheet open: it goes on by itself, to the looking, or back to
+    // the page when there's a device to connect to already.
+    if (sheet && !could && ready()) { if (st.device && !chosen) { sheet.close('ok'); return; } look(); }
+    if (sheet) show();
+    redraw();
+  }
+  hooks.onHr = hear;
   // A workout or an activity has opened: asked by src/ui/lazy.js, which loads this for it.
   U.hrStart = () => {
     st = H.state(call('hrState'));
@@ -90,15 +108,16 @@
     if (last && last.start && !open) { begun(); if (last.step) phase('step', last.step); if (U.player && U.player.redraw) U.player.redraw(); }
     tick();
   };
-  if (GH.platform && GH.platform.on) GH.platform.on('resume', () => { st = H.state(call('hrState')); tick(); changed(); });
+  if (GH.platform && GH.platform.on) GH.platform.on('resume', () => { hear(call('hrState')); tick(); });
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) tick(); });
 
   /* ---------------------------------------------------------------- the workout's moments */
   // ph: where the workout is. kind 'step' or 'rest'; at: since when; ran: seconds its clock has run;
-  // over and under: seconds in a row past its target; top: the highest as the rest began; high: since
-  // when it has been far too high for a rest (0: it isn't).
+  // over and under: seconds in a row past its target; top: the highest as the rest began; paused:
+  // since when its clock is held.
   let ph = null;
-  const fresh = (kind) => ({ kind, at: now(), aim: null, ran: 0, over: 0, under: 0, top: 0, high: 0, paused: 0 });
+  let high = 0; // since when the heart rate has been far too high for a rest (0: it isn't)
+  const fresh = (kind) => ({ kind, at: now(), aim: null, ran: 0, over: 0, under: 0, top: 0, paused: 0 });
   function begun() {
     open = true;
     leftAt = 0;
@@ -150,14 +169,14 @@
     const s = act && act.of === live ? act : begin(live || {}, a.start);
     const m = act === s ? mon : H.monitor();
     act = null;
-    for (let since = act === s && taken ? taken : s.rec.until, i = 0; i < 8; i++) {
+    for (let since = s.rec.until, i = 0; i < 8; i++) {
       const list = H.readings(call('hrReadings', since));
-      for (const r of list) { since = r[0]; const x = m.add(r); if (x) s.rec.add(x[0], x[1]); }
+      for (const r of list) { since = r[0]; const x = m.add(r); if (x && !held(s.of, x[0])) s.rec.add(x[0], x[1]); }
       if (list.length < 4000) break;
     }
     const hr = H.stats(S, s.rec, { start: a.start, end: a.end, pauses: (a.pauses || []).map(([x, y]) => [a.start + x * 1000, a.start + y * 1000]) });
     if (hr) { a.hr = hr; U.save(); if (U.route.view === 'activity' && U.route.arg === a.id) U.render(); }
-    check0();
+    keepUp();
   };
 
   /* ---------------------------------------------------------------- the number */
@@ -168,21 +187,22 @@
     if (why === 'contact') return 'Check it fits snugly';
     return why === 'lost' ? 'No signal' : WAIT[st.status];
   }
-  // Seconds of a rest (or a pause) so far; 0 while something's being done.
-  const rested = () => (!ph ? 0 : ph.kind === 'rest' ? (now() - ph.at) / 1000 : ph.paused ? (now() - ph.paused) / 1000 : 0);
-  const line2 = (bpm) => {
-    if (!ph || !bpm) return null;
-    return ph.kind === 'rest' || ph.paused ? null : H.hint(ph);
-  };
-  const words = (z) => (z ? `Zone ${z.n} \u00b7 ${z.name}` : '');
+  // Seconds of a rest so far, or of a workout or an activity paused; 0 while something's being done.
+  function rested() {
+    const p = act && act.of.pauses && act.of.pauses.slice(-1)[0];
+    const since = ph ? (ph.kind === 'rest' ? ph.at : ph.paused) : p && p[1] == null ? p[0] : 0;
+    return since ? (now() - since) / 1000 : 0;
+  }
+  const tooHigh = () => !!high && now() - high >= 10000;
   // { bpm, sub: the line under it, tip: whether that's a hint, zone, down: how far it has come down in
   // this rest }.
   function face() {
     const m = mon.at(now());
-    if (!m.bpm) return { bpm: null, sub: none(m.why), zone: null };
-    const z = H.zone(P(), m.bpm), tip = line2(m.bpm);
-    const d = ph && ph.kind === 'rest' ? ph.top - m.bpm : 0;
-    return { bpm: m.bpm, sub: tip || words(z) || 'bpm', tip: !!tip, zone: z, down: d >= 3 ? d : 0 };
+    if (!m.bpm || st.status === 'blocked') return { bpm: null, sub: none(m.why), zone: null };
+    const z = H.zone(P(), m.bpm), rest = !!ph && ph.kind === 'rest';
+    const tip = rest ? null : tooHigh() ? H.REST_LINE : ph && !ph.paused ? H.hint(ph) : null; // (a rest has a place of its own for the line)
+    const d = rest ? ph.top - m.bpm : 0;
+    return { bpm: m.bpm, sub: tip || (z ? `Zone ${z.n} \u00b7 ${z.name}` : 'bpm'), tip: !!tip, zone: z, down: d >= 3 ? d : 0 };
   }
   // (A rest's ring has room for the number and how far it's down, or for why there's none.)
   const under = (f, where) => (where !== 'rest' || !f.bpm ? f.sub : f.down ? `Down ${f.down}` : '');
@@ -210,7 +230,7 @@
     if (!on) return;
     const m = mon.at(now());
     if (ph && ph.kind === 'rest' && m.bpm && now() - ph.at < 15000) ph.top = Math.max(ph.top, m.bpm); // (it peaks a moment after the set)
-    if (ph) ph.high = m.bpm && rested() > 20 && H.highAtRest(P(), m.bpm) ? ph.high || now() : 0;
+    high = m.bpm && rested() > 20 && H.highAtRest(P(), m.bpm) ? high || now() : 0;
     const f = face();
     for (const el of doc.querySelectorAll('.pl-hr-in')) {
       text(el.querySelector('b'), String(f.bpm || '\u2013'));
@@ -218,7 +238,7 @@
       mark(el, 'data-none', !f.bpm); mark(el, 'data-tip', !!f.tip); mark(el, 'data-z', f.zone && f.zone.n); mark(el, 'aria-label', say(f));
     }
     const note = doc.querySelector('.pl-hr-note');
-    if (note) { const t = ph && ph.high && now() - ph.high >= 10000 ? H.REST_LINE : ''; if (note.textContent !== t) note.innerHTML = t ? `<div class="notice" data-tone="caution">${U.icon('heart')}<span>${U.esc(t)}</span></div>` : ''; }
+    if (note) { const t = tooHigh() ? H.REST_LINE : ''; if (note.textContent !== t) note.innerHTML = t ? `<div class="notice" data-tone="caution">${U.icon('heart')}<span>${U.esc(t)}</span></div>` : ''; }
     const tile = doc.querySelector('.al-hr');
     if (tile) { text(tile.querySelector('b'), String(f.bpm || '\u2013')); text(tile.querySelector('.al-m-s'), f.sub === 'bpm' ? 'From your sensor' : f.sub); }
     if (sheet && seen !== `${step()}|${f.bpm}`) show();
@@ -291,8 +311,8 @@
   const nowLine = () => {
     const m = mon.at(now());
     const b = st.battery != null ? ` · battery ${st.battery}%` : '';
-    if (m.bpm) return `${m.bpm} bpm now${b}`;
     if (st.status === 'blocked') return st.bluetooth ? 'Needs permission' : 'Bluetooth is off';
+    if (m.bpm) return `${m.bpm} bpm now${b}`;
     if (st.status === 'live') return `${m.why === 'contact' ? 'Connected. Check it fits snugly' : 'Connected'}${b}`;
     return st.tries > 1 ? 'Not in reach. Is its heart rate sharing on?' : st.status === 'off' ? 'Connects when you train' : 'Connecting\u2026';
   };
@@ -303,7 +323,7 @@
     const words = 'heart rate bpm pulse watch strap bluetooth zones garmin polar coros pixel galaxy connect';
     const btn = (act, label, tone) => `<button type="button" class="rf-btn" data-size="sm"${tone ? ` data-tone="${tone}"` : ''} data-act="${act}">${label}</button>`;
     const row = (key, t, sub, b) => `<li data-key="${key}" data-title="${U.esc(t)}" data-keywords="${words}"><div class="rf-list-row"><span class="rf-list-text"><span class="rf-list-title">${U.esc(t)}</span><span class="rf-list-sub${key === 'hr-device' ? ' hr-now' : ''}">${U.esc(sub)}</span></span>${b}</div></li>`;
-    setTimeout(check0, 0);
+    setTimeout(keepUp, 0);
     const asks = st.device && st.status === 'blocked' ? (st.bluetooth ? btn('hrConnect', 'Allow') : btn('hrBluetooth', 'Turn on')) : '';
     const canHc = st.device && HC() && HC().connected(HC().status()) && S.health.write !== false && HC().canWrite() && !(HC().granted() || []).includes('writeHeartRate');
     return title + k.form('train', (st.device
@@ -314,7 +334,6 @@
       + k.foot('train', 'It connects when a workout or an activity opens and lets go when it ends. Your heart rate stays on this phone. It\'s only an estimate: how hard it feels is still the best guide.');
   };
   const redraw = () => { if (onPage() && !sheet) U.render(); };
-  function changed() { if (sheet) show(); redraw(); }
 
   // What can share its heart rate, and how. (Checked against each maker's own help pages, Dec 2026.)
   const WORKS = [
@@ -385,17 +404,9 @@
     if (sheet) return;
     st = H.state(call('hrState'));
     asked = false; chosen = null; looked = false; wasDone = false;
-    sheet = U.sheet({ title: 'Heart rate', size: 'fit', cls: 'hr-sheet', body: view(), onClose: () => { sheet = null; call('hrLook', false); st = H.state(call('hrState')); check0(); redraw(); } });
-    check0();
-    if (st.allowed === 'granted' && st.bluetooth) look();
-  };
-  // Once it's allowed and Bluetooth is on, the looking starts by itself.
-  const prevHook = hooks.onHr;
-  hooks.onHr = (raw) => {
-    const could = st.allowed === 'granted' && st.bluetooth;
-    prevHook(raw);
-    if (asked === 'now') { asked = true; show(); } // (a no changes nothing in what Android says)
-    if (sheet && !could && st.allowed === 'granted' && st.bluetooth) look();
+    sheet = U.sheet({ title: 'Heart rate', size: 'fit', cls: 'hr-sheet', body: view(), onClose: () => { sheet = null; call('hrLook', false); st = H.state(call('hrState')); keepUp(); redraw(); } });
+    keepUp();
+    if (ready()) look();
   };
   U.act.hrAllow = () => { U.haptic('tap'); asked = 'now'; call('hrRequest'); };
   U.act.hrSettings = () => { U.haptic('tap'); call('actOpenSettings'); };
@@ -417,7 +428,7 @@
     st = Object.assign({}, st, { device: null, status: 'off', battery: null });
     mon.reset();
     U.haptic('remove');
-    check0();
+    keepUp();
     U.render();
   };
   U.act.hrAllowHc = async () => {

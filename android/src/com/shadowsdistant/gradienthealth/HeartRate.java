@@ -375,7 +375,11 @@ final class HeartRate {
         }
     };
 
-    /** Hears Bluetooth go on and off while a connection is wanted or the person is picking. */
+    /**
+     * Hears Bluetooth go on and off while a connection is wanted or the person is picking. Exported,
+     * since the broadcast comes from Android's Bluetooth app and not the system itself, which an
+     * unexported receiver wouldn't hear. Only Android may send it, and nothing in it is read.
+     */
     private static void listen() {
         boolean want = link.wanted() || picking != null;
         if (want == listening) {
@@ -385,7 +389,7 @@ final class HeartRate {
             if (want) {
                 IntentFilter f = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
                 if (Build.VERSION.SDK_INT >= 33) {
-                    app.registerReceiver(radio, f, Context.RECEIVER_NOT_EXPORTED);
+                    app.registerReceiver(radio, f, Context.RECEIVER_EXPORTED);
                 } else {
                     app.registerReceiver(radio, f);
                 }
