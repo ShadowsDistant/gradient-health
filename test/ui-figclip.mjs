@@ -446,6 +446,13 @@ const sheet = async (page, id, want, ms = 40000) => {
   await page.waitForTimeout(500);
   return is;
 };
+({ ctx, page, errors, asked } = await open({ setup: () => { Object.assign(VideoDecoder.prototype, { decode() {}, flush: () => new Promise(() => {}) }); } }));
+await page.evaluate(async () => { (await GH.lazy('figclip'))._quiet(1200); });
+await bench(page, 'push_std', {});
+check('a decoder that never answers gives way to the <video>', await whole(page) && (await stat(page)).have === (await stat(page)).of, await stat(page));
+await page.evaluate(() => { ctl.destroy(); window.ctl = null; document.getElementById('bench').remove(); HTMLVideoElement.prototype.requestVideoFrameCallback = () => 0; });
+check('and if that never does, the live figure', await sheet(page, 'sq_split', 'live') === 'live', await page.evaluate(() => GH.figclip._stats()));
+await ctx.close();
 ({ ctx, page, errors, asked } = await open({ setup: () => { delete window.VideoDecoder; } }));
 await bench(page, 'push_std', {});
 check('with no WebCodecs, a <video> out of sight gives the same pictures', await whole(page) && await page.evaluate(() => GH.figclip._stats().decoders === 0 && !document.querySelector('video')), await stat(page));

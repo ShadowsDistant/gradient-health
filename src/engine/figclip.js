@@ -69,27 +69,37 @@ const open = new Set(), waiting = [];
 function whenFree(fn) { if (open.size < 2) fn(); else waiting.push(fn); }
 function closed(d) { open.delete(d); if (!open.size) rest(); while (open.size < 2 && waiting.length) waiting.shift()(); }
 const noCodecs = new Set(); // codecs WebCodecs turned down here
+// A decoder that's gone quiet in front of someone for five seconds, with no word of why, has failed.
+let quiet = 5000;
+function watch(quit) {
+  let t = 0;
+  const beat = () => { clearTimeout(t); t = setTimeout(() => { if (document.hidden) beat(); else quit(new Error('no pictures came')); }, quiet); };
+  return { beat, stop: () => clearTimeout(t) };
+}
 
-// A clip's pictures with WebCodecs: frame(i, picture) for each, then end().
+// A clip's pictures with WebCodecs: frame(i, picture) for each, then end(). It's given three at a time,
+// between the page's own frames, so taking them in never holds up the rep that's playing.
 function byCodec(info, bytes, { frame, end, fail }) {
   const us = 1e6 / man.fps;
-  let dec = null, fed = 0, got = 0, shut = false;
-  const me = { kind: 'codec', close() { if (shut) return; shut = true; if (dec && dec.state !== 'closed') dec.close(); closed(me); } };
-  const quit = (e) => { if (!shut) { me.close(); fail(e); } };
+  let dec = null, fed = 0, got = 0, shut = false, raf = 0, heard = 0;
+  const me = { kind: 'codec', close() { if (shut) return; shut = true; w.stop(); cancelAnimationFrame(raf); if (dec && dec.state !== 'closed') dec.close(); closed(me); } };
+  const quit = (e) => { if (!shut) { me.close(); fail(e); } }, w = watch(quit);
   function pump() {
-    while (!shut && fed < info.n && fed - got < 16 && dec.decodeQueueSize < 8) {
+    // (Sixteen on their way at most, or as many as it takes for a decoder that gives none back till then.)
+    for (let k = 0; k < 3 && !shut && fed < info.n && (fed - got < 16 || now() - heard > 400); k++) {
       const s = info.samples[fed++];
       dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.i * us), data: bytes.subarray(s.at, s.at + s.size) }));
-      if (fed === info.n) dec.flush().then(() => { if (!shut) { me.close(); end(); } }, quit);
+      if (fed === info.n) dec.flush().then(() => { if (shut) return; if (got < info.n) quit(new Error('pictures missing')); else { me.close(); end(); } }, quit);
     }
+    if (!shut && fed < info.n) raf = requestAnimationFrame(pump);
   }
   whenFree(() => {
     if (shut) return;
     open.add(me);
     try {
-      dec = new VideoDecoder({ output: (f) => { got++; try { if (!shut) frame(Math.round(f.timestamp / us), f); } catch (e) { quit(e); } finally { f.close(); } pump(); }, error: quit });
-      dec.ondequeue = pump;
+      dec = new VideoDecoder({ output: (f) => { got++; heard = now(); w.beat(); try { if (!shut) frame(Math.round(f.timestamp / us), f); } catch (e) { quit(e); } finally { f.close(); } }, error: quit });
       dec.configure({ codec: info.codec, codedWidth: info.w, codedHeight: info.h, ...(info.desc && { description: info.desc }) });
+      heard = now(); w.beat();
       pump();
     } catch (e) { quit(e); }
   });
@@ -100,10 +110,11 @@ function byCodec(info, bytes, { frame, end, fail }) {
 function byVideo(info, bytes, { frame, end, fail }) {
   const v = document.createElement('video'), url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), got = new Set();
   let shut = false, rounds = 0;
-  const me = { kind: 'video', close() { if (shut) return; shut = true; v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); closed(me); } };
-  const quit = (e) => { if (!shut) { me.close(); fail(e); } };
+  const me = { kind: 'video', close() { if (shut) return; shut = true; w.stop(); v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); closed(me); } };
+  const quit = (e) => { if (!shut) { me.close(); fail(e); } }, w = watch(quit);
   const each = (t, meta) => {
     if (shut) return;
+    w.beat();
     const i = Math.round(meta.mediaTime * man.fps);
     got.add(i);
     try { frame(i, v); } catch (e) { quit(e); return; }
@@ -119,6 +130,7 @@ function byVideo(info, bytes, { frame, end, fail }) {
     if (shut) return;
     open.add(me);
     if (!v.requestVideoFrameCallback) { quit(new Error('no video frames here')); return; }
+    w.beat();
     v.src = url; v.requestVideoFrameCallback(each); v.play().catch(quit);
   });
   return me;
@@ -525,5 +537,5 @@ GH.figclip = {
   },
   // Tests: what's held and running.
   _stats: () => Object.assign({ clips: [...live].map((x) => x.stats()), decoders: open.size, waiting: waiting.length, files: files.size }, _look.stats()),
-  _look, _plan: (move) => { const c = clipOf(move); return c && planOf(move, c); }, _noCodec: (k) => noCodecs.add(k), _man: () => man,
+  _look, _plan: (move) => { const c = clipOf(move); return c && planOf(move, c); }, _noCodec: (k) => noCodecs.add(k), _quiet: (ms) => { quiet = ms; }, _man: () => man,
 };
