@@ -253,17 +253,15 @@ class Cloth:
         under it (or a list, one per group of points: [(bvh, mask)])."""
         x = skinned.copy() if start is None else start.copy()
         goal = self.goal[:, None]
-        groups = [g if len(g) == 3 else (*g, self.gap) for g in (bvh if isinstance(bvh, list) else [(bvh, np.ones(len(x), bool))])]
+        groups = [(*g, *(self.gap, None)[len(g) - 2:]) for g in (bvh if isinstance(bvh, list) else [(bvh, np.ones(len(x), bool))])]
         every = max(1, rounds // look)
         near = None
+        # Which way each point of the cloth faces (under() needs it).
+        self.way = self.m.smooth(self.m.normals(skinned), 6)
         v = np.zeros_like(x)
         for r in range(rounds):
             if r % every == 0:
-                near = []
-                for tree, mask, gap in groups:
-                    i = np.nonzero(mask)[0]
-                    L, N, _ = nearest(tree, x[i])
-                    near.append((i, L, N, gap))
+                near = self.under(x, groups)
             v = v * 0.86
             v[:, 2] -= self.g
             x = x + v
@@ -286,26 +284,34 @@ class Cloth:
         self.groups = groups
         return x
 
+    def under(self, x, groups):
+        """What's nearest under each point: [(points, place, normal, gap, how much)]. Only a surface that
+        faces about as the cloth does is under it. A group is (surface, its points, gap, how much each
+        of its faces counts)."""
+        near = []
+        for tree, mask, gap, count in groups:
+            i = np.nonzero(mask)[0]
+            L, N, f = nearest(tree, x[i])
+            t = np.clip(((N * self.way[i]).sum(1) + 0.35) / 0.35, 0, 1)
+            t = t * t * (3 - 2 * t)
+            near.append((i, L, N, gap, t if count is None else t * count[f]))
+        return near
+
     @staticmethod
     def push(x, near):
         """Points that came through what's under them, back out to their gap."""
-        for i, L, N, gap in near:
+        for i, L, N, gap, much in near:
             h = ((x[i] - L) * N).sum(1)
             low = (h < gap) & (np.abs(N).sum(1) > 0)
             j = i[low]
-            x[j] += (gap - h[low])[:, None] * N[low]
+            x[j] += (much[low] * (gap - h[low]))[:, None] * N[low]
 
     def finish(self, x, soft, rounds=8):
         """Ease the folds where `soft` says, and leave every point outside what it covers."""
         for r in range(rounds):
             x = x + soft[:, None] * (self.m.mean(x) - x)
             if r % 3 == 2 or r == rounds - 1:
-                near = []
-                for tree, mask, gap in self.groups:
-                    i = np.nonzero(mask)[0]
-                    L, N, _ = nearest(tree, x[i])
-                    near.append((i, L, N, gap))
-                self.push(x, near)
+                self.push(x, self.under(x, self.groups))
         return x
 
 
@@ -380,6 +386,19 @@ def make_shirt(body, faces, W, names, R):
             w[:, ix['pelvis']] += w[:, ix[b]]
             w[:, ix[b]] = 0
     w = m.smooth(w, 6)
+    # A sleeve is a tube sewn round the arm: near its hem every side of it goes with the arm, the
+    # underside too, which is a hand's breadth from the ribs while the arms hang and would stay there.
+    for s in 'LR':
+        p, d = sleeve_cut(R, s, SLEEVE)
+        own = [ix[b] for b in arms(s)]
+        share = w[:, own].sum(1)
+        up_it = -((P - np.array(p)) @ np.array(d))
+        off = np.linalg.norm(P - np.array(p) + up_it[:, None] * np.array(d), axis=1)
+        t = np.clip((0.062 - up_it) / 0.045, 0, 1) * np.clip((0.105 - off) / 0.03, 0, 1) * (share > 0.25)
+        k = m.smooth(t * t * (3 - 2 * t), 2)
+        want = np.zeros_like(w)
+        want[:, own] = w[:, own] / np.maximum(share, 1e-6)[:, None]
+        w = w * (1 - k)[:, None] + want * k[:, None] * (share > 1e-6)[:, None]
     w /= w.sum(1, keepdims=True)
     arm = w[:, [ix[b] for s in 'LR' for b in arms(s)]].sum(1)
     # Room in it: none at the chest, a little at the waist and the hem, a little round the sleeves.
@@ -495,6 +514,11 @@ class Wardrobe:
         f = lambda w, test: [q for q in faces if test(sum(w[i] for i in q) / len(q))]
         both = arm('L', 2) + arm('R', 2)
         self.parts = {'trunk': f(both, lambda v: v < 0.35)}
+        # How much each face of his trunk, and of the shorts, goes with a thigh. Belly and thigh overlap
+        # in a deep bend, and cloth pushed out of the thigh would end up on the outside of his leg: the
+        # further he bends there, the less the top rests on that thigh, which just covers the hem.
+        mean = lambda w, fs: np.array([sum(w[i] for i in q) / len(q) for q in fs])
+        self.swing = {'trunk': {s: np.clip(mean(leg(s), self.parts['trunk']), 0, 1) for s in 'LR'}}
         for s in 'LR':
             self.parts['arm' + s] = f(arm(s), lambda v: v > 0.35)
             self.parts['leg' + s] = f(leg('R' if s == 'L' else 'L') + both, lambda v: v < 0.35)
@@ -530,6 +554,8 @@ class Wardrobe:
         P = self.cloths['shirt'][1]
         self.pit = self.cloths['shirt'][0].m.smooth(np.clip(1 - np.abs(a - 0.5) / 0.42, 0, 1) * np.clip((self._attr(shirt.data, 'from_neck') - 0.13) / 0.04, 0, 1), 4)
         self.shorts_faces = polys(shorts.data)
+        w = self.cloths['shorts'][2]
+        self.swing['shorts'] = {s: np.clip(mean(w[:, [ix[f'th1.{s}'], ix[f'th2.{s}']]].sum(1), self.shorts_faces), 0, 1) for s in 'LR'}
         waist = arr(shorts.data)[:, 2].max()
         self.low = (self.cloths['shirt'][1][:, 2] < waist + 0.01) & (self._attr(shirt.data, 'arm') < 0.3)
 
@@ -554,6 +580,10 @@ class Wardrobe:
         """The garments over this picture's body: {'shirt': points, 'shorts': points}."""
         tree = {k: BVHTree.FromPolygons([tuple(p) for p in body_points], f) for k, f in self.parts.items()}
         out = {}
+        down = Vector((0, 0, -1))
+        bent = {s: math.degrees((S['pelvis'].to_3x3().transposed() @ S['th2.' + s].to_3x3() @ down).angle(down)) for s in 'LR'}
+        bent = {s: min(1, max(0, (v - 35) / 40)) for s, v in bent.items()}
+        count = {k: 1 - np.minimum(1, sum(w[s] * bent[s] for s in 'LR')) for k, w in self.swing.items()}
         # The shorts first; the top then hangs over them as well as over the body.
         for kind in ('shorts', 'shirt'):
             c, P, w, masks = self.cloths[kind]
@@ -562,12 +592,12 @@ class Wardrobe:
             if kind == 'shirt':
                 worn = out['shorts']
                 tree['shorts'] = Rimless(worn, self.shorts_faces, self.cloths['shorts'][0].m.rim)
-                over = [(tree['shorts'], self.low, 0.0065)]
+                over = [(tree['shorts'], self.low, 0.0065, count['shorts'])]
             start, n = None, first
             if kind in self.was:
                 x0, sk0 = self.was[kind]
                 start, n = x0 + (sk - sk0), rounds
-            x = c.settle(sk, [(tree[k], m) for k, m in masks] + over, rounds=n, start=start, floor=floor)
+            x = c.settle(sk, [(tree[k], m, c.gap, count['trunk'] if (kind, k) == ('shirt', 'trunk') else None) for k, m in masks] + over, rounds=n, start=start, floor=floor)
             self.was[kind] = (x, sk)
             # The cloth bunched in the armpits is eased most, so its folds don't cut into each other.
             out[kind] = c.finish(x, 0.12 + 0.5 * self.pit if kind == 'shirt' else np.full(len(x), 0.12))
