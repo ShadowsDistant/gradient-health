@@ -1,0 +1,646 @@
+"""Renders the exercise figure's pictures.
+
+  python render.py <figure.blend> <entry.json> <out dir> [--frames=a-b] [--size=960x720] [--samples=48]
+                   [--threads=0] [--view=az,el] [--pick=i,j,…] [--drape=<drape.npz>] [--quick]
+                   [--focus=head:0.30]   (a close-up: a bone of posing.bones and how much to see, metres)
+                   [--rim=1]             (light from behind, times this: more for a still on a dark picture)
+
+entry.json comes from frames.mjs. Writes one EXR per distinct picture, <out>/<index>.exr, with every
+layer compose.mjs and pack-figure.mjs need, and skips the ones already there, so a run can stop and go
+on, and many machines can share an entry by frame range. The clothes are draped for every picture
+first (drape.npz in <out>), always in the same order, so each machine gets the same folds.
+"""
+import hashlib
+import json
+import math
+import os
+import resource
+import sys
+import time
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import character  # noqa: E402
+import equipment  # noqa: E402
+import garments  # noqa: E402
+import looks  # noqa: E402
+import muscles  # noqa: E402
+import posing  # noqa: E402
+
+CM = posing.CM
+VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
+LENS = 72.0
+
+
+def iron(m, X, passes=4):
+    """Cloth that folded over on itself, opened out: a fold tighter than the points can draw is a dark
+    nick with what's under it showing through. Only there, and more the tighter it is, so the folds that
+    can be drawn stay as they fell. m: the garment's garments.Mesh; X: its points."""
+    unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+    X = X.copy()
+    for _ in range(passes):
+        N = unit(m.normals(X))
+        over = 1 - (N * unit(m.smooth(N, 10))).sum(1)
+        over[m.rim] = 0
+        if over.max() < 0.35:
+            break
+        k = np.clip((over - 0.35) / 0.5, 0, 1)
+        k = np.clip(2.2 * m.smooth(k, 5), 0, 1)[:, None]
+        for _ in range(12):
+            X += 0.5 * k * (m.mean(X) - X)
+    return X
+
+
+def spread_over(P, N, g, reach):
+    """A glow (0..1) at points P (raw, cm) softened over `reach` cm of the surface that faces the same
+    way, and brought back to full over the brightest muscle."""
+    if g.max() < 0.01:
+        return g
+    from scipy.spatial import cKDTree
+    area = np.maximum(1e-3, cKDTree(P).query(P, k=7)[0][:, 1:].mean(1)) ** 2  # a dense patch of points counts no more
+    lit = np.clip(1.5 * g, 0, 1)
+    out = np.zeros(len(P))
+    for i, near in enumerate(cKDTree(P).query_ball_point(P, 2.6 * reach)):
+        near = np.array(near)
+        w = np.exp(-0.5 * ((P[near] - P[i]) ** 2).sum(1) / reach ** 2) * np.clip(N[near] @ N[i], 0, 1) * area[near]
+        out[i] = (w @ lit[near]) / w.sum()
+    # A lone small muscle would fade to little: each keeps its light, and a big one doesn't flood.
+    return np.clip(out / max(0.35, np.percentile(out[out > 0.02], 96)), 0, 1)
+
+
+def drape_order(d):
+    """The pictures in the order the body passes through them: from one pose to the other where a rep
+    has two (so the way there and the way back are one way), else once round the loop, which closes."""
+    U = d['unique']
+    names = sorted({k for u in U for k in u['pose']})
+    if len(names) <= 2:
+        return sorted(range(len(U)), key=lambda i: U[i]['pose'].get(names[-1], 0.0)), False
+    seq = []
+    for p in d['loop']:
+        if not seq or seq[-1] != p['f']:
+            seq.append(p['f'])
+    return (seq[:-1] if seq[0] == seq[-1] else seq), True
+
+
+def feet_down(d, i):
+    """For each foot: 1 while it's planted, 0.99 when it only steps (posing.py eases it off the floor
+    by its height), 0 when the move never plants it."""
+    ever = d.setdefault('$ever', {k for u in d['unique'] for k in u['held']})
+    now = d['unique'][i]['held']
+    return {s: 1.0 if 'an' + s in now else 0.99 if 'an' + s in ever else 0.0 for s in 'NF'}
+
+
+def ease_joints(d, ms=45.0):
+    """A limb that locks straight stops dead a few pictures before the body does. Every joint eased
+    over a few hundredths of a second along the way the body goes takes the snap out; what's planted
+    doesn't move, so it stays where it is. Reps that jump or land (a hand or foot planted in some
+    pictures only) keep their timing."""
+    U = d['unique']
+    if d.get('$eased') or len(U) < 6:
+        return
+    d['$eased'] = True
+    held = [set(u['held']) for u in U]
+    if any(h != held[0] for h in held):
+        return
+    order, ring = drape_order(d)
+    n = len(order)
+    # When each picture comes, on the slowest way through them.
+    if ring:
+        t = np.arange(n) * 1000.0 / d['fps']
+        total = n * 1000.0 / d['fps']
+    else:
+        last = sorted({k for u in U for k in u['pose']})[-1]
+        w = np.array([U[i]['pose'].get(last, 0.0) for i in order])
+        steps = np.bincount([p['step'] for p in d['loop']])
+        t = np.arccos(1 - 2 * np.clip(w, 0, 1)) / np.pi * steps.max() * 1000.0 / d['fps']
+        total = None
+    pts = [k for k, v in U[0]['j'].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
+    qs = list(U[0]['j']['q'])
+    P = {k: np.array([U[i]['j'][k] for i in order], float) for k in pts}
+    Q = {}
+    for k in qs:
+        q = np.array([U[i]['j']['q'][k] for i in order], float)
+        for a in range(1, n):
+            if q[a] @ q[a - 1] < 0:
+                q[a] = -q[a]
+        Q[k] = q
+    for a, i in enumerate(order):
+        # The way there and back are one: past either end it comes back the way it went.
+        if ring:
+            dt = np.abs(t - t[a])
+            k = np.exp(-0.5 * (np.minimum(dt, total - dt) / ms) ** 2)
+        else:
+            k = np.exp(-0.5 * ((t - t[a]) / ms) ** 2) + np.exp(-0.5 * ((t + t[a] - 2 * t[0]) / ms) ** 2) + np.exp(-0.5 * ((2 * t[-1] - t - t[a]) / ms) ** 2)
+            # Pictures aren't evenly spaced (the quick way back adds its own): weigh each by its stretch.
+            k = k * np.gradient(t + np.arange(n) * 1e-6)
+        k /= k.sum()
+        j = U[i]['j'] = dict(U[i]['j'])
+        for p in pts:
+            j[p] = [float(v) for v in k @ P[p]]
+        j['q'] = {}
+        for q in qs:
+            v = k @ (Q[q] * np.sign(Q[q] @ Q[q][a])[:, None])
+            j['q'][q] = [float(x) for x in v / np.linalg.norm(v)]
+
+
+class Stage:
+    """The figure, its clothes and its kit, ready to take any picture of one entry."""
+
+    def __init__(self, blend, entry):
+        bpy.ops.wm.open_mainfile(filepath=blend)
+        equipment._M.clear()
+        self.d = d = entry
+        ease_joints(d)
+        self.rig = bpy.data.objects['bones']
+        self.body = bpy.data.objects['body']
+        self.B = posing.Body()
+        self.names = [n for n in (g.name for g in self.body.vertex_groups) if n in set(self.B.names)]
+        self.shirt, self.shorts = bpy.data.objects['shirt'], bpy.data.objects['shorts']
+        self.rides = [o for o in bpy.data.objects if o.get('rides')]
+        self.lying = self._lying()
+        self.hands = self._hands()
+        self.floor_z = 0.0
+        self._kit()
+        self._glow()
+        self.wardrobe = None
+        self.cloth = {}
+
+    # ---------------------------------------------------------------- what this entry needs
+    def _lying(self):
+        """On the floor: the trunk near level, or hands or knees down. It gets a mat."""
+        u = self.d['unique'][0]['j']
+        low = max(u['shN'][1], u['hip'][1]) < 75
+        return low and not any(p['type'] in ('bench', 'box', 'chair') for p in self.d['props'])
+
+    def _hands(self):
+        """What each hand does in each picture: a mix of posing.Body.HANDS shapes."""
+        held = {}
+        for e in self.d['equip']:
+            if e.get('hold') == 'feet' or (e.get('hold') in ('hip', 'chest') and not e.get('hands')):
+                continue
+            for s in ('N', 'F') if e.get('hands') == 'both' else (e.get('hands') or 'N',):
+                held[s] = 'hook' if e['type'] in ('kb', 'band', 'towel') else 'loose' if e['type'] == 'ball' else 'grip'
+        out = []
+        for u in self.d['unique']:
+            h = {}
+            for s in 'NF':
+                if s in held:
+                    h[s] = {held[s]: 1.0}
+                    continue
+                hold = (self.d.get('spine') or {}).get('hold', {}).get(s)
+                if hold:
+                    h[s] = hold['hand']
+                    continue
+                flat = 'hd' + s in u['held']
+                q = u['j']['q']['hd' + s]
+                curl = min(1, max(0, u['j']['curl'][s]))
+                h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
+            out.append(h)
+        # A hand opens and closes over a few pictures, never between two.
+        loop = [p['f'] for p in self.d['loop']]
+        if all(h == out[loop[0]] for h in out):
+            return out
+        reach = 5
+        bell = [math.exp(-0.5 * (k / 2.2) ** 2) for k in range(-reach, reach + 1)]
+        eased = [{'N': {}, 'F': {}} for _ in out]
+        for at, i in enumerate(loop):
+            for k, w in zip(range(-reach, reach + 1), bell):
+                for s, mix in out[loop[(at + k) % len(loop)]].items():
+                    for shape, v in mix.items():
+                        eased[i][s][shape] = eased[i][s].get(shape, 0.0) + w * v
+        for h in eased:
+            for s in 'NF':
+                total = sum(h[s].values()) or 1.0
+                h[s] = {k: v / total for k, v in h[s].items() if v / total > 1e-3}
+        return eased
+
+    def _kit(self):
+        d = self.d
+        self.kit = []
+        for i, e in enumerate(d['unique'][0]['j'].get('eq') or []):
+            make = equipment.MAKERS.get(e['type'])
+            if make:
+                self.kit.append((i, make()))
+        for p in d['props'] + (d.get('spine') or {}).get('kit', []):
+            if p['type'] == 'chair':
+                equipment.chair(p)
+            elif p['type'] == 'wall':
+                equipment.wall(p, d['view'] == 'front')
+        if self.lying or any(p['type'] == 'mat' for p in d['props']):
+            lo = []
+            for u in d['unique']:
+                j = u['j']
+                lo += [j[k] for k in ('head', 'hip', 'anN', 'anF', 'knN', 'knF', 'wrN', 'wrF') if j[k][1] < 30]
+                if j['head'][1] < 17:
+                    lo += [[j['head'][0] + s * 25, 0, j['head'][2]] for s in (1, -1)]  # his head is higher up than the bakes' figure's
+                # Fingertips and toes, past the wrists and ankles.
+                for k, q, n in (('wrN', 'hdN', 19), ('wrF', 'hdF', 19), ('anN', 'ftN', 20), ('anF', 'ftF', 20), ('anN', 'ftN', -8), ('anF', 'ftF', -8)):
+                    if j[k][1] < 20:
+                        v = Quaternion((j['q'][q][3], *j['q'][q][:3])) @ Vector((0, n, 0))
+                        lo.append([j[k][0] + v.x, 0, j[k][2] + v.z])
+            x0, x1 = min(p[0] for p in lo), max(p[0] for p in lo)
+            z0, z1 = min(p[2] for p in lo), max(p[2] for p in lo)
+            cz = (z0 + z1) / 2
+            half = max(30.0, (z1 - z0) / 2 + 4)
+            pad = 3
+            equipment.floor_mat(x0 - pad, x1 + pad, cz - half, cz + half)
+            self.floor_z = -0.8 * CM
+
+    def _glow(self):
+        which = muscles.working(self.d)
+        me = self.body.data
+        raw = character.read(me, 'raw', True)
+        n = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get('normal', n)
+        n = n.reshape(-1, 3)
+        g = muscles.masks(raw, n, which)
+        for k, v in zip(('glow', 'fibre', 'along'), g):
+            character.attribute(me, k, v)
+        # The clothes light where the muscle under them is.
+        for ob in (self.shirt, self.shorts):
+            P = character.verts(ob.data)
+            bvh = BVHTree.FromPolygons([tuple(p) for p in character.verts(me)], [tuple(p.vertices) for p in me.polygons])
+            loc, nor, f = garments.nearest(bvh, P)
+            q = self._raw_at(me, raw, loc, f)
+            m = garments.Mesh(garments.polys(ob.data), len(P))
+            # The top lights for the trunk and shoulders, the shorts for the hips and legs. An arm's
+            # muscles show on the arm, below the sleeve: through it they'd be a stray patch.
+            low, arms = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}, {'biceps', 'triceps', 'forearms'}
+            mine = {k: v for k, v in which.items() if k not in arms and (k in low) == (ob is self.shorts)}
+            q4, n4 = m.smooth(q, 4), m.smooth(nor, 4)
+            _, fibre, along = muscles.masks(q4, n4, mine)
+            # Cloth spreads the light: neighbors (chest and front shoulder) run into one soft shape, bright
+            # in the middle. It's spread over the cloth itself, not over the picture, so it never lands on
+            # what's behind. (The shorts hold big muscles side by side: spread as wide, they'd only look
+            # tan. There each keeps its own full light, or a buttock would drown the hamstring beside it.)
+            if ob is self.shirt:
+                g = spread_over(q, n4, muscles.masks(q4, n4, mine)[0], 3.4) ** 1.25
+            else:
+                g = np.max([spread_over(q, n4, muscles.masks(q4, n4, {k: v})[0], 2.0) for k, v in mine.items()] or [np.zeros(len(P))], axis=0) ** 1.9
+            # It eases off at the edges, all the way at the neck and the waistband. At a hem some of it
+            # stays: the muscle goes on below, and an unlit band there reads as a dark ring.
+            for e, gone in (('from_hem', 0.35 if ob is self.shirt else 0.72), ('from_neck', 0.0), ('from_waist', 0.0)):
+                if e in ob.data.attributes:
+                    t = np.clip((character.read(ob.data, e) - 0.002) / 0.034, 0, 1)
+                    g = g * (gone + (1 - gone) * t * t * (3 - 2 * t))
+            for k, v in (('glow', g), ('fibre', fibre), ('along', along)):
+                character.attribute(ob.data, k, v)
+
+    @staticmethod
+    def _raw_at(me, raw, loc, faces):
+        """The raw coordinates at surface points, blended over the face each is on."""
+        co = character.verts(me)
+        out = np.empty_like(loc)
+        for i, (p, f) in enumerate(zip(loc, faces)):
+            v = list(me.polygons[int(f)].vertices)
+            w = 1 / (np.linalg.norm(co[v] - p, axis=1) + 1e-5)
+            out[i] = (raw[v] * w[:, None]).sum(0) / w.sum()
+        return out
+
+    # ---------------------------------------------------------------- posing
+    def solve(self, i):
+        u = self.d['unique'][i]
+        return self.B.solve(u['j'], self.d['nRight'], self.d.get('spine'), u['pose'], self.hands[i], 0.0, feet_down(self.d, i))
+
+    def body_now(self, normals=False):
+        ev = self.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        P = character.verts(me)
+        if normals:
+            n = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get('normal', n)
+            ev.to_mesh_clear()
+            return P, n.reshape(-1, 3)
+        F = W = None
+        if self.wardrobe is None:
+            F = [tuple(p.vertices) for p in me.polygons]
+            ix = {n: k for k, n in enumerate(self.names)}
+            gi = {g.index: ix[g.name] for g in self.body.vertex_groups if g.name in ix}
+            W = np.zeros((len(P), len(self.names)))
+            for v in me.vertices:
+                for g in v.groups:
+                    if g.group in gi:
+                        W[v.index, gi[g.group]] = g.weight
+        ev.to_mesh_clear()
+        return P, F, W
+
+    def drape(self, i, S, **kw):
+        if self.wardrobe is None:
+            character.pose_rig(self.rig, {n: Matrix.Identity(4) for n in self.B.names})
+            bpy.context.view_layer.update()
+            P, F, W = self.body_now()
+            self.wardrobe = garments.Wardrobe(P, self.shirt, self.shorts, self.names, W, F)
+            character.pose_rig(self.rig, S)
+            bpy.context.view_layer.update()
+        P, _, _ = self.body_now()
+        self.cloth[i] = self.wardrobe.drape(S, P, floor=0.002 if self.lying else None, **kw)
+        return self.cloth[i]
+
+    def pose(self, i, drape=True):
+        """Everything at picture i: body, clothes, hair, kit."""
+        S = self.S = self.solve(i)
+        character.pose_rig(self.rig, S)
+        bpy.context.view_layer.update()
+        if drape:
+            c = self.cloth.get(i)
+            if c is None:
+                if self.wardrobe:
+                    self.wardrobe.was = {}
+                c = self.drape(i, S)
+            if not c.get('ironed'):
+                if not hasattr(self, 'top'):
+                    self.top = garments.Mesh(garments.polys(self.shirt.data), len(c['shirt']))
+                c = self.cloth[i] = {**c, 'shirt': iron(self.top, c['shirt']), 'ironed': True}
+            character.set_verts(self.shirt.data, c['shirt'])
+            character.set_verts(self.shorts.data, c['shorts'])
+            self.tuck(c)
+        for o in self.rides:
+            m = S[o['rides']]
+            if o.get('eye'):
+                m = m @ self.B.gaze(S, Vector(o['eye']))
+            o.location, o.rotation_quaternion = m.to_translation(), m.to_quaternion()
+        eq = self.d['unique'][i]['j'].get('eq') or []
+        for k, ob in self.kit:
+            self._hold(ob, eq[k])
+        return S
+
+    def tuck(self, c):
+        """Nothing worn or grown under the top shows through it: shorts and skin that surface inside its
+        edges go back under."""
+        me = self.shirt.data
+        if not hasattr(self, 'edge'):
+            e = np.minimum(character.read(me, 'from_hem'), character.read(me, 'from_neck'))
+            self.faces = [tuple(p.vertices) for p in me.polygons]
+            self.edge = np.array([min(e[v] for v in f) for f in self.faces])
+            raw = character.read(self.body.data, 'raw', True)
+            self.trunk = np.nonzero((raw[:, 2] > 86) & (raw[:, 2] < 146) & (np.abs(raw[:, 0]) < 24))[0]
+        bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
+
+        def above(P, N, near, always=None):
+            loc, nor, f = garments.nearest(bvh, P)
+            h = ((P - loc) * nor).sum(1)
+            d = np.linalg.norm(P - loc, axis=1)
+            # Only what faces the same way as the top there: a thigh folded against the belly is over it.
+            # (The waistband is always under it, however it's bunched.)
+            way = (nor * N).sum(1) > 0.25
+            if always is not None:
+                way |= always
+            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
+        m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
+        P = c['shorts'].copy()
+        band = character.read(self.shorts.data, 'from_waist')
+        for _ in range(3):
+            loc, nor, k = above(P, m.normals(P), band < 0.135, band < 0.105)
+            if not k.any():
+                break
+            # Its neighbors give a little too, so the band goes under as a whole.
+            P -= nor * np.maximum(k, 0.8 * m.smooth(k, 2))[:, None]
+        character.set_verts(self.shorts.data, P)
+        B, N = self.body_now(normals=True)
+        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool))
+        g = self.body.vertex_groups['tuck']
+        g.remove(range(len(self.body.data.vertices)))
+        for v, w in zip(self.trunk, k):
+            if w > 0:
+                g.add([int(v)], float(min(1, w * 1.15 / 0.02)), 'REPLACE')
+
+    def _hold(self, ob, e):
+        """A held weight goes with the hand that holds it (which the spine's source may have moved)."""
+        p, q = e['p'], e['q']
+        equipment.place(ob, p, q)
+        s = e.get('part')
+        if e['type'] == 'db' and s in ('N', 'F') and e.get('hold') != 'feet':
+            side = ('R' if self.d['nRight'] else 'L') if s == 'N' else ('L' if self.d['nRight'] else 'R')
+            H = self.S['hand.' + side] @ self.B.R.F['hand.' + side]
+            ob.location = H @ (Vector((0, *posing.GRIP)) * CM)
+            R = H.to_3x3() @ posing.C3.inverted()
+            ob.rotation_quaternion = R.to_quaternion()
+
+    # ---------------------------------------------------------------- framing
+    def points(self, i):
+        """Points that bound the picture: the posed body's surface and the kit."""
+        P, _, _ = self.body_now() if self.wardrobe else (self.body_now()[0], None, None)
+        out = [P[::7]]
+        for _, ob in self.kit:
+            m = np.array(ob.matrix_world)
+            co = character.verts(ob.data)
+            out.append((np.c_[co, np.ones(len(co))] @ m.T)[:, :3])
+        return np.concatenate(out)
+
+    FILL = 0.885  # how much of the frame's height or width he takes at his largest
+    # Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
+    # he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
+    STAND, HEAD_Y = 5.42, 0.76
+
+    def standing(self, i=0):
+        u = self.d['unique'][i]['j']
+        return not self.lying and u['hip'][1] > 72 and u['head'][1] - u['hip'][1] > 45 and not any(p['type'] in ('bench', 'machine') for p in self.d['props'])
+
+    def fit(self, az, el, aspect, every=6):
+        """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
+        fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
+        idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
+        him, rest, heads = [], [], []
+        for i in idx:
+            S = self.pose(i, drape=False)
+            bpy.context.view_layer.update()
+            him.append(self.points(i))
+            heads.append(np.array(S['head'] @ self.B.R.head_c))
+        for n in ('chair', 'mat'):
+            if n in bpy.data.objects:
+                rest.append(character.verts(bpy.data.objects[n].data))
+        P = np.concatenate(him)
+        a, e = math.radians(az), math.radians(el)
+        # Room for the shadow under whatever is near the floor.
+        rest.append(P[P[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), self.floor_z))
+        Q = np.concatenate([P] + rest)
+        back = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+        right = np.array([math.cos(a), math.sin(a), 0.0])
+        up = np.cross(back, right)
+        tx = 18.0 / LENS
+        ty = tx / aspect
+
+        def seen(X, t, D):
+            q = X - t
+            z = D - q @ back
+            x, y = (q @ right) / (z * tx), (q @ up) / (z * ty)
+            return x.min(), x.max(), y.min(), y.max()
+        t, D = (Q.min(0) + Q.max(0)) / 2, 5.0
+        for _ in range(24):
+            x0, x1, y0, y1 = seen(Q, t, D)
+            t = t + right * (x0 + x1) / 2 * D * tx + up * (y0 + y1) / 2 * D * ty
+            h0, h1, v0, v1 = seen(P, t, D)
+            all_in = max((x1 - x0) / 2, (y1 - y0) / 2) / 0.985
+            D *= max(max((h1 - h0) / 2, (v1 - v0) / 2) / self.FILL, all_in)
+        if self.standing() and D < self.STAND * 1.12:
+            # (Arms or a bar overhead need more room than that: those keep their own fit.)
+            top, own = heads[int(np.argmax([h[2] for h in heads]))], (t, D)
+            D = self.STAND
+            for _ in range(12):
+                x0, x1, _, _ = seen(Q, t, D)
+                h = seen(top[None], t, D)[2]
+                t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
+            if max(abs(v) for v in seen(P, t, D)) > 0.98:
+                # Never cut off.
+                print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
+                t, D = own
+        h0, h1, v0, v1 = seen(P, t, D)
+        x0, x1, y0, y1 = seen(Q, t, D)
+        self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
+        self.frame = [float(v) for v in (x0, x1, y0, y1, h0, h1, v0, v1)]
+        # What of the frame he and his shadow can reach (0..1, from the bottom left).
+        self.reach = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
+        return Vector(t), D
+
+
+def default_view(d):
+    v = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'views.json')))
+    if d['form'] in v:
+        return v[d['form']]
+    if d.get('cam'):
+        return d['cam']
+    # As the app picks it (figure3d.js View): lying moves from higher up, a wall in front of him from
+    # behind it, seated and face-down front views from further round, back moves from the back.
+    j = d['unique'][0]['j']
+    az, el = VIEWS.get(d['view'], VIEWS['side'])
+    low, face_down = max(j['shN'][1], j['hip'][1]), posing._rb(j['q']['chest']).col[2].z < -0.5
+    if d['view'] == 'side':
+        if low < 75:
+            el = 20
+        if any(p['type'] in ('wall', 'door') and p['x'] > j['hip'][0] + 8 for p in d['props']):
+            az = -32
+    elif d['view'] == 'front':
+        if face_down:
+            return [40, 30]
+        if j['hip'][1] < 70:
+            return [52, 16]
+        if d['muscles'] and set(d['muscles']) <= {'rearDelts', 'upperBack', 'lats', 'lowerBack'}:
+            az = 152
+    return [az, el]
+
+
+def drape_all(st, out, f=None):
+    """The clothes at every picture, settled in order, kept beside the pictures."""
+    f = f or os.path.join(out, 'drape.npz')
+    n = len(st.d['unique'])
+    # Only for this motion on this figure (a rebuilt one has other clothes), with this spine and code.
+    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine')], sort_keys=True).encode())
+    for code in ('posing.py', 'garments.py'):
+        key.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), code), 'rb').read())
+    for ob in (st.body, st.shirt, st.shorts):
+        key.update(character.verts(ob.data).astype(np.float32).tobytes())
+    key = key.hexdigest()
+    if os.path.exists(f):
+        z = np.load(f)
+        if str(z['key']) == key:
+            st.cloth = {i: {'shirt': z['shirt'][i].astype(float), 'shorts': z['shorts'][i].astype(float)} for i in range(n)}
+            return 0.0
+    t = time.time()
+    order, ring = drape_order(st.d)
+    got = [[] for _ in range(n)]
+    for lap in range(2 if ring else 1):
+        for i in order:
+            S = st.solve(i)
+            character.pose_rig(st.rig, S)
+            bpy.context.view_layer.update()
+            c = st.drape(i, S)
+            if lap == (1 if ring else 0):
+                got[i].append({k: c[k] - st.wardrobe.was[k][1] for k in c})
+                skin = st.skinned_at = getattr(st, 'skinned_at', {})
+                skin[i] = {k: st.wardrobe.was[k][1] for k in c}
+    # How the cloth lies off its skinned place, eased along the way the body moves: folds grow and go
+    # smoothly, and a picture looks the same whichever way the rep passes it.
+    for k in ('shirt', 'shorts'):
+        off = np.stack([np.mean([g[k] for g in got[i]], 0) for i in range(n)])
+        seq = off[order]
+        r = 4
+        w = np.exp(-0.5 * (np.arange(-r, r + 1) / 1.7) ** 2)
+        m = len(order)
+        out_seq = np.zeros_like(seq)
+        tot = np.zeros(m)
+        for j, wj in zip(range(-r, r + 1), w):
+            q = np.arange(m) + j
+            ok = np.ones(m, bool) if ring else (q >= 0) & (q < m)
+            out_seq[ok] += wj * seq[q[ok] % m]
+            tot[ok] += wj
+        out_seq /= tot[:, None, None]
+        new = np.zeros_like(off)
+        count = np.zeros(n)
+        for at, i in enumerate(order):
+            new[i] += out_seq[at]
+            count[i] += 1
+        for i in range(n):
+            st.cloth[i][k] = st.skinned_at[i][k] + new[i] / count[i]
+    np.savez_compressed(f + '.tmp.npz', key=key, **{k: np.stack([st.cloth[i][k] for i in range(n)]).astype(np.float32) for k in ('shirt', 'shorts')})
+    os.replace(f + '.tmp.npz', f)
+    return time.time() - t
+
+
+def write_exr(path):
+    s = bpy.context.scene.render.image_settings
+    if hasattr(s, 'media_type'):
+        s.media_type = 'MULTI_LAYER_IMAGE'
+    s.file_format = 'OPEN_EXR_MULTILAYER'
+    s.color_depth = '16'
+    s.exr_codec = 'DWAA'
+    bpy.context.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def main(argv):
+    pos = [a for a in argv if not a.startswith('--')]
+    opt = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '1') for a in argv if a.startswith('--'))
+    blend, entry, out = pos
+    d = json.load(open(entry))
+    os.makedirs(out, exist_ok=True)
+    w, h = (int(v) for v in opt.get('size', '960x720').split('x'))
+    if w % 4 or h % 4:
+        raise SystemExit(f'--size={w}x{h}: both sides must divide by 4 (the clip has half-size masks)')
+    n = len(d['unique'])
+    a, b = (int(v) for v in opt['frames'].split('-')) if 'frames' in opt else (0, n - 1)
+    want = [int(v) for v in opt['pick'].split(',')] if 'pick' in opt else range(a, min(b, n - 1) + 1)
+    todo = [i for i in want if not os.path.exists(os.path.join(out, f'{i:03d}.exr'))]
+    if not todo:
+        print('nothing to do')
+        return
+    t0 = time.time()
+    st = Stage(blend, d)
+    az, el = (float(v) for v in opt['view'].split(',')) if 'view' in opt else default_view(d)
+    target, dist = st.fit(az, el, w / h)
+    # --quick drapes only what's asked for, each from scratch: for a look at one picture.
+    td = 0.0 if 'quick' in opt else drape_all(st, out, opt.get('drape'))
+    looks.engine(int(opt.get('samples', 48)), int(opt.get('threads', 0)))
+    looks.camera(az, el, target, dist, LENS)
+    looks.studio(az, el, target, 1.0, st.floor_z, float(opt.get('rim', 1)))
+    wide = float(opt['focus'].split(':')[1]) if 'focus' in opt else dist * 36.0 / LENS
+    looks.fabric_detail(w / (wide * 100))
+    r = bpy.context.scene.render
+    r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
+    if 'focus' in opt:
+        bone, wide = opt['focus'].split(':')
+        st.pose(todo[0])
+        at = st.S[bone] @ (st.B.R.head_c if bone == 'head' else posing.bones(st.B.R)[bone][0] if not bone.startswith('hand') else st.B.R.F[bone] @ Vector((0, 0.085, 0.02)))
+        looks.camera(az, el, at, float(wide) * LENS / 36.0, LENS)
+        st.reach = [0.0, 0.0, 1.0, 1.0]
+    r.use_border, r.use_crop_to_border = True, False
+    r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = st.reach
+    with open(os.path.join(out, 'scene.json'), 'w') as f:
+        json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'fills': [float(v) for v in st.fills], 'frame': st.frame, 'samples': int(opt.get('samples', 48))}, f)
+    print(f'{d["name"]}: {len(todo)} pictures to render, set up in {time.time() - t0:.0f} s (clothes {td:.0f} s)', flush=True)
+    for i in todo:
+        t, c = time.time(), resource.getrusage(resource.RUSAGE_SELF)
+        st.pose(i)
+        tmp = os.path.join(out, f'tmp-{os.getpid()}.exr')
+        write_exr(tmp)
+        os.replace(tmp, os.path.join(out, f'{i:03d}.exr'))
+        c2 = resource.getrusage(resource.RUSAGE_SELF)
+        # Processor seconds too: they don't depend on what else the machine is doing.
+        print(f'picture {i} {time.time() - t:.1f} s, processor {c2.ru_utime + c2.ru_stime - c.ru_utime - c.ru_stime:.1f} s', flush=True)
+
+
+if __name__ == '__main__':
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])

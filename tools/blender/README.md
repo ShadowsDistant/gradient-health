@@ -122,3 +122,57 @@ A new move whose motion source matches an existing bake plays it at once. A new 
 swap has no bake until `npm run bake`, and `test/form.mjs` says so (until then the app lifts it).
 Give the family a source with its rules here, rebake, measure, look at its sheets, then mark it
 `reviewed`.
+
+## The rendered figure
+
+A realistic athlete, rendered with Cycles from the same bakes: his hands and feet are exactly where the
+motion above puts them. What he's made of, with every licence, is in `ASSETS.md`.
+
+```sh
+python3.13 -m venv ~/.venvs/figure && ~/.venvs/figure/bin/pip install bpy==5.3.1 numpy scipy OpenEXR
+export BLENDER_PYTHON=~/.venvs/figure/bin/python
+# Once: his body (CC0, 50 MB; ASSETS.md has its checksum), then the character (a minute).
+$BLENDER_PYTHON tools/blender/character.py human_base_meshes_bundle.blend build/figure/figure.blend
+# Per move: the joints at every distinct picture, the pictures, the clip, and a look at it.
+node tools/blender/frames.mjs curl1 --out=build/figure/in
+$BLENDER_PYTHON tools/blender/render.py build/figure/figure.blend build/figure/in/curl1.json build/figure/out/curl1 --samples=8
+$BLENDER_PYTHON tools/blender/pack_clip.py build/figure/out/curl1 build/figure/in/curl1.json build/figure/curl1.mp4
+node tools/blender/compose.mjs clip build/figure/curl1.mp4 build/figure/in/curl1.json curl1-dark.mp4 --dark --skin=umber --shirt='#c92a2a'
+node tools/blender/contact.mjs build/figure/figure.blend build/figure/in build/figure/sheets curl1 build/figure/sheets
+```
+
+`render.py` skips the pictures it finds, and `--frames=a-b` takes a range, so a run can stop and go on
+and many machines can share the work. Everything needed is in the command: no window, no graphics card.
+The same sources always build the same `figure.blend`. Make `drape.npz` once per move (any short run
+does), and hand it to machines that share that move: it's most of a run's set-up time.
+
+Everyone who stands is rendered at one size with his head at one height (`STAND`, `HEAD_Y` in
+`render.py`), so he doesn't change size from one move to the next. Moves that reach overhead, and moves on
+the floor, fit the frame on their own.
+
+For a still to lay over another picture: `render.py --size=3840x2880 --pick=59 --rim=1.9` (more light from
+behind, for a dark one), then `compose.mjs still … out.webp --clear`.
+
+- **`frames.mjs`** asks the app's own figure for its joints at 30 pictures a second and keeps each
+  distinct one once: the way up mostly shows the way down's pictures, and a hold is one picture.
+- **`posing.py`** is his skeleton: where his joints are in the mesh, the fit to the app's segment
+  lengths, and how one baked pose moves every bone. It adds what the bakes' stiff figure can't do: a
+  bending spine and neck, shoulder blades, twist along the arms and thighs, toes that bend, palms and
+  kneeling feet that lie flat, and fingers that close on a handle until they touch it.
+- **`spine/*.json`** says how the back moves in a family: `pelvis` and `ribs` curl away from the bake's
+  straight trunk at each pose (`floor.json` explains every number), a hand can rest on a chair
+  (`hold`, `kit`). A family without one keeps a natural straight back.
+- **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
+  The drape depends only on the poses, so loops close and the way back can reuse pictures.
+- **`continuity.py`** finds the moves where a bone would jump from one picture to the next, in seconds
+  and without rendering. Run it before any big render.
+- **`muscles.py`** has the app's muscles in their real shapes; `render.py` lights the move's own.
+- **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
+- **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**
+  (`shade`) is the sum that gives it a skin tone, a shirt color, a theme and the glow. The app does the
+  same sum per pixel. The glow through cloth fades into a color that suits the cloth (`edgeOf`): orange
+  halfway to a blue top is a muddy mauve.
+
+`test/figureclip.mjs` checks the exporter, the spine sources, the cameras and `shade`, without Blender.
+To change how he looks, change `looks.py`, `hair.py` or `garments.py` and build him again. To fix how a
+move looks, change its `spine` source or camera here, or its bake above.
