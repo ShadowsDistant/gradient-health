@@ -7,8 +7,9 @@
  * U.howTo.html(moveId, o)       the beats and the mistake, as markup. o.more: also where the move
  *                               should be felt and how to breathe (the sheet); o.load: the kit it's
  *                               done with ('db', 'kb'), for its words.
- * U.howTo.stills(root, id, side)  draws the stills into html()'s markup under root: the flat figure
- *                               at once, the 3D figure's still over it when 3D is the setting.
+ * U.howTo.stills(root, id, side)  draws the stills into html()'s markup under root: from the move's
+ *                               rendered clip if it has one; else the flat figure at once, the 3D
+ *                               figure's still over it when 3D is the setting.
  */
 (function (G) {
   'use strict';
@@ -34,6 +35,27 @@
     if (!root || !look || !GH.pose) return;
     const { m, o } = look;
     const pics = Array.from(root.querySelectorAll('.how-pic[data-how-t]'));
+    const clips = GH.CLIPS && U.figure3dOk && U.figure3dOk() && U.loadClips;
+    if (!clips) { drawn(pics, m, o); return; }
+    U.loadClips().then((f) => {
+      if (!f || !f.has(m)) { drawn(pics, m, o); return; }
+      for (const host of pics) {
+        if (host.firstChild) continue;
+        f.still(m, Object.assign({}, o, { crop: PX(), t: Number(host.dataset.howT) || 0 })).then((b) => { if (b) { if (!host.firstChild) put(host, URL.createObjectURL(b)); } else drawn([host], m, o); }).catch(() => drawn([host], m, o));
+      }
+    });
+  }
+  const PX = () => Math.round(84 * Math.min(3, G.devicePixelRatio || 2));
+  function put(host, url) {
+    const img = document.createElement('img');
+    img.alt = '';
+    if (url.startsWith('blob:')) img.onload = img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+    host.textContent = '';
+    host.appendChild(img);
+  }
+  // The figure drawn here.
+  function drawn(pics, m, o) {
     for (const host of pics) {
       if (host.firstChild) continue; // drawn already (a re-render keeps it)
       const t = Number(host.dataset.howT) || 0;
@@ -47,17 +69,13 @@
       return f.warm && !f.warm() && f.preload ? f.preload().then(() => f) : f;
     }).then((f) => {
       if (!f) return;
-      const px = Math.round(84 * Math.min(3, G.devicePixelRatio || 2));
+      const px = PX();
       pics.reduce((p, host) => p.then(() => {
         if (!host.isConnected) return null;
         const t = Number(host.dataset.howT) || 0;
         return f.stillAsync(m, Object.assign({}, o, { crop: px, t, mirrored: !!o.mirrored })).then((url) => {
           if (!url || !host.isConnected) return;
-          const img = document.createElement('img');
-          img.alt = '';
-          img.src = url;
-          host.textContent = '';
-          host.appendChild(img);
+          put(host, url);
         });
       }).catch(() => {}), Promise.resolve());
     }).catch(() => {});

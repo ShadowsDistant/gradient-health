@@ -1478,7 +1478,7 @@ public final class MainActivity extends Activity {
         createWebView(APP_URL);
     }
 
-    /** A file from assets/lazy/ (the page's load-on-demand parts), or a 404. */
+    /** A file from assets/lazy/ (the page's load-on-demand parts) or assets/media/ (the exercise clips and their stills, read whole by the page, so no byte ranges), or a 404. */
     WebResourceResponse assetResponse(String assetPath) {
         if (assetPath.contains("..")) {
             return emptyResponse(404, "Not Found");
@@ -1501,6 +1501,7 @@ public final class MainActivity extends Activity {
         if (p.endsWith(".json")) return "application/json";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".mp4")) return "video/mp4";
         return "application/octet-stream";
     }
 
@@ -1524,7 +1525,7 @@ public final class MainActivity extends Activity {
                     return emptyResponse(500, "Internal Server Error");
                 }
             }
-            if (path.startsWith("/lazy/")) {
+            if (path.startsWith("/lazy/") || path.startsWith("/media/")) {
                 return assetResponse(path.substring(1));
             }
             if (path.startsWith("/models/")) {

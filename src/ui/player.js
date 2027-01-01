@@ -216,9 +216,10 @@
   U.act.cancelWorkout = () => cancelWorkout();
 
   /* ---------------------------------------------------------------- figures */
-  // The 3D figure (a lazy three.js chunk) when the phone has WebGL and it's picked in Settings, else
-  // the flat one. Callers hold a controller that swaps its figure underneath. Once 3D is warm a new
-  // figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
+  // The rendered clip of the move (the figclip chunk, where the build has clips: GH.CLIPS) when the phone
+  // has WebGL and the 3D figure is picked in Settings; for a move without one, or if it can't be
+  // played, the live 3D figure (a lazy three.js chunk); else the flat one. Callers hold a controller
+  // that swaps its figure underneath. Once 3D is warm a new figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
   // frame if one was drawn before (kept across launches for the day's moves), else the flat figure;
   // the 3D one mounts out of sight on top once the chunk is loaded and the GPU is warmed up, and
   // takes over when its first frame is drawn, so the box is never empty. If 3D hasn't drawn within
@@ -228,9 +229,25 @@
     if (!want3d() || !GH.lazy) return Promise.resolve(null);
     return GH.lazy('figure3d').catch(() => null);
   }
-  // Loading only fetches the chunk; preloading also warms up the GPU, in idle slices.
+  // Loading only fetches the chunk; preloading also warms up the GPU, in idle slices. With clips, what
+  // comes ahead is their player, their list and the files of the workout's first moves.
   U.loadFigure = () => load3d();
-  U.preloadFigure = () => load3d().then((f) => (f && f.preload ? f.preload() : false));
+  const loadClips = () => (GH.CLIPS && want3d() && GH.lazy ? GH.lazy('figclip').then((f) => f.load().then((m) => (m ? f : null))) : Promise.resolve(null)).catch(() => null);
+  U.loadClips = loadClips;
+  // Whether a move's figure is a clip: undefined until the list of them is in.
+  const hasClip = (m) => (!GH.CLIPS || !want3d() || clipFails >= 3 ? false : GH.figclip ? GH.figclip.has(m) : undefined);
+  // With reduced motion a move that has a clip holds its key pose until its Play is pressed.
+  U.figHolds = (m) => U.reduced() && hasClip(m) !== false;
+  U.preloadFigure = () => loadClips().then((c) => {
+    const next = c ? c.ahead(nextMoves()) : [];
+    return c && next.every(c.has) ? true : load3d().then((f) => (f && f.preload ? f.preload() : false));
+  });
+  // The moves coming up in the workout that's on, or the ones on screen, as they're done here.
+  function nextMoves() {
+    const act = U.S && U.S.active;
+    const steps = act && act.steps ? act.steps.slice(act.idx || 0) : Array.from(document.querySelectorAll('[data-act="moveInfo"][data-arg]'), (b) => ({ item: { moveId: b.dataset.arg } }));
+    return steps.filter((st) => st.item && M().MOVES[st.item.moveId]).map((st) => figOpts(st, M().MOVES[st.item.moveId]).m);
+  }
   // Whether 3D can be drawn here: asks the chunk once it's loaded, else checks for WebGL 2 itself
   // (once per app version on this phone: the answer is kept with the stills, since making a test
   // context can take a noticeable moment right when a sheet opens).
@@ -313,7 +330,7 @@
   // A kept still for this figure in a w×h box: the same move, kit, side and look, drawn at the same
   // shape (the camera frames the move by the box's shape, so it lines up with the live figure).
   function stillFor(m, o, w, h) {
-    if (!(w > 16 && h > 16)) return null;
+    if (!(w > 16 && h > 16) || hasClip(m) !== false) return null; // (a clip is there nearly as soon)
     const k = stillKey(m, o, look()), a = w / h;
     let best = null;
     for (const it of stills().items) {
@@ -407,7 +424,7 @@
         const m0 = M().MOVES[j.id];
         const { m, o } = figOpts({ side: j.side, item: { moveId: j.id } }, m0);
         const [w, h] = stills().sizes[j.kind] || boxGuess(j.kind);
-        if (stillFor(m, o, w, h)) continue;
+        if (hasClip(m) || stillFor(m, o, w, h)) continue;
         // 1.5 pixels a point: sharp enough for the moment it shows, small enough to keep. Drawn
         // now, encoded in the background (stillAsync), kept once it's back.
         const t0 = Date.now();
@@ -426,17 +443,19 @@
   // Tests: draw the stills now (again after a slow one, too).
   U.figureStills = (again) => { if (again) { stillsSlow = false; stillsDrawn = 0; } stillsForToday(); };
   // A still standing in for a figure: the figure's first frame (the live figure takes over from the
-  // start of the rep, so the two line up).
+  // start of the rep, so the two line up). No url: nothing there yet.
   function stillFig(at, m, url, o) {
     const el = document.createElement('div');
     el.className = 'fig3d fig-still';
     el.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden';
-    const img = document.createElement('img');
-    img.alt = (o && o.label) || m.name || 'Exercise diagram';
-    img.decoding = 'sync';
-    img.src = url;
-    img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
-    el.appendChild(img);
+    if (url) {
+      const img = document.createElement('img');
+      img.alt = (o && o.label) || m.name || 'Exercise diagram';
+      img.decoding = 'sync';
+      img.src = url;
+      img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+      el.appendChild(img);
+    }
     if (at) at.appendChild(el);
     return { el, still: true, duration: (m.$tl || GH.pose.timeline(m)).total, play() {}, pause() {}, time: () => 0, destroy() { el.remove(); } };
   }
@@ -458,10 +477,13 @@
   }
   U.warmFigure = () => { if (G.document && G.requestAnimationFrame) warmSoon(0); };
 
+  let clipFails = 0; // clips that couldn't be played: at 3, the live figure for this launch
   let chunkFails = 0; // the chunk didn't load: tried again a couple of times, then left flat
   function figure(host, m, o) {
     let inner = null, pending = null, at = host, playing = false, dead = false, is3d = false;
     let view = null, giveUp = 0, retries = 0, busy = false, flatShown = false, stayFlat = false;
+    let clips = hasClip(m) !== false; // the rendered clip is tried first, and the live figure if it can't play
+    let held = U.figHolds(m); // still, until its Play is pressed
     const ctl = {
       get el() { return inner.el; },
       get duration() { return inner.duration; },
@@ -474,18 +496,20 @@
         wake();
         upgrade();
       },
-      play() { playing = true; inner.play(); if (pending) pending.play(); upgrade(); },
+      // (now: its Play was pressed, for one that holds still with reduced motion.)
+      play(now) { playing = true; if (now) held = false; for (const f of [inner, pending]) if (f) start(f); upgrade(); },
       pause() { playing = false; inner.pause(); if (pending) pending.pause(); },
       playOnce() { if (inner.playOnce) inner.playOnce(); },
       setView(v) { view = v; if (is3d && inner.setView) inner.setView(v); },
       destroy() { dead = true; whenShownFns.delete(retry); dropPending(); inner.destroy(); },
     };
+    const start = (f) => { if (!held) f.play(true); else if (f.clip) f.play(); };
     const wake = () => { for (const f of [inner, pending]) if (f && f.wake) f.wake(); };
     const retry = () => { if (!dead) { stayFlat = false; upgrade(); } };
     const flat = () => {
       is3d = false;
       inner = GH.pose.mount(at, m, o);
-      if (playing) inner.play();
+      if (playing) start(inner);
       flatShown = false;
       G.requestAnimationFrame(() => { flatShown = true; }); // on screen from the next paint
     };
@@ -503,13 +527,20 @@
       rememberBox(host);
       if (boxKind(host) && m.id) noteRecent(m.id);
       const f = GH.figure3d;
-      if (want3d() && GH.lazy && chunkFails < 3 && !(f && f.warm && f.warm()) && !(f && !f.supported())) {
+      if (want3d() && GH.lazy && (clips || (chunkFails < 3 && !(f && f.warm && f.warm()))) && !(f && !f.supported())) {
         const st = stillFor(m, o, host.clientWidth, host.clientHeight);
         if (st) {
           is3d = false;
           inner = stillFig(at, m, st.url, o);
           flatShown = false;
           G.requestAnimationFrame(() => { flatShown = true; });
+          return;
+        }
+        // (A clip is there in a moment, its first picture first: the flat figure only if it isn't.)
+        if (clips) {
+          inner = stillFig(at, m, '', o);
+          setTimeout(() => { flatShown = true; }, 120);
+          setTimeout(() => { if (!dead) stillToFlat(); }, 900);
           return;
         }
       }
@@ -533,7 +564,7 @@
       p.onPhase = (ph) => { if (!dead && ctl.onPhase) ctl.onPhase(ph); };
       if (ctl.onPhase && p.phase) ctl.onPhase(p.phase());
       if (view && p.setView) p.setView(view, true);
-      if (playing) p.play(); else p.pause();
+      if (playing) start(p); else p.pause();
       p.el.removeAttribute('aria-hidden');
       p.el.classList.remove('fig-pending');
       if (!flatShown || U.reduced() || !p.el.animate) { old.destroy(); return; }
@@ -543,25 +574,35 @@
     function onFail(p, info) {
       try { p.destroy(); } catch (e) { /* already gone */ }
       if (dead) return;
+      const again = info && info.reason === 'lost' && info.hidden && retries < 2;
+      // The clip can't play (or there's none of this move): the live figure, from the same moment.
+      if (p.clip && !again) {
+        if (!info || info.reason !== 'no clip') clipFails++;
+        clips = false;
+        if (p === pending) { dropPending(); stillToFlat(); upgrade(); return; }
+      }
       if (p === pending) { dropPending(); stillToFlat(); } // never shown: the flat figure stays, or takes over from a still
       else if (p === inner) { // it was showing: back to flat
         flat();
         fadeIn(inner.el);
         if (ctl.onPhase) ctl.onPhase(null);
       } else return;
-      if (info && info.reason === 'lost' && info.hidden && retries < 2) { retries++; whenShown(retry); }
+      if (again) { retries++; whenShown(retry); } else if (p.clip) upgrade();
     }
-    // Mount the 3D figure out of sight once the chunk is here and the GPU is warm.
+    // Mount the clip, or the 3D figure once the chunk is here and the GPU is warm, out of sight.
     function upgrade() {
-      if (dead || is3d || pending || busy || stayFlat || chunkFails >= 3 || !want3d() || !GH.lazy) return;
+      if (dead || is3d || pending || busy || stayFlat || (!clips && chunkFails >= 3) || !want3d() || !GH.lazy) return;
       if (!at || !at.isConnected) return; // tried again on the next attach() or play()
       busy = true;
-      load3d().then((f) => {
+      const clip = clips;
+      (clip ? loadClips() : load3d()).then((f) => {
+        if (clip) { if (!f) clips = false; return f; }
         if (!f) { if (++chunkFails < 3) setTimeout(retry, 10000); return null; }
         if (!f.supported()) return null;
         return f.warm && !f.warm() && f.preload ? f.preload().then(() => f) : f;
       }).then((f) => {
         busy = false;
+        if (clip && !f) { upgrade(); return; }
         if (!dead && (!f || !f.supported())) stillToFlat(); // no 3D coming: a still gives way to the flat figure
         if (!f || dead || is3d || pending || !f.supported() || !at.isConnected) return;
         if (document.hidden) { whenShown(retry); return; }
@@ -570,14 +611,16 @@
           onFallback: (c, info) => onFail(c, info),
         }));
         pending = p;
+        p.clip = clip;
         p.el.classList.add('fig-pending');
         p.el.setAttribute('aria-hidden', 'true');
-        if (playing) p.play();
+        if (playing) start(p);
         // Only time in front counts: a hidden app gets a fresh 3 s once it's back.
         const check = () => {
           giveUp = 0;
           if (pending !== p) return;
           if (document.hidden) whenShown(() => { if (pending === p) giveUp = setTimeout(check, 3000); });
+          else if (clip) onFail(p);
           else { dropPending(); stayFlat = true; stillToFlat(); } // this figure stays flat
         };
         giveUp = setTimeout(check, 3000);
@@ -636,6 +679,7 @@
         return;
       }
       fadeIn(host);
+      loadClips().then((c) => { if (c) c.ahead(nextMoves()); }); // (the next exercise's, before its turn)
     }
     tempoSync(fig.ctl, host.parentNode);
     if (playing && !covered) fig.ctl.play(); else fig.ctl.pause();
@@ -663,9 +707,9 @@
   // picks it): quick to put in, so a sheet puts it in with its first frame (src/ui/moves.js).
   U.figureStillFirst = (host, moveId, side) => {
     const m0 = M().MOVES[moveId], f = GH.figure3d;
-    if (!m0 || !GH.pose || !want3d() || !GH.lazy || chunkFails >= 3 || (f && f.warm && f.warm()) || (f && !f.supported())) return false;
+    if (!m0 || !GH.pose || !want3d() || !GH.lazy || (f && !f.supported())) return false;
     const { m, o } = figOpts({ side, item: { moveId } }, m0);
-    return !!stillFor(m, o, host.clientWidth, host.clientHeight);
+    return chunkFails < 3 && !(f && f.warm && f.warm()) && !!stillFor(m, o, host.clientWidth, host.clientHeight);
   };
 
   /* ---------------------------------------------------------------- live events */
