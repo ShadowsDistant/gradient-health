@@ -250,7 +250,7 @@ cut down to what the move needs.
     python tools/blender/kit_check.py figure.blend in [name …] --all
 
 measures every move with nothing rendered: how far each palm is from what it holds and each planted foot
-from what it stands on, and how deep any kit is inside him, or he in it. `gates.py` runs it, so a move that fails isn't
+from what it stands on, and how deep any kit is inside him, or he in it, or under the floor. `gates.py` runs it, so a move that fails isn't
 rendered.
 
 ### Rendering on GitHub

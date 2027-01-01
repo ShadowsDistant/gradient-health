@@ -393,6 +393,7 @@ class Gear:
         for i in range(self.n):
             for s in self.who(e):
                 self.close(i, s, [C[i][0], C[i][1], self.grips[i][s][0][2]], Z)
+        r = min(r, float(C[:, 1].min()) - self.floor)  # (it starts on the floor, not in it)
         self.pieces.append(Piece('barbell', gym.barbell(r, 17 if where == 'lap' else 0), lambda i: (np.eye(3), C[i]), see='him', holds='NF'))
 
     def trunk_near(self, i, legs=False):
@@ -484,7 +485,7 @@ class Gear:
         """Beside him, not in him: his legs are thicker than the app's figure's, so a hand at his side
         is moved out until its dumbbell is clear."""
         if e.get('hold') in ('feet', 'hip', 'chest'):
-            return None if e.get('hands') else self.lie(e, [[k, 0, 0] for k in (-11, -8, -4, 0, 4, 8, 11)], [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5])
+            return None if e.get('hands') else self.lie(e, [[k, 0, 0] for k in (-11, -8, -4, 0, 4, 8, 11)], [6.2, 6.2, 1.7, 1.7, 1.7, 6.2, 6.2])
         for s in self.who(e):
             X = [[p + R[:, 0] * k for k in (-11, -8, -4, 0, 4, 8, 11)] for p, R in (self.grips[i][s] for i in range(self.n))]
             self.shift(s, self.way_round(X, [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5], self.out(s)))
@@ -1198,9 +1199,12 @@ class Gear:
     def prop_smith(self, p):
         p = {**p, 'x': getattr(self, 'rail', p['x'])}
         top = p.get('top') or min(210, max(p['h'] + 48, 172))
-        self.pieces.append(Piece('smith', gym.smith(p['x'], p['h'], top, floor=self.floor)))
-        C = self.bar
-        self.pieces.append(Piece('smith ride', gym.smith_ride(), lambda i: (np.eye(3), C[i])))
+        # Seen from behind him, its frame is ahead of him.
+        C, ahead = self.bar, render.default_view(self.d)[0] < 0
+        if ahead:
+            top = max(top, 10 + max(float(self.body(i)[:, 1].max()) for i in range(self.n)))
+        self.pieces.append(Piece('smith', gym.smith(p['x'], p['h'], top, floor=self.floor, ahead=ahead)))
+        self.pieces.append(Piece('smith ride', gym.smith_ride(), lambda i: (gym.TURN if ahead else np.eye(3), C[i])))
 
     def prop_bar(self, p):
         """He hangs from it: one bar that stays where it is, where his hands close on average."""
@@ -1234,7 +1238,7 @@ class Gear:
         x, y = p['x'], -p['y']
         face = p.get('face') or (-1 if x > 0 else 1)
         top = p.get('top') or (y + 17 if y > 150 else 150 if y > 100 else 112)
-        self.pieces.append(Piece('cable tower', gym.tower(x, y, face, top, self.floor)))
+        self.pieces.append(Piece('cable tower', gym.tower(x, y, face, top, self.floor, arm=self.set_back(-face, abs(x)))))
         if self.d['form'] == 'curlCable':
             c = np.array([x, y, 0.0])
             k = [self.ez[i][1] + self.ez[i][0] @ np.array([0, 0.35, 0]) for i in range(self.n)]
@@ -1243,6 +1247,17 @@ class Gear:
                 w = unit(self.run(c, k[i]) - k[i])
                 return [torus(k[i] + w * 2.9, np.cross(w, Z), 1.25, 0.34, 'steel', 24, 8), lathe([(0, 0.5), (0.1, 0.85), (2.4, 0.85), (2.9, 0.4)], k[i] + w * 4.0, w, 'steel', 18), soft.cable(k[i] + w * 6.4, self.run(c, k[i]), 0.33)]
             self.pieces.append(Piece('cable', shape=shape, see='him'))
+
+    def set_back(self, q, x):
+        """How much further back a column behind a pulley at x (on his q side) stands so as not to hide
+        him, when it's nearer the camera than he is."""
+        a = math.radians(render.default_view(self.d)[0])
+        c, s = math.cos(a), math.sin(a)
+        if q * s <= 0:
+            return 0.0
+        k = self.skin.trunk | self.skin.head | self.skin.leg
+        him = max(float((q * (P[:, 0] * c - P[:, 2] * s)).max()) for P in (self.body(i)[k] for i in range(0, self.n, 3)))
+        return float(np.clip((him + 2 + 5.5 * abs(s)) / c + 4 - (x + 15), 0, 24))
 
     def door_at(self):
         """Where the door stands: where the app has it, or just past whatever of him reaches furthest."""

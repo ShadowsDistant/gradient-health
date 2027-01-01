@@ -1,5 +1,5 @@
 """Checks every move's kit against him, with nothing rendered: it's modelled, his hands are on what they
-hold, his planted feet are on something, and nothing goes through him.
+hold, his planted feet are on something, and nothing goes through him or the floor.
 
   python kit_check.py <figure.blend> <entries dir> [name …] [--all]     (--all lists the good ones too)
 
@@ -8,6 +8,7 @@ and his skin and shoes posed the same way, and measures, in cm:
   hand   from the palm of each holding hand to the nearest of the kit      (HAND at most)
   foot   from each planted foot to the floor or the kit under it           (FOOT at most)
   deep   how far any of the kit is inside him, or he in it, his hands aside   (DEEP at most)
+  sunk   how far any of the kit is under the floor                         (SUNK at most)
 """
 import glob
 import json
@@ -29,7 +30,7 @@ import posing  # noqa: E402
 import render  # noqa: E402
 from continuity import Entry  # noqa: E402
 
-HAND, FOOT, DEEP = 1.3, 1.5, 1.6
+HAND, FOOT, DEEP, SUNK = 1.3, 1.5, 1.6, 1.2
 SOFT = {'vinyl': 1.2, 'fabric': 1.2, 'foam': 0.8, 'mat': 0.8, 'wood': 1.0}  # these give, or he does where he sits: this much more is fine
 STEP = 2.2  # cm between the points looked at on a surface
 PICTURES = 7
@@ -130,7 +131,7 @@ class Checker:
                 q = parts_of(ob)
                 bpy.data.objects.remove(ob)
                 rigid.append((p['type'], q, [spread(x) for x in q], None))
-        worst = {'hand': (0.0, '', 0), 'foot': (0.0, '', 0), 'deep': (-9.0, '', 0)}
+        worst = {'hand': (0.0, '', 0), 'foot': (0.0, '', 0), 'deep': (-9.0, '', 0), 'sunk': (0.0, '', 0)}
 
         def note(k, v, what, i):
             if v > worst[k][0]:
@@ -152,6 +153,8 @@ class Checker:
             if not now:
                 continue
             every = cKDTree(np.concatenate([x for _, _, x in now]))
+            for name, m, x in now:
+                note('sunk', -x[:, 1].min(), f'{name} ({m})', i)
             # His hands.
             for s in 'NF':
                 hold = g.hold[i].get(s) if g.on else None
@@ -207,6 +210,8 @@ class Checker:
             bad['foot'] = f'foot {worst["foot"][1]} is {worst["foot"][0]:.1f} cm off anything at picture {worst["foot"][2]}'
         if worst['deep'][0] > DEEP:
             bad['deep'] = f'{worst["deep"][1]}, {worst["deep"][0]:.1f} cm at picture {worst["deep"][2]}'
+        if worst['sunk'][0] > SUNK:
+            bad['sunk'] = f'{worst["sunk"][1]} is {worst["sunk"][0]:.1f} cm under the floor at picture {worst["sunk"][2]}'
         return bad, worst
 
     def place(self, g, S, e):

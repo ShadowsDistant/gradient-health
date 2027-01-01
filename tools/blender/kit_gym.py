@@ -9,6 +9,7 @@ import numpy as np
 from kit_parts import X, Y, Z, beam, bolt, box, fillet, lathe, moved, pad, pipe, rod, torus
 
 D = math.radians
+TURN = np.diag([-1.0, 1.0, -1.0])  # half a turn on the floor
 
 
 def turn_z(deg):
@@ -184,8 +185,9 @@ def pullup(x, y, r=1.6, half=72, floor=0.0):
     return P
 
 
-def smith(x, h, top, half=62, floor=0.0):
-    """A Smith machine cut down to its two guide rods, their frame and the catches."""
+def smith(x, h, top, half=62, floor=0.0, ahead=False):
+    """A Smith machine cut down to its two guide rods, their frame and the catches. The frame is behind
+    him, or ahead of him with nothing across the floor, where his step is."""
     P = []
     bx = x - 9.0
     for s in (1, -1):
@@ -199,6 +201,8 @@ def smith(x, h, top, half=62, floor=0.0):
         for y in np.arange(40, top - 14, 12):
             P.append(rod((bx + 0.3, y, z), (bx + 4.4, y, z), 0.9, 'steel', m=14))
     P.append(beam((bx - 3, top - 3, -half), (bx - 3, top - 3, half), 6, 6))
+    if ahead:
+        return [moved(p, TURN, (2 * x, 0, 0)) for p in P]
     P.append(beam((bx - 3, floor + 3.4, -half), (bx - 3, floor + 3.4, half), 6, 6))
     return P
 
@@ -255,7 +259,7 @@ def barbell(r, pad_half=0.0):
         P.append(lathe([(13, 1.36), (13.1, 1.44), (43, 1.44), (43.1, 1.36)], (0, 0, 0), out, 'knurl', 28))
         P.append(lathe([(45, 1.36), (45.1, 1.44), (57.4, 1.44), (57.5, 1.36)], (0, 0, 0), out, 'knurl', 28))
         P.append(lathe([(65.2, 1.4), (65.2, 3.4), (65.5, 3.7), (67.2, 3.7), (67.5, 3.4), (67.6, 2.6), (68, 2.5), (108.6, 2.5), (109, 2.2), (109, 0.9), (108.6, 0.8)], (0, 0, 0), out, 'steel', 36))
-        t = PLATES[r]
+        t = PLATES[min(PLATES, key=lambda k: abs(k - r))]
         z = 67.7 + t / 2
         P += [p for p in plate(s * z, r, t, s)]
         P.append(lathe([(0, 2.6), (0, 3.7), (0.4, 4.1), (3.2, 4.1), (3.6, 3.7), (3.6, 2.6)], (0, 0, s * (67.7 + t + 0.35)), out, 'rubber', 32))
@@ -347,12 +351,13 @@ def ball(r):
 
 
 # ------------------------------------------------------------------------------------ cable towers
-def tower(x, y, face, top, floor=0.0, z=0.0):
+def tower(x, y, face, top, floor=0.0, z=0.0, arm=0.0):
     """A cable column cut down to what the move needs: an upright behind its pulley (centred at x, y;
-    the cable leaves toward `face`), the carriage it rides on and a short stack of plates."""
+    the cable leaves toward `face`), the carriage it rides on and a short stack of plates. arm: how much
+    further than usual the pulley reaches out from it."""
     from kit_soft import pulley
     P = []
-    cx = x - face * 15.0
+    cx = x - face * (15.0 + arm)
     P.append(box((8, top - 3, 11), 1.1, (cx, (top + 3) / 2, z), mat='frame'))
     P.append(box((8.8, 1.6, 11.8), 0.7, (cx, top + 0.6, z), mat='rubber'))
     P += holes(cx + face * 4.02, z, 24, top - 10, face)
@@ -372,7 +377,7 @@ def tower(x, y, face, top, floor=0.0, z=0.0):
     P.append(box((12, 13, 15), 1.2, (cx + face * 0.6, y, z), mat='shell'))
     P.append(rod((cx, y + 2.5, z + 7), (cx, y + 2.5, z + 10.5), 1.3, 'steel'))
     for s in (1, -1):
-        P.append(box((10.5, 4.2, 0.7), 0.3, (cx + face * 10.5, y, z + s * 1.95), mat='steel'))
+        P.append(box((10.5 + arm, 4.2, 0.7), 0.3, (cx + face * (10.5 + arm / 2), y, z + s * 1.95), mat='steel'))
     P += pulley((x, y, z), Z)
     return P
 
