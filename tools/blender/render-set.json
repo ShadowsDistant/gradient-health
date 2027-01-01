@@ -1,0 +1,9 @@
+{
+  "label": "six-samples",
+  "check": "all",
+  "render": ["curl1", "split", "pushup", "kbCrunch@db", "legSwing", "catCow"],
+  "force": ["catCow"],
+  "samples": 8,
+  "size": "960x720",
+  "shards": 6
+}

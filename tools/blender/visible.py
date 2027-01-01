@@ -1,12 +1,12 @@
 """Finds the moves whose camera hides what they're for: how much of each working muscle the picture
 shows, for any number of moves, with nothing rendered (a second or two each).
 
-  python visible.py <figure.blend> <entries dir> [name …] [--under=0.35] [--json=<out.json>]
+  python visible.py <figure.blend> <entries dir> [name …] [--json=<out.json>]
 
 For a few pictures of each rep it counts the muscle's lit skin that faces the camera with nothing of
 his in the way, as the camera sees it (turned away counts less), beside the same from every camera that
 still shows the move (within 55 degrees of its own side, either way round, at three heights). It lists
-the moves whose main muscle, the first the app names, shows less than --under of what it could, and the
+the moves whose main muscle, the first the app names, shows less than UNDER of what it could, and the
 nearest camera that shows three quarters of the best. Kit isn't in the way here, so a move with a bench,
 a wall or a machine needs a look before its camera changes: they're marked.
 """
@@ -28,6 +28,7 @@ import posing  # noqa: E402
 import render  # noqa: E402
 from continuity import Entry  # noqa: E402
 
+UNDER = 0.35  # the least a camera may show of what the best one does
 AWAY = 55  # how far off a move's own side (or its back view) a camera may stand
 
 
@@ -91,14 +92,12 @@ def shown(X, bvh, tri, lit, views):
     return out * 1e4
 
 
-def main(argv):
-    pos = [a for a in argv if not a.startswith('--')]
-    opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
-    fig = Figure(pos[0])
-    names = pos[2:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[1], '*.json')))]
-    under, rows = float(opt.get('under', 0.35)), []
-    for at, name in enumerate(names):
-        d = json.load(open(os.path.join(pos[1], name + '.json')))
+def rows(fig, src, names):
+    """What each move's camera shows of its muscles, and the camera that would show more."""
+    views = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'views.json')))
+    why = {k: v[2] for k, v in views.items() if isinstance(v, list) and len(v) > 2}
+    for name in names:
+        d = json.load(open(os.path.join(src, name + '.json')))
         az, el = render.default_view(d)
         which = muscles.working(d)
         if not which:
@@ -127,16 +126,27 @@ def main(argv):
         k = min(good, key=lambda k: turn[k])
         row['use'] = [int(cams[k][0]), int(cams[k][1])]
         row['then'] = {m: round(float(seen[m][k] / max(seen[m].max(), 1e-6)), 2) for m in which}
-        rows.append(row)
-        if at % 50 == 49:
-            print(f'{at + 1} of {len(names)}', file=sys.stderr, flush=True)
-    hid = sorted((r for r in rows if r['muscles'][r['main']]['of best'] < under), key=lambda r: r['muscles'][r['main']]['of best'])
-    for r in hid:
-        m = r['muscles'][r['main']]
-        print(f"{r['name']:<24}{r['main']:<12}{m['of best'] * 100:4.0f}%  {m['cm2']:4d} cm2   camera {r['camera'][0]:g},{r['camera'][1]:g} -> {r['use'][0]},{r['use'][1]} ({r['then'][r['main']] * 100:.0f}%){'   look first: ' + ', '.join(r['kit']) if r['kit'] else ''}")
-    print(f'{len(hid)} of {len(rows)} moves show less than {under * 100:.0f}% of their main muscle')
+        row['why'] = why.get(name) or why.get(d['form'])
+        yield row
+
+
+def hidden(r):
+    """Why a move's camera won't do, or None. (views.json can say why it has to: a third value.)"""
+    m = r['muscles'][r['main']]
+    return None if m['of best'] >= UNDER or r['why'] else f"{r['main']} {m['of best'] * 100:.0f}% in view from {r['camera'][0]:g},{r['camera'][1]:g}; {r['then'][r['main']] * 100:.0f}% from {r['use'][0]},{r['use'][1]}{' (look first: ' + ', '.join(r['kit']) + ')' if r['kit'] else ''}"
+
+
+def main(argv):
+    pos = [a for a in argv if not a.startswith('--')]
+    opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
+    names = pos[2:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[1], '*.json')))]
+    got = list(rows(Figure(pos[0]), pos[1], names))
+    bad = sorted((r for r in got if hidden(r)), key=lambda r: r['muscles'][r['main']]['of best'])
+    for r in bad:
+        print(f"{r['name']:<24}{hidden(r)}")
+    print(f'{len(bad)} of {len(got)} moves show less than {UNDER * 100:.0f}% of their main muscle')
     if 'json' in opt:
-        json.dump(rows, open(opt['json'], 'w'), indent=1)
+        json.dump(got, open(opt['json'], 'w'), indent=1)
 
 
 if __name__ == '__main__':
