@@ -14,10 +14,15 @@ on:
       - src/llm.js
       - src/devicecoach.js
       - src/coach.js
+      - src/coachask.js
+      - src/coachacts.js
+      - src/coachweek.js
       - src/tailor.js
       - android/jni/**
+      - test/coachfixture.mjs
       - test/model-check.mjs
       - test/model-prompts.mjs
+      - test/model-questions.mjs
       - .github/workflows/model-check.yml
   workflow_dispatch:
     inputs:
@@ -26,6 +31,10 @@ on:
         default: fast
         type: choice
         options: [fast, balanced, best]
+      questions:
+        description: 'How many of the coach''s question set to ask (a number, or all: that takes hours)'
+        default: '24'
+        type: string
       arm:
         description: 'Also on an arm64 runner (needs arm64 runners for this repository)'
         default: false
@@ -79,7 +88,7 @@ jobs:
         # On a push, Fast and Balanced; by hand, the size picked.
         model: ${{ fromJSON(inputs.model && format('["{0}"]', inputs.model) || '["fast", "balanced"]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ inputs.questions == 'all' && 350 || 75 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -120,6 +129,15 @@ jobs:
           # One thread per core: more than the runner has makes llama.cpp's threads wait on each other.
           build/native-host/ghllm_ask "${{ steps.model.outputs.file }}" "$(nproc)" build/tailor.gbnf build/prompts
           node test/model-prompts.mjs read build/prompts "${{ steps.model.outputs.id }}"
+      # The set the built-in coach is scored on (test/coach-quality.mjs), what a model is asked of it.
+      - name: Ask it the coach's question set
+        env:
+          QUESTIONS: ${{ inputs.questions || '24' }}
+        run: |
+          node -e "global.window=global;require('./src/coachwords.js');require('./src/tailor.js');require('./src/coachacts.js');require('fs').writeFileSync('build/acts.gbnf', GH.coachActs.GRAMMAR)"
+          node test/model-questions.mjs write build/questions "${{ steps.model.outputs.id }}" "$QUESTIONS"
+          build/native-host/ghllm_ask "${{ steps.model.outputs.file }}" "$(nproc)" build/acts.gbnf build/questions
+          node test/model-questions.mjs read build/questions "${{ steps.model.outputs.id }}"
 
   # The pins for src/llm.js. Hugging Face can't be reached from where the app is written, so this
   # reads them here: for each Qwen3.5 file in src/llm.js, the repo's current commit (X-Repo-Commit),

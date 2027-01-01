@@ -53,7 +53,11 @@ src/ui/activity.js       an activity's summary, the history and records, the map
 src/insights.js          on-device insights
 src/safety.js            what isn't a coaching question (GH.safety, a lazy part): an emergency, self-harm,
                          signs of an eating disorder, and the app's own answers to them
-src/coach.js             the built-in coach: report, answers, today's decisions, suggestions, and the
+src/coachask.js          the built-in coach's answers: topics, follow-ups, how lifts have gone (GH.coachAsk)
+src/coachacts.js         what the coach can change from the chat: checked, done, undone (GH.coachActs)
+src/coachweek.js         today, this week and next in words (GH.coachWeek)
+src/coachwords.js        slang and typing slips put right, for every rule that reads what's typed
+src/coach.js             the built-in coach on the page: report, today's decisions, suggestions, and the
                          checks every AI answer goes through: its numbers (keepToGiven, grounded) and
                          what a model may not say (keepSafe)
 src/person.js            who this is, for a model (GH.person, a lazy part): what the app knows about
@@ -111,6 +115,7 @@ src/ui/md.js             the answers' Markdown, drawn safely: escaped first, a f
 src/ui/embeds.js         the data cards an answer can hold ([[sleep]], [[lift:<move>]] …), drawn from
                          the app's own numbers, never the model's (GH.embeds)
 src/ui/tailor.js         the Tailor my plan sheet
+src/ui/chatacts.js       the coach's offers as cards: Confirm, Not now, Undo
 src/ui/customplan.js     Your plans: the list of plans, the plan builder's stand-ins until its part loads,
                          and what both share (the tiles' pictures, U.cpKit)
 src/ui/planbuilder.js    the plan builder, a part of its own (planUi, loaded on a finger-down on a way in
@@ -1297,22 +1302,64 @@ model checks it first. Only the app's own pages load in the WebView. Another htt
 the browser, a frame never loads one, `javascript:`, `data:`, `blob:`, `intent:` and `file:`
 navigations are blocked, and the WebView never opens a second window.
 
+## The coach
+
+The chat (`src/ui/chat.js`) always answers, by whichever of three coaches is picked: built-in (the app's
+own answers, no model), the on-device model, or Claude. While the one picked isn't set up, or can't answer
+(no connection, an error, a spending limit), the built-in coach does, and the answer says so, with Retry.
+Everything below is in the `coachQa` part, loaded as the chat is about to open.
+
+- **Reading a question** (`src/coachwords.js`, `src/coachask.js`). Slang is written out and a slip put right
+  to the nearest word the coach listens for, unless it's a real word. `TOPICS` are patterns with points; the
+  topic with the most answers. A short follow-up ("and last month?", "why?", "what about legs") keeps the last
+  answer's subject, span and exercise, kept on the message as `ctx`. Safety comes first (see Claude, What
+  isn't a coaching question).
+- **Answers** (`ANSWER`). Each is a function of the state: the answer first with its number in bold, then a
+  sentence or two, only from what the phone knows. `lifts()` compares each lift's best in the last two weeks
+  with about a month before (estimated max for a gym lift, else reps, seconds or a harder version), so "am I
+  getting stronger" can be no. `brain.tally()` counts workouts once however often they rolled on; everything
+  that says "12 of 16" uses it.
+- **Their week** (`src/coachweek.js`): today, the days left, next week, active minutes and the feel check, in
+  words for the built-in coach and a line each for the two models.
+- **Changes** (`src/coachacts.js`). One list: shorter or easier today, move a workout, swap an exercise, start,
+  log protein or exercise, a lighter week, and anything Tailor can do. `find()` reads a request with rules,
+  the on-device model writes one under `GRAMMAR` when the rules read nothing in it, and Claude calls the
+  `offer_` tools (`tools()`; the same for everyone, so they stay cached). Each is only a proposal: `check()` holds
+  it to what the plan allows, or says why not; the card (`src/ui/chatacts.js`) shows what would change; `run()`
+  checks it again when Confirm is tapped, and `undo()` takes it back. Claude isn't sent a tool result: what
+  became of an offer goes with the next question, in plain words. A shorter or easier day is an event of type
+  `today` (`brain.askDay`), so it's gone tomorrow.
+- **Checks on a model's words.** `GH.coach.steady` shows a streaming answer a whole sentence at a time, each
+  through the number check and `keepSafe` first, so nothing is painted and then taken back.
+- **The score.** `test/coachfixture.mjs` has the people and about 390 questions, each with what it's about, what
+  the answer must and mustn't say, or the change it should offer. `test/coach-quality.mjs` scores the coach on
+  them and holds it there: add how someone asked to the fixture first, see it fail, then fix it.
+  `node test/coach-quality.mjs --all` prints every answer. `test/coachacts.mjs` does each change and undoes it,
+  `test/ui-coach.mjs` the chat itself (`--dark --width=360 --big --shots=<dir>` for pictures).
+
 ## Claude
 
 Claude runs on the person's own Anthropic API key, after they've allowed it on a screen that lists
 what's sent (`U.claudeConsent`). Adding a key leads straight to `U.claudeSetup`: a model and a monthly
-budget, with the defaults picked (Claude Opus 5.5, $10 a month).
+budget, with the defaults picked (Claude Opus 5.6, $10 a month).
 
 **Model and thinking** (`src/spend.js` `MODELS`, `LEVELS`, `FEATURES`). The person picks the model
-(Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5, or an older Opus 5, Sonnet 5 or Opus 4.8) and the thinking
+(Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, or an older one under Older models) and the thinking
 level, and every Claude feature uses both; nothing is picked by the app any more. `shape(S, feature)`
 turns the level into the request: Auto is each feature's own (medium for questions, the weekly report,
 plan checks and plans built; low for suggestions and Tailor); a level picked is used for all of them;
 Off is `thinking: {type: "disabled"}`, or `{type: "between_tools"}` on Sonnet 5.5 (where `disabled` is
-a 400), always at an effort of high or below, and it isn't offered on Fable 5.1 or Opus 5.5, which
-always think. The output limit (`max_tokens`, thinking included) comes from the feature and the level.
+a 400), always at an effort of high or below, and it isn't offered on the models that always think
+(`off: null`: every Fable 5, Opus 5.6 and 5.5, Sonnet 5.6). The output limit (`max_tokens`, thinking included) comes from the feature and the level.
 The model table holds each model's prices; check them against Anthropic's pricing page when a model is
-added, since the limits depend on them.
+added, since the limits depend on them. A model with a price missing, or one the table doesn't know, is
+counted at the dearest there is.
+
+**How long Anthropic keeps it** (`keeps` in `MODELS`, `GH.spend.may`). Anthropic requires 30 days' retention
+for Opus 5.6 and every Fable 5 model. The consent sheet and the privacy policy say so since consent version
+4, and such a model answers only someone who allowed that version: picking one under an older OK shows
+the new list first, and until it's allowed `GH.spend.model` is Opus 5.5 whatever was picked. Someone who
+already used Claude keeps the model they had.
 
 **Spending limits** (`GH.spend.limits`, `allow`). A monthly budget, a daily limit (Auto: what's left of
 the month this morning, spread evenly over the days left, so it lasts to the end of the month and
@@ -1343,6 +1390,14 @@ back at a fraction of the price), and so is the plan builder's; the requests tha
 cache-write premium. `node test/ai.mjs` checks the shapes, and a short script in the PR measured the
 sizes before and after.
 
+**How an answer ends** (`src/claude.js` `send`, `structured`, `explain`). `stop_reason` is read before
+anything else: a refusal and an answer cut short say so; one the API couldn't hold to its schema
+(`schema_enforcement_failed`) is thrown away and asked for once more; tool calls count only when it's
+`tool_use`. An error that comes while an answer streams has no HTTP status, so the API's own error type
+decides the message, and credit, the account's own limit and the retention rule each have one. What the
+request had cost goes with the error (`cost`), and the chat keeps the whole sentences that came, says what
+happened and offers Retry. When nothing came, the built-in coach answers instead (see The coach).
+
 **Who this is** (`src/person.js`, `GH.person`, the `person` part). Every model job is told who the
 person is by one function, so a plan a model builds, a check and an answer are about this person:
 `facts(S, day, o)` gives a list of `{ id, label, value }` in plain words (`lines` for a model, `shown`
@@ -1370,7 +1425,9 @@ what it named, and Settings (Let Claude know more about you) and the build sheet
 one (`U.claudeConsent(true)`); saying no there changes nothing. Something new in the summary means a
 new version, a line in the consent sheet (`src/ui/settings.js`) and the privacy policy
 (`src/data/privacy.js`), and `wide`-gating it in `person.js`. `test/person.mjs` checks both lists
-and that no request holds what never goes.
+and that no request holds what never goes. Version 3 (1.16) added how they like to train (`train`), and 4
+(1.17, `GH.ai.week`) their week (`src/coachweek.js`), what became of a change Claude offered, and the 30
+days above.
 
 **No health condition reaches Claude**, and nothing that gives one away. The consent screen promises it,
 and `test/private.mjs` holds it: 1.16's weeks for a person with each condition the app knows, every
@@ -1467,7 +1524,7 @@ Both are the same llama.cpp release (b10663). Details:
   only its own turn. The in-app engine gets the same from llama.cpp's server code (`cache_prompt`, and
   checkpoints one batch apart, hence `batch: 64` there; the native engine reads in batches of 256).
 - **Grounding.** `src/devicecoach.js` doesn't make a small model reason from raw numbers. Each question
-  goes in with FACTS: what the built-in coach (`src/coach.js`) works out for its topic, the How it works
+  goes in with FACTS: what the built-in coach (`src/coachask.js`) works out for its topic, the How it works
   rule behind it (`src/data/science.js`) and, for today, what the plan changed and why. The chat shows
   them under each answer ("What it used"). Emergencies, self-harm and signs of an eating disorder get
   the app's own answer instead (see Claude, What isn't a coaching question).
@@ -1493,11 +1550,13 @@ Both are the same llama.cpp release (b10663). Details:
 - **Self-test.** Settings, Check the on-device AI (`GH.llm.selfTest`): which engine ran, start-up, time
   to the first word, words a second, the WebView version and the log, to copy or attach to an issue.
 - **Tailor my plan** (`src/tailor.js`, `src/ui/tailor.js`) turns a request into a proposal with rules
-  first; what they miss goes to Claude (structured output) or the on-device model, held to a GBNF
-  grammar (`GH.tailor.GRAMMAR`, passed as `grammar` to either engine) so it can only write the fields and
-  values the app reads. A muscle group ("more legs") puts that goal first; a single muscle ("calves",
-  "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and leans that group's
-  days toward it.
+  first. `parse()` marks the words it used; what's left over goes to Claude (structured output) or the
+  on-device model (`understand`), so two requests in one both count. `FIELDS` is the one list of what a model
+  may fill in: Claude's schema, the GBNF grammar (`GH.tailor.GRAMMAR`) and both asks are made from it. What
+  comes back is held to the words that were typed (`ground`) and to the profile (`valid`). "Today" in a
+  request is about today only. A muscle group ("more legs", "stronger arms") puts that goal first; a single
+  muscle ("calves", "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and
+  leans that group's days toward it.
 - **Downloads** run in Java (`ModelStore.java`, started by `AndroidBridge.modelDownload`): one at a
   time, only from Hugging Face, resumable from a `.part` file, optionally Wi-Fi only, after a free-space
   check. Every file is pinned in `PINS` in `src/llm.js`: the repo commit its URL points at, its exact
@@ -1530,7 +1589,8 @@ Both are the same llama.cpp release (b10663). Details:
   (on pushes to the AI code, or by hand) downloads the real models: `test/model-check.mjs` asks the
   in-app engine through `GH.deviceCoach.ask`, and `test/model-prompts.mjs` writes the app's exact
   prompts for `ghllm_ask` (the native core built for the runner) to answer with Fast and Balanced, then
-  prints each answer as the chat would show it:
+  prints each answer as the chat would show it. `test/model-questions.mjs` does the same with the coach's
+  question set (24 of them on a push, any number or all by hand) and prints its score:
 
   ```sh
   python3 -m venv build/venv && build/venv/bin/pip install gguf numpy

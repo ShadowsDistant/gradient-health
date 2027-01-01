@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
             std::printf("read the rules and data ahead: %d tokens in %.0f ms\n\n", s.prompt_tokens, s.prompt_ms);
         }
         gen.max_tokens = 320;
-        for (int i = 1; i < 100; i++) {
+        for (int i = 1; i < 1000; i++) {
             char name[8];
             std::snprintf(name, sizeof name, "/%02d", i);
             std::string prompt, out;
