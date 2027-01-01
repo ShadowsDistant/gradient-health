@@ -61,7 +61,7 @@ export function shade(L, c0, c1, c2, a, sk, sh, gl, sp, level, out) {
     const b1 = b * (1 - Math.min(1, 1.25 * k)) * (1 - 0.35 * k) + L.glow[2] * (0.5 + 0.6 * g) * lamp;
     // Through cloth it takes over from the cloth's color, always toward something lighter. (Mixed in
     // steps the eye sees as even, so it fades as softly on a black top as on a white one.)
-    const q = 0.90 * g, far = (1 - q) ** 1.5, lit = 0.46 * a * a + (0.86 - 0.16 * rest) * light, top = cl > 0 ? sh / cl : 0;
+    const q = 0.95 * (1 - (1 - g) ** 1.9), far = (1 - q) ** 1.9, lit = 0.46 * a * a + (0.86 - 0.16 * rest) * light, top = cl > 0 ? sh / cl : 0;
     const to = (v, i) => { const e = EMBER[i] + (L.edge[i] - EMBER[i]) * top, core = AMBER[i] + (HOT[i] - AMBER[i]) * (1 - top); return (Math.sqrt(Math.max(0, v)) * (1 - q) + Math.sqrt((core + (e - core) * far) * lit) * q) ** 2; };
     const r2 = to(r, 0), g2 = to(gr, 1), b2 = to(b * (1 - 0.5 * q), 2);
     r = r1 + (r2 - r1) * cl; gr = g1 + (g2 - g1) * cl; b = b1 + (b2 - b1) * cl;
