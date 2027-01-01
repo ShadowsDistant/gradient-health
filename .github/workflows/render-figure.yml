@@ -229,6 +229,7 @@ jobs:
             for (const f of fs.readdirSync(d)) if (f.endsWith(".json")) Object.assign(all, JSON.parse(fs.readFileSync(d + f, "utf8")));
             if (Object.keys(all).length) fs.writeFileSync("build/figure/report/checks.json", JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1));
           '
+          cat build/figure/checks/*.csv 2>/dev/null | sort > build/figure/report/clothes.csv || true
           code=0
           node tools/blender/render-set.mjs report build/figure/plan.json build/figure/out build/figure/report/checks.json > build/figure/report/report.md || code=$?
           cat build/figure/report/report.md
