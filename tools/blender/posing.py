@@ -401,6 +401,10 @@ class Body:
         hc = SC @ self.c7 + Rc2 @ (nod @ rest_off) * reach
         hc += Rc2 @ Vector((0, 0, sp.get('chin', 0) * CM))
         hc.z = max(hc.z, floor + 0.100)
+        # On his back with his head down in the bake, it rests on the floor (it sits further forward on
+        # his neck than the bakes' figure's, which would leave it hanging over the mat).
+        rest_w = smoothstep(17.5, 12.8, j['head'][1]) * smoothstep(0.45, 0.8, Rh.col[2].z)
+        hc.z += (floor + 0.096 - hc.z) * rest_w
         SH = at(Rh, hc) @ inv['head']
         S['head'] = SH
         S['neck1'] = self._between(SC, SH, 0.30, (R.spine[5] + R.spine[6]) / 2)

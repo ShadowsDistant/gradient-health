@@ -284,7 +284,7 @@ def hair_material():
     info = n.node('HairInfo')
     ran = info.outputs['Random']
     col = n.mix(n.ramp(ran, 0, 1), tuple(c * 0.75 for c in HAIR), tuple(c * 1.9 for c in HAIR))
-    b = n.principled(Base_Color=col, Roughness=0.42, Specular_IOR_Level=0.45, Anisotropic=0.0)
+    n.principled(Base_Color=col, Roughness=0.52, Specular_IOR_Level=0.22)
     return m
 
 
