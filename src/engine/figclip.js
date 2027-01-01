@@ -15,7 +15,7 @@
  * (scripts/figure-media.mjs).
  */
 import { demux } from './mp4.js';
-import { supported as gpu, use, done, keep, drop, draw, alive, lookOf, _look } from './figlook.js';
+import { supported as gpu, use, done, keep, drop, rest, draw, lookOf, _look } from './figlook.js';
 import { phaseAt, glowFor } from './phase.js';
 import { hashOf } from './source.js';
 import { planOf, keyTime } from './figplan.js';
@@ -67,7 +67,7 @@ const bitmapOf = (name) => fileOf(name).then((b) => createImageBitmap(new Blob([
 // At most two at once (the workout's, and a sheet's over it): a third waits for one to close.
 const open = new Set(), waiting = [];
 function whenFree(fn) { if (open.size < 2) fn(); else waiting.push(fn); }
-function closed(d) { open.delete(d); while (open.size < 2 && waiting.length) waiting.shift()(); }
+function closed(d) { open.delete(d); if (!open.size) rest(); while (open.size < 2 && waiting.length) waiting.shift()(); }
 const noCodecs = new Set(); // codecs WebCodecs turned down here
 
 // A clip's pictures with WebCodecs: frame(i, picture) for each, then end().
@@ -125,27 +125,30 @@ function byVideo(info, bytes, { frame, end, fail }) {
 }
 
 /* ---------------------------------------------------------------- the pictures of one clip */
-// Bytes on the GPU for one clip, at most: the longest reps are kept a little smaller to fit. (A usual
-// one takes 50 MB in the player's box.)
+// Bytes on the GPU for one clip, at most: the longest reps of the widest moves are kept smaller to fit.
+// (Standing moves take 45 to 60 MB in the player's box, a push-up 97. 143 pictures of one, the most any
+// rep has, are kept at 69% of their size, and at 41% on a small phone: a little softer up close at 3x.)
 const ROOM = (navigator.deviceMemory && navigator.deviceMemory < 4 ? 40 : 110) * 1e6;
-// scale: how big the pictures are kept, of their own size.
+// scale: how big the pictures are kept, of their own size. only: the one picture that's needed (none: all).
 class Pictures {
-  constructor(c, scale, small, onFail) {
-    this.c = c; this.wanted = scale; this.small = small; this.onFail = onFail;
-    this.have = new Map(); this.feed = null; this.state = 'idle'; this.dead = false; this.behind = 0;
+  constructor(c, scale, small, only, onFail) {
+    this.c = c; this.wanted = scale; this.small = small; this.only = only; this.onFail = onFail;
+    this.have = new Map(); this.feed = null; this.state = 'idle'; this.dead = false; this.behind = 0; this.tries = 0;
     const w = c.box[2] * man.w, h = c.box[3] * man.h;
-    this.scale = scale * Math.min(1, Math.sqrt(ROOM / (w * h * 3.5 * scale * scale * c.count)));
+    this.scale = scale * Math.min(1, Math.sqrt(ROOM / (w * h * 3.5 * scale * scale * (only == null ? c.count : 1))));
     this.size = [Math.max(2, Math.round(w * this.scale)), Math.max(2, Math.round(h * this.scale))];
   }
 
   put(i, src) {
-    if (this.dead || this.have.has(i)) return;
+    if (this.dead || this.have.has(i) || (this.only != null && i !== this.only)) return;
     const p = keep(src, this.c.box, this.size[0], this.size[1], man.w * 2, man.h * 1.5, this.small);
     if (!p) throw new Error('no GPU');
     this.have.set(i, p);
+    if (this.onPut) this.onPut();
+    if (this.only != null && this.feed) { this.feed.close(); this.feed = null; this.state = 'whole'; }
   }
 
-  // Decodes the rest of them, once.
+  // Decodes them, once.
   start() {
     if (this.state !== 'idle' || this.dead) return;
     this.state = 'loading';
@@ -160,8 +163,9 @@ class Pictures {
         const was = this.feed;
         this.feed = null;
         if (this.dead) return;
-        // (A phone can take a decoder back while the app's in the background: it's opened again after.)
-        if (document.hidden) { this.state = 'idle'; return; }
+        // (A phone can take a decoder back, mostly while the app's in the background: one that had been
+        // giving pictures is opened again, from the top, once it's in front.)
+        if (document.hidden || (this.have.size && this.tries++ < 2)) { this.state = 'idle'; if (this.onPut) this.onPut(); return; }
         if (was && was.kind === 'video') { this.fail(e); return; }
         report(e); noCodecs.add(info.codec);
         this.open(bytes);
@@ -240,9 +244,9 @@ function mount(host, move, opts) {
   el.appendChild(canvas);
   if (host) host.appendChild(el);
   const ctx = canvas.getContext('2d');
-  let c = null, plan = null, pics = null, next = null, key = null, look = null, view = null; // next: pictures of another size, on their way
+  let c = null, plan = null, pics = null, next = null, soft = null, look = null, view = null; // next: pictures of another size, on their way
   let dead = false, ready = false, playing = false, still = !!o.reducedMotion, visible = true, raf = 0, W = 0, H = 0;
-  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, lit = 0, shown = null, lastPh = null, markSince = 0, rest = 0;
+  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, lit = 0, shown = null, lastPh = null, markSince = 0, softly = 0;
 
   const fail = (reason) => {
     if (dead) return;
@@ -250,36 +254,45 @@ function mount(host, move, opts) {
     teardown();
     if (o.onFallback) Promise.resolve().then(() => o.onFallback(ctl, { reason, hidden }));
   };
-  const lost = () => fail('decode');
+  const unplayable = () => fail('decode');
+  // The phone took the GPU back. The canvas keeps its last picture, and tick() has them all decoded again.
+  const empty = () => { for (const p of [pics, next]) if (p) p.destroy(); if (soft) drop(soft); pics = next = soft = shown = null; };
   const self = {
-    lost: () => fail('lost'), kick,
-    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level: lit, still, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
+    lost() { if (!dead) { empty(); kick(); } }, kick,
+    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level: lit, still, soft: !!soft, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, bytes: Math.round(pics.size[0] * pics.size[1] * 3.5) * c.count, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
   };
   function teardown() {
     dead = true;
     cancelAnimationFrame(raf);
-    for (const t of [rest, tapTimer, backTimer]) clearTimeout(t);
+    for (const t of [softly, tapTimer, backTimer]) clearTimeout(t);
     ro.disconnect(); io.disconnect();
     if (turned) { turned.fig.destroy(); turned = null; }
-    for (const p of [pics, next]) if (p) p.destroy();
-    if (key) drop(key);
-    pics = next = key = null;
+    empty();
     live.delete(self);
     done(self);
     el.remove();
+    canvas.width = canvas.height = 0; // (its memory goes now, not when it's next tidied up)
   }
 
   /* -- its size, and pictures to match */
   function gather() {
     const need = clamp(H / (view[3] * man.h), 0.25, 1), s = Math.max(0.5, need); // (a small box draws from bigger ones)
-    if (pics && pics.wanted >= s * 0.87 && pics.wanted <= s * 1.8) return;
-    const p = new Pictures(c, s, need < 0.45, lost);
+    if (pics && pics.wanted >= s * 0.87 && pics.wanted <= s * 1.8 && (pics.only != null) === still) return;
+    const p = new Pictures(c, s, need < 0.45, still ? c.f[c.pi] : null, unplayable);
+    p.onPut = () => { if (!shown || shown === soft) kick(true); else kick(); };
     if (!pics) pics = p; else { if (next) next.destroy(); next = p; pics.halt(); }
-    // The rest pose's still is its first picture, so there's one before any decoder starts.
-    bitmapOf(c.r).then((b) => { if (!p.dead) { p.put(0, b); kick(true); } b.close(); }).catch(() => p.start());
+    p.start();
+  }
+  // If the clip's first picture takes a moment, the small still a list shows holds its place.
+  function hold() {
+    bitmapOf(still ? c.p : c.r).then((b) => {
+      if (!dead && !ready && view) { soft = keep(b, c.box, Math.round(c.box[2] * man.sw), Math.round(c.box[3] * man.sh), man.sw * 2, man.sh * 1.5); if (!open.size) rest(); kick(true); }
+      b.close();
+    }).catch(() => {});
   }
   function resize() {
-    const d = Math.min(G.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(el.clientWidth * d)), h = Math.max(1, Math.round(el.clientHeight * d));
+    // (As sharp as the screen, and no sharper than the pictures.)
+    const d = Math.max(1, Math.min(G.devicePixelRatio || 1, 3, man ? man.h / Math.max(1, el.clientHeight) : 1)), w = Math.max(1, Math.round(el.clientWidth * d)), h = Math.max(1, Math.round(el.clientHeight * d));
     if (!c || (w === W && h === H)) return;
     W = w; H = h; canvas.width = w; canvas.height = h; shown = null;
     if (w < 8 || h < 8) return;
@@ -293,18 +306,15 @@ function mount(host, move, opts) {
   ro.observe(el); io.observe(el);
 
   function render() {
-    if (dead || !view || W < 8 || H < 8) return false;
-    let p = still ? key : null;
-    if (!p) {
-      const at = plan.at(clock);
-      // (Pictures of another size take over once they have this one.)
-      if (next && next.get(at) && (next.behind === 0 || !pics.get(at))) { pics.destroy(); pics = next; next = null; }
-      p = pics.get(at);
-    }
+    if (dead || !view || !pics || W < 8 || H < 8) return false;
+    const at = still ? c.pi : plan.at(clock);
+    // (Pictures of another size take over once they have this one.)
+    if (next && next.get(at) && (next.behind === 0 || !pics.get(at))) { pics.destroy(); pics = next; next = null; }
+    const p = pics.get(at) || soft;
     if (!p) return false;
-    if (!alive(p)) { fail('lost'); return false; }
+    if (p !== soft && soft) { drop(soft); soft = null; }
     lit = still ? 0.78 : level == null ? glowFor(phaseAt(move, clock), 0) : level;
-    if (!draw(ctx, W, H, p, view, { look, level: lit, flip: !!o.mirrored })) { fail('draw'); return false; }
+    if (!draw(ctx, W, H, p, view, { look, level: lit, flip: !!o.mirrored })) { if (pics) fail('draw'); return false; } // (none left: the GPU's gone, and they're on their way again)
     shown = p; drawn = now();
     if (!ready) {
       ready = true;
@@ -325,16 +335,17 @@ function mount(host, move, opts) {
     raf = 0;
     if (dead || !c) return;
     if (!visible || !el.isConnected || document.hidden) { last = 0; for (const p of [pics, next]) if (p) p.halt(); return; }
+    if (view && !pics) { if (!use(self)) { fail('lost'); return; } gather(); }
     // A sheet being dragged or settling gets every frame: the figure holds its pose until it's done.
     // (A mark left on longer than a second and a half is stale.)
     if (!sheetMoving()) markSince = 0;
     else if (t - (markSince = markSince || t) < 1500) { last = t; kick(); return; }
-    const dt = last ? Math.min(100, t - last) : 0, moving = playing && !still && !(turned && turned.on) && !!pics;
+    const dt = last ? Math.min(100, t - last) : 0, off = !!(turned && turned.on), moving = playing && !still && !off && !!pics;
     last = t;
-    let fresh = !shown;
+    if (pics && !off) (next || pics).start(); // (again, if it was stopped halfway)
+    let fresh = !shown || (!moving && !!pics && pics.behind > 0);
     if (moving) {
       if (!begun) { begun = t; warm3d(); }
-      (next || pics).start();
       // The first rep starts once a few pictures are ahead of it, or it's waited long enough.
       if (ready && (clock || pics.have.size > 3 || pics.have.size >= c.count || t - begun > 500)) clock += dt;
       const ph = phaseAt(move, clock), g = glowFor(ph, t), is = pics.have.get(c.f[plan.at(clock)]);
@@ -438,17 +449,14 @@ function mount(host, move, opts) {
     el, duration: tl.total, onPhase: null,
     // (now: even with reduced motion, because its Play button was pressed.)
     play(anyway) {
-      if (anyway === true) { still = false; shown = null; }
+      if (anyway === true && still) { still = false; shown = null; if (view) gather(); }
       if (!playing) { playing = true; lastPh = null; }
-      clearTimeout(rest);
       if (turned && turned.on && !still) turned.fig.play();
       kick();
     },
     pause() {
       playing = false;
       if (turned && turned.on) turned.fig.pause();
-      clearTimeout(rest);
-      rest = setTimeout(() => { for (const p of [pics, next]) if (p) p.halt(); }, 1500); // no decoder's left open over a long pause
       kick(true);
     },
     playOnce() {},
@@ -470,8 +478,8 @@ function mount(host, move, opts) {
     if (dead) return;
     c = clipOf(move); plan = c && planOf(move, c);
     if (!plan || !use(self)) { fail(plan ? 'unsupported' : 'no clip'); return; }
-    if (still) bitmapOf(c.p).then((b) => { if (!dead) { key = keep(b, c.box, Math.round(c.box[2] * man.w), Math.round(c.box[3] * man.h), man.w * 2, man.h * 1.5, true); kick(true); } b.close(); }).catch(() => fail('decode'));
     resize();
+    softly = setTimeout(hold, 200);
   });
   return ctl;
 }
@@ -494,21 +502,17 @@ function still(move, o, when) {
     let p = null;
     try {
       if (!use(token)) return null;
-      const s = clamp((H / (view[3] * man.h)) * 1.5, 0.25, 1);
-      p = keep(b, c.box, Math.round(c.box[2] * man.w * s), Math.round(c.box[3] * man.h * s), man.w * 2, man.h * 1.5, true);
+      p = keep(b, c.box, Math.round(c.box[2] * man.sw), Math.round(c.box[3] * man.sh), man.sw * 2, man.sh * 1.5, true);
       const cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
       if (!p || !draw(cv.getContext('2d'), W, H, p, view, { look: lookOf(o, man.base), level: o.t == null || peak ? 0.95 : glowFor(phaseAt(move, o.t), 0), flip: !!o.mirrored })) return null;
       return new Promise((r) => { cv.toBlob(r, 'image/webp', 0.9); });
-    } finally { b.close(); if (p) drop(p); done(token); }
+    } finally { b.close(); if (p) drop(p); if (!open.size) rest(); done(token); }
   });
 }
 
-// The same as a data URL, to keep.
-const stillAsync = (move, o) => Promise.resolve(still(move, o)).then((b) => b && new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); }));
-
 GH.figclip = {
-  load, mount, still, stillAsync, supported: gpu,
+  load, mount, still, supported: gpu,
   // Whether a move has a clip: undefined until the list of them is in.
   has: (move) => (man ? !!(clipOf(move) && planOf(move, clipOf(move))) : undefined),
   // The files of the first few different moves of these, which come next, so each starts at once when its
@@ -516,7 +520,7 @@ GH.figclip = {
   ahead(moves) {
     const list = new Set();
     for (const m of moves) { const c = clipOf(m); if (c && list.size < 3) list.add(c); }
-    for (const c of list) for (const f of [c.r, c.c]) fileOf(f).catch(() => {});
+    for (const c of list) fileOf(c.c).catch(() => {});
     return moves;
   },
   // Tests: what's held and running.

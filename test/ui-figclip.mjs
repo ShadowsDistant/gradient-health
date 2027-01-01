@@ -5,11 +5,12 @@
 // can't play, and that nothing's left running once it's gone.
 // Usage: node test/ui-figclip.mjs [--shots]   (saves what it sees to build/figclip-ui/)
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root, check, section, done, serveDist } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
 import { compose, lookOf } from '../tools/blender/compose.mjs';
+import { demux } from '../src/engine/mp4.js';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -21,7 +22,7 @@ const shot = (page, name) => (shotDir ? page.screenshot({ path: join(shotDir, `$
 const server = await serveDist({}, { clips: join(root, 'test/figure') });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
-async function open({ setup, dark = false, reduced = false, scale = 2 } = {}) {
+async function open({ setup, before, dark = false, reduced = false, scale = 2 } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: scale, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage(), errors = [], asked = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -29,6 +30,7 @@ async function open({ setup, dark = false, reduced = false, scale = 2 } = {}) {
   page.on('request', (r) => asked.push(new URL(r.url()).pathname));
   await page.addInitScript(seedBridge);
   if (setup) await page.addInitScript(setup);
+  if (before) await before(page);
   await page.goto(server.url);
   await page.waitForSelector('.onboard:not([hidden])');
   await page.evaluate(seedState);
@@ -63,6 +65,8 @@ const bench = (page, id, o = {}, w = 240, h = 180, kit) => page.evaluate(async (
   });
 }, [id, o, w, h, kit]);
 const whole = (page) => page.waitForFunction(() => { const c = GH.figclip._stats().clips[0]; return c && c.state === 'whole' && c.have === c.of; }, null, { timeout: 30000, polling: 50 }).then(() => true, () => false);
+// Its first picture's on the canvas, the clip's own (not the small still that may have held its place).
+const drawn = (page) => page.waitForFunction(() => { const c = GH.figclip._stats().clips[0]; return c && c.have > 0 && !c.soft; }, null, { timeout: 20000, polling: 20 }).then(() => page.waitForTimeout(60));
 const stat = (page) => page.evaluate(() => GH.figclip._stats().clips[0]);
 // What's on its canvas over the card, as the browser lays it: w x h pixels of RGB.
 const pixels = async (page) => Buffer.from(await page.evaluate(() => {
@@ -74,28 +78,79 @@ const pixels = async (page) => Buffer.from(await page.evaluate(() => {
   for (let i = 0, k = 0; i < d.length; i += 4) { o[k++] = d[i]; o[k++] = d[i + 1]; o[k++] = d[i + 2]; }
   return Array.from(o);
 }));
-const packed = async (page, file) => Buffer.from(await page.evaluate(async (file) => {
-  const b = await createImageBitmap(await (await fetch(`media/figure/${file}`)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), x = new OffscreenCanvas(b.width, b.height), g = x.getContext('2d');
-  g.drawImage(b, 0, 0);
-  const d = g.getImageData(0, 0, b.width, b.height).data, o = [];
-  for (let i = 0; i < d.length; i += 4) o.push(d[i], d[i + 1], d[i + 2]);
-  return o;
-}, file));
+// A clip's own picture as it's packed, decoded here apart from the player. which: 'rest' or 'peak'.
+const fixture = Object.values(JSON.parse(readFileSync(join(root, 'test/figure/manifest.json'), 'utf8')).clips);
+const packed = async (page, name, which) => {
+  const c = fixture.find((x) => x.n === name), i = which === 'rest' ? 0 : parseInt(c.f.slice(c.pi * 2, c.pi * 2 + 2), 36), d = demux(new Uint8Array(readFileSync(join(root, 'test/figure', c.c))));
+  return Buffer.from(await page.evaluate(async ([file, i, d, desc]) => {
+    const all = new Uint8Array(await (await fetch(`media/figure/${file}`)).arrayBuffer()), x = new OffscreenCanvas(d.w, d.h), g = x.getContext('2d');
+    const dec = new VideoDecoder({ output: (f) => { if (f.timestamp === i * 1000) g.drawImage(f, 0, 0); f.close(); }, error: () => {} });
+    dec.configure({ codec: d.codec, codedWidth: d.w, codedHeight: d.h, description: new Uint8Array(desc) });
+    for (const s of d.samples) dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: s.i * 1000, data: all.subarray(s.at, s.at + s.size) }));
+    await dec.flush(); dec.close();
+    const p = g.getImageData(0, 0, d.w, d.h).data, o = [];
+    for (let k = 0; k < p.length; k += 4) o.push(p[k], p[k + 1], p[k + 2]);
+    return o;
+  }, [c.c, i, { ...d, desc: undefined }, Array.from(d.desc)]));
+};
 // How far two pictures are apart: the mean over all of it, and the part of it that's visibly off.
 const apart = (a, b) => { let d = 0, n = 0; for (let i = 0; i < a.length; i++) { const e = Math.abs(a[i] - b[i]); d += e; if (e > 20) n++; } return { mean: d / a.length, off: n / a.length }; };
 const flipped = (a, w) => { const o = Buffer.alloc(a.length), h = a.length / 3 / w; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.copy(o, (y * w + x) * 3, (y * w + w - 1 - x) * 3, (y * w + w - x) * 3); return o; };
 
+// What the page really holds, counted from outside the player: every WebGL texture's and renderbuffer's
+// bytes, contexts, decoders, pictures and object URLs, by what makes and frees them.
+const counted = () => {
+  const on = (window.held = { gl: new Map(), decoders: 0, frames: 0, bitmaps: 0, urls: 0, most: 0 }), P = WebGL2RenderingContext.prototype;
+  const wrap = (o, k, fn) => { const was = o[k]; o[k] = function (...a) { return fn.call(this, was, a); }; };
+  wrap(HTMLCanvasElement.prototype, 'getContext', function (f, a) { const g = f.apply(this, a); if (g && a[0] === 'webgl2') { its(g); on.most = Math.max(on.most, [...on.gl.keys()].filter((x) => !x.isContextLost() && !x.getContextAttributes().depth).length); } return g; });
+  const px = { 0x822b: 2, 0x8058: 4, 0x881a: 8, 0x8229: 1, 0x81a6: 4, 0x88f0: 4, 0x8cac: 4 }, its = (gl) => on.gl.get(gl) || on.gl.set(gl, { now: new Map(), tex: null, rb: null }).get(gl);
+  wrap(P, 'bindTexture', function (f, a) { its(this).tex = a[1]; return f.apply(this, a); });
+  wrap(P, 'bindRenderbuffer', function (f, a) { its(this).rb = a[1]; return f.apply(this, a); });
+  wrap(P, 'texStorage2D', function (f, a) { let n = 0; for (let l = 0; l < a[1]; l++) n += Math.max(1, a[3] >> l) * Math.max(1, a[4] >> l) * (px[a[2]] || 4); its(this).now.set(its(this).tex, n); return f.apply(this, a); });
+  wrap(P, 'texImage2D', function (f, a) { const src = a.length === 6 ? a[5] : null, w = src ? src.displayWidth || src.videoWidth || src.width : a[3], h = src ? src.displayHeight || src.videoHeight || src.height : a[4]; its(this).now.set(its(this).tex, w * h * (px[a[2]] || 4)); return f.apply(this, a); });
+  wrap(P, 'renderbufferStorage', function (f, a) { its(this).now.set(its(this).rb, a[2] * a[3] * 4); return f.apply(this, a); });
+  wrap(P, 'renderbufferStorageMultisample', function (f, a) { its(this).now.set(its(this).rb, a[1] * a[3] * a[4] * 4); return f.apply(this, a); });
+  for (const k of ['deleteTexture', 'deleteRenderbuffer']) wrap(P, k, function (f, a) { its(this).now.delete(a[0]); return f.apply(this, a); });
+  const D = window.VideoDecoder;
+  if (D) window.VideoDecoder = class extends D { constructor(o) { super({ error: o.error, output: (f) => { on.frames++; const c = f.close.bind(f); let once = false; f.close = () => { if (!once) { once = true; on.frames--; } c(); }; o.output(f); } }); on.decoders++; } close() { on.decoders--; super.close(); } };
+  const made = window.createImageBitmap; window.createImageBitmap = (...a) => made(...a).then((b) => { on.bitmaps++; const c = b.close.bind(b); b.close = () => { on.bitmaps--; c(); }; return b; });
+  const videos = new Set(); // (a still's URL is its tile's, for as long as the app keeps it)
+  wrap(URL, 'createObjectURL', (f, a) => { const u = f.apply(URL, a); if (a[0].type === 'video/mp4') { videos.add(u); on.urls++; } return u; });
+  wrap(URL, 'revokeObjectURL', (f, a) => { if (videos.delete(a[0])) on.urls--; return f.apply(URL, a); });
+  // (figlook's: the live figure has a context of its own, which it keeps for a few minutes.)
+  window.heldNow = () => { const live = [...on.gl].filter(([gl]) => !gl.isContextLost()), three = live.filter(([gl]) => gl.getContextAttributes().depth), sum = (l) => l.reduce((a, [, c]) => a + [...c.now.values()].reduce((x, y) => x + y, 0), 0); return { clips: sum(live.filter((x) => !three.includes(x))), contexts: live.length - three.length, live3d: sum(three), contexts3d: three.length, decoders: on.decoders, frames: on.frames, bitmaps: on.bitmaps, urls: on.urls, most: on.most, canvases: document.querySelectorAll('canvas').length }; };
+};
+// Today's workout with its moves swapped for ones with a clip here, at its first set, put aside.
+const ready = async (page) => {
+  await page.click('#float [data-act="startWorkout"]');
+  await page.waitForSelector('.player .pl-fig');
+  await page.evaluate(() => {
+    const U = GH.ui, A = U.S.active, ids = ['sq_split', 'push_std', 'curl_1arm'];
+    U.playerBack();
+    A.idx = A.steps.findIndex((s) => s.kind === 'set');
+    const of = new Map();
+    for (const st of A.steps.slice(A.idx)) { if (!st.item || !st.item.moveId) continue; if (!of.has(st.item)) of.set(st.item, ids[of.size % 3]); const id = of.get(st.item), m = GH.moves.MOVES[id]; Object.assign(st.item, { moveId: id, name: m.name, load: null }); if (m.uni) st.side = st.side || 'L'; else delete st.side; }
+    U.closeSheets();
+  });
+  await page.waitForTimeout(500);
+};
+
 section('Launch');
-let { ctx, page, errors, asked } = await open({ scale: 1 });
-check('nothing of the clips is fetched on the way to the first screen', !asked.some((p) => /figclip|media\//.test(p)), asked.filter((p) => /figclip|media\//.test(p)));
+// (By the page's own clock: when Today was there to see, and when each file of theirs was asked for.)
+let { ctx, page, errors, asked } = await open({ scale: 1, setup: () => { const look = () => { if (document.querySelector('#screen[data-view="today"] .session')) requestAnimationFrame(() => { window.today = performance.now(); }); else requestAnimationFrame(look); }; look(); } });
+await page.reload();
+await page.waitForFunction(() => window.today && GH.figclip, null, { timeout: 20000 });
+await page.waitForTimeout(300);
+const early = await page.evaluate(() => ({ today: window.today, files: performance.getEntriesByType('resource').filter((r) => /figclip|media\//.test(r.name)).map((r) => [r.name.replace(/.*\//, ''), r.startTime]) }));
+check('nothing of the clips is fetched until the first screen is there', early.files.length > 0 && early.files.every((f) => f[1] > early.today), early);
 
 section('The look');
 const LOOKS = [['push_std', 'pushup', {}], ['sq_split', 'split', { skin: 'ebony', shirt: '#c92a2a' }], ['mob_catcow', 'catCow', { skin: 'porcelain', shirt: '#343a40' }], ['curl_1arm', 'curl1', { skin: 'umber', shirt: '#2b8a3e' }], ['wu_legswing', 'legSwing', { skin: 'olive', shirt: '#f1f3f5' }]];
 for (const dark of [false, true]) {
   for (const [id, n, look] of LOOKS) {
     await bench(page, id, { dark, held: true, ...look });
-    await page.waitForTimeout(80);
-    const L = lookOf({ dark, ...look }), st = await stat(page), got = await pixels(page), want = compose(await packed(page, `${n}-rest.webp`), 240, 180, L, st.level, false), d = apart(got, want);
+    await drawn(page);
+    const L = lookOf({ dark, ...look }), st = await stat(page), got = await pixels(page), want = compose(await packed(page, n, 'rest'), 240, 180, L, st.level, false), d = apart(got, want);
     check(`${n}, ${dark ? 'dark' : 'light'}${look.skin ? `, ${look.skin} skin and a ${look.shirt} shirt` : ''}: as its recipe says`, d.mean < 1.2 && d.off < 0.012, d);
   }
 }
@@ -104,15 +159,16 @@ await bench(page, 'push_std', {});
 check('every picture of the rep is decoded once, and then the decoder\'s gone', await whole(page) && await page.evaluate(() => GH.figclip._stats().decoders === 0), await page.evaluate(() => GH.figclip._stats()));
 await page.evaluate(() => { ctl.pause(); ctl.seek(2000); });
 await page.waitForTimeout(100);
+const bottom = await packed(page, 'pushup', 'peak');
 {
-  const st = await stat(page), d = apart(await pixels(page), compose(await packed(page, 'pushup-peak.webp'), 240, 180, lookOf({}), st.level, false));
+  const st = await stat(page), d = apart(await pixels(page), compose(bottom, 240, 180, lookOf({}), st.level, false));
   check('and the picture at the bottom of a push-up is the video\'s own', st.at === 60 && d.mean < 1.5 && d.off < 0.02, { at: st.at, ...d });
 }
 await bench(page, 'sq_split', { held: true });
-await page.waitForTimeout(80);
+await drawn(page);
 const plain = await pixels(page);
 await bench(page, 'sq_split', { held: true, mirrored: true });
-await page.waitForTimeout(80);
+await drawn(page);
 { const m = await pixels(page), d = apart(m, flipped(plain, 240)), same = apart(m, plain); check('the other side is the same picture, mirrored', d.mean < 0.3 && same.mean > 2, { mirrored: d.mean, same: same.mean }); }
 check('a move done with other kit has its own clip', await bench(page, 'abl_kb', { held: true }, 240, 180, 'db') === 'ready' && (await stat(page)).name === 'kbCrunch@db', await stat(page));
 
@@ -212,18 +268,7 @@ check('five at once still never have more than two decoders', many.most >= 1 && 
 await page.evaluate(() => document.getElementById('bench').remove());
 
 section('In the workout');
-await page.click('#float [data-act="startWorkout"]');
-await page.waitForSelector('.player .pl-fig');
-// Today's moves swapped for ones with a clip here.
-await page.evaluate(() => {
-  const U = GH.ui, A = U.S.active, ids = ['sq_split', 'push_std', 'curl_1arm'];
-  U.playerBack();
-  A.idx = A.steps.findIndex((s) => s.kind === 'set');
-  let k = -1, last = null;
-  for (const st of A.steps.slice(A.idx)) { if (!st.item || !st.item.moveId) continue; if (st.item !== last) { last = st.item; k++; } const id = ids[k % 3], m = GH.moves.MOVES[id]; Object.assign(st.item, { moveId: id, name: m.name, load: null }); if (m.uni) st.side = st.side || 'L'; else delete st.side; }
-  U.closeSheets();
-});
-await page.waitForTimeout(500);
+await ready(page);
 await page.evaluate(() => {
   window.box = { frames: 0, empty: 0, first: null };
   const t = () => { const h = document.querySelector('.player .pl-fig'); if (h && h.offsetParent) { const on = h.querySelector(':scope > .fig-clip[data-ready]:not(.fig-pending), :scope > svg, :scope > .fig-still img'); if (on && !window.box.first) window.box.first = on.tagName.toLowerCase() === 'svg' ? 'flat' : 'clip'; if (window.box.first) { window.box.frames++; if (!on) window.box.empty++; } } requestAnimationFrame(t); };
@@ -293,6 +338,104 @@ await page.waitForTimeout(400);
 check('Pause stops it again', (await stat(page)).clock === r3.clock);
 await ctx.close();
 
+section('Away and back');
+({ ctx, page, errors, asked } = await open({ scale: 1 }));
+// The app going to the background and coming back, as the page is told of it.
+const away = (v) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+const plays = async () => { const a = await stat(page); for (let i = 0; i < 100; i++) { await page.waitForTimeout(100); const b = await stat(page); if (a && b && b.state === 'whole' && b.have === b.of && b.clock > a.clock + 300 && !b.live) return true; } return false; };
+await bench(page, 'push_std', {});
+await whole(page);
+await page.waitForTimeout(500);
+await away(true);
+await page.waitForTimeout(100);
+const gone0 = await stat(page);
+await page.waitForTimeout(1500);
+const gone1 = await stat(page);
+await away(false);
+check('away in the middle of a rep it waits, and goes on from there', gone1.clock === gone0.clock && await plays() && (await stat(page)).clock < gone0.clock + 12000, { gone0, gone1 });
+// Halfway through decoding: the file's given to it a little at a time, so there is a halfway.
+await page.evaluate(() => { const real = VideoDecoder.prototype.decode; window.slow = true; VideoDecoder.prototype.decode = function (c) { if (window.slow && c.timestamp > 700000) return; real.call(this, c); }; });
+await bench(page, 'sq_split', {});
+await page.waitForFunction(() => { const c = GH.figclip._stats().clips[0]; return c.have > 2 && c.state === 'loading'; }, null, { timeout: 10000 }).catch(() => {});
+const half = await stat(page);
+await away(true);
+await page.waitForTimeout(200);
+const none = await page.evaluate(() => GH.figclip._stats().decoders);
+await page.evaluate(() => { window.slow = false; });
+await away(false);
+check('away in the middle of decoding, its decoder\'s closed; back, the rest is decoded and it plays', half.state === 'loading' && half.have < half.of && none === 0 && await plays(), { half, none, now: await stat(page) });
+// A decoder the phone takes back.
+await page.evaluate(() => { const C = VideoDecoder; let n = 0; window.VideoDecoder = class extends C { constructor(o) { let k = 0; super({ error: o.error, output: (f) => { if (n === 0 && ++k === 6) { n++; f.close(); this.close(); o.error(new DOMException('Codec reclaimed', 'QuotaExceededError')); return; } o.output(f); } }); } }; });
+await bench(page, 'curl_1arm', {});
+check('a decoder taken back is opened again', await plays(), await stat(page));
+// The GPU's context lost, at each of those moments.
+const seen0 = await page.evaluate(() => { window.made0 = GH.figclip._stats().made; GH.figclip._look.lose(); return ctl.time(); });
+check('the GPU taken back in the middle of a rep: the clip plays on', await plays() && await page.evaluate((t) => ctl.time() > t && GH.figclip._stats().made === window.made0 + 1, seen0), await page.evaluate(() => GH.figclip._stats()));
+await bench(page, 'mob_catcow', {});
+await page.evaluate(() => GH.figclip._look.lose());
+check('and in the middle of decoding', await plays(), await page.evaluate(() => GH.figclip._stats()));
+await away(true);
+await page.evaluate(() => GH.figclip._look.lose());
+await page.waitForTimeout(300);
+await away(false);
+check('and while it was away', await plays(), await page.evaluate(() => GH.figclip._stats()));
+await shot(page, 'after-loss');
+await page.evaluate(() => { ctl.destroy(); window.ctl = null; document.getElementById('bench').remove(); });
+check('the workout\'s own too, and it stays the clip', await (async () => {
+  await ready(page);
+  await page.evaluate(() => GH.ui.act.resumeWorkout());
+  await page.waitForFunction(() => document.querySelector('.player .pl-fig > .fig-clip:not(.fig-pending)') && GH.figclip._stats().clips[0].state === 'whole', null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  await away(true); await page.evaluate(() => GH.figclip._look.lose()); await page.waitForTimeout(200); await away(false);
+  return await plays() && page.evaluate(() => document.querySelector('.player .pl-fig').children.length === 1 && !!document.querySelector('.player .pl-fig > .fig-clip'));
+})(), await page.evaluate(() => GH.figclip._stats()));
+await ctx.close();
+
+section('Memory');
+({ ctx, page, errors, asked } = await open({ setup: counted }));
+await ready(page);
+const settle = () => page.evaluate(async () => { for (let i = 0; i < 400; i++) { await new Promise((r) => setTimeout(r, 25)); const s = GH.figclip._stats(); if (!s.decoders && !s.waiting && s.clips.every((c) => c.state === 'whole')) break; } await new Promise((r) => setTimeout(r, 450)); });
+const held = async () => { await settle(); return page.evaluate(() => window.heldNow()); };
+const clip = () => page.waitForFunction(() => { const c = GH.figclip && GH.figclip._stats().clips; return c && c.length && c[c.length - 1].have > 0; }, null, { timeout: 20000, polling: 16 });
+const openIt = async () => { await page.evaluate(() => GH.ui.act.resumeWorkout()); await clip(); }, shut = async () => { await page.evaluate(() => { GH.ui.act.plKeep(); }); await page.waitForTimeout(450); };
+// Once round each of them first, and the live figure's own warm-up over, so what loads once has.
+await openIt(); await settle();
+await page.click('.player [data-act="plHowTo"]'); await page.waitForTimeout(1500); await page.evaluate(() => GH.ui.closeSheets()); await page.waitForTimeout(600);
+await page.evaluate(async () => { const f = await GH.lazy('figure3d'); await f.preload(); });
+await page.waitForTimeout(500);
+const in0 = await held();
+for (let i = 0; i < 30; i++) { await page.evaluate(() => GH.ui.act.plHowTo()); await page.waitForTimeout(i % 3 ? 120 : 700); await page.evaluate(() => GH.ui.closeSheets()); await page.waitForTimeout(350); }
+const in1 = await held();
+check(`a how-to opened and closed 30 times gives back all it took (${(in1.clips / 1e6).toFixed(1)} MB of pictures, as before)`, in1.clips === in0.clips && in1.contexts === 1 && in1.live3d === in0.live3d && in1.contexts3d <= 1 && !in1.decoders && !in1.frames && !in1.bitmaps && in1.urls <= in0.urls && in1.canvases === in0.canvases, { in0, in1 });
+// Another exercise, 30 times, some before the last one's pictures are all in.
+await page.evaluate(() => { const A = GH.ui.S.active, seen = new Set(); window.at = A.steps.map((s, i) => [s, i]).filter(([s]) => s.item && s.kind === 'set' && ['sq_split', 'push_std', 'curl_1arm'].includes(s.item.moveId) && !seen.has(s.item.moveId) && seen.add(s.item.moveId)).map(([, i]) => i); });
+const first = await page.evaluate(() => window.at.length);
+for (let i = 1; i <= first * 10; i++) { await page.evaluate((i) => { GH.ui.S.active.idx = window.at[i % window.at.length]; GH.ui.act.plCancelTimer(); }, i); await page.waitForTimeout(i % 4 ? 150 : 900); }
+await page.waitForTimeout(600);
+const in2 = await held();
+check(`nor does changing exercise ${first * 10} times leave anything (${first} moves in turn)`, first === 3 && in2.clips === in0.clips && in2.contexts === 1 && !in2.decoders && !in2.frames && !in2.bitmaps && in2.urls <= in0.urls && in2.canvases === in0.canvases, { in0, in2 });
+await page.evaluate(() => GH.figclip._look.linger(100)); // (a context each time, then, as if a minute passed between)
+await shut();
+const out0 = await held();
+for (let i = 0; i < 30; i++) { await page.evaluate(() => GH.ui.act.resumeWorkout()); await page.waitForTimeout(i % 3 ? 150 : 800); await shut(); }
+const out1 = await held();
+check('nor does opening and closing the workout 30 times', out1.clips === out0.clips && out1.contexts === 0 && out1.contexts3d <= 1 && out1.live3d === out0.live3d && !out1.decoders && !out1.frames && !out1.bitmaps && out1.urls <= out0.urls && out1.canvases === out0.canvases, { out0, out1 });
+check('each time in a GPU context of its own, given back before the next', out1.most === 1 && await page.evaluate(() => GH.figclip._stats().made > 20), { out1, made: await page.evaluate(() => GH.figclip._stats().made) });
+await page.evaluate(() => GH.ui.act.plCancel());
+// (Today's own pictures are drawn first, and the GPU's given back after them.)
+await page.waitForFunction(() => { const h = window.heldNow(); return !h.contexts && !h.decoders; }, null, { timeout: 15000, polling: 100 }).catch(() => {});
+const end = await page.evaluate(() => window.heldNow());
+check('and the workout over, nothing\'s held at all', end.clips === 0 && end.contexts === 0 && !end.decoders && !end.frames && !end.bitmaps, end);
+await ctx.close();
+
+section('The longest reps');
+// 143 different pictures (openBook, toeTap, deadBug): a push-up's here, over and over to that many.
+({ ctx, page, errors, asked } = await open({ scale: 3, setup: counted, before: (page) => page.route('**/media/figure/manifest.json', async (r) => { const m = JSON.parse(readFileSync(join(root, 'test/figure/manifest.json'), 'utf8')), c = Object.values(m.clips).find((x) => x.n === 'pushup'); m.w *= 4; m.h *= 4; c.f += Array.from({ length: 84 }, (_, i) => (59 + i).toString(36).padStart(2, '0')).join(''); await r.fulfill({ json: m }); }) }));
+await bench(page, 'push_std', { held: true }, 358, 276);
+const long = await stat(page);
+check(`143 pictures are kept at ${Math.round(long.scale * 100)}% of their size, within the limit`, long.of === 143 && long.bytes <= 112e6 && long.scale > 0.6, long);
+await ctx.close();
+
 section('When a clip can\'t play');
 const figure = (page) => page.evaluate(() => { const h = document.querySelector('dialog[open] .sheet-fig'); return !h ? 'none' : h.querySelector(':scope > .fig-clip:not(.fig-pending)') ? 'clip' : h.querySelector(':scope > .fig3d:not(.fig-pending):not(.fig-still) canvas') ? 'live' : h.querySelector(':scope > svg') ? 'flat' : 'empty'; });
 const sheet = async (page, id, want, ms = 40000) => {
@@ -309,8 +452,8 @@ check('with no WebCodecs, a <video> out of sight gives the same pictures', await
 await page.evaluate(() => { ctl.pause(); ctl.seek(2000); });
 await page.waitForTimeout(150);
 {
-  const st = await stat(page), c = apart(await pixels(page), await (async () => { const small = compose(await packed(page, 'pushup-peak.webp'), 240, 180, lookOf({}), st.level, false), o = Buffer.alloc(small.length * 4); for (let y = 0; y < 360; y++) for (let x = 0; x < 480; x++) small.copy(o, (y * 480 + x) * 3, ((y >> 1) * 240 + (x >> 1)) * 3, ((y >> 1) * 240 + (x >> 1)) * 3 + 3); return o; })());
-  check('in the same places', st.at === 60 && c.mean < 2.5, { at: st.at, ...c });
+  const st = await stat(page), c = apart(await pixels(page), compose(bottom, 240, 180, lookOf({}), st.level, false));
+  check('in the same places', st.at === 60 && c.mean < 2, { at: st.at, ...c });
 }
 await page.evaluate(() => { ctl.destroy(); window.ctl = null; document.getElementById('bench').remove(); });
 check('a move with no clip is the live figure', await sheet(page, 'sq_bw', 'live') === 'live');
@@ -322,9 +465,6 @@ await page.route('**/media/figure/split*', (r) => r.fulfill({ status: 404, body:
 check('a missing one too', await sheet(page, 'sq_split', 'live') === 'live');
 check('and the others still play', await sheet(page, 'curl_1arm', 'clip') === 'clip');
 check('nothing of those is left running', await page.evaluate(() => { const s = GH.figclip._stats(); return !s.clips.length && !s.decoders && !s.users; }), await page.evaluate(() => GH.figclip._stats()));
-await bench(page, 'curl_1arm', {});
-await whole(page);
-check('the phone taking the GPU back is told at once', await page.evaluate(() => new Promise((r) => { const b = document.getElementById('bench'); window.ctl.destroy(); b.textContent = ''; GH.figclip.mount(b, GH.moves.MOVES.curl_1arm, { onReady: () => GH.figclip._look.lose(), onFallback: (c, i) => r(i.reason) }); setTimeout(() => r('nothing'), 8000); })) === 'lost');
 await ctx.close();
 ({ ctx, page, errors, asked } = await open({ setup: () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); }; } }));
 check('a phone with no WebGL: the picture drawn flat', await sheet(page, 'push_std', 'flat', 8000) === 'flat');

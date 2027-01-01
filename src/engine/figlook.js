@@ -102,7 +102,8 @@ void main() {
 }`;
 
 /* ---------------------------------------------------------------- the one context */
-let R = null, can = null, linger = 60000, timer = 0, losses = 0;
+let R = null, can = null, linger = 60000, timer = 0;
+let lost = [], held = 0, made = 0; // when contexts were lost in front of someone; bytes of pictures on the GPU; contexts made
 const users = new Set(); // clips on screen ({ lost() }), and stills being drawn
 const now = () => performance.now();
 
@@ -139,30 +140,34 @@ export function context() {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
   if (!gl) { can = false; return null; }
   const me = { canvas, gl, w: 0, h: 0, gone: false };
+  made++;
   me.split = program(gl, SPLIT); me.shade = program(gl, SHADE);
   me.src = texture(gl, 0);
   me.fbo = gl.createFramebuffer();
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    if (me.gone) return; // handed back
-    me.gone = true;
-    R = null;
-    // (A loss in front of someone, not one while the app was away, counts against this phone.)
-    if (!doc.hidden && ++losses >= 2) can = false;
-    for (const u of [...users]) if (u.lost) u.lost();
-  });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gone(me); });
   can = true;
   return (R = me);
 }
+// The phone took the context back: everyone's told, and the next to draw makes another. (Three in a
+// minute in front of someone, not while the app was away, and it's left alone.)
+function gone(me) {
+  if (me.gone) return; // known, or handed back
+  me.gone = true;
+  R = null; held = 0;
+  me.canvas.width = me.canvas.height = 1;
+  if (!doc.hidden) { lost = lost.filter((t) => now() - t < 60000).concat(now()); if (lost.length >= 3) can = false; }
+  for (const u of [...users]) if (u.lost) u.lost();
+}
+const fine = () => { if (R && R.gl.isContextLost()) gone(R); return R; };
 export function supported() { if (can == null) { use(supported); done(supported); } return can; }
 function letGo() {
   timer = 0;
   if (users.size || !R) return;
   const me = R;
   me.gone = true;
-  R = null;
+  R = null; held = 0;
   const x = me.gl.getExtension('WEBGL_lose_context');
   if (x) x.loseContext();
   me.canvas.width = me.canvas.height = 1;
@@ -176,7 +181,7 @@ if (doc) doc.addEventListener('visibilitychange', () => { if (doc.hidden && time
 // crop: [x, y, w, h] of the picture (0..1) that's kept, wide x high pixels of it. Gone with drop().
 // small: it'll be drawn at a fraction of its size (a still in a list), so smaller copies are made too.
 export function keep(frame, crop, wide, high, srcW, srcH, small) {
-  const r = context();
+  const r = fine() || context();
   if (!r || !sound(r)) return null;
   const { gl } = r, w2 = Math.max(1, Math.round(wide / 2)), h2 = Math.max(1, Math.round(high / 2));
   const levels = (w, h) => (small ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1);
@@ -199,15 +204,19 @@ export function keep(frame, crop, wide, high, srcW, srcH, small) {
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (small) for (const x of t) { gl.bindTexture(gl.TEXTURE_2D, x); gl.generateMipmap(gl.TEXTURE_2D); }
-  return { r, t, crop, bytes: wide * high * 2 + w2 * h2 * 6 };
+  const bytes = Math.round((wide * high * 2 + w2 * h2 * 6) * (small ? 4 / 3 : 1));
+  held += bytes;
+  return { r, t, crop, bytes };
 }
-export const alive = (p) => !!p && p.r === R;
-export function drop(p) { if (alive(p)) for (const t of p.t) p.r.gl.deleteTexture(t); p.t = []; }
+// No more frames for now: the texture they come in by is let go (8 MB).
+export function rest() { if (!R) return; const { gl } = R; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
+const alive = (p) => !!p && p.r === R;
+export function drop(p) { if (alive(p) && p.t.length) { for (const t of p.t) p.r.gl.deleteTexture(t); held -= p.bytes; } p.t = []; }
 
 // Draws a kept picture into a 2D canvas's context, w x h pixels. view: [x, y, w, h], the part of the
 // picture (0..1, past its edges too) the canvas shows. o: { look, level, flip }.
 export function draw(ctx, w, h, p, view, o) {
-  if (!alive(p)) return false;
+  if (!fine() || !alive(p)) return false;
   const { gl, canvas, shade: s } = R, L = o.look;
   if (w > R.w || h > R.h) { R.w = canvas.width = Math.max(R.w, w); R.h = canvas.height = Math.max(R.h, h); }
   gl.viewport(0, 0, w, h);
@@ -225,8 +234,8 @@ export function draw(ctx, w, h, p, view, o) {
   gl.activeTexture(gl.TEXTURE0);
   ctx.globalCompositeOperation = 'copy';
   ctx.drawImage(canvas, 0, R.h - h, w, h, 0, 0, w, h);
-  return !gl.isContextLost();
+  return !!fine();
 }
 
 // Tests: what's held, a loss as a phone might cause one, and how long the context stays after use.
-export const _look = { stats: () => ({ context: !!R, users: users.size, losses }), lose: () => { const x = R && R.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, linger: (ms) => { linger = ms; if (timer) { clearTimeout(timer); timer = setTimeout(letGo, linger); } }, now, enc };
+export const _look = { stats: () => ({ context: !!R, made, users: users.size, held, losses: lost.length }), lose: () => { const x = R && R.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }, linger: (ms) => { linger = ms; if (timer) { clearTimeout(timer); timer = setTimeout(letGo, linger); } }, now, enc };
