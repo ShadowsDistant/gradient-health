@@ -927,6 +927,9 @@
     if (acts && acts.animate) acts.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 60, easing: 'ease-out', fill: 'backwards' });
   }
 
+  // Where the live heart rate goes, laid over the figure's card or the rest's ring (src/ui/hr.js, once
+  // a device is connected). It takes no room.
+  const hrSlot = (where) => (U.hrSlot ? U.hrSlot(where) : '');
   // The player's main button (one a screen), and the quiet one that can sit above it.
   const mainBtn = (act, label, icon) => `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="${act}">${icon ? U.icon(icon) : ''}${label}</button>`;
   const quietBtn = (act, label, more) => `<div class="pl-adjust"><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="${act}">${label}</button>${more || ''}</div>`;
@@ -992,7 +995,7 @@
       <div class="pl-main">
         <p class="pl-eyebrow t-footnote rf-muted">${U.esc(eyebrow(st))}</p>
         <h1 class="pl-name">${U.esc(it.name)}</h1>
-        <button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}<span class="pl-howto t-footnote">${U.icon('info', 'sm')}How to</span></button>
+        ${hrSlot('step')}<button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}<span class="pl-howto t-footnote">${U.icon('info', 'sm')}How to</span></button>
         <div class="pl-amount">${target}${sideLine(st)}${weight}</div>
         ${cue ? `<p class="pl-cue${st.kind === 'test' ? ' is-quiet' : ''}">${U.esc(cue)}</p>` : ''}
         ${effort ? `<p class="pl-hint t-footnote rf-muted">${U.esc(effort)}</p>` : ''}
@@ -1039,7 +1042,7 @@
       : P.paused ? '<p class="t-headline pl-rest-over">Paused</p><button type="button" class="rf-btn" data-act="plResume">Resume</button>'
         : '<button type="button" class="rf-btn" data-act="plMore">+15 s</button><button type="button" class="rf-btn" data-act="plSkipRest">Skip rest</button>';
     const timerBlock = P.restEnd || over
-      ? `<div class="pl-timer${over ? ' is-over' : ''}">${U.ring(over ? 0 : left / Math.max(1, P.restTotal), over ? 'Rest over' : 'Rest left', `<span class="pl-count rf-num">${U.fmtDur(left)}</span>`, 'lg', 'sky')}</div>
+      ? `<div class="pl-timer${over ? ' is-over' : ''}">${U.ring(over ? 0 : left / Math.max(1, P.restTotal), over ? 'Rest over' : 'Rest left', `<span class="pl-count rf-num">${U.fmtDur(left)}</span>`, 'lg', 'sky')}${hrSlot('rest')}</div>
          <div class="pl-rest-btns">${btns}</div>`
       : '';
     const needCont = !P.restEnd && (P.askRir || !P.restTotal);
@@ -1052,7 +1055,7 @@
         ${timerBlock}
         ${logged}
         ${rirQ}
-        ${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next, into)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
+        ${hrSlot('note')}${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next, into)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
       </div>
       <div class="pl-actions">${needCont || !next ? mainBtn('plContinue', next ? 'Continue' : 'Finish') : hold}</div>`;
   }
@@ -1633,6 +1636,8 @@
   // button does now: done with the set, start, skip the rest, got it), 'pause' and 'resume'. False
   // when it doesn't apply (no player on screen, a check-in or the finish, nothing to pause).
   U.player = {
+    // (Drawn again for a part that came in after it did.)
+    redraw() { if (P && !root().hidden) draw(); },
     command(name) {
       if (!P || root().hidden || covered) return false;
       if (name === 'pause') return pause();

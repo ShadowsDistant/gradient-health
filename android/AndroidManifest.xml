@@ -42,6 +42,9 @@
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
     <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
+    <!-- 1.17, optional: the heart rate read live from a watch or strap, saved with the workout or
+         activity it came from. -->
+    <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
     <!-- 1.4, background sync: reading Health Connect every 15 minutes with the app closed (a
          platform permission from Android 15; asked for only where Health Connect knows it). -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
@@ -73,6 +76,16 @@
          the screen off. Both are normal permissions: nothing is asked for them. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- [hr] Live heart rate from a watch or chest strap (HeartRate), asked for only when the person
+         taps Connect in Settings. Android 12 and newer: nearby devices, never used for location.
+         Before that Android has an app look for Bluetooth devices with the location permission above. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- BLUETOOTH alone would have stores ask for classic Bluetooth too. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.location.network" android:required="false" />

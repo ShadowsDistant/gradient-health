@@ -573,6 +573,7 @@
     try { const b = bridge(); if (b && b.save) b.save(''); } catch (e) { /* nothing to clear */ }
     // 1.4: an outdoor activity recording (or finished and not saved yet) goes too.
     if (GH.activity && GH.activity.reset) GH.activity.reset();
+    try { if (bridge().hrForget) bridge().hrForget(); } catch (e) { /* no bridge: no watch or strap to forget */ }
     // The plans worked out this session (the ones kept for the next launch went with the state).
     if (GH.optimizer && GH.optimizer.clearCache) GH.optimizer.clearCache();
     // The 3D figure's stills kept on the phone (src/ui/stills.js): drawn in the person's look.

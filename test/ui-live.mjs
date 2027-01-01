@@ -151,16 +151,16 @@ section('Settings: While you train');
   await settle(900);
   await page.waitForSelector('#screen .set-page[data-page="train"] ul.rf-list');
   await settle(300);
-  check('the page: Voice coach with a way to hear it, Lock-screen controls, and the timers\' beeps and buzzes', (await rows(ev)).join('|') === 'Voice coach|Hear it|Lock-screen controls|Timer beeps and buzzes', await rows(ev));
+  check('the page: Voice coach with a way to hear it, Lock-screen controls, the timers\' beeps and buzzes, and live heart rate (test/ui-hr.mjs)', (await rows(ev)).join('|') === 'Voice coach|Hear it|Lock-screen controls|Timer beeps and buzzes|Live heart rate', await rows(ev));
   check('both switches off to begin with', await ev(() => [...document.querySelectorAll('#screen .set-page[data-page="train"] input[role="switch"]')].every((i) => !i.checked)));
   const kinds = await ev(() => [...document.querySelectorAll('#screen .set-page[data-page="train"] > ul.rf-list')].map((ul) => ({ form: ul.classList.contains('set-form'), menu: ul.classList.contains('set-menu'), icons: ul.querySelectorAll('.rf-list-icon').length, rows: ul.children.length, keyed: [...ul.children].every((li) => li.dataset.key || li.querySelector('[data-key]')) })));
-  check('its lists are Settings\' two kinds: controls without icons, places to go with one', kinds.length === 3 && kinds.every((k) => (k.form && !k.icons) || (k.menu && k.icons === k.rows)) && kinds.every((k) => k.keyed), kinds);
+  check('its lists are Settings\' two kinds: controls without icons, places to go with one', kinds.length === 4 && kinds.every((k) => (k.form && !k.icons) || (k.menu && k.icons === k.rows)) && kinds.every((k) => k.keyed), kinds);
 
   // The voice on: what it says shows, nothing is asked of Android's permissions.
   await flip(page, settle, 'voice');
   let lv = await live(ev);
   check('Voice coach on: saved, nothing started with no workout open, and no permission asked', await ev(() => window.GH.ui.S.profile.prefs.live.voice === true) && lv.voice.length === 0 && lv.said.length === 0 && await ev(() => window.__notify.asked) === 0, lv.voice);
-  check('what it says shows, each on: Moves and rests, Counts, Cues', (await rows(ev)).join('|') === 'Voice coach|Hear it|Moves and rests|Counts|Cues|Lock-screen controls|Timer beeps and buzzes' && await ev(() => ['moves', 'counts', 'cues'].every((k) => document.querySelector(`#screen input[data-k="${k}"]`).checked)), await rows(ev));
+  check('what it says shows, each on: Moves and rests, Counts, Cues', (await rows(ev)).join('|') === 'Voice coach|Hear it|Moves and rests|Counts|Cues|Lock-screen controls|Timer beeps and buzzes|Live heart rate' && await ev(() => ['moves', 'counts', 'cues'].every((k) => document.querySelector(`#screen input[data-k="${k}"]`).checked)), await rows(ev));
   await flip(page, settle, 'cues');
   check('Cues off is kept', await ev(() => window.GH.ui.S.profile.prefs.live.cues === false && !document.querySelector('#screen input[data-k="cues"]').checked));
   await page.click('#screen [data-act="liveTest"]');

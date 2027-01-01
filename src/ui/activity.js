@@ -160,18 +160,23 @@
     for (const [, b] of pts) { lo = Math.min(lo, b); hi = Math.max(hi, b); }
     lo = Math.floor((lo - 5) / 10) * 10; hi = Math.ceil((hi + 5) / 10) * 10;
     const x = (t) => (t / t1) * W, y = (b) => HT - ((b - lo) / (hi - lo)) * HT;
-    let d = '';
-    let prev = null;
-    for (const [t, b] of pts) { d += `${prev == null || t - prev > 180 ? 'M' : 'L'}${f1(x(t))} ${f1(y(b))}`; prev = t; }
+    let d = '', area = '';
+    // (Broken where there was nothing to read: 3 minutes of a watch's readings, sooner for one read live.)
+    const gap = a.hr.live ? Math.max(45, 3 * t1 / pts.length) : 180;
+    pts.forEach(([t, b], i) => {
+      const first = !i || t - pts[i - 1][0] > gap, last = !pts[i + 1] || pts[i + 1][0] - t > gap, p = `${f1(x(t))} ${f1(y(b))}`;
+      d += `${first ? 'M' : 'L'}${p}`;
+      area += `${first ? `M${f1(x(t))} ${HT}` : ''}L${p}${last ? `L${f1(x(t))} ${HT}Z` : ''}`;
+    });
     const top = pts.reduce((m, p) => (p[1] > m[1] ? p : m), pts[0]);
     hrSpecs[a.id] = { pts, t1 };
     const avgY = y(a.hr.avg);
-    return `<div class="hr-plot" data-act="actHrTap" data-arg="${U.esc(a.id)}" role="img" aria-label="Heart rate over the ${U.esc(A().typeOf(a.type).noun)}: average ${a.hr.avg}, highest ${a.hr.max} beats a minute. Tap for a reading.">
+    return `<div class="hr-plot" data-act="actHrTap" data-arg="${U.esc(a.id)}" role="img" aria-label="Heart rate over the ${U.esc(a.noun || A().typeOf(a.type).noun)}: average ${a.hr.avg}, highest ${a.hr.max} beats a minute. Tap for a reading.">
         <div class="ch-y t-caption rf-num"><span>${hi}</span><span>${lo}</span></div>
         <svg class="hr-svg" viewBox="0 0 ${W} ${HT}" preserveAspectRatio="none" aria-hidden="true">
           <line class="ch-axis" x1="0" x2="${W}" y1="${HT}" y2="${HT}"/>
           <line class="hr-avg" x1="0" x2="${W}" y1="${f1(avgY)}" y2="${f1(avgY)}"/>
-          <path class="hr-area" d="${d}L${W} ${HT}L0 ${HT}Z"/>
+          <path class="hr-area" d="${area}"/>
           <path class="hr-line" d="${d}"/>
           <line class="ch-dot hr-top" x1="${f1(x(top[0]))}" x2="${f1(x(top[0]))}" y1="${f1(y(top[1]))}" y2="${f1(y(top[1]))}"/>
           <line class="ch-mark" x1="-10" x2="-10" y1="0" y2="${HT}" visibility="hidden"/>
@@ -210,6 +215,7 @@
       </div>`;
     }).join('')}</div>`;
   }
+  U.hrChart = hrChart; U.hrZones = zoneBars; // (a workout's too, src/ui/hr.js: { id, noun, hr })
   // Height along the way: a quiet area chart over distance.
   function elevChart(a, route) {
     const pts = route.filter((p) => p.alt != null);
@@ -351,9 +357,9 @@
       return `<div class="card hr-card" data-key="hr">
         <div class="ch-head"><span class="t-headline">Heart rate</span><span class="ch-value t-callout rf-num">avg ${a.hr.avg} · max ${a.hr.max} bpm</span></div>
         ${hrChart(a)}
-        <p class="t-subhead hz-title">Time in zones</p>
-        ${zoneBars(a)}
-        <p class="t-caption rf-muted">Zones are shares of a ${a.hr.hrMax} bpm maximum, from your age (208 − 0.7 × age, Tanaka 2001).${hc.sources && hc.sources.length ? ` From ${U.esc(hc.sources.map(prettySource).join(', '))}.` : ''}</p>
+        ${GH.access.hrZones(U.S.profile) ? `<p class="t-subhead hz-title">Time in zones</p>
+        ${zoneBars(a)}` : ''}
+        <p class="t-caption rf-muted">${GH.access.hrZones(U.S.profile) ? `Zones are shares of a ${a.hr.hrMax} bpm maximum, from your age (208 − 0.7 × age, Tanaka 2001). ` : ''}${a.hr.live ? 'Read live from your watch or strap.' : hc.sources && hc.sources.length ? `From ${U.esc(hc.sources.map(prettySource).join(', '))}.` : ''}</p>
       </div>`;
     }
     if (!can) return '';
@@ -368,6 +374,7 @@
   // "com.samsung.android.wear.shealth" → "Samsung Health"
   const SOURCES = { 'com.sec.android.app.shealth': 'Samsung Health', 'com.samsung.android.wear.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit', 'com.fitbit.FitbitMobile': 'Fitbit', 'com.garmin.android.apps.connectmobile': 'Garmin Connect', 'com.google.android.apps.wearables.maestro.companion': 'Pixel Watch', 'com.withings.wiscale2': 'Withings', 'com.polar.polarflow': 'Polar Flow', 'com.suunto.connect': 'Suunto', 'com.huawei.health': 'Huawei Health', 'com.xiaomi.wearable': 'Mi Fitness', 'com.coros.coros': 'Coros', 'com.strava': 'Strava' };
   const prettySource = (s) => SOURCES[s] || String(s).split('.').filter((x) => !/^(com|android|app|apps)$/.test(x)).slice(-1)[0] || String(s);
+  U.hrSource = prettySource;
   function hcCard(a) {
     const app = plat() && plat().isApp && plat().isApp();
     const st = H().status();
@@ -797,6 +804,7 @@
     const S = U.S;
     if (!S || Date.now() - lastSweep < 60000 || !A().canSession() || !H().connected(H().status())) return;
     lastSweep = Date.now();
+    U.hrRecheck(); // (and the day's workouts' heart rate: src/ui/hr.js)
     const due = A().list(S).filter((a) => recent(a) && !(a.hc && a.hc.found) && (!a.hc || !a.hc.at || Date.now() - a.hc.at > 180000) && ((a.hc && a.hc.tries) || 0) < 8);
     (async () => {
       for (const a of due.slice(0, 3)) {

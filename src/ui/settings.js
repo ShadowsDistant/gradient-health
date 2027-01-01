@@ -258,16 +258,17 @@
   }, {
     // While you train: the voice coach and the lock-screen controls. Its lists are the 'live' part's
     // (U.livePage, src/ui/live.js), which loads when the page is first drawn.
-    id: 'train', title: 'While you train', icon: 'timer', tone: 'coral', words: 'voice coach speak talk aloud count reps lock screen notification controls timer hands-free',
+    id: 'train', title: 'While you train', icon: 'timer', tone: 'coral', words: 'voice coach speak talk aloud count reps lock screen notification controls timer hands-free heart rate watch strap bluetooth',
     on(S) { return S.profile.workouts !== false; },
     line(S) {
       const p = S.profile.prefs.live || {};
       return `Voice ${p.voice === true ? 'on' : 'off'} · Lock screen ${p.lock === true ? 'on' : 'off'}`;
     },
     body(S) {
-      if (U.livePage) return U.livePage(S, { form, menu, head, foot, kw });
+      if (U.livePage && U.hrPage) { const k = { form, menu, head, foot, kw }; return U.livePage(S, k) + U.hrPage(S, k); }
       // (Its own page is drawn as soon as the part is in; every page on one, in a quiet moment.)
-      if (GH.lazy) GH.lazy('live').then(() => { index = null; if (U.route.view === 'settings' && U.route.arg === 'train') U.render(); else if (U.route.view === 'settings' && U.route.arg === 'all') U.renderSoon(); }, () => {});
+      // (Live heart rate is the 'hr' part's, src/ui/hr.js.)
+      if (GH.lazy) Promise.all([GH.lazy('live'), GH.lazy('hr')]).then(() => { index = null; if (U.route.view === 'settings' && U.route.arg === 'train') U.render(); else if (U.route.view === 'settings' && U.route.arg === 'all') U.renderSoon(); }, () => {});
       return '';
     },
   }, {

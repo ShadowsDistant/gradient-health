@@ -795,6 +795,7 @@ public final class ActivityService extends Service {
         } else {
             text = detail(s);
         }
+        text += HeartRate.note(); // [hr] " · 128 bpm"
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(smallIcon)
                 .setContentTitle(title)

@@ -65,7 +65,10 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // the plan's own safety rules, in the engine the calendar plans with at launch, 7,941: which weights
 // are too heavy for a person, the moves that aren't for them yet, the weaker side and saved tests read
 // again, and the order groups take turns in when a week is short.
-const BUDGET = 2255600;
+// 1.17: live heart rate adds 3,200: half is the privacy policy's words, and the rest its places in the
+// player, an activity and Plan, and the stand-ins for its part (src/hr.js and src/ui/hr.js, 27 KB,
+// load only for someone with a watch or strap connected).
+const BUDGET = 2258900;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

@@ -109,6 +109,24 @@
   // (In the workout player's menu, as rows other parts add: U.playerMenu.)
   (U.playerMenu = U.playerMenu || []).push(() => U.liveMenu());
 
+  /* ---------------------------------------------------------------- live heart rate (src/hr.js, src/ui/hr.js) */
+  // Loaded as a workout or an activity opens (hrWake) or is saved (hrAct) with a watch or strap
+  // connected before, and where a workout has a heart rate to show (hrLog, its day on Plan) or may get
+  // one from Health Connect (hrFill).
+  const hrPaired = () => { try { return !!G.AndroidBridge.hrPaired(); } catch (e) { return false; } };
+  stand(U, 'hrStart', 'hr');
+  stand(U, 'hrDone', 'hr');
+  stand(U, 'hrFill', 'hr');
+  U.hrWake = () => { if (hrPaired()) U.hrStart(); };
+  U.hrAct = (a, live) => { if (hrPaired()) U.hrDone(a, live); };
+  const hrMissing = (l) => l && l.type === 'workout' && l.startedAt && !l.hr && Date.now() - l.endedAt < 864e5;
+  U.hrRecheck = () => { if (U.S.log.slice(-4).some(hrMissing)) U.hrFill(); };
+  U.hrLog = (day) => {
+    const l = U.S.log.find((x) => x.type === 'workout' && x.day === day);
+    if (l && (l.hr || hrMissing(l))) part('hr').then(() => { if (U.route.tab === 'plan' && !U.route.view) U.render(); }, () => {});
+    return '';
+  };
+
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
 

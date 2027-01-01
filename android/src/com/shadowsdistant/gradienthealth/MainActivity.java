@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     static final int REQUEST_CAMERA = 4202;
     static final int REQUEST_ACTIVITY_PERMISSIONS = 4203;
     static final int REQUEST_NOTIFY_PERMISSION = 4204;
+    static final int REQUEST_HEART_PERMISSIONS = 4205; // [hr]
     /** A camera request from the page, waiting on the runtime permission dialog. */
     private PermissionRequest pendingCamera;
     // Progress photos: a picture being picked from the gallery for the page's file input
@@ -351,6 +352,7 @@ public final class MainActivity extends Activity {
         }
         destroyed = true;
         LiveService.stop(this); // [live] the workout's notification and voice go with the page
+        HeartRate.pageGone(this); // [hr] and so does a workout's heart rate (a recording's goes on)
         if (current.get() == this) {
             current = new WeakReference<MainActivity>(null);
             front = false;
@@ -490,6 +492,11 @@ public final class MainActivity extends Activity {
                     SystemClock.elapsedRealtime() - notifyRequestAt);
             notifyRationale = null;
             notifyPermissionAnswer();
+        } else if (requestCode == REQUEST_HEART_PERMISSIONS) { // [hr]
+            ActivityPermissions.onResult(this, permissions, grantResults, heartRationale,
+                    SystemClock.elapsedRealtime() - heartRequestAt);
+            heartRationale = null;
+            HeartRate.changed(this);
         } else if (requestCode == REQUEST_CAMERA) {
             PermissionRequest request = pendingCamera;
             pendingCamera = null;
@@ -729,6 +736,28 @@ public final class MainActivity extends Activity {
     private void notifyPermissionAnswer() {
         callJs(jsCall("onNotifyPermission", Notifier.stateJson(this)));
     }
+
+    // [hr] live heart rate (HeartRate): its permissions, and turning Bluetooth on
+    private boolean[] heartRationale;
+    private long heartRequestAt;
+
+    /** Asks for what reading a watch or strap needs, when the person taps Connect; answers with window.__gh.onHr. */
+    void requestHeartPermissions() {
+        try {
+            String[] ask = HeartRate.permissions();
+            heartRationale = ActivityPermissions.rationale(this, ask);
+            heartRequestAt = SystemClock.elapsedRealtime();
+            requestPermissions(ask, REQUEST_HEART_PERMISSIONS);
+        } catch (Throwable t) {
+            HeartRate.changed(this);
+        }
+    }
+
+    /** Android's own question to turn Bluetooth on. */
+    void askForBluetooth() {
+        tryStartActivity(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE));
+    }
+    // [hr] (end of live heart rate)
 
     /** Android's notification settings for the app (each kind's channel is there), else the app's page. */
     void openNotificationSettings() {
@@ -1414,6 +1443,7 @@ public final class MainActivity extends Activity {
         webView = null;
         pageLoaded = false;
         LiveService.stop(this); // [live] the page that had the workout open is gone
+        HeartRate.pageGone(this); // [hr]
         if (destroyed || isFinishing()) {
             return;
         }
