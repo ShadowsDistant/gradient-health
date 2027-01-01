@@ -285,13 +285,13 @@ section('People\'s plans don\'t change under them (S.kindsFrom), against what 1.
   for (const name of Object.keys(PEOPLE)) {
     // Played as 1.15 played it (no S.kindsFrom; 1.16 arrived on the first day): every week, the
     // light days' walks and flows, the streak and the week's sets, as 1.15.0 planned them.
-    const old = run(GH, name, (S) => { delete S.kindsFrom; migrate(S, D0 - 14); }).out;
+    const old = run(GH, name, (S) => { delete S.kindsFrom; migrate(S, D0 - 14); }, null, true).out;
     const first = Object.keys(V115[name]).filter((k) => JSON.stringify(old[k]) !== JSON.stringify(V115[name][k]));
     const diff = first.length && V115[name][first[0]].days ? V115[name][first[0]].days.map((x, i) => (x !== old[first[0]].days[i] ? `${x}  (now: ${old[first[0]].days[i]})` : null)).filter(Boolean)[0] : first[0];
     check(`${name}: without the four answers, five weeks, the streak and the sets replay exactly as 1.15 planned them`, !first.length, diff);
     // Answered on Wednesday of the third week: the weeks before next Monday stay as they were.
     let wd = null;
-    const opted = run(GH, name, (S) => { delete S.kindsFrom; migrate(S, D0 - 14); }, (S, d) => { if (d === D0 + 2) { Object.assign(S.profile, { likes: ['auto'], breath: 'bursts', blocker: 'new', sure: 'fairly' }); wd = K.optIn(S, d); } }).out;
+    const opted = run(GH, name, (S) => { delete S.kindsFrom; migrate(S, D0 - 14); }, (S, d) => { if (d === D0 + 2) { Object.assign(S.profile, { likes: ['auto'], breath: 'bursts', blocker: 'new', sure: 'fairly' }); wd = K.optIn(S, d); } }, true).out;
     const before = ['2026-09-14', '2026-09-21', '2026-09-28', 'streak', 'sets'].filter((k) => JSON.stringify(opted[k]) !== JSON.stringify(V115[name][k]));
     check(`${name}: answered on a Wednesday, the weeks before the Monday after replay as 1.15 planned them`, wd === D0 + 7 && !before.length, before);
   }
@@ -301,8 +301,13 @@ section('People\'s plans don\'t change under them (S.kindsFrom), against what 1.
     check('fat3x20: from the Monday after, the week holds an interval session (B5: S+, I, S+)', opted['2026-10-05'].days.some((x) => / k:i:/.test(x)), opted['2026-10-05'].days);
     // The owner-like profile (abs and bigger arms, at home, one 10 lb dumbbell): a muscle goal's
     // row is strength on every day it trains, so its curl days and front-ab work are as they were.
-    const owner = run(GH, 'owner', (S) => { delete S.kindsFrom; for (const fn of GH.migrations || []) fn(S); }, (S, d) => { if (d === D0 + 2) K.optIn(S, d); }).out;
+    const owner = run(GH, 'owner', (S) => { delete S.kindsFrom; for (const fn of GH.migrations || []) fn(S); }, (S, d) => { if (d === D0 + 2) K.optIn(S, d); }, true).out;
     check('owner: opted in, his next two weeks are 1.15\'s too (curl days, front-ab work)', JSON.stringify(owner['2026-10-05']) === JSON.stringify(V115.owner['2026-10-05']) && JSON.stringify(owner['2026-10-12']) === JSON.stringify(V115.owner['2026-10-12']));
+    // And in 1.17's sessions they're still there, each week: curls on two days or more, the triceps
+    // and the front of the abs on two, and nothing for the sides in their place.
+    const o17 = run(GH, 'owner', (S) => { delete S.kindsFrom; for (const fn of GH.migrations || []) fn(S); }, (S, d) => { if (d === D0 + 2) K.optIn(S, d); }).out;
+    const on = (w, re) => o17[w].days.filter((x) => / workout/.test(x) && re.test(x)).length;
+    check('owner, 1.17: curls, triceps and front-ab work on two days or more each week, every day strength', ['2026-10-05', '2026-10-12'].every((w) => on(w, /curl_|hammer_/) >= 2 && on(w, /tri_/) >= 2 && on(w, /abl_|ab_(rev|leg)/) >= 2 && !on(w, /side_|rot_| k:/)), [o17['2026-10-05'].days, o17['2026-10-12'].days]);
   }
 }
 
@@ -457,7 +462,7 @@ section('Tailor my plan knows the kinds (through the four answers); the words na
   // The words.
   const fat = W({ goals: ['fat'], breath: 'easy', likes: ['walks', 'strength'], days: 4 });
   const ws = Y.lines(fat, P({ goals: ['fat'], breath: 'easy', likes: ['walks', 'strength'] })).map((l) => l.text);
-  check('B7: each new kind with the answer behind it ("walks ... because you\'d rather keep it comfortable")', ws.some((x) => /because you chose Lose fat/.test(x)) && ws.some((x) => /Walks at your own pace instead of intervals, because you'd rather keep it comfortable/.test(x)) && ws.some((x) => /because you'd look forward to walks/.test(x)), ws);
+  check('B7: each new kind with the answer behind it ("walks ... because you\'d rather keep it comfortable")', ws.some((x) => /^Your goal is Lose fat, so your week has /.test(x)) && ws.some((x) => /Walks at your own pace instead of intervals, because you'd rather keep it comfortable/.test(x)) && ws.some((x) => /because you'd look forward to walks/.test(x)), ws);
   const tiny = W({ goals: ['fat'], days: 2, minutes: 15 });
   check('R18: under 45 minutes a week, what the plan can\'t do and the one change that adds most', /With 30 minutes a week, this plan keeps your muscle and strength while you lose weight/.test(Y.limits(tiny)) && /A third day would help most/.test(Y.limits(tiny)) && Y.limits(W({ goals: ['fat'] })) == null, Y.limits(tiny));
   check('R18: with 6 days, the minutes', /more minutes a session would help most/.test(Y.limits(W({ goals: ['arms'], days: 6, minutes: 10 })) || '') || W({ goals: ['arms'], days: 6, minutes: 10 }).tiny === false);

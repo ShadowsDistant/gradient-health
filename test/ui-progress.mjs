@@ -75,7 +75,7 @@ const sheet = await page.evaluate(() => {
 check('tapping the chest opens the Chest sheet', sheet && sheet.title === 'Chest', sheet);
 check('with its sets, share of training and times it went up', sheet && sheet.facts.length === 3 && /sets in the last 4 weeks/.test(sheet.facts[0]) && /of your training/.test(sheet.facts[1]) && /went up/.test(sheet.facts[2]), sheet && sheet.facts);
 check('twelve weekly bars, this week read out', sheet && sheet.bars === 12 && /^This week: /.test(sheet.tip), sheet && [sheet.bars, sheet.tip]);
-check('the exercises that trained it, push-ups first', sheet && sheet.moves.length >= 2 && /Push-up/.test(sheet.moves[0]), sheet && sheet.moves);
+check('the exercises that trained it, push-ups and the floor press first', sheet && sheet.moves.length >= 2 && sheet.moves.slice(0, 2).some((t) => /^(Incline |Paused )?[Pp]ush-up/.test(t)) && sheet.moves.slice(0, 2).every((t) => /[Pp]ush-up|[Ff]loor press/.test(t)), sheet && sheet.moves);
 check('progress lines with how much', sheet && sheet.lines.length >= 1 && sheet.lines.every((t) => /^[+−]/.test(t)), sheet && sheet.lines);
 check('its figure lights just that muscle', sheet && sheet.lit === 1);
 check('the tap gives one haptic, the sheet\'s as it rises', sheet && sheet.haptic);

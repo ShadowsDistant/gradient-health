@@ -609,7 +609,7 @@ await settle(1200);
 check('the preview opens: Sam\'s 3-day plan', /Sam's 3-day plan/.test(await page.locator('dialog[open] .rf-sheet-title').innerText()));
 const preview = await page.locator('dialog[open] .cp-import').innerText();
 check('with its days and exercises', /Upper/.test(preview) && /Barbell bench press/.test(preview) && /Lower/.test(preview) && /Core/.test(preview));
-check('and what replaces the moves you have no equipment for', /Floor press for you: needs a barbell, a bench and a squat rack/.test(preview) && await page.locator('dialog[open] .cp-imp-list .cp-swap').count() >= 3, preview.slice(0, 400));
+check('and what replaces the moves you have no equipment for', /Floor press(, 3-sec lowering)? for you: needs a barbell, a bench and a squat rack/.test(preview) && await page.locator('dialog[open] .cp-imp-list .cp-swap').count() >= 3, preview.slice(0, 400));
 check('a plan they don\'t have is simply saved: nothing about a newer version', await page.locator('dialog[open] .cp-upd').count() === 0 && (await page.locator('dialog[open] .cp-imp-btns .rf-btn').allInnerTexts()).map((t) => t.trim()).join() === 'Save to my plans');
 await settle(1500);
 await shotSheet('15-import');

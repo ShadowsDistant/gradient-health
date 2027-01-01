@@ -15,7 +15,7 @@ const B = GH.brain, C = GH.coach, H = GH.health, SC = GH.science;
 /* ---------------------------------------------------------------- a person three weeks in */
 const D0 = B.dayFromStr('2026-09-28');
 function person(opts = {}) {
-  const S = B.newState({ name: 'Sam', goals: ['abs', 'arms'], age: 19, equipment: { db: [8] }, weightKg: 68, lead: { arm: 'L' } }, { curlL: 14, curlR: 18 }, D0 - 21);
+  const S = B.newState({ name: 'Sam', goals: ['abs', 'arms'], age: 19, minutes: opts.minutes || 25, equipment: { db: [8] }, weightKg: 68, lead: { arm: 'L' } }, { curlL: 14, curlR: 18 }, D0 - 21);
   for (let d = D0 - 34; d <= D0; d++) S.health.days[d] = { steps: (opts.steps || 6000) + (d % 5) * 200, sleepMin: (opts.sleep || 420) + (d % 3) * 10, rhr: 60, hrv: 55 };
   for (const d of opts.workouts || [D0 - 21, D0 - 20, D0 - 18, D0 - 17]) {
     B.startWorkout(S, d, { now: d * B.DAY_MS + 18 * 3600000 });
@@ -299,7 +299,8 @@ section('1.15: a smaller plan on offer, and eating');
 
 section('Weekly sets follow progress and recovery');
 {
-  const S2 = person({ rir: '3', workouts: [D0 - 21, D0 - 20, D0 - 18, D0 - 17, D0 - 14, D0 - 13, D0 - 11, D0 - 10] });
+  // (Forty minutes, which have room for more sets: a full week isn't told it's getting one, 1.17.)
+  const S2 = person({ rir: '3', minutes: 40, workouts: [D0 - 21, D0 - 20, D0 - 18, D0 - 17, D0 - 14, D0 - 13, D0 - 11, D0 - 10] });
   const prog = B.programFor(S2.profile);
   const goals = B.GROUPS.filter((g) => prog.tiers[g] === 1);
   const outcomes = S2.log.filter((l) => l.type === 'workout').flatMap((l) => (l.items || []).filter((it) => it.kind === 'move' && it.sets.length).map((it) => it.outcome));

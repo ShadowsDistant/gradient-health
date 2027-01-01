@@ -338,7 +338,7 @@ section('The plan review: checking suggestions');
     for (const t of [{ kind: 'more_sets', group: g, delta: 1 }, { kind: 'more_sets', group: g, delta: 2 }, { kind: 'fewer_sets', group: g, delta: -1 }]) {
       const one = R.validate(P, { suggestions: [Object.assign({ title: 'A change', why: 'Because.' }, t)] }, D0, { ctx, given: null });
       const it = one.items[0];
-      if (!it) continue;
+      if (!it) { reasons = reasons.concat(one.rejected.map((x) => x.reason)); continue; }
       const tr = R.trial(P, it.change, D0);
       const gs = g === 'arms' ? ['biceps', 'triceps'] : [g];
       const up = t.kind === 'more_sets';

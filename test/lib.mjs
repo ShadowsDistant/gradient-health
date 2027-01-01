@@ -25,6 +25,15 @@ export function load(...files) {
   return globalThis.GH;
 }
 
+// A state as it was made before 1.17's sessions (S.sessionsFrom, src/brain.js from17): its ladders
+// started, and its weeks planned and moved on, as 1.16.1 had them. Until `from` (never, if not given).
+export function before17(B, profile, baseline, day, from) {
+  const S = B.newState(Object.assign({}, profile, { plan16: true }), baseline, day);
+  delete S.profile.plan16;
+  S.sessionsFrom = from != null ? from : B.weekStart(day) + 7000;
+  return S;
+}
+
 let failures = 0;
 let passes = 0;
 export function check(name, ok, detail) {

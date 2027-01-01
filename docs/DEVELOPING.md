@@ -1633,9 +1633,10 @@ Today builds it), so the first launch of a day finds its session kept, as a laun
 day does.
 
 Age and health (`src/access.js`) adjust the plan through hooks the engine calls. Age bands: under 30,
-30 to 49, from 50 and from 65, plus two lines inside them: from 60 every leg day has one or two
-fast-up moves and muscles that aren't goals train twice a week, and from 75 (or with balance
-problems, or a doctor's "take it easy") the fast move is one sit to stand with the hands. Health
+30 to 49, from 50 and from 65, plus two lines inside them: from 60 the week's first two leg days
+have a fast-up move of their own (1.17: 2 sets of 5 or 6, `access.fastOwn`; before it every leg day's
+squat was the fast one) and muscles that aren't goals train twice a week, and from 75 (or with
+balance problems, or a doctor's "take it easy") the fast move is a sit to stand with the hands. Health
 conditions are `CONDITIONS`; two bring a question (`FOLLOW_UPS`, answered 'yes', 'no' or 'unsure',
 no answer counting as not sure): osteoporosis asks about breaks (`profile.fractures`; 'no' adds an
 impact block on most days), type 2 diabetes about eye disease (`profile.retinopathy`; not 'no'
@@ -1765,6 +1766,60 @@ person's facts; `optimizer.personalFacts` adds them when it's in. The four answe
 with consent version 3 (`GH.ai.train`), and a plan line that reads them follows the same rule
 (`person.engineFactOk`).
 
+**1.17's sessions.** They change what a plan holds and how it moves on, so they start from
+`S.sessionsFrom`: the Monday after 1.17 first loads a state (a migration in `src/optimizer.js`), a new
+state's first week. `brain.from17(S, day)` tells the weeks apart (no day: the new rules). Weeks before
+it are planned on a copy of the profile marked `plan16` (`brain.weekInputs`), the ladders `since: 17`
+stay out of them, and a set done in them moves its ladder as 1.16.1 did: `test/plansfixture.mjs`
+keeps what 1.16.1 planned for twelve people and said after each workout, and `test/plans.mjs`
+replays it. Titles and the other fixed words can change at once; a session's title is its own, so it
+waits too. What changes from then on:
+- **Moving on.** Doing what the set asks for, twice running at the top of the range, brings the next
+  step for every aim, at home, at a gym, for holds and for the intervals' ladder; 3 or more left does it
+  at once (`progress`, `progressGym`, `levelUp`). `topWords` and `effortWords` give the reason from the
+  answer given. A harder version keeps the weight where the last sets say it leaves enough reps. A next
+  weight that would leave too few reps waits while the reps go on to 20 (`st.ext[move]` 1), and the
+  hardest version someone can do goes on to 20 reps or a minute (`st.ext` 2), then lets the group's
+  others lead (`st.full`). Anything done for fewer reps than its level, in a core block, as fast reps or
+  in the first session back, is marked `it.capped` and never moves a ladder. A weight picked in the
+  player at home is where the ladder goes on from.
+- **Stalls.** Neither the weight nor the reps rising over three sessions at the same weight. The
+  history keeps both (`st.e1rm[move].hist`: day, estimate, weight, reps). `curl2G` and `tri2G` are the
+  arms' second exercises, so a swap never lands on the other one (`TWIN`).
+- **"+1 set a week"** is a what-if first (`addsSets` plans next week with the set and without) and is
+  only said when this week's sessions hold more than last week's did (`weekHolds`).
+- **Strength at a gym** in the top two goals, in sessions of 40 minutes or more (`heavyDay`): the main
+  lifts (`it.heavy`) come first and are never paired, rest about 2.5 minutes, take up to 5 sets from 45
+  minutes, and the first two have lighter sets on the way up (`it.ramp`, played as warm-up steps with
+  `lift`, the item's uid). No finisher unless conditioning is a goal, 8 minutes of cardio at most.
+- **Circuits.** Someone who looks forward to them (`kinds.dense`) does strength as one: `it.circuit` on
+  the items and `s.circuit` (`{ rest, round }`) on the session, three exercises or more, the heavy lifts
+  before it.
+- **What a week always holds**: a move that bends the knees and a pull, where the body and kit allow one
+  (`bendFirst`, `KNEES`; a set of their own for legs and back in `allocate`). At a gym its own exercises
+  (`GYM17`), never the household ones (`HOUSEHOLD`); a home move done there has a weight off its rack
+  (`rackStart`, `st.loads`). Ongoing back pain has side planks, bird dogs and dead bugs (`BACK_ABS`,
+  `access.backCare`). Second exercises turn by the week for someone who gets bored.
+- **Easing.** Very sore on its own takes a set off each exercise and the finisher (`readiness().sore`).
+  After more than 10 days off the first session is at 90%, after 4 weeks three are at 80, 87 and 94%,
+  weights and home reps alike, with a note (`comebackOf`, `easeBack`).
+- **Seated plans** start their ladders on the loaded rung, and everything that says walk says seated
+  cardio (`seatedPlan`, `seatedWalk`; the coach's own words are still to do).
+- **Walks** from Health Connect finish a walk day (`kinds.logWalk`) when they're 80% of it, 10 minutes
+  at least (`kinds.walkEnough`).
+- **One dumbbell or a pair**: `profile.equipment.pair`, false for one of each weight. Set-up takes a pair
+  unless told; someone from before has no answer, which counts as a pair, and is asked on the Equipment
+  page. `moves.PAIR` has the moves that need two; the rest have a version held in both hands
+  (`forPerson`'s `one`, which the figure draws), and `dbWord(move, eq)` has the word. The AI's plans
+  aren't told yet: that's something new about a person to send, and needs the consent's next version.
+`src/kindswhy.js` and `optimizer.personalFacts` say only what the week's sessions hold: `facts` passes
+them in, and each claim is checked against them. A line in a seated plan's words carries the field
+`conditions`, which keeps it on the phone (`person.engineFactOk`). `test/plans.mjs` has a check for
+each of these (every one fails on 1.16.1) and trains sixty people for twelve weeks, doing what's asked,
+falling short or missing workouts. `test/coachrules.mjs` is what a coach would check on reading a week
+(`readWeek`) and Why this plan line by line (`readWhy`), held over those weeks and over the whole grid
+of `test/combos.mjs`.
+
 **Reps left and rests.** Each set has an aim for the reps left in the tank (`effortFor` in
 `src/brain.js`, one rule for the hint, the progression and the coach): 2-3 on the 4-8 rep strength
 lifts (4 is fine too; not when a condition sets the lift's reps, `GH.access.repRange`), 1-2 for the
@@ -1777,7 +1832,7 @@ otherwise.
 `GH.access.setHint`) and in each log (`log.aim`). The player asks 0, 1-2, 3 or 4+ (`'0'`, `'12'`, `'3'`, `'4'`), and `effortStep` reads the
 answer against the aim: 0 holds, on the aim is the usual step, each rep past what it allows a bigger
 one, and 3 or more left at the top of the range brings the harder version (at the gym any answer but
-0 moves the weight up there). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
+0 moves the weight up there; in 1.17's weeks, on the aim twice running does it everywhere). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
 and it moves on as it did. The coach's effort summary, Claude's summary and custom plans read
 answers the same way; `RIR_NUM` counts 4+ as 4.5 in the one-rep max estimate. Rests: `restFor` gives
 90 s after big moves and 60 after others, and access.js adds 15 s from 50 (30 from 65), marked on each
