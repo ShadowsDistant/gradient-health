@@ -329,15 +329,16 @@ section('Offered once, after the first workout finished');
   const { ctx, page, settle, ev } = await open();
   await today(page);
   // Today's workout done up to its check-in, then saved there.
-  const finish = async (day) => {
-    await ev((d) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, day);
+  // (best: a few reps over on everything, so it brings new bests whatever the plan holds.)
+  const finish = async (day, best) => {
+    await ev(([d, more]) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : more && st.kind === 'set' ? { [st.item.timed ? 'secs' : 'reps']: st.item.target + 5 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, [day, best]);
     await until(ev, () => !!document.querySelector('#player [data-act="plSaveCheckin"]'));
     await settle(600);
     await page.click('#player [data-act="plSaveCheckin"]');
     await settle(1500);
   };
   const card = () => ev(() => { const c = document.querySelector('#player .live-ask'); return c && { text: c.innerText.replace(/\s+/g, ' '), on: [...c.querySelectorAll('input')].map((i) => `${i.dataset.k}:${i.checked}`).join() }; });
-  await finish(0);
+  await finish(0, true);
   const bests = await ev(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1], n = l.celebrate.filter((x) => x.kind === 'pr').length, c = [...document.querySelectorAll('#player .celebrate')].filter((x) => /new best/i.test(x.textContent)); return { n, cards: c.length, rows: c[0] ? c[0].querySelectorAll('li').length : 0, text: c[0] && c[0].innerText.slice(0, 80) }; });
   check('three new bests or more share one card, a line each', bests.n > 2 && bests.cards === 1 && bests.rows === bests.n && bests.text.startsWith(`${bests.n} new bests`), bests);
   const c = await card();
