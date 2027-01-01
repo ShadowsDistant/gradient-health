@@ -88,6 +88,7 @@ function body(j) {
   return B;
 }
 const level = (v) => [v[0], 0, v[2]];
+const grip = (B, s) => add(B.j['wr' + s], rot(B.j.q['hd' + s], [0, 8.9, 2.75]));
 // The figure's facing direction along the floor (where the pelvis's front points, or the chest's up
 // when it lies face up or down).
 function facing(B) {
@@ -111,6 +112,7 @@ export const MEASURES = {
   twist: (B) => { const a = rot(B.j.q.pelvis, [0, 0, 1]), b = B.fwd; return Math.atan2(dot(cross(a, b), B.up), dot(a, b)) * D; },
   headTilt: (B) => ang(unit(sub(B.j.head, B.j.neck)), B.up), // the head against the trunk's line
   hipHeight: (B) => B.j.hip[1],
+  hipAlong: (B) => B.j.hip[0], // along the floor, a side view's left to right
   hipBehindHeels: (B) => { const f = facing(B); const mid = SIDES.map((s) => B.j['an' + s]).reduce((a, p) => add(a, p, 0.5), [0, 0, 0]); return -dot(sub(B.j.hip, mid), f); },
   // Arms.
   elbowFlex: (B, s) => ang(B['ua' + s], B['fa' + s]),
@@ -126,6 +128,13 @@ export const MEASURES = {
   wristOverElbow: (B, s) => len(level(sub(B.j['wr' + s], B.j['el' + s]))),
   wristOverShoulder: (B, s) => len(level(sub(B.j['wr' + s], B.j['sh' + s]))),
   handsApart: (B) => dist(B.j.wrN, B.j.wrF),
+  // What a closed hand holds (a bar runs through here: figure3d's HAND_GRIP): where it is along the
+  // floor (a side view's left to right), how far down the trunk from the shoulders, and how far in
+  // front of the trunk's line.
+  gripAlong: (B, s) => grip(B, s)[0],
+  gripHeight: (B, s) => grip(B, s)[1],
+  gripDown: (B, s) => -dot(sub(grip(B, s), mid(B.j.shN, B.j.shF)), B.up),
+  gripFwd: (B, s) => dot(sub(grip(B, s), mid(B.j.shN, B.j.shF)), B.fwd),
   // Legs.
   kneeFlex: (B, s) => ang(B['th' + s], B['sn' + s]),
   hipFlex: (B, s) => { const d = B['th' + s]; const a = ang(d, [-B.up[0], -B.up[1], -B.up[2]]); return dot(d, rot(B.j.q.pelvis, [0, 0, 1])) >= 0 ? a : -a; }, // + thigh in front of the trunk's line (the pelvis's front, whatever the chest's twist)

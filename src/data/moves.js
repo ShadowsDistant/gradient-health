@@ -532,7 +532,7 @@
     view: 'side', pin: { joint: 'hdN', at: [0, -224] }, key: 'b', props: [BAR],
     poses: {
       a: { t: 0, aN: { s: 178, e: 4 }, lN: { h: 10, k: 34, flat: false, a: 30 } },
-      b: { t: -10, n: -10, aN: { s: 150, e: 140 }, lN: { h: 18, k: 40, flat: false, a: 30 } },
+      b: { t: -14, n: -6, sc: { uaN: 0.8, uaF: 0.8 }, aN: { s: 30, e: 143 }, lN: { h: 18, k: 40, flat: false, a: 30 } },
     },
     rep: ce('a', 'b', { con: 1100, ecc: 2200 }), muscles: ['lats', 'biceps', 'upperBack'],
   };
@@ -1138,10 +1138,13 @@
     poses: { a: onBench([-47, -113.5], 1), b: onBench([-40, -70], 0.6) },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
+  // (A Smith bar runs on rails: half way, at m, it is over the same spot as at both ends.)
   F.benchSmith = {
-    view: 'side', pin: ON_BENCH, key: 'b', equip: BB(20), props: [FLAT_BENCH, { type: 'smith', x: -40, h: 106 }],
-    poses: { a: onBench([-40, -112.5], 1), b: onBench([-40, -71], 0.63) },
-    rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
+    view: 'side', pin: ON_BENCH, key: 'b', equip: BB(20), props: [FLAT_BENCH, { type: 'smith', x: -35, h: 106 }],
+    poses: { a: onBench([-35, -112.5], 1), m: onBench([-35, -79], 0.7), b: onBench([-35, -64], 0.63) },
+    rep: [{ to: 'm', ms: 1200, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 800, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 400, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 600, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'triceps', 'frontDelts'],
   };
   F.closeGrip = {
     view: 'side', pin: ON_BENCH, key: 'b', equip: BB(22.5),
@@ -1177,9 +1180,11 @@
     rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
   };
   F.inclineSmith = {
-    view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'smith', x: -30, h: 138 }],
-    poses: { a: inc([-30, -143], 1), b: inc([-30, -97], 0.72) },
-    rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
+    view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'smith', x: -25.5, h: 138 }],
+    poses: { a: inc([-25.5, -142.5], 1), m: inc([-25.5, -106], 0.65), b: inc([-25.5, -89], 0.72) },
+    rep: [{ to: 'm', ms: 1200, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 800, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 400, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 600, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'frontDelts', 'triceps'],
   };
   // Flyes: cable crossover (front view, high pulleys), pec deck (front view, seated), dumbbell fly
   // on a flat bench (top view, like the floor fly).

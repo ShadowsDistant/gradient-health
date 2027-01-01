@@ -664,6 +664,168 @@
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and four larger side frames",
     "notes": "At the top the elbows stayed bent 56°; the trunk swung from 8° to 16° back on each pull (the cue's mistake, in small); the bar stopped at the chin, its hands 72 cm apart and the forearms slanting out. Now the arms straighten overhead with the bar just in front of the face, the trunk holds a 12° lean, and the bar comes down to the collarbones with the elbows bent 142° and drawn down and back past the trunk; the hands stay 65 cm apart (a bit wider than the shoulders) all the way."
   },
+  "chin": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Pull-up and chin-up (hang with the elbows fully extended; pull until the chin is over the bar without swinging, the chest toward the bar and the elbows down to the sides; lower under control to straight arms); ACE Exercise Library: Pull-ups, Chin-ups",
+    "rules": [
+      {
+        "say": "Hang with the arms straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Pulled up until the chin is over the bar",
+        "m": "headHeight-gripHeight.N",
+        "when": "b",
+        "lo": 9
+      },
+      {
+        "say": "The chest comes close to the bar",
+        "m": "gripFwd.N",
+        "when": "b",
+        "lo": 8,
+        "hi": 24
+      },
+      {
+        "say": "Elbows down by the ribs at the top",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "hi": 50
+      },
+      {
+        "say": "Elbows down by the ribs at the top",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 130
+      },
+      {
+        "say": "The forearms hang from the bar, upright at the top",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 25
+      },
+      {
+        "say": "The body stays close to upright",
+        "m": "trunkLean",
+        "lo": -15,
+        "hi": 5
+      },
+      {
+        "say": "No swing: the hips go up, not out in front of the bar",
+        "m": "gripAlong.N-hipAlong",
+        "lo": -4,
+        "hi": 20
+      },
+      {
+        "say": "The hands stay on the bar",
+        "m": "gripHeight.N",
+        "when": "range",
+        "hi": 2.5
+      },
+      {
+        "say": "The hands stay on the bar",
+        "m": "gripAlong.N",
+        "when": "range",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            -2.5,
+            9.5,
+            0
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-31: six frames of the rep from the side and from three-quarters, on the rendered figure",
+    "notes": "At the top his hips swung 26 cm in front of the bar with his head in front of it too, and his elbows ended above his shoulders, so the arms bent the wrong way. Now he goes up behind the bar, at most 20 cm back half way (the bar has to pass his face), and ends with the chin over it, the chest close to it, the elbows down by the ribs and the forearms upright."
+  },
+  "negative": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Pull-up and chin-up, lowering phase (from the chin over the bar down under control to straight arms, the body still); ACE Exercise Library: Chin-ups",
+    "rules": [
+      {
+        "say": "Hang with the arms straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Pulled up until the chin is over the bar",
+        "m": "headHeight-gripHeight.N",
+        "when": "b",
+        "lo": 9
+      },
+      {
+        "say": "The chest comes close to the bar",
+        "m": "gripFwd.N",
+        "when": "b",
+        "lo": 8,
+        "hi": 24
+      },
+      {
+        "say": "Elbows down by the ribs at the top",
+        "m": "upperArmLift.N",
+        "when": "b",
+        "hi": 50
+      },
+      {
+        "say": "Elbows down by the ribs at the top",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 130
+      },
+      {
+        "say": "The forearms hang from the bar, upright at the top",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 25
+      },
+      {
+        "say": "The body stays close to upright",
+        "m": "trunkLean",
+        "lo": -15,
+        "hi": 5
+      },
+      {
+        "say": "No swing: the hips go up, not out in front of the bar",
+        "m": "gripAlong.N-hipAlong",
+        "lo": -4,
+        "hi": 20
+      },
+      {
+        "say": "The hands stay on the bar",
+        "m": "gripHeight.N",
+        "when": "range",
+        "hi": 2.5
+      },
+      {
+        "say": "The hands stay on the bar",
+        "m": "gripAlong.N",
+        "when": "range",
+        "hi": 4
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            -2.5,
+            9.5,
+            0
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-31: six frames of the rep from the side and from three-quarters, on the rendered figure",
+    "notes": "The same two poses as the chin-up, which had the elbows above the shoulders at the top."
+  },
   "curlBar": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Biceps curl (barbell or EZ bar: a supinated grip about shoulder width, the upper arms against the sides and perpendicular to the floor, curled until the bar is near the front of the shoulders, lowered until the elbows are fully extended, no swing of the trunk); ACE Exercise Library: Barbell biceps curl",
     "rules": [
@@ -883,6 +1045,332 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep, and six frames from the feet",
     "notes": "At the bottom the bar stopped 8 cm above the chest with the forearms slanting 27° toward the head and the elbows tucked 35° to the body; at the top the elbows stayed bent 17°. Now the arms lock out with the bar over the shoulders, and the bar comes down in a straight line to touch the lower chest, the forearms upright and the elbows 44° from the body; the hands stay 55 to 57 cm apart. Halfway down the elbows still run closer to the body (about 25°) with the forearms leaning toward the head, as the bar travels from over the shoulders to the chest."
+  },
+  "benchSmith": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Flat barbell bench press (the bar lowered to touch the chest at about nipple level, forearms perpendicular to the floor, pressed up until the elbows are fully extended), on a Smith machine, whose bar runs on vertical rails; ACE Exercise Library: Barbell bench press",
+    "rules": [
+      {
+        "say": "Feet planted flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Head, back and hips stay on the bench",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "A Smith bar only goes straight up and down",
+        "m": "gripAlong.N",
+        "when": "range",
+        "hi": 1.5
+      },
+      {
+        "say": "Grip a bit wider than the shoulders",
+        "m": "handsApart",
+        "lo": 46,
+        "hi": 66
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Pressed up until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Lowered to the middle of the chest",
+        "m": "gripDown.N",
+        "when": "b",
+        "lo": 14,
+        "hi": 18
+      },
+      {
+        "say": "Lowered to touch the chest",
+        "m": "gripFwd.N",
+        "when": "b",
+        "lo": 11,
+        "hi": 15
+      },
+      {
+        "say": "At the bottom the forearms are upright",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "Elbows about 45° from the body, not flared straight out",
+        "m": "elbowFlare.N",
+        "when": "b",
+        "lo": 30,
+        "hi": 70
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.92,
+            -0.26,
+            0.29
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.98,
+            -0.15,
+            0.11
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            0.99,
+            -0.1,
+            0.08
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.14,
+            -0.73,
+            0.67
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.89,
+            0.38,
+            -0.26
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            0.99,
+            0.0,
+            -0.1
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.73,
+            -0.45,
+            0.52
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.99,
+            0.06,
+            -0.09
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            1.0,
+            -0.05,
+            -0.08
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-31: six frames of the rep from the side and from three-quarters, on the rendered figure",
+    "notes": "The bar drifted 5 cm along him on the way down, stopped 7 cm above the chest and was only 9 cm below the shoulders. Now it runs straight down the rails (within 1.5 cm) to touch the middle of the chest, 15 cm below the shoulders, and the pose half way (m) holds it there; the wrists give up to 25° half way for it."
+  },
+  "inclineSmith": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Incline bench press (the bar lowered to touch the upper chest, between the collarbones and the nipples; pressed up until the elbows are fully extended), on a Smith machine, whose bar runs on vertical rails; ACE Exercise Library: Incline barbell bench press",
+    "rules": [
+      {
+        "say": "Feet planted flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Head, back and hips stay on the bench",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 0.5
+      },
+      {
+        "say": "A Smith bar only goes straight up and down",
+        "m": "gripAlong.N",
+        "when": "range",
+        "hi": 1.5
+      },
+      {
+        "say": "Grip a bit wider than the shoulders",
+        "m": "handsApart",
+        "lo": 46,
+        "hi": 66
+      },
+      {
+        "say": "One bar: the hands stay the same width apart",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 5
+      },
+      {
+        "say": "Pressed up until the arms are straight",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "hi": 15
+      },
+      {
+        "say": "Lowered to the upper chest",
+        "m": "gripDown.N",
+        "when": "b",
+        "lo": 3,
+        "hi": 9
+      },
+      {
+        "say": "Lowered to touch the chest",
+        "m": "gripFwd.N",
+        "when": "b",
+        "lo": 11,
+        "hi": 17
+      },
+      {
+        "say": "At the bottom the forearms are upright",
+        "m": "forearmTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "Elbows about 45° from the body, not flared straight out",
+        "m": "elbowFlare.N",
+        "when": "b",
+        "lo": 110,
+        "hi": 150
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.87,
+            0.41,
+            0.28
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.82,
+            0.55,
+            0.13
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            0.82,
+            0.56,
+            0.08
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            0.26,
+            -0.68,
+            0.69
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.39,
+            0.86,
+            -0.32
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            0.76,
+            0.64,
+            -0.1
+          ],
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ua*",
+          "dir": [
+            -0.54,
+            -0.73,
+            0.42
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "fa*",
+          "dir": [
+            0.84,
+            0.54,
+            0.01
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hd*",
+          "dir": [
+            0.8,
+            0.6,
+            -0.05
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2026-12-31: six frames of the rep from the side and from three-quarters, on the rendered figure",
+    "notes": "The bar drifted 5 cm and landed 5 cm above the shoulders, on the neck. Now it runs straight down the rails (within 1.5 cm) to touch the upper chest, 5 cm below the shoulders."
   },
   "benchDB": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Flat dumbbell bench press (head, shoulders and hips on the bench and both feet flat on the floor; the dumbbells pressed up over the shoulders until the elbows are fully extended and lowered to the sides of the chest near the armpits, the forearms perpendicular to the floor); ACE Exercise Library: Dumbbell chest press (elbows about 45° from the body, not flared out)",
