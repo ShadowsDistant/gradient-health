@@ -77,7 +77,6 @@
   const uniq = (days) => [...new Set(days.filter(num))].sort(asc);
   const once = (fn) => { let done = false, v; return () => (done ? v : ((done = true), (v = fn()))); };
   const hourOf = (ts) => (num(ts) ? new Date(ts).getHours() : null);
-  const minutesOf = (l) => (num(l.startedAt) && num(l.endedAt) && l.endedAt > l.startedAt ? (l.endedAt - l.startedAt) / 60000 : null);
   const rollOf = (S) => (S && S.profile && S.profile.prefs && num(S.profile.prefs.rollHour) ? S.profile.prefs.rollHour : 4);
   const STRICT_PUSH = ['push_std', 'push_slow', 'push_pause', 'push_decline', 'push_archer']; // full push-ups and harder
   const PULLUPS = ['pull_chin', 'pull_up', 'pull_slow']; // a real pull-up or chin-up, not a hang or a negative
@@ -141,15 +140,15 @@
     let prev = null;
     for (const l of done) {
       out.sets.push([l.day, num(l.doneSets) ? l.doneSets : 0]);
-      const m = minutesOf(l);
-      if (m != null) out.mins.push([l.day, Math.min(180, m)]);
+      const m = b.minutesOf(l);
+      if (m != null) out.mins.push([l.day, m]);
       if (prev != null && l.day - prev > 14 && out.comeback == null) out.comeback = l.day;
       prev = l.day;
       // Before 8 in the morning (from 4, when the day starts), or from 9 at night.
       const h = hourOf(l.startedAt);
       if (h != null && h >= 4 && h < 8 && out.early == null) out.early = l.day;
       if (h != null && (h >= 21 || h < 4) && out.owl == null) out.owl = l.day;
-      if (m != null && m >= 60 && m <= 240 && out.full == null) out.full = l.day;
+      if (m != null && m >= 60 && out.full == null) out.full = l.day;
       if (l.short) out.short.push(l.day);
       if (out.newYear == null && b.dayStr(l.day).slice(5) === '01-01') out.newYear = l.day;
       if (out.weekend == null && ((l.day + 3) % 7 + 7) % 7 === 6 && set.has(l.day - 1)) out.weekend = l.day; // a Sunday after a Saturday

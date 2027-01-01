@@ -39,7 +39,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { root, check, section, done, serveDist } from './lib.mjs';
-import { seedBridge, seedState } from './fixtures.mjs';
+import { seedBridge, seedState, startsAt } from './fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -125,6 +125,8 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// (The same day every run: which exercises today's workout has follows the date.)
+await page.addInitScript(startsAt, '2026-10-19T08:10:00');
 await page.addInitScript(seedBridge);
 // Every animation the page starts, with the properties its keyframes touch and where (the lint's
 // runtime half). Those started inside one of Refract's motion calls (glass forming and dissolving,

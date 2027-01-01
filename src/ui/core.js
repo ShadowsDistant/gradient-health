@@ -1930,9 +1930,12 @@
   function onBack() {
     // An open menu (U.menu) closes first, even over a sheet it was opened from.
     if (U.closeMenu && U.closeMenu()) return true;
+    // Then whatever is on top: sheets and dialogs each go last in the page as they open, so a question
+    // asked over a sheet comes after it and is answered (Cancel) before the sheet closes.
     const top = U.topSheet();
-    if (top) { top.close('cancel'); return true; }
-    if (doc.querySelector('dialog.rf-dialog[open]')) { const d = doc.querySelector('dialog.rf-dialog[open]'); try { if (R() && R().dialog) R().dialog.close(d, 'cancel'); else d.close('cancel'); } catch (e) { /* ignore */ } return true; }
+    const d = Array.from(doc.querySelectorAll('dialog.rf-dialog[open]')).pop();
+    if (top && !(d && top.el.compareDocumentPosition(d) & 4)) { top.close('cancel'); return true; }
+    if (d) { try { if (R() && R().dialog) R().dialog.close(d, 'cancel'); else d.close('cancel'); } catch (e) { /* ignore */ } return true; }
     if (!playerEl.hidden) return U.playerBack ? U.playerBack() : false;
     if (!onboardEl.hidden) return U.onboardBack ? U.onboardBack() : false;
     if (U.route.view) return U.back();

@@ -544,8 +544,8 @@
     const p = S.profile;
     const fp = GH.food.prefs(S);
     const t = GH.food.targets(S, U.today());
-    return head('food', 'Food') + form('track', stack('Weight goal', '', U.seg('setWGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']], p.weightGoal || 'maintain', 'Weight goal', ' data-on="setWeightGoal"'), 'lose maintain gain weight', 'wgoal')
-      + (p.weightGoal === 'lose' ? stack('Pace', 'Of your body weight a week. Slower keeps more muscle.', U.seg('setPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(fp.pace), 'Pace', ' data-on="setFoodPace"'), 'how fast lose speed', 'pace') : '')
+    return head('food', 'Food') + form('track', stack('Weight goal', '', U.seg('setWGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']].filter(([v]) => v !== 'lose' || GH.food.canLose(p)), GH.food.goalOf(p), 'Weight goal', ' data-on="setWeightGoal"'), 'lose maintain gain weight', 'wgoal')
+      + (GH.food.goalOf(p) === 'lose' ? stack('Pace', 'Of your body weight a week. Slower keeps more muscle.', U.seg('setPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(fp.pace), 'Pace', ' data-on="setFoodPace"'), 'how fast lose speed', 'pace') : '')
       + stack('Activity', 'How much you move in a day, workouts aside', U.choice('setFoodAct', [['auto', 'From steps'], ['light', 'Light'], ['moderate', 'Moderate'], ['active', 'Active']], fp.activity || 'auto', 'Activity', ' data-on="setFoodAct"'), 'steps active moving calories burn', 'foodact')
       + kw(more({ key: 'meal-times', title: 'Meal times', sub: U.esc(U.mealTimesLine ? U.mealTimesLine(S) : ''), act: 'foodMealTimes' }), 'meals breakfast lunch dinner snacks clock time')
       + kw(U.sw('Online search and barcodes', !!fp.online, 'data-on="setFoodPref" data-k="online"', 'From Open Food Facts. Only barcodes and search words are sent.'), 'open food facts scan barcode')

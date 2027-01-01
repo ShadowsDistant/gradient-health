@@ -89,8 +89,8 @@
       }
       case 'equipment': return U.equipSummary(p);
       case 'body': return (p.careful || []).length ? `Careful with ${(p.careful || []).map((j) => (JOINTS.find((x) => x[0] === j) || [j, j])[1].toLowerCase()).join(', ')}` : 'Injuries, stronger side, jumping';
-      case 'nutrition': return `${p.weightGoal === 'lose' ? 'Lose' : p.weightGoal === 'gain' ? 'Gain' : 'Maintain'} weight · ${pr.track === false ? 'protein goal off' : proteinWords(p)}`;
-      case 'food': return `${p.weightGoal === 'lose' ? 'Lose' : p.weightGoal === 'gain' ? 'Gain' : 'Maintain'} weight · calories and macros`;
+      case 'nutrition': return `${GH.food.goalOf(p) === 'lose' ? 'Lose' : p.weightGoal === 'gain' ? 'Gain' : 'Maintain'} weight · ${pr.track === false ? 'protein goal off' : proteinWords(p)}`;
+      case 'food': return `${GH.food.goalOf(p) === 'lose' ? 'Lose' : p.weightGoal === 'gain' ? 'Gain' : 'Maintain'} weight · calories and macros`;
       default: return '';
     }
   };

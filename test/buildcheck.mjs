@@ -57,7 +57,15 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
 // launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
 // bytes, and the glass speed test's wait for a fling to stop 126 more: it ships at 2,236,911.
-const BUDGET = 2237500;
+// 1.16.1's safety fixes add 3,812 bytes: no talk of losing weight to someone under 18 or lean (the
+// rule, which the insights and the coach read at launch, and its answers), the lines both models are
+// told about a crisis and health settings, and the hooks that read what's typed before a model is
+// asked. What they read it with (src/safety.js, 22 KB) is a part of its own. Logging what was really
+// done and how long it took (skips, walks stopped early, Finish now taken back) adds 5,126 more; and
+// the plan's own safety rules, in the engine the calendar plans with at launch, 7,941: which weights
+// are too heavy for a person, the moves that aren't for them yet, the weaker side and saved tests read
+// again, and the order groups take turns in when a week is short.
+const BUDGET = 2255600;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

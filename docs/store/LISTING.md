@@ -46,20 +46,19 @@ Needs Android 8.0 or newer. Health Connect features need Android 14 or newer.
 
 ## What's new (500 characters at most)
 
-Paste this into the What's new field with each update. This is 1.16.0's. Each GitHub release carries
+Paste this into the What's new field with each update. This is 1.16.1's. Each GitHub release carries
 its own version's text at the end of its What's new, under "Short version, for a store's What's new
 field". It comes from the `store` text of the version's entry in `src/data/changelog.js`
 (`node scripts/release-notes.mjs --store` prints it).
 
 ```text
-• Both sides of one-sided moves, and a how-to the first time you meet one
-• 3D moves redone in Blender, the most used checked against coaching guides
-• New sessions: intervals, walks, mobility, balance and short snacks
-• Four quick set-up questions shape your week
-• A simpler Today, Plan, You and Settings
-• Home-screen widgets, a voice coach and lock-screen controls
-• Progress photos and ready-made posts to share
-• Share plans by code or QR code, and update a plan in place
+• Legs that are equal no longer count as a weaker left leg
+• Weights too heavy for you are never picked; you get another exercise
+• Safer starts with balance trouble, sore knees or little experience
+• Skipped sets and walks no longer count as done, and times are right
+• Finish now can be taken back
+• The coach knows an emergency from an ordinary question
+• No calorie deficit under 18
 ```
 
 ## Images

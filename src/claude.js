@@ -176,9 +176,12 @@ async function report(S, day) {
 /* ------------------------------------------------------------------ questions */
 // The earlier exchanges of this chat (src/chats.js), as messages for a follow-up: whole exchanges
 // only, the last 10 at most, leaving out safety answers (the app's own, never sent) and answers the
-// person reported.
+// person reported. Only Claude's own: what was asked of the on-device coach, and said by it, stays on
+// the phone (it knows the health conditions Claude isn't told), and so does an answer the app's own
+// stood in for (it can name them too).
+const claudes = (a) => a.engine === 'api' && !a.own && !/this is the app's own\.$/.test(a.note || '');
 function pastTurns(S, chat) {
-  const turns = GH.chats ? GH.chats.turns(S, chat) : [];
+  const turns = (GH.chats ? GH.chats.turns(S, chat) : []).filter(([, a]) => claudes(a));
   return turns.slice(-10).map(([u, a]) => [{ role: 'user', content: u.text }, { role: 'assistant', content: a.text }]);
 }
 
@@ -220,7 +223,7 @@ async function ask(S, day, question, onText, o) {
     if (!GH.embeds && GH.lazy) await GH.lazy('cards').catch(() => null);
     const E = GH.embeds;
     const embeds = E && !E.tokens(out.text).length ? E.forQuestion(S, day, q) : [];
-    if (GH.chats) GH.chats.add(S, chat, [{ role: 'user', text: q, engine: 'api', day }, Object.assign({ role: 'assistant', text: out.text, engine: 'api', day, cost, model: shape.model }, note ? { note } : {}, embeds.length ? { embeds } : {})]);
+    if (GH.chats) GH.chats.add(S, chat, [{ role: 'user', text: q, engine: 'api', day }, Object.assign({ role: 'assistant', text: out.text, engine: 'api', day, cost, model: shape.model }, out.replaced ? { own: true } : {}, note ? { note } : {}, embeds.length ? { embeds } : {})]);
     return { text: out.text, raw, note, cut: out.cut, replaced: out.replaced, cost, embeds, chat };
   } catch (err) {
     throw explain(err);

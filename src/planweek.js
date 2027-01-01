@@ -51,7 +51,7 @@
     });
     return {
       day: l.day, title: l.title || '', doneSets: l.doneSets || 0, planned: l.planned || 0, pct: l.pct || 0, counted: B().isDone(l),
-      minutes: l.startedAt && l.endedAt && l.endedAt > l.startedAt ? Math.max(1, Math.round((l.endedAt - l.startedAt) / 60000)) : null,
+      kind: l.kind || null, minutes: l.kind ? l.min || 0 : B().minutesOf(l), // (kind: a session of another kind, told in its minutes)
       rating: (l.checkin && l.checkin.rating) || null, short: !!l.short, items, groups: uniq(items.filter((x) => !x.extra).map((x) => x.group)),
     };
   }

@@ -128,7 +128,7 @@
     const rows = [];
     const lead = (S.catchup && S.catchup.arm && S.catchup.arm.side) || 'L';
     if (s.warmup && s.warmup.length) rows.push(exRow({ key: 'warmup', art: 'sun', name: 'Warm-up', meta: U.esc(U.cap(s.warmup.map((x) => x.name.toLowerCase()).join(', '))), cls: 'is-muted' }));
-    for (const t of s.tests || []) rows.push(exRow({ key: `t-${t.moveId}`, move: t.moveId, name: t.name, meta: `${U.esc(U.side(t.side))} side first, max reps`, cls: 'is-lead' }));
+    for (const t of s.tests || []) rows.push(exRow({ key: `t-${t.moveId}`, move: t.moveId, name: t.name, meta: `${U.esc(U.side(t.side))} side first, max reps`, cls: B().weakSide(S, t.test) ? 'is-lead' : '' }));
     const extra = (x) => exRow({ key: `x-${x.uid || x.moveId}`, move: x.moveId, name: x.name, meta: `Extra set, ${U.esc(U.side(x.leadOnly || lead).toLowerCase())} side only · ${U.esc(U.target(x))}`, cls: 'is-lead' });
     for (const it of s.items) {
       const load = it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : '';
@@ -198,7 +198,7 @@
   }
   function doneBody(e, day) {
     const l = e.log;
-    const bits = [`${l.doneSets} of ${l.planned} sets`];
+    const bits = [l.kind ? '' : `${l.doneSets} of ${l.planned} sets`]; // (another kind of session: its minutes, above)
     if (l.rating) bits.push(RATING[l.rating] || '');
     return `${top('check-circle', `Done · ${when(e, day)}`, 'positive', l.minutes ? minutes(l.minutes, `${l.minutes} minutes`) : '')}
       <h2 class="t-title-2 pw-title">${U.esc(e.title)}</h2>
@@ -213,7 +213,7 @@
     return `${top(frozen ? 'pause' : 'x-circle', `${frozen ? 'Freeze used' : 'Missed'} · ${when(e, day)}`, frozen ? 'sky' : 'critical')}
       <h2 class="t-title-2 pw-title">${frozen ? 'Missed, streak kept' : 'Missed workout'}</h2>
       <p class="t-callout">${frozen ? 'A freeze covered it.' : 'Your streak restarted.'} ${U.esc(moved)}</p>
-      ${l && !l.counted ? `<p class="t-footnote rf-muted">You logged ${l.doneSets} of ${l.planned} sets. A workout counts once half of it is done.</p>` : ''}`;
+      ${l && !l.counted ? `<p class="t-footnote rf-muted">You logged ${l.kind ? U.plural(l.minutes || 0, 'minute') : `${l.doneSets} of ${l.planned} sets`}. A workout counts once half of it is done.</p>` : ''}`;
   }
   function lightBody(S, w, e, day) {
     const L = e.light || { walk: false, mobility: false, walkMin: 12 };

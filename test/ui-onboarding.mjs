@@ -558,6 +558,24 @@ section('Planned around: the sheet and what it changes');
   await page.waitForTimeout(400);
   check('Schedule as before, in plain words', (await title(page)) === 'Schedule' && /Walk-and-stretch days/.test(await text(page)) && await page.locator('.onboard input[type="range"][data-k="minutes"]').count() === 1);
   await page.evaluate(() => window.__gh.back()); await page.waitForTimeout(400);
+  {
+    // (1.16.1) A leg said to be weaker after they were equal starts its catch-up, the left one too (it
+    // was taken for what was there already), and saving the same answers again keeps what a test found.
+    const sides = async (arg) => {
+      await page.evaluate(() => window.GH.ui.editAnswers('body'));
+      await page.waitForTimeout(400);
+      if (arg) { await tap(page, `.onboard .rf-segmented[aria-label="Stronger leg"] .rf-segment[data-arg="${arg}"]`, 200); await settle(page); }
+      await next(page);
+      await page.waitForTimeout(400);
+      return page.evaluate(() => { const S = window.GH.ui.S; return { lead: S.profile.lead.leg, leg: window.GH.brain.weakSide ? window.GH.brain.weakSide(S, 'leg') : S.catchup.leg.active ? S.catchup.leg.side : null }; });
+    };
+    const before = await page.evaluate(() => window.GH.ui.S.catchup.leg.active);
+    const left = await sides('R');
+    check('the right leg stronger, where they were equal: the left is the weaker one from now', !before && left.lead === 'L' && left.leg === 'L', [before, left]);
+    await page.evaluate(() => window.GH.brain.recordTest(window.GH.ui.S, window.GH.ui.today(), 'leg', 20, 12));
+    const again = await sides(null);
+    check('saved again after a test found the right one weaker: the test stands', again.lead === 'L' && again.leg === 'R', again);
+  }
   await page.evaluate(() => window.GH.ui.editAnswers('nutrition'));
   await page.waitForTimeout(400);
   check('Weight and protein on its own, protein in grams a day', (await title(page)) === 'Weight and protein' && /\b\d+ g\b/.test(await text(page)) && /About that much a day/.test(await text(page)) && !/g\/kg|g\/lb/.test(await text(page)));

@@ -57,6 +57,7 @@
     const q = document.getElementById('tailorQ');
     const text = (q ? q.value : st.text || '').trim();
     if (!text) { if (q) q.focus(); return; }
+    if (await U.safetyFirst(text) || !st) return;
     const S = U.S, day = U.today();
     st.text = text;
     let t = T().valid(S, T().parse(text));
@@ -71,7 +72,7 @@
       if (S.ai.mode === 'api' && AI() && AI().hasKey() && S.ai.consentAt && AI().tailor) got = await AI().tailor(S, day, text).catch(() => null);
       else got = await T().ask(S, text, me.ctrl.signal);
       if (st !== me) return;
-      if (got) { t = T().valid(S, T().merge(t, T().ground ? T().ground(got, text) : got)); note = String(got.note || '').trim(); }
+      if (got) { t = T().valid(S, T().merge(t, T().ground ? T().ground(got, text) : got)); note = String(got.note || '').trim(); if (GH.coach) note = GH.coach.keepSafe(note, GH.health.noLoss(S, day)).text; }
     }
     if (T().empty(t)) { st.step = 'nothing'; draw(); U.haptic('deny'); return; }
     const { lines } = T().plan(S, t);

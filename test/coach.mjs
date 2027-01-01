@@ -53,7 +53,8 @@ check('mostly 0 reps left → stop with the reps left the sets aim for', C.repor
   for (const l of old.log) for (const it of l.items || []) delete it.aim;
   check('older logs: a 3 still counts as 3 or more', effort(old).value === 'Lots left in the tank', effort(old));
   const sum = (P) => GH.ai.summary(P, D0).split('\n').filter((l) => /Reps left|aim/.test(l)).join(' | ');
-  check('Claude\'s summary has 0, 1-2, 3 and 4 or more, and how they sat against the aims', /0 → 0, 1-2 → 0, 3 → \d+, 4 or more → 0/.test(sum(on)) && /Against each exercise's aim \(2-3 reps left\): 0 to failure, \d+ on it, 0 with more left/.test(sum(on)), sum(on));
+  check('Claude\'s summary has 0, 1-2, 3 and 4 or more, and how they sat against the aims', /0 → 0, 1-2 → 0, 3 → \d+, 4 or more → 0/.test(sum(on)) && /Against each exercise's aim: 0 to failure, \d+ on it, 0 with more left/.test(sum(on)), sum(on));
+  check('but not the aim itself, which a health condition can set (test/private.mjs)', !/aim \(|reps left\)/.test(sum(on)), sum(on));
   check('and older answers of 3 as "3 or more", with no aim line for them', /3 → 0, 4 or more → 0, 3 or more \(older answers\) → \d+/.test(sum(old)) && !/Against each/.test(sum(old)), sum(old));
 }
 const fresh = B.newState({ goals: ['abs'] }, null, D0);

@@ -398,6 +398,8 @@
     if (ai.chatId === undefined) ai.chatId = null;
     stripSecrets(S);
     if (!S.catchup) S.catchup = { arm: { side: 'L', active: false, tests: [] }, leg: { side: 'L', active: false, tests: [] } };
+    // 1.16.1: a left vs right test finds whichever side is weaker, the ones already done too.
+    if (GH.brain && GH.brain.retest) for (const k of ['arm', 'leg']) GH.brain.retest(S, k);
     if (S.profile && GH.brain) {
       const def = GH.brain.defaultProfile();
       const notify = def.prefs.notify;

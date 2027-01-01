@@ -51,6 +51,8 @@ src/actmap.js            the map behind a route: MapLibre on OpenFreeMap's tiles
 src/ui/activity.js       an activity's summary, the history and records, the maps (U.actMap) and an
                          activity leaving (U.actFoldAway); src/ui/actlive.js records one
 src/insights.js          on-device insights
+src/safety.js            what isn't a coaching question (GH.safety, a lazy part): an emergency, self-harm,
+                         signs of an eating disorder, and the app's own answers to them
 src/coach.js             the built-in coach: report, answers, today's decisions, suggestions, and the
                          checks every AI answer goes through: its numbers (keepToGiven, grounded) and
                          what a model may not say (keepSafe)
@@ -940,7 +942,8 @@ node tools/blender/sheets.mjs <family,…> --views=default,side,front,three-quar
 makes the session, the brain its steps). A step is a `warmup`, a `test`, a `set`, an `interval` (a
 finisher round) or a `cooldown`; the light day's mobility flow is `cooldown` steps too
 (`brain.mobilitySteps`). The player's own state (`P`: the phase, the clock) isn't saved; the workout
-is, after every step, so a closed app opens where it stopped.
+is, after every step, so a closed app opens where it stopped. `P` is one workout's (`P.at`, its
+`startedAt`): another one, after a discard or a restored backup, starts afresh.
 
 **A step's screen** says where it is in the workout, the move's name, its figure, how many or how
 long, one instruction, and has one main button (`mainBtn`; a quiet one may sit above it, `quietBtn`).
@@ -950,7 +953,8 @@ long, one instruction, and has one main button (`mainBtn`; a quiet one may sit a
   asked for simpler workouts). How hard to go (`effortLine`) is the quiet line under it, and is in
   the How to sheet in full.
 - The reps done are asked only after Did fewer? (`plFewer` puts the stepper in its place), or
-  changed on the rest screen (Change).
+  changed on the rest screen (Change). Reps picked (`P.reps`) stay through a redraw, a look at How to
+  say, until the set or its target changes (`P.repsFor`).
 - A superset is said in words: the first move of a pair says "Then straight into …" (`straightInto`),
   the short break between them is "Change over" with "Then straight into" over what's next. The
   plan's A1 and A2 never show.
@@ -964,6 +968,35 @@ long, one instruction, and has one main button (`mainBtn`; a quiet one may sit a
   `GH.moves.cuesFor(move, loadKey)` gives the cues for the kit it's done with (the step's cue, Up
   next, the How to's beats through `GH.howto.of(move, loadKey)` and its `HOW_BY` rows).
 
+**What's logged is what was done** (`complete` hands it to `brain.completeStep`; `test/done.mjs`).
+- A round, a warm-up or a stretch left with Skip is passed on as `{ skipped: true, secs }`. Its step is
+  marked `skipped`; a skipped round isn't a set or a finisher round done, and the seconds it ran are
+  kept beside the sets (`log.part`), where they count only as time. With every round skipped nobody
+  asks how many more they had left, and a finisher moves on only with all its rounds done.
+- Stop early keeps what was done: a hold's seconds (`ran()`: to where it's paused, never past its
+  length), a walk's minutes (`{ secs }`). A walk stopped is over, its other parts with it (Next part
+  goes on to the next one instead, and so does the lock screen's Next). With nothing after it, Stop
+  early is Finish now.
+- Finish now (`plFinishNow`) opens the check-in with a running clock held where it is; Back to the
+  workout (`plBack`, or Android's Back) goes back to it (`P.from`: the phase it came from). The seconds
+  a round or a walk had run are saved as `S.active.cut` (also as the player is put away), so a check-in
+  done the next day has them. The
+  check-in and the finish have no ⋯ menu: nothing in it applies there.
+- `brain.doneOf(A)` says how much of a workout is done, for the check-in, the leave sheet and
+  `finishWorkout`. One rule decides whether it counts for the streak, cut short or not: at least half
+  (`isDone`). Strength training goes by its sets; a session of another kind by its own time
+  (`kinds.doneOf`: a walk stopped at 8 of 25 minutes is 8 minutes and doesn't count, at 15 it's 15 and
+  does); a flare day by its moves, more done than skipped. A light day's flow and a snack are logged
+  when at least half of their seconds were done (`finishMobility`), else the screen says they aren't.
+
+**How long a workout took** is `brain.minutesOf(log)`, and everything that tells it reads that: Today,
+Plan, Health, the totals, posts, the badges, the coach, the facts for a model, Health Connect.
+`S.active.activeMs` adds up as steps are done (`brain.clock`, with the `now` the player passes): each
+gap counts for 5 minutes at most on top of the step's own clock, so a workout kept for later or checked
+in the next day doesn't count the wait. `endedAt` is when it was checked in, nothing more. A log from
+before 1.16.1 has only those two times: when they're far apart for the sets in it, it's told by its
+sets (or a kind's own minutes).
+
 **One-sided moves** (`uni` on the move) are done on both sides wherever they come up, the weaker
 side first:
 - `steps()` gives each side a step: a set or a test in full on each side; a timed warm-up, stretch
@@ -972,9 +1005,19 @@ side first:
   change sides from round to round, and an odd number of rounds gave one side more). The light
   day's flow keeps each side's whole time. The first step of the two has `first: true`, the second
   `first: false`.
-- The lead side is `leadSide(S, item)`: `S.catchup`'s weaker side for the limb that works
+- The side that goes first is `leadSide(S, item)`: `S.catchup`'s side for the limb that works
   (`sideKind`: the limb the figure leads with, `leadLimbs[0]`, else the family), left when neither
-  is weaker.
+  is weaker. It's the order and nothing more.
+- The weaker side is `weakSide(S, item or 'arm' or 'leg')`: 'L', 'R', or null when neither is (1.16.1:
+  until then a limb with no weaker side counted as a weaker left). Whatever calls a side weaker,
+  colours it (`is-lead`, the figure's `lead`), gives it the extra set (`extraItem`) or holds the other
+  side to what it did (`currentTarget(A, step, S)`, "Match the first side, never more", both through
+  `heldToFirst`) asks it. With two equal sides each has its own target, and one that falls short lowers
+  only its own (`item.curBy`). A left vs right test (`recordTest`) finds the weaker side from the lower
+  score, whichever one set-up named: open from a 15% gap (10% on a first test), closed under 10%. What
+  it finds is how the rest of that workout goes (`sidesAfterTest`). `brain.retest` reads a saved
+  state's tests again on every load (`src/store.js` migrate), since 1.16.0 scored them for the side
+  set-up named.
 - The time estimate (`estimate`) counts both sides (`flowSecs`) and a one-sided finisher's
   changeover; a plan of your own is summed by the same function.
 - The player says the side in words under the number (`sideLine`): "Left leg first", then "Switch
@@ -988,7 +1031,8 @@ side first:
   rep is one side: a dead bug's reaches, "Alternating sides") or `'each'` (the count is for each
   side: a standing side bend), with a cue that says what one rep is (`GH.moves.countWords`).
 - `test/sides.mjs` walks every move through every kind of step and fails if a one-sided move
-  doesn't get both sides, lead side first; it also holds the times, the estimate and the words.
+  doesn't get both sides, lead side first; it also holds the times, the estimate, the words, and the
+  weaker side: none, either, one found by a test, one that closes, and states 1.16.0 saved.
 
 **How to do it.** The first time someone meets a move, its walk-through comes before its first step
 (`viewHowTo`, phase `howto`): where to start, the move and where it ends, each with a still of the
@@ -1027,10 +1071,11 @@ step `step`, `count`…, (`switch`, `count`…), (`rest`, `count`…, `restEnd`)
 | `rest` | a rest begins (`sayRest`) | `{ secs, next, nextSide }`: `secs` is 0 when only the reps-left question shows |
 | `restEnd` | its time is up, it's skipped, or Continue is tapped (`sayRestEnd`) | `{ skipped }` |
 | `pause`, `resume` | a clock is held, or goes on | `{}` |
-| `done` | the check-in is saved (a mobility flow: its last stretch) | `{ title, minutes }` |
+| `done` | the check-in is saved (a mobility flow: its last stretch) | `{ title, minutes }`: the time spent |
 | `close` | the player goes without finishing (`hide`) | `{}` |
 
-A changeover's own seconds are counted before the second side's `step` (which is told as that side
+A swap ends a rest it was made in and tells the new move as a `step`; Finish now tells a running clock
+as `pause`. A changeover's own seconds are counted before the second side's `step` (which is told as that side
 starts); a second side that's counted gets `switch` and then its `step` at once.
 `U.player.command(name)` takes `next` (what the main button does now: done with the set, start,
 start now, skip the rest, got it; a paused clock resumes), `pause` and `resume`, and answers false
@@ -1114,7 +1159,8 @@ Android buzzes a countdown's end itself, the page being asleep (`LiveService`, s
 height, body fat, resting heart rate, HRV and exercise, and since 1.2 heart rate (30-minute averages,
 for an estimated resting heart rate), active calories, distance and, with calorie tracking on,
 nutrition. It can write exercise sessions for the workouts finished in the app (keyed by day, so a
-re-save updates instead of duplicating) and nutrition records for logged meals. It syncs
+re-save updates instead of duplicating; each as what it was, `hcType` in `src/health.js`: strength
+training, a walk, intervals, stretches, yoga; as long as it took, `brain.minutesOf`) and nutrition records for logged meals. It syncs
 when the app opens or comes back (at most once a minute), every 15 minutes while open, after a
 workout and on pull-to-refresh. The first read covers 90 days; later reads cover the gap since the
 last one plus two days. With the app closed, the background sync below reads every 15 minutes.
@@ -1325,7 +1371,7 @@ or turned down. Only facts with data behind them. `advice` adds what the researc
 light weights, little protein, workouts missed or running long and a beginner, and `guard` the line
 that rules out weight loss for someone under 18 or lean. `o.to` says who reads it: the on-device
 model gets everything; Claude never gets the exact age, the height, health conditions, floor work or
-a gentle start. It's the summary's PERSON part, so chat, the report, suggestions, checks, plans and
+a gentle start (No health condition reaches Claude, below). It's the summary's PERSON part, so chat, the report, suggestions, checks, plans and
 Tailor all get it. The part loads before a request is written or the summary is shown (`GH.ai.who`),
 and warms after launch.
 
@@ -1337,13 +1383,52 @@ new version, a line in the consent sheet (`src/ui/settings.js`) and the privacy 
 (`src/data/privacy.js`), and `wide`-gating it in `person.js`. `test/person.mjs` checks both lists
 and that no request holds what never goes.
 
+**No health condition reaches Claude**, and nothing that gives one away. The consent screen promises it,
+and `test/private.mjs` holds it: 1.16's weeks for a person with each condition the app knows, every
+kind of request against a stand-in API, and the full text of each read for the condition, its other
+names and what only it puts in a plan. Lines the same person without it gets too don't count. The
+rules, each for whoever it applies to or for everyone alike, so that a gap tells nothing either:
+
+- A line of the plan's reasons (`personalFacts`, `src/kindswhy.js`) says which profile fields it read.
+  One that read `conditions` or `age` never goes (`GH.person.engineFactOk`). Give a new line every
+  field it reads.
+- `GH.person.hidden(move)`: a move from a ladder marked `alt`, there only because of someone's body
+  (seated, supported, balance, impact for bones). The plan check says such a move by its muscle and
+  leaves practice out; a session of another kind (`src/kinds.js`) is only named, in the same words
+  whatever it holds. Build me a plan (`claudeView` in `src/planbuild.js`) takes the practice out and puts
+  it back into the answer, and sends the stand-ins under a number and without "seated".
+- `GH.person.tells(text)`: the app's own words name a condition or one of those moves (a level-up, a
+  session the watch calls "Wheelchair", a Tailor line). `summary()` leaves those sentences out.
+- The reps-left aim, which a condition can set, isn't sent, and how near the last rep to go is "as the
+  app sets it" for everyone. Levels are counted on the ladder the kit gives, not what a condition
+  leaves of it.
+- A follow-up takes along only what Claude itself answered: not what was asked of the on-device coach
+  in the same chat, nor an answer the app's own stood in for (`own` on the message).
+- One sentence, the same for everybody, tells Claude (and the Claude app) that the plan may rest on
+  health settings it isn't told, so how hard to train is the plan's to say.
+
+What someone types to Claude goes as they typed it, and the exercises in a plan still go to have it
+checked, so what kind of plan it is can be read from them.
+
+**What isn't a coaching question** (`src/safety.js`, `GH.safety`, the `safety` part). Before either coach
+asks a model, or is even set up, `GH.coach.urgent(text)` reads what was typed: a possible emergency,
+self-harm or signs of an eating disorder get the app's own words, kept in the chat marked `safety`
+(never sent later, no card under it). If the part can't load, nothing is asked. It matches whole words
+and pairs, a part of the body with a symptom either way round, never pieces of words, and when it
+can't tell it warns; but everyday training talk mustn't set it off. `test/safetyfixture.mjs` has what
+must and mustn't, over 700 phrases: add to it first. Tailor my plan, Build me a plan, Improve and Ask in
+the Claude app read their text the same way (`U.safetyFirst`). One line in each model's rules covers
+what the patterns miss.
+
 **What a model may not say.** After the number check, `GH.coach.keepSafe` leaves out any sentence
 with a diet, a calorie deficit or surplus, a weight or body-fat target, a diagnosis, medicine or
 supplements, a food rule past a small, optional idea (cutting out a kind of food, when to eat,
 set meals), and, for someone under 18 or lean (`GH.person.strict`), anything about losing weight
-or eating less. Chat answers (Claude's and the on-device model's, through `grounded`, with a note),
-the plan review's words and a built plan's reasons all go through it. The system text says the same,
-and a red-flag question still never reaches a model.
+or eating less. That last rule is `GH.health.noLoss`, in the page, because the app's own words keep it
+too: the coach's answers and the one that stands in for a model's, the insights, the report, the
+week's reasons, Tailor's goals and what both models are told (`GH.health.aimOf` is the weight goal the
+words go by). `test/safety.mjs` reads all of them for a lean 15-year-old who picked Lose weight. Chat answers (Claude's and the on-device model's, through `grounded`, with a note),
+the plan review's words and a built plan's reasons all go through it. The system text says the same.
 
 **Plans.** Build me a plan and Check my plan go through Claude with the person's model and limits
 (`GH.ai.json(..., { feature })`), and Improve (`GH.customPlan.improve`) reworks a plan of the person's
@@ -1395,7 +1480,8 @@ Both are the same llama.cpp release (b10663). Details:
 - **Grounding.** `src/devicecoach.js` doesn't make a small model reason from raw numbers. Each question
   goes in with FACTS: what the built-in coach (`src/coach.js`) works out for its topic, the How it works
   rule behind it (`src/data/science.js`) and, for today, what the plan changed and why. The chat shows
-  them under each answer ("What it used"). Emergencies get the built-in safety answer instead.
+  them under each answer ("What it used"). Emergencies, self-harm and signs of an eating disorder get
+  the app's own answer instead (see Claude, What isn't a coaching question).
 - **Who this is.** The brief also holds the short form of `GH.person`'s facts (what their weights
   mean for them, how they eat, what they do and choose), and the plan review and Build me a plan
   give the on-device model the same facts as Claude, plus the ones that never leave the phone.
@@ -1591,6 +1677,31 @@ week in their first 12 training weeks. `profile.eats` (`{ protein, produce }`, e
 `'most'` or null) is asked in set-up's About you and in Your answers; `brain.eatsOf` reads it (the food
 log stands in for protein, `profile.eats.logged`; nothing under 18), and little protein keeps a normal
 week's sets, holds growth at 2 past the start and spaces a muscle's days (`programFor().lowProtein`).
+
+**Weights and moves that fit (1.16.1).** Safety rules, so they apply to every week at once, for
+everyone: there's no start date, and the older weeks' replays changed with them. `brain.notFor(S, id,
+day)` says why a move isn't one to give this person for now, and `rungs` leaves those out like kit
+they don't have, so the rest of the engine (another rung, another ladder, a stand-in) does what it
+always did. `NOT_FOR` has the reasons in words for the Moves tab:
+- `heavy`: their lightest weight for it is over about 85% of their one-rep max (`tooHeavy`). `HEAVY`
+  has the moves whose own limit isn't their ladder's `ONE_RM` (a goblet squat is held up by the arms,
+  a dumbbell deadlift lifts two), `TRAINED` allows more after a year of training, and `shown` raises
+  the estimate, up to double, to what their logged sets prove, so a weight someone trains with stays
+  theirs. `loadInfo` never shows a heavier weight than fits, `levelUp` never moves up to one (a harder
+  version first, then the heavier weight on the hardest version it fits), and two sessions under the
+  range step the weight down before the exercise. For a gym's bars it's the empty bar (`barHeavy`).
+  The kettlebell halo's limit is a tenth of body weight.
+- `deep`: careful knees and a move tagged `deep`, the deep squat hold among them; the leg press stays,
+  as they set its depth. At a gym with no other squat the home squats take its place (`cands15`).
+- `bar`: someone who has never trained, a barbell, an EZ bar or any bar on the back (`barBack`), in the
+  first 12 weeks they train, unless they've done it four times already. Where a gym has only a barbell
+  for a muscle they learn on that, empty (`suggestLoad`), but not on their back.
+`src/access.js` `why` adds balance trouble: no bar on the back, nothing head down. A ladder left on a
+move that's no longer for them moves onto the one given in its place the first time it's done
+(`reseat`). What a person puts in a plan of their own stays as they put it (`rungs`' `own`).
+`test/fit.mjs` plays people through 12 weeks and looks at everything they're given; it also keeps what
+1.16.0 gave four people whose weights fit, and `test/combos.mjs` checks `notFor` over every combination.
+
 `GH.optimizer.personalFacts(S, day)` says which of the person's answers the week's plan used, each
 line read from the week's sessions (`[{ id, fields, text }]`, id 'goals', 'time', 'kit', 'side',
 'eating' or 'abs'); Why this plan leads with them, and the AI's plans can quote them. The coach
@@ -1621,7 +1732,8 @@ alone; `brain.weekInputs` gives the engine only the strength days, with the minu
 `brain.estimate` hand a kind's session to `kinds.steps` and `kinds.minutes`). A strength day's block
 of another kind (`slot.addon`: hips and back, a walk, balance first from 65, the lite format of P8) is
 added by `kinds.addOn` after the fit; `s.setBudget` is what the sets had. Finishing one logs `kind`,
-`tier`, `min`, `aerobic` and `hard` minutes and moves its ladder (`S.kindProg`); `kinds.aerobic(S, day)`
+`tier`, `min`, `aerobic` and `hard` minutes (each by what was done of that part, `kinds.doneOf`) and
+moves its ladder (`S.kindProg`; the intervals' by the interval rounds: one skipped is cut short); `kinds.aerobic(S, day)`
 counts the week's aerobic minutes toward 150 (R4, hard minutes double, the longer of the app's and
 Health Connect's or a tracked walk's). Light days in such a week take their walk and flow from the week
 (`brain.lightPlan`, `kinds.lightFlow`: a balance session, a standing flow); snacks show on Today

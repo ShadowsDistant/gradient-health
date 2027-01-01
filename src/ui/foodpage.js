@@ -578,7 +578,7 @@
     const S = U.S, p = S.profile, fp = F().prefs(S), day = U.today();
     const kg = B().weightStats(S, day).current || p.weightKg || null;
     // (askW: there was no weight, so its field stays at the top while the sheet is open.)
-    return { goal: p.weightGoal || 'maintain', pace: fp.pace || 0.5, activity: fp.activity || 'auto', kg, kg0: kg, askW: !kg, cm: p.heightCm || null, age: p.age || null, sex: p.sex || '', more: false };
+    return { goal: F().goalOf(p), pace: fp.pace || 0.5, activity: fp.activity || 'auto', kg, kg0: kg, askW: !kg, cm: p.heightCm || null, age: p.age || null, sex: p.sex || '', more: false };
   }
   // The target for the draft, worked out on a copy of the state.
   function draftTargets(S, d) {
@@ -610,8 +610,8 @@
     return `<div class="sheet-pad fd-start">
         <div class="fd-target" data-key="target">${t ? `<span class="fd-target-n rf-num">${U.roll(kcal(t.kcal))}</span><span class="t-callout">calories a day</span><span class="t-footnote rf-muted rf-num">${macroLine({ p: t.protein, c: t.carbs, f: t.fat })}</span>` : '<span class="t-callout">Your weight sets the target.</span>'}</div>
         ${missing ? kgField : ''}
-        ${U.seg('fsGoal', [['lose', 'Lose'], ['maintain', 'Keep'], ['gain', 'Gain']], d.goal, 'Goal', ' data-on="fsGoal" data-block')}
-        ${d.goal === 'lose' ? `<div class="fd-start-k"><span class="t-subhead">A week</span>${U.seg('fsPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(d.pace), 'Pace', ' data-on="fsPace" data-size="sm" data-block')}</div>` : ''}
+        ${U.seg('fsGoal', [['lose', 'Lose'], ['maintain', 'Keep'], ['gain', 'Gain']].filter(([v]) => v !== 'lose' || F().canLose(d)), F().goalOf({ weightGoal: d.goal, age: d.age }), 'Goal', ' data-on="fsGoal" data-block')}
+        ${F().goalOf({ weightGoal: d.goal, age: d.age }) === 'lose' ? `<div class="fd-start-k"><span class="t-subhead">A week</span>${U.seg('fsPace', [['0.25', '0.25%'], ['0.5', '0.5%'], ['0.75', '0.75%'], ['1', '1%']], String(d.pace), 'Pace', ' data-on="fsPace" data-size="sm" data-block')}</div>` : ''}
         <p class="t-footnote rf-muted fd-basis">${U.esc(`From ${basis ? `${basis} and ` : ''}${moves}.`)}${d.more ? '' : ` ${link('fsMore', '', 'Change')}`}</p>
         ${more}
         <button type="button" class="rf-btn rf-glass fd-start-go" data-variant="tinted" data-size="lg" data-act="fsGo">Start</button>

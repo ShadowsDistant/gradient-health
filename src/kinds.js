@@ -780,7 +780,7 @@
     if (m.impact && (f.noImpact || !(o && o.jumps))) return false;
     if ((m.impact || m.complex) && joints.some((j) => f.careful.includes(j))) return false;
     const ac = A();
-    if (ac && ac.why(S.profile, m, day)) return false;
+    if ((ac && ac.why(S.profile, m, day)) || B().notFor(S, id, day)) return false;
     if (f.skip && f.skip.includes(id)) return false;
     if (gate) {
       const I = gate.intervals, fl = gate.flow;
@@ -1140,13 +1140,13 @@
     for (const w of s.warmup || []) out.push({ kind: 'warmup', item: w, target: w.target, timed: w.timed });
     const count = {}, seen = {};
     for (const o of s.order || []) count[o[4]] = (count[o[4]] || 0) + 1;
-    const lead = (S.catchup && S.catchup.arm && S.catchup.arm.side) || 'L';
     for (const [i, set, side, rest, blk] of s.order || []) {
       const it = s.items[i];
       if (!it) continue;
       const n = seen[blk] = (seen[blk] || 0);
       seen[blk]++;
-      const sd = side ? (side === 'L' ? lead : lead === 'L' ? 'R' : 'L') : null;
+      const lead = B().leadSide(S, it);
+      const sd = side ? (side === 'L' ? lead : B().otherSide(lead)) : null;
       if (it.play === 'set') out.push(Object.assign({ kind: 'set', item: it, set, of: it.sets, rest }, sd ? { side: sd, first: side === 'L' } : null));
       else out.push({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set });
     }
@@ -1165,6 +1165,26 @@
   }
 
   /* ================================================================== finishing one */
+  // What's been done of a session, by its own time: { pct (0 to 1), min and of (minutes done and
+  // planned), share(what) } for its hard rounds ('hard'), its walking and steady minutes ('aerobic')
+  // or its balance ('balance'). A round counts once it's done, a skipped one or a walk stopped early
+  // for the seconds it got. cut: seconds run on the step that's on screen (brain.doneOf).
+  function doneOf(Act, cut) {
+    const s = Act.session, now = Act.steps[Act.idx];
+    const got = { all: 0 }, plan = { all: 0 }, n = {}, blk = {};
+    for (const [i, , , , b] of s.order || []) { n[i] = (n[i] || 0) + 1; blk[i] = b; }
+    (s.items || []).forEach((it, i) => {
+      const log = Act.logs[i], t = (s.tiers || [])[blk[i]] || '';
+      if (!log || !n[i]) return;
+      const sets = it.play === 'set';
+      const one = sets && !it.timed ? it.target * 3 + 8 : it.target, most = n[i] * one;
+      const did = sets ? log.sets.filter((x) => x.amount > 0).length * one : log.sets.reduce((a, x) => a + x.amount, 0) + (log.part || 0) + (now && now.item === it && cut > 0 ? cut : 0);
+      const what = /^I-[12]$/.test(t) ? (it.group === 'conditioning' && it.label !== 'Easy' ? 'hard' : '') : /^(W-|I-3|S-[124])/.test(t) ? 'aerobic' : /^B-[12]$/.test(t) ? 'balance' : '';
+      for (const k of what ? ['all', what] : ['all']) { plan[k] = (plan[k] || 0) + most; got[k] = (got[k] || 0) + Math.min(did, most); }
+    });
+    const share = (k) => (plan[k] ? got[k] / plan[k] : plan.all ? got.all / plan.all : 0);
+    return { pct: share('all'), min: Math.round(s.estimateMin * share('all')), of: s.estimateMin, share };
+  }
   // After a kind's session: its numbers on the log, and where its ladder goes next, each change a
   // line the person reads on the Next time screen. The interval ladder (R3): on a step after two
   // sessions in a row with every round done and effort to spare (the tap says 3 or more left, or
@@ -1175,17 +1195,18 @@
     const s = Act.session;
     const p = S.kindProg = S.kindProg || {};
     entry.kind = s.kind; entry.tier = s.tier; entry.tiers = (s.tiers || []).slice();
-    const share = entry.planned ? Math.min(1, entry.doneSets / entry.planned) : 0;
-    entry.min = Math.round(s.estimateMin * share);
-    entry.aerobic = Math.round((s.aerobic || 0) * share);
-    entry.hard = Math.round((s.hard || 0) * share * 10) / 10;
-    entry.balance = Math.round((s.balanceMin || 0) * share);
-    const full = share >= 0.999;
+    const d = doneOf(Act), share = d.pct;
+    entry.min = d.min;
+    entry.aerobic = Math.round((s.aerobic || 0) * d.share('aerobic'));
+    entry.hard = Math.round((s.hard || 0) * d.share('hard') * 10) / 10;
+    entry.balance = Math.round((s.balanceMin || 0) * d.share('balance'));
+    const every = (k) => d.share(k) >= 0.999, full = every('all'); // (every round of it done, none skipped)
     const tiers = s.tiers || [];
     const tap = (Act.logs.find((l) => l.kind === 'kind' && l.rir) || {}).rir || null;
     const rating = c.kindRating || null;
     if (tiers.some((t) => t === 'I-1' || t === 'I-2')) {
-      const st = p.i = p.i || { step: 0, ok: 0, bad: 0, n: 0 };
+      // (By its interval rounds: stretches or an easy walk left out after them say nothing about those.)
+      const st = p.i = p.i || { step: 0, ok: 0, bad: 0, n: 0 }, full = every('hard');
       const hard = tap === '0' || (tap == null && rating === 'hard') || rating === 'hard';
       const easy = full && !hard && (tap === '3' || tap === '4' || (tap == null && rating !== 'hard'));
       st.n++;
@@ -1205,7 +1226,7 @@
     if (tiers.some((t) => t === 'B-1' || t === 'B-2')) {
       const bl = p.b = p.b || { sup: 0, ok: 0, n: 0 };
       bl.n++;
-      if (full && rating !== 'hard') bl.ok++; else bl.ok = 0;
+      if (every('balance') && rating !== 'hard') bl.ok++; else bl.ok = 0;
       const gate = week(S, B().weekStart(Act.day)).gate;
       const top = gate && gate.balance.support ? 2 : 3;
       if (bl.ok >= 3 && bl.sup < top) { bl.sup++; bl.ok = 0; lines.push({ text: `Balance: ${SUPPORT[bl.sup].replace(/\.$/, '').toLowerCase()}`, why: 'three steady sessions in a row' }); }
@@ -1324,7 +1345,7 @@
         else if (l.type === 'snack') own += 1;
       }
       let seen = 0;
-      for (const e of (h[d] && h[d].exercise) || []) if (e && e.minutes > 0 && /walk|run|hik|cycl|bik|swim|row|ellipt|danc|aerob/i.test(e.typeName || '')) seen += e.minutes * (/run/i.test(e.typeName || '') ? 2 : 1);
+      for (const e of (h[d] && h[d].exercise) || []) if (e && !e.fromApp && e.minutes > 0 && /walk|run|hik|cycl|bik|swim|row|ellipt|danc|aerob/i.test(e.typeName || '')) seen += e.minutes * (/run/i.test(e.typeName || '') ? 2 : 1);
       for (const a of S.activities || []) if (a && a.day === d && a.movingSec > 0) seen = Math.max(seen, Math.round(a.movingSec / 60) * (a.type === 'run' ? 2 : 1));
       const v = Math.round(Math.max(own, seen));
       if (v) days[d] = v;
@@ -1376,7 +1397,7 @@
       if (!cur) continue;
       // R20: the week's answers, plan and what was done, kept for a year.
       const q = answers(S.profile);
-      (S.kindLog = S.kindLog || []).push({ ws: w, likes: q.likes, breath: q.breath, blocker: q.blocker, sure: q.sure, planned: Object.fromEntries(Object.entries(cur.kinds).map(([k, v]) => [k, v.planned])), done: Object.fromEntries(Object.entries(cur.kinds).map(([k, v]) => [k, v.done])), min: (S.log || []).filter((l) => l && l.type === 'workout' && l.day >= w && l.day < w + 7).reduce((a, l) => a + (l.kind ? l.min || 0 : l.startedAt && l.endedAt ? Math.round((l.endedAt - l.startedAt) / 60000) : 0), 0) });
+      (S.kindLog = S.kindLog || []).push({ ws: w, likes: q.likes, breath: q.breath, blocker: q.blocker, sure: q.sure, planned: Object.fromEntries(Object.entries(cur.kinds).map(([k, v]) => [k, v.planned])), done: Object.fromEntries(Object.entries(cur.kinds).map(([k, v]) => [k, v.done])), min: (S.log || []).filter((l) => l && l.type === 'workout' && l.day >= w && l.day < w + 7).reduce((a, l) => a + (l.kind ? l.min || 0 : b.minutesOf(l) || 0), 0) });
       if (S.kindLog.length > 52) S.kindLog.splice(0, S.kindLog.length - 52);
       if (w + 7 !== ws) continue; // (only the week just over decides what comes next)
       // T3
@@ -1455,7 +1476,7 @@
   GH.kinds = {
     LIKES, BREATH, BLOCKER, SURE, DEFAULTS, ROWS, T, TIER_NAME, TITLES, LADDER, SUPPORT, KIND_OF,
     answers, on, owns, predict, goalRows, week, base, strengthDays, slotsOf, slotOn, budget, finisher, addOn, legDay,
-    buildSession, compose, steps, minutes, finish, logWalk, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
+    buildSession, compose, steps, minutes, doneOf, finish, logWalk, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
     review, restoreSize, answered, answersAt, optIn, offer, notes, ctxOf, blocksFor, canDo, titleOf,
   };
   // Every template names moves the library has (a typo fails at load, in the tests too).

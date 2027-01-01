@@ -155,7 +155,9 @@
       if (goals.size <= 2) out.focus.push(g);
     }
     if (p.workouts === false) { out.focus = []; out.muscles = []; }
-    for (const g of list(t.goals)) if (EXTRA_GOALS.includes(g) && !(p.goals || []).includes(g) && !out.goals.includes(g)) out.goals.push(g);
+    // (Losing fat is no goal for someone under 18 or lean for their height: more walking and
+    // conditioning is what it would have brought.)
+    for (const g of list(t.goals).map((x) => (x === 'fat' && GH.health && GH.health.noLoss(S) ? 'endurance' : x))) if (EXTRA_GOALS.includes(g) && !(p.goals || []).includes(g) && !out.goals.includes(g)) out.goals.push(g);
     // Minutes and days: a number, or a step from now ("shorter" is minutes_by -10).
     const mins = t.minutes != null ? Number(t.minutes) : t.minutes_by ? p.minutes + Number(t.minutes_by) : NaN;
     if (Number.isFinite(mins) && mins > 0) {

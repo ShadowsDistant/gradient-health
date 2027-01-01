@@ -197,9 +197,17 @@
     return out;
   }
 
-  // The plan in words, the same for both models (only what each may know differs).
+  // The plan in words, the same for both models (only what each may know differs). Claude isn't told
+  // what a health condition put in it: the practice a body needs (balance, impact for bones) is left
+  // out, a move that stands in for a usual one is said by its muscle, and a session of another kind
+  // (its exercises come from the body's rules, and no change here touches them) is only named, in the
+  // same words whatever it holds.
+  const OTHER = { intervals: 'intervals', walk: 'a walk or other steady cardio', flow: 'mobility', core: 'core and mobility', balance: 'mobility' };
   function planLines(S, ctx) {
     const b = B(), opt = O(), p = S.profile;
+    const claude = ctx.target === 'claude';
+    const stand = (it) => claude && !!GH.person && GH.person.hidden(it.moveId);
+    const named = (it) => (stand(it) ? `${ADJ[it.group] || it.group} exercise` : it.name);
     const sc = ctx.score;
     const ex = ctx.explain;
     const L = ['PLAN (next week, as the app\'s planner made it)'];
@@ -212,7 +220,8 @@
     L.push(`- Plan score ${pct(sc.score)} of 100. Parts: ${Object.keys(PART_INFO).map((k) => `${k} ${pct(sc.parts[k])}`).join(', ')}`);
     for (const s of ctx.sessions) {
       const wd = b.weekday(s.day);
-      const items = (s.items || []).map((it) => `${it.name} ${it.sets}x${it.timed ? `${it.target} s` : it.target}`);
+      if (claude && OTHER[s.kind]) { L.push(`- ${WD3[wd]} (day ${wd}): ${OTHER[s.kind]}, about ${Math.round(s.estimateMin || b.estimate(S, s))} of ${s.budget || ctx.minutes} min, planned by the app's own rules`); continue; }
+      const items = (s.items || []).filter((it) => !(claude && it.skill)).map((it) => `${named(it)} ${it.sets}x${it.timed ? `${it.target} s` : it.target}`);
       const extra = [s.finisher ? 'a finisher' : '', (s.mobility || []).some((mb) => mb.cardio) ? 'easy cardio' : '', (s.mobility || []).some((mb) => !mb.cardio) ? 'a cool-down' : ''].filter(Boolean);
       L.push(`- ${WD3[wd]} (day ${wd}): ${s.title.toLowerCase()}, about ${Math.round(s.estimateMin || b.estimate(S, s))} of ${s.budget || ctx.minutes} min: ${items.join(', ')}${extra.length ? `; then ${joinList(extra)}` : ''}`);
     }
@@ -228,14 +237,15 @@
     if (tw.split !== 'auto') mine.push(`the ${SPLIT_WORDS[tw.split]} split`);
     if (mine.length) L.push(`- Changes they already made: ${mine.join('; ')}`);
     // The planner's reasons; its "Planned around ..." line names health conditions and the exact
-    // age, so it stays on the phone. Its lines from the person's own answers (ex.facts) go to Claude
-    // only as src/person.js allows (what their weights mean or how they eat with the newer OK, their
-    // build only when it's lean), and none of those without that part.
+    // age, so it stays on the phone, as any line that names one does. Its lines from the person's own
+    // answers (ex.facts) go to Claude only as src/person.js allows (nothing read from their conditions
+    // or age, what their weights mean or how they eat with the newer OK, their build only when it's
+    // lean), and none of those without that part.
     const around = GH.access && GH.access.plannedAround ? GH.access.plannedAround(p) : null;
-    const wide = ctx.target !== 'claude' || !!(GH.ai && GH.ai.wide && GH.ai.wide(S));
-    const ok = (f) => (GH.person ? GH.person.engineFactOk(S, ctx.day, f, { to: ctx.target, wide }) : ctx.target !== 'claude' || !(f.fields || []).some((x) => ['weightKg', 'eats', 'heightCm'].includes(x)));
+    const wide = !claude || !!(GH.ai && GH.ai.wide && GH.ai.wide(S));
+    const ok = (f) => !claude || (!!GH.person && GH.person.engineFactOk(S, ctx.day, f, { to: ctx.target, wide }));
     const hidden = new Set((ex.facts || []).filter((f) => f && !ok(f)).map((f) => f.text));
-    const reasons = (ex.reasons || []).filter((r) => !(ctx.target === 'claude' && around && String(r).startsWith(around)) && !hidden.has(r));
+    const reasons = (ex.reasons || []).filter((r) => !(claude && ((around && String(r).startsWith(around)) || !GH.person || GH.person.tells(r))) && !hidden.has(r));
     if (reasons.length && !ctx.compact) L.push(`- Why the planner picked it: ${reasons.join(' ')}`);
     return L;
   }

@@ -5,8 +5,8 @@
  * substance itself and hands it over as FACTS with each question (what the built-in coach concludes
  * for that topic, the How it works rule behind it, today's changes), and the model's job is to put
  * it in plain words. The rules and a compact brief of their data (no name, no dates) come first and
- * are the same every turn, so they stay in the model's cache. Questions that sound like an emergency
- * get the built-in safety answer instead of the model's.
+ * are the same every turn, so they stay in the model's cache. What sounds like an emergency, self-harm
+ * or an eating disorder gets the app's own answer (src/safety.js) instead of the model's.
  *
  * It also runs the plan review on the phone (structured(): an answer held to a grammar, with how far
  * along it is), and its answers go through the coach's number check (GH.coach.keepToGiven).
@@ -25,6 +25,7 @@
     'If FACTS say none, answer from THEIR DATA below, or say you can\'t tell from their data and what they could track. Never make up a number.',
     'Say yes or no plainly when the question asks, and make sure it matches the numbers.',
     'You are not a doctor and never diagnose. Chest pain, fainting, a resting heart rate over 100, unplanned fast weight loss or pain that won\'t go away: tell them to see a doctor.',
+    'If they want to die or hurt themselves, or show signs of an eating disorder, don\'t coach and give no numbers: say kindly to call their local emergency number, 988 (US and Canada) or 116 123 (UK and Ireland), or see findahelpline.com.',
     'The app plans the workouts and targets. Explain them; don\'t write new programs, diets or meal plans, and never suggest medicine, supplements, a target weight or cutting out a food.',
   ].join('\n');
 
@@ -44,7 +45,9 @@
     const w = (kg) => (lb ? `${r1(kg * b.LB_PER_KG)} lb` : `${r1(kg)} kg`);
     const workouts = p.workouts !== false;
     const L = [];
-    const goals = (p.goals || []).map((g) => GOAL[g] || g).join(', ');
+    // (No losing weight for someone under 18 or lean for their height, whatever they picked.)
+    const noLoss = h.noLoss(S, day);
+    const goals = (p.goals || []).map((g) => (g === 'fat' && noLoss ? 'getting fitter' : GOAL[g] || g)).join(', ');
     L.push(`Goals: ${goals || 'not set'}.${p.age ? ` Age ${p.age}.` : ''}`);
     // What the plan works around (age band, health conditions). Only this on-device model sees it.
     const around = GH.access && GH.access.briefLine(p);
@@ -80,7 +83,7 @@
     const kcal = pair('activeKcal', r0, ' kcal');
     if (kcal) L.push(`Active calories: ${kcal}.`);
     const ws = b.weightStats(S, day);
-    if (ws.avg7) L.push(`Weight: ${w(ws.avg7)} (7-day average)${ws.rate == null ? '' : Math.abs(ws.rate) < 0.002 ? ', steady on the week before' : `, ${ws.rate >= 0 ? 'up' : 'down'} ${r1(Math.abs(ws.rate * 100))}% on the week before`}. Goal: ${p.weightGoal === 'lose' ? 'lose weight' : p.weightGoal === 'gain' ? 'gain weight' : 'keep it steady'}.`);
+    if (ws.avg7) L.push(`Weight: ${w(ws.avg7)} (7-day average)${ws.rate == null ? '' : Math.abs(ws.rate) < 0.002 ? ', steady on the week before' : `, ${ws.rate >= 0 ? 'up' : 'down'} ${r1(Math.abs(ws.rate * 100))}% on the week before`}. Goal: ${{ lose: 'lose weight', gain: 'gain weight' }[h.aimOf(S, day)] || 'keep it steady'}.`);
     if (workouts) {
       const cal = b.calendar(S, day);
       let planned = 0, done = 0;
@@ -105,7 +108,7 @@
       const t = F.targets(S, day);
       const eaten = [];
       for (let d = day - 7; d < day; d++) { const x = F.totals(S, d); if (x.n) eaten.push(x); }
-      if (t) L.push(`Food: calorie target ${t.kcal} a day (protein ${t.protein} g, carbs ${t.carbs} g, fat ${t.fat} g).${eaten.length ? ` Ate ${r0(eaten.reduce((a, x) => a + x.kcal, 0) / eaten.length)} kcal and ${r0(eaten.reduce((a, x) => a + x.p, 0) / eaten.length)} g protein a day on ${eaten.length} logged days last week.` : ' Nothing logged last week.'}`);
+      if (t && !(noLoss && t.delta < 0)) L.push(`Food: calorie target ${t.kcal} a day (protein ${t.protein} g, carbs ${t.carbs} g, fat ${t.fat} g).${eaten.length ? ` Ate ${r0(eaten.reduce((a, x) => a + x.kcal, 0) / eaten.length)} kcal and ${r0(eaten.reduce((a, x) => a + x.p, 0) / eaten.length)} g protein a day on ${eaten.length} logged days last week.` : ' Nothing logged last week.'}`);
       const today = F.totals(S, day);
       if (today.n) L.push(`Eaten today so far: ${today.kcal} kcal, ${Math.round(today.p)} g protein.`);
     } else if (pg && p.protein && p.protein.track !== false) {
@@ -126,12 +129,13 @@
     const C = GH.coach;
     const L = [];
     const topic = C && C.topicOf ? C.topicOf(question) : null;
-    if (!topic || topic === 'redflag') return L;
+    if (!topic || (GH.safety && GH.safety.answer(topic))) return L;
     try {
       const a = C.ask(S, day, question);
       if (a && a.topic && a.text) L.push(`What the app worked out: ${a.text}`);
     } catch (e) { /* no answer for this one */ }
-    const rule = GH.science && RULE_FOR[topic] ? GH.science.RULES.find((r) => r.id === RULE_FOR[topic]) : null;
+    // (The rules on losing weight and on abs talk about losing fat: not for someone under 18 or lean.)
+    const rule = GH.science && RULE_FOR[topic] && !(['weight', 'abs'].includes(topic) && H().noLoss(S, day)) ? GH.science.RULES.find((r) => r.id === RULE_FOR[topic]) : null;
     if (rule) L.push(`How the app decides (${rule.title}): ${firstSentences(rule.does, 2)} ${firstSentences(rule.why, 1)}`.trim());
     if (topic === 'today' && C.decisions && S.profile.workouts !== false) {
       try {
@@ -236,10 +240,11 @@
     if (!q) throw err('Type a question first.', 'empty');
     // The conversation it goes in (o.chat), else the open one, else a new one that's now open.
     const chat = GH.chats ? GH.chats.target(S, opt.chat) : null;
-    if (GH.coach && GH.coach.topicOf(q) === 'redflag') {
-      const text = GH.coach.ask(S, day, q).text;
-      record(S, chat, q, text, true);
-      return { text, safety: true, aborted: false };
+    // An emergency, self-harm or signs of an eating disorder: the app's own words, and no model.
+    const urgent = await GH.coach.urgent(question).catch(() => { throw err('The coach couldn\'t start. Try again.', 'unavailable'); });
+    if (urgent) {
+      record(S, chat, q, urgent, true);
+      return { text: urgent, safety: true, aborted: false };
     }
     const llm = await GH.lazy('llm');
     // How it works (a part of its own, src/ui/lazy.js) has the rule each answer's facts quote.
@@ -297,7 +302,8 @@
       const sp = S.ai.speed || (S.ai.speed = {});
       sp[id] = sp[id] ? Math.round((sp[id] * 0.7 + tps * 0.3) * 10) / 10 : Math.round(tps * 10) / 10;
     }
-    return { text, aborted, stats: st, raw: String(raw || '').trim(), lead: start, note: out.note, cut: out.cut, replaced: out.replaced, embeds, chat };
+    // (given: every word the model was sent, the chat's last exchanges too, which its numbers may come from.)
+    return { text, aborted, stats: st, raw: String(raw || '').trim(), lead: start, given, note: out.note, cut: out.cut, replaced: out.replaced, embeds, chat };
   }
   // A grammar-held answer (the plan review, src/planreview.js): the model the chat would use, loaded
   // if it isn't, then one reply the grammar keeps to the shape the app reads. o: { grammar,

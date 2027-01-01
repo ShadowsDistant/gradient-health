@@ -199,7 +199,7 @@
   // condition or an empty room opens), at home and at the gym as the person trains.
   const feasMemo = lru(32);
   function feasibleUnits(p) {
-    const key = JSON.stringify([p.equipment, p.gym, p.where, p.conditions, p.oaJoints, p.floorOk, p.careful, p.impactOk, p.jumpsOk, p.gentle, p.age, p.conditionsSince, p.startDay, (p.planTweaks || {}).avoid, p.fractures, p.retinopathy, !!p.legacyPlan]);
+    const key = JSON.stringify([p.equipment, p.gym, p.where, p.conditions, p.oaJoints, p.floorOk, p.careful, p.impactOk, p.jumpsOk, p.gentle, p.age, p.conditionsSince, p.startDay, (p.planTweaks || {}).avoid, p.fractures, p.retinopathy, !!p.legacyPlan, p.weightKg, p.sex, p.experience]);
     const hit = feasMemo.get(key);
     if (hit !== undefined) return hit;
     const b = B();
@@ -1071,11 +1071,27 @@
       short = true;
       parity = true;
       if (GROUPS.some((g) => G[g].prev > 0)) {
-        days.forEach((d, k) => { if (d.done) return; for (const g of Object.keys(x[k])) { left[k] += x[k][g] * d.per[g]; X[g] -= x[k][g]; } x[k] = {}; });
+        const clear = () => days.forEach((d, k) => { if (d.done) return; for (const g of Object.keys(x[k])) { left[k] += x[k][g] * d.per[g]; X[g] -= x[k][g]; } x[k] = {}; });
+        clear();
         // (1.15: a group only worked in passing last week, by other groups' exercises, has its turn:
         // the half-credit doesn't stand in for its own sets two weeks running.)
         const turn = (g) => Math.max(0, two(g) - (now ? G[g].prevOwn : G[g].prev));
-        if (!floorPass(turn)) repair(turn);
+        const one = (g) => {
+          const k = days.map((d) => d.k).filter((i) => canAdd(i, g, capEff(g))).sort((i, j) => own(j, g) - own(i, g) || left[j] - left[i])[0];
+          if (k != null) add(k, g, 1);
+          return k != null;
+        };
+        if (!floorPass(turn) && !repair(turn) && now) {
+          // (1.16.1: a group still left out: instead, the ones owed least go first and take just
+          // the sets they're owed, if that leaves fewer out.)
+          const out = () => { const e = effective(); return trainable.filter((g) => e[g] < turn(g) - 1e-9).length; };
+          const was = out(), kept = x.map((o) => Object.assign({}, o));
+          clear();
+          for (const g of trainable.slice().sort((a, c) => turn(a) - turn(c) || G[c].w - G[a].w)) while (effective()[g] < turn(g) - 1e-9 && one(g));
+          if (out() >= was) { clear(); kept.forEach((o, k) => { if (!days[k].done) for (const g of Object.keys(o)) if (o[g]) add(k, g, o[g]); }); }
+        }
+        // (And its turn is a set of its own, not one counted from other groups' exercises.)
+        if (now) for (const g of trainable) if (turn(g) > 0 && !(X[g] > 0)) one(g);
         if (!floorPass(two)) repair(two);
       }
     }
@@ -2146,6 +2162,7 @@
         else if (m.impact && !impactOk) bad('impact', `${m.name} is a jumping move`);
         else if ((m.joints || []).some((j) => sore.includes(j))) bad('pain', `${m.name} loads a joint on a break`);
         else if (work && (m.impact || m.complex) && (m.joints || []).some((j) => (p.careful || []).includes(j))) bad('careful', `${m.name} is hard on a careful joint`);
+        else if (b.notFor(S, it.moveId, s.day)) bad('fit', `${m.name}: ${b.NOT_FOR[b.notFor(S, it.moveId, s.day)]}`);
       }
       for (const it of s.items.concat(s.extras || [])) {
         const m = M().MOVES[it.moveId];
@@ -2243,16 +2260,21 @@
     const own = eq ? [].concat((eq.db || []).map((x) => [x, 'dumbbell']), (eq.kb || []).map((x) => [x, 'kettlebell'])).sort((a, x) => x[0] - a[0])[0] : null;
     if (own) {
       const u = p.units === 'kg' ? 'kg' : 'lb';
-      const loaded = items.filter((it) => it.load && (it.load.key === 'db' || it.load.key === 'kb'));
+      // (What this weight itself is right for: with others to hand, some moves use a lighter one.)
+      const ownKg = b.fromUnit(own[0], u);
+      const loaded = items.filter((it) => it.load && (it.load.key === 'db' || it.load.key === 'kb') && (b.weightFit(S, it.moveId, day, ownKg) || {}).fit !== 'heavy');
       const fine = [...new Set(loaded.map((it) => KIT_WORD[it.fam] || KIT_WORD[(M().MOVES[it.moveId] || {}).family]).filter(Boolean))].slice(0, 3);
       const one = loaded.some((it) => it.uni && (it.group === 'biceps' || it.group === 'triceps'));
       const light = KIT_HEAVY.filter(([id]) => M().MOVES[id] && (b.weightFit(S, id, day) || {}).fit === 'light').map((x) => x[1]).slice(0, 3);
+      // (1.16.1: and what even the lightest they have is too heavy for.)
+      const tough = [['curl_std', 'curls'], ['raise', 'raises'], ['row_db', 'rows'], ['press_db', 'presses'], ['sq_goblet', 'goblet squats']].filter(([id]) => b.notFor(S, id, day) === 'heavy').map((x) => x[1]).slice(0, 3);
       const size = p.weightKg > 0 ? `At ${Math.round(p.units === 'kg' ? p.weightKg : p.weightKg * 2.20462)} ${u}` : 'For an average build';
       const what = `Your heaviest weight is a ${own[0]} ${u} ${own[1]}`;
       const right = fine.length ? `it's right for ${joinList(fine)}${one ? ', one arm at a time' : ''}` : '';
       if (right && light.length) add('kit', ['equipment', 'weightKg', 'sex', 'experience'], `${what}. ${size} ${right}, and too light to build with for ${joinList(light)}: those use your body weight instead.`);
       else if (light.length) add('kit', ['equipment', 'weightKg', 'sex', 'experience'], `${what}. ${size} it's too light to build with for ${joinList(light)}, so the plan uses your body weight, one side at a time and slow lowering.`);
-      else if (right) add('kit', ['equipment', 'weightKg', 'sex', 'experience'], `${what}. ${size} ${right}.`);
+      else if (right || tough.length) add('kit', ['equipment', 'weightKg', 'sex', 'experience'], `${what}. ${right ? `${size} ${right}.` : ''}`.trim());
+      if (tough.length) out[out.length - 1].text += ` Every weight you have is too heavy for ${joinList(tough)} for now, so those use other moves until you're stronger.`;
     }
     // The weaker side: what it changed this week.
     const side = (x) => (x === 'L' ? 'left' : 'right');
@@ -2288,7 +2310,9 @@
       const bmi = adult && p.weightKg > 0 && p.heightCm > 0 ? p.weightKg / Math.pow(p.heightCm / 100, 2) : null;
       const how = `The plan trains your abs like any other muscle, with ${joinList(abs)} taken close to your limit.`;
       const helps = ['your daily steps'].concat((p.goals || []).includes('fat') ? 'the conditioning in your sessions' : [], GH.food && GH.food.full && GH.food.full(S) ? 'your food log' : []);
-      if (bmi != null && bmi < 18.5) add('abs', ['goals', 'heightCm', 'weightKg'], `Your weight is low for your height, so eating enough comes first. ${how}`);
+      // (Under 18: how the plan trains them, and nothing about body fat.)
+      if (!adult) add('abs', ['goals'], how);
+      else if (bmi != null && bmi < 18.5) add('abs', ['goals', 'heightCm', 'weightKg'], `Your weight is low for your height, so eating enough comes first. ${how}`);
       else if (bmi != null && bmi < 21) add('abs', ['goals', 'heightCm', 'weightKg'], `You're lean for your height, so the aim is to build the ab muscle and keep your weight steady, not to lose any. ${how}`);
       else if (bmi != null && bmi >= 25) add('abs', ['goals', 'heightCm', 'weightKg'], `${how} Abs show as body fat comes down, and that comes off the whole body over months, not from the belly first. ${joinList(helps)[0].toUpperCase()}${joinList(helps).slice(1)} help with that.`);
       else add('abs', ['goals'], `${how} Ab exercises build the muscle. They don't take fat off the belly: that comes off the whole body.`);

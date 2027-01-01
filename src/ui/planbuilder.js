@@ -1511,6 +1511,7 @@
     };
     U.act.cpBuildGo = async () => {
       typed();
+      if (await U.safetyFirst(st.text)) return;
       const day = U.today();
       const w = C().wishes(S, st.text, { most: st.most, feel: st.feel, skip: st.skip });
       let draft;
@@ -1609,6 +1610,7 @@
     U.act.cpImproveGo = async () => {
       const q = doc.getElementById('cpImpQ');
       st.text = (q ? q.value : st.text || '').trim();
+      if (await U.safetyFirst(st.text)) return;
       const me = st.ctrl = new AbortController();
       st.step = 'working';
       draw();

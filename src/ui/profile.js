@@ -18,7 +18,7 @@
     let minutes = 0, sets = 0;
     for (const l of done) {
       sets += l.doneSets || 0;
-      if (l.startedAt && l.endedAt && l.endedAt > l.startedAt) minutes += Math.min(180, (l.endedAt - l.startedAt) / 60000);
+      minutes += b.minutesOf(l) || 0;
     }
     const cel = S.log.flatMap((l) => l.celebrate || []);
     const tests = S.catchup.arm.tests || [];

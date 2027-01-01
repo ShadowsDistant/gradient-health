@@ -127,7 +127,10 @@ section('Who this is: what Claude may be told');
     check('the engine\'s lines from their answers: under the older OK only the goals and the time go, not the weights, the eating or the build', !!goal && !!kit && !!eat && !!abs && older.includes(goal) && !older.includes(kit) && !older.includes(eat) && !older.includes(abs) && !/At 150 lb|protein-rich|lean for your height/.test(older), [kit, eat, abs]);
     O.ai.consentV = 2;
     const newer = asks(O);
-    check('with the newer OK, what their weights mean, how they eat and that they\'re lean go too', newer.includes(kit) && newer.includes(eat) && newer.includes(abs));
+    check('with the newer OK, what their weights mean and that they\'re lean go too', newer.includes(kit) && newer.includes(abs));
+    // (1.16.1: a line that reads their age, as the eating one does, never goes; how they eat is in the
+    // summary and in what the research says to do about it.)
+    check('but not the line that reads their age: how they eat goes in words of its own', !newer.includes(eat) && /They eat little protein/.test(newer) && /Eating, in their own words: not much protein/.test(AI.summary(O, D0)), eat);
     const H = allow(person(Object.assign({}, OWNER, { weightKg: 95 })), 2);
     const habs = factText(H, 'abs');
     check('a line read from height that says more than lean stays on the phone, even with the newer OK', !!habs && !asks(H).includes(habs) && R.deviceMessages(H, D0, R.context(H, D0, 'device')).map((m) => m.content).join('\n').includes(habs), habs);

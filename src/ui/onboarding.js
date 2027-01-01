@@ -1319,8 +1319,9 @@
     + `<div class="ob-fields">${sizeFields()}${ageField()}</div>`
     + sexGroup();
   const WEIGHT_GOALS = [['lose', 'flame', 'rose', 'Lose weight', 'A steady calorie deficit'], ['maintain', 'scale', 'sky', 'Keep it steady', 'Eat to stay where you are'], ['gain', 'arrow-up-right', 'amber', 'Gain weight', 'A small surplus to build on']];
-  VIEW.fgoal = () => `<div class="ob-opts" role="radiogroup" aria-label="Your goal" data-key="wgoal">${WEIGHT_GOALS.map(([id, icon, tone, title, sub]) => opt({ act: 'obWeightGoal', arg: id, icon, tone, title, sub, on: (Q.weightGoal || 'maintain') === id })).join('')}</div>`
-    + (Q.weightGoal === 'lose' ? group('How fast?', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'How fast', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
+  // (Under 18 losing isn't offered: GH.food.canLose.)
+  VIEW.fgoal = () => `<div class="ob-opts" role="radiogroup" aria-label="Your goal" data-key="wgoal">${WEIGHT_GOALS.filter(([id]) => id !== 'lose' || GH.food.canLose(Q)).map(([id, icon, tone, title, sub]) => opt({ act: 'obWeightGoal', arg: id, icon, tone, title, sub, on: GH.food.goalOf(Q) === id })).join('')}</div>`
+    + (GH.food.goalOf(Q) === 'lose' ? group('How fast?', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'How fast', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
     + group('Protein', `<div class="ob-pad">${U.seg('perLb', perOpts(), Q.protein.perLb, 'Protein a day', ` ${bind('protein.perLb', 'num', true)}`)}</div>`, proteinFoot());
   ACT.fgoal = () => ({ primary: ['obNext', 'See my targets', 'sparkle'] });
   U.act.obWeightGoal = (el) => { if (!Q) return; Q.weightGoal = el.dataset.arg; U.haptic('select'); draw(); };
@@ -1599,14 +1600,14 @@
     const words = ['Standard', 'Higher', 'Highest'];
     return [0.7, 0.8, 1].map((per, i) => [per, kg ? `${Math.round(per * kg * B().LB_PER_KG / 5) * 5} g` : words[i]]);
   }
-  const proteinFoot = () => (Q._w > 0 ? 'About that much a day, from your weight. More helps keep muscle while you lose fat.' : 'Add your weight to see grams a day.');
+  const proteinFoot = () => (Q._w > 0 ? `About that much a day, from your weight.${H().noLoss({ profile: draftProfile() }) ? '' : ' More helps keep muscle while you lose fat.'}` : 'Add your weight to see grams a day.');
   // Pace: how much a week, in the person's units when the weight is known.
   function paceOpts() {
     const lb = Q.units !== 'kg';
     const words = ['Gentle', 'Steady', 'Faster', 'Fastest'];
     return [0.25, 0.5, 0.75, 1].map((pct, i) => [String(pct), Q._w > 0 ? `${(Math.round(Q._w * pct / 10) / 10).toFixed(1)} ${lb ? 'lb' : 'kg'}` : words[i]]);
   }
-  const weightGoal = () => group('Weight goal', `<div class="ob-pad">${U.seg('weightGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']], Q.weightGoal, 'Weight goal', ` ${bind('weightGoal', '', true)}`)}</div>`, 'The app warns you if you lose more than 1% a week.');
+  const weightGoal = () => group('Weight goal', `<div class="ob-pad">${U.seg('weightGoal', [['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']].filter(([v]) => v !== 'lose' || GH.food.canLose(Q)), GH.food.goalOf(Q), 'Weight goal', ` ${bind('weightGoal', '', true)}`)}</div>`, 'The app warns you if you lose more than 1% a week.');
   // Workouts and health: a protein number and a weight trend, no food tracking.
   VIEW.nutrition = () => {
     const fm = foodModeOf();
@@ -1622,7 +1623,7 @@
   // Calories and macros (food tracking on).
   VIEW.food = () => lead('Your calorie target comes from your size, steps and goal, and learns from your logs.')
     + weightGoal()
-    + (Q.weightGoal === 'lose' ? group('Pace', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'Pace', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w > 0 ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
+    + (GH.food.goalOf(Q) === 'lose' ? group('Pace', `<div class="ob-pad">${U.seg('pace', paceOpts(), String((Q.food && Q.food.pace) || 0.5), 'Pace', ` ${bind('food.pace', 'num')}`)}</div>`, `${Q._w > 0 ? 'A week. ' : ''}Slower keeps more muscle.`) : '')
     + group('Protein a day', `<div class="ob-pad">${U.seg('perLb', perOpts(), Q.protein.perLb, 'Protein a day', ` ${bind('protein.perLb', 'num', true)}`)}</div>`, proteinFoot());
 
   // Your answers' last screen: the week, what gets the most work, and everything built around you.
@@ -1650,7 +1651,7 @@
     notes.push('An easier week about every 5th week, sooner if you\'re run down.');
     if (proteinG) notes.push(`Protein goal: about ${proteinG} g a day.`);
     if (H().connected(H().status())) notes.push('Health Connect adjusts each day to your sleep, heart rate and activity.');
-    if (p.goals.includes('abs')) notes.push('Training builds abs. Seeing them depends on body fat, which food and daily movement change over months, so there\'s no promised date. Watch your waist, weight trend and ab levels in Progress.');
+    if (p.goals.includes('abs')) notes.push(H().noLoss({ profile: p }) ? 'Training builds abs. Track your ab levels in Progress.' : 'Training builds abs. Seeing them depends on body fat, which food and daily movement change over months, so there\'s no promised date. Watch your waist, weight trend and ab levels in Progress.');
     const ac = A();
     const around = ac ? ac.plannedAround(p) : null;
     const lines = ac ? ac.planLines(p) : [];
@@ -1806,7 +1807,8 @@
     for (const kind of ['arm', 'leg']) {
       const side = p.lead[kind];
       const c = S.catchup[kind];
-      if (side && side !== c.side) { c.side = side; c.active = true; c.tests = []; }
+      // (A new answer starts the catch-up on that side; the same one leaves what the tests have found.)
+      if (side && side !== (prev.lead || {})[kind]) { c.side = side; c.active = true; c.tests = []; }
       else if (!side && !c.tests.length) c.active = false;
     }
     for (const j of Q._pain || []) S.pain[j] = day + 14;

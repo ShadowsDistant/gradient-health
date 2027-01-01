@@ -30,7 +30,7 @@
     const rows = [];
     const lead = S.catchup.arm.side || 'L';
     if (s.warmup.length) rows.push(`<li class="ex ex-muted"><span class="ex-tag is-art">${U.art('sun')}</span><span class="ex-name">Warm-up</span><span class="ex-meta">${s.warmup.map((w) => U.esc(w.name.toLowerCase())).join(', ')}</span></li>`);
-    for (const t of s.tests || []) rows.push(`<li class="ex is-lead"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
+    for (const t of s.tests || []) rows.push(`<li class="ex${B().weakSide(S, t.test) ? ' is-lead' : ''}"><span class="ex-tag">${U.icon('layers', 'sm')}</span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${t.moveId}">${U.esc(t.name)}</button><span class="ex-meta">${U.side(t.side)} first, max reps</span></li>`);
     for (const it of s.items) {
       const pair = U.pairLabel(s, it);
       rows.push(`<li class="ex"><span class="ex-tag"></span><button type="button" class="ex-name" data-act="moveInfo" data-arg="${it.moveId}">${U.nw(it.name)}${it.swappedFrom ? ` <span class="t-caption rf-muted">(swapped)</span>` : ''}</button><span class="ex-meta rf-num">${U.roll(it.sets)} × ${U.nb(U.target(it))}${it.uni ? ' each side' : ''}${it.power ? '&nbsp;· fast up' : ''}${it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : ''}${pair ? ` <span class="pw-ss">${pair}</span>` : ''}</span></li>`);
@@ -114,11 +114,11 @@
     const a = S.active;
     // [kinds] (A session of another kind counts its timed rounds as steps, src/kinds.js.)
     const counts = (x) => x.kind === 'set' || (a.session.kind && x.kind === 'interval');
-    const doneN = a.steps.slice(0, a.idx).filter(counts).length;
+    const doneN = a.steps.slice(0, a.idx).filter((x) => counts(x) && !x.skipped).length;
     const total = a.steps.filter(counts).length;
     if (a.day < day) {
       return `<div class="card session" data-key="main"><span class="rf-card-eyebrow">Unfinished</span><h2 class="t-title-2">${U.esc(a.session.title)}</h2>
-        <p class="t-callout rf-muted">From ${U.esc(U.fmtDay(a.day))}: ${doneN} of ${total} sets. Check in to save it.</p>
+        <p class="t-callout rf-muted">From ${U.esc(U.fmtDay(a.day))}: ${doneN} of ${total} ${a.session.kind ? 'steps' : 'sets'}. Check in to save it.</p>
         <div class="btn-row"><button type="button" class="rf-btn" data-variant="filled" data-act="checkinStale">Check in</button><button type="button" class="rf-btn" data-tone="critical" data-act="discardStale">Discard</button></div></div>`;
     }
     // (Cancel is here, by what it cancels: the one floating button is Resume.)
@@ -127,12 +127,12 @@
       <div class="td-active"><span class="t-callout rf-muted">${doneN} of ${total} ${a.session.kind ? 'steps' : 'sets'} done</span><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-tone="critical" data-act="cancelWorkout">Cancel workout</button></div></div>`;
   }
   function doneCard(S, log) {
-    const mins = log.startedAt && log.endedAt ? Math.round((log.endedAt - log.startedAt) / 60000) : null;
+    const mins = B().minutesOf(log);
     const lines = (log.lines || []).filter((l) => l && l.text);
     return `<div class="card session done" data-key="main">
       <span class="rf-card-eyebrow done-eyebrow">${U.icon('check-circle', 'sm')} Done</span>
       <h2 class="t-title-2">${U.esc(log.title)}</h2>
-      <p class="t-callout rf-muted">${log.kind ? `${log.min || mins || 0} min` : `${log.doneSets} of ${log.planned} sets${mins ? ` · ${mins} min` : ''}`}${log.checkin && log.checkin.rating ? ` · ${log.checkin.rating === 'easy' ? 'too easy' : log.checkin.rating === 'hard' ? 'too hard' : 'about right'}` : ''}</p>
+      <p class="t-callout rf-muted">${log.kind ? `${log.min != null ? log.min : mins || 0} min` : `${log.doneSets} of ${log.planned} sets${mins ? ` · ${mins} min` : ''}`}${log.checkin && log.checkin.rating ? ` · ${log.checkin.rating === 'easy' ? 'too easy' : log.checkin.rating === 'hard' ? 'too hard' : 'about right'}` : ''}</p>
       ${log.kind ? aerobicLine(S, log.day) : ''}
       ${lines.length ? U.more(`What changes next time (${lines.length})`, `<ul class="plain-list">${lines.map((l) => `<li><span>${U.esc(l.text)}</span>${l.why ? `<span class="t-footnote rf-muted">${U.esc(U.cap(l.why))}</span>` : ''}</li>`).join('')}</ul>`, 'next') : ''}
     </div>`;

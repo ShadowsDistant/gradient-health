@@ -127,13 +127,15 @@
   function leftRight(S, day) {
     const c = S.catchup.arm;
     const tests = c.tests || [];
-    const side = c.side || 'L';
-    const other = side === 'L' ? 'R' : 'L';
+    // (The weaker side first and marked, where there is one; left then right where they're even.)
+    const weak = B().weakSide(S, 'arm');
+    const side = weak || 'L';
+    const other = B().otherSide(side);
     const last = tests[tests.length - 1];
     const lastDay = last ? last.day : S.profile.startDay;
     const due = Math.max(0, 14 - (day - lastDay));
     if (!tests.length && !c.active) return '';
-    const status = c.active ? `Extra ${U.side(side).toLowerCase()} set: on, until the gap is under 10%.` : `Extra ${U.side(side).toLowerCase()} set: off unless the gap reaches 15%.`;
+    const status = weak ? `Extra ${U.side(side).toLowerCase()} set: on, until the gap is under 10%.` : 'No extra set for either arm unless the gap reaches 15%.';
     let chart = '';
     if (tests.length >= 2) {
       const pts = tests.map((t) => ({ day: t.day, value: t.gap * 100 }));
@@ -146,7 +148,7 @@
     const conv = (v) => (u === 'cm' ? v : v / 2.54).toFixed(1);
     return `<h2 class="sec-title t-title-3">Left vs right</h2>
       <div class="section"><div class="card lr" data-key="lr">
-      ${last ? `<div class="lr-row"><span class="lr-side is-lead"><span class="t-caption">${U.side(side)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.left : last.right}</span></span>
+      ${last ? `<div class="lr-row"><span class="lr-side${weak ? ' is-lead' : ''}"><span class="t-caption${weak ? '' : ' rf-muted'}">${U.side(side)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.left : last.right}</span></span>
         <span class="lr-side"><span class="t-caption rf-muted">${U.side(other)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.right : last.left}</span></span>
         <span class="lr-gap"><span class="t-caption rf-muted">Gap</span><span class="t-title-2 rf-num">${Math.round(last.gap * 100)}%</span></span></div>
         <p class="t-footnote rf-muted">Max curls on ${U.esc(U.fmtDay(last.day, false))}.</p>` : ''}
