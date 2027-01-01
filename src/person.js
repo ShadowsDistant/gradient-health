@@ -82,10 +82,10 @@
     if (!lad || !b.weightFit || !(Number(S.profile.weightKg) > 0)) return null;
     const moves = lad.rungs.map((id) => M().MOVES[id]).filter(Boolean);
     const m = moves.find((x) => !x.tempo && !x.two && b.weightFit(S, x)) || moves.find((x) => b.weightFit(S, x));
-    const f = m ? b.weightFit(S, m) : null;
-    if (!f) return null;
-    const eq = b.eqAt(S, 'home'), key = M().loadFor(m, eq);
-    return { feel: f.fit, high: !!f.high, far: f.pct < 0.2, pct: f.pct, top: Math.max(...eq[key]) };
+    if (!m) return null;
+    const eq = b.eqAt(S, 'home'), top = Math.max(...eq[M().loadFor(m, eq)]);
+    const f = b.weightFit(S, m, null, b.fromUnit(top, S.profile.units === 'kg' ? 'kg' : 'lb'));
+    return { feel: f.fit, high: !!f.high, far: f.pct < 0.2, pct: f.pct, top };
   }
   // All of it in a line: "10 lb is light for curls, rows and squats; about right for lateral raises".
   // (short: only where it's light or heavy, three of each, for a small model's brief.)

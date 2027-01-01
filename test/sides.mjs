@@ -1,10 +1,10 @@
-// One-sided moves get both sides, the weaker side first, wherever they come up: every move in the
+// One-sided moves get both sides, the weaker side first where there is one, wherever they come up: every move in the
 // library walked through every kind of step the player runs (a set, a left vs right test, a warm-up,
 // a cool-down stretch, a finisher round, a light day's mobility flow, a plan of your own), the time
 // each side gets, the session's time estimate, and the words the player says a side and a count in.
 import { load, check, section, done } from './lib.mjs';
 
-const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/store.js', 'src/customplan.js');
+const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/store.js', 'src/customplan.js', 'src/health.js', 'src/insights.js', 'src/coach.js');
 const B = GH.brain, M = GH.moves, C = GH.customPlan;
 const MOVES = M.MOVES;
 const ids = Object.keys(MOVES);
@@ -12,12 +12,16 @@ const uni = ids.filter((id) => MOVES[id].uni);
 
 const MON = B.dayFromStr('2026-09-28'); // a Monday
 const KIT = { db: [10, 15, 20], kb: [15, 25], band: true, ball: true, ballLb: 8, ballSlam: true, bar: true, chair: true, wall: true, towel: true, table: true, door: true };
+// (Curls at set-up that agree with the answer: the arm named weaker does fewer, and as many where
+// neither is.)
+const curls = (lead) => (lead.arm === 'R' ? { curlL: 12, curlR: 10 } : lead.arm === 'L' ? { curlL: 10, curlR: 12 } : { curlL: 12, curlR: 12 });
 const fresh = (lead = { arm: 'L', leg: null }, patch = {}) => {
-  const S = B.newState(Object.assign({ goals: ['arms', 'legs'], experience: 'onoff', days: 3, minutes: 30, age: 30, units: 'lb', weightKg: 70, equipment: KIT, lead }, patch), { pushups: 12, plankSec: 40, curlL: 10, curlR: 12 }, MON);
+  const S = B.newState(Object.assign({ goals: ['arms', 'legs'], experience: 'onoff', days: 3, minutes: 30, age: 30, units: 'lb', weightKg: 70, equipment: KIT, lead }, patch), Object.assign({ pushups: 12, plankSec: 40 }, curls(lead)), MON);
   if (C.ensure) C.ensure(S);
   return S;
 };
 const other = (s) => (s === 'L' ? 'R' : 'L');
+const weak = (S, it) => (B.weakSide ? B.weakSide(S, it) : B.leadSide(S, it)); // (1.16.0 had no such question: the lead side stood for it)
 
 // What the player would run for one move in one place. Returns the problems found.
 function sidesOf(S, steps) {
@@ -73,12 +77,14 @@ section('Every move through every kind of step');
       const want = m.uni ? { warmup: 4, test: 2, set: 4, interval: 10, cooldown: 4 } : { warmup: 2, test: 0, set: 2, interval: 5, cooldown: 2 };
       for (const k of Object.keys(want)) if (n(k) !== want[k]) bad.push(`${id}: ${n(k)} ${k} steps, not ${want[k]}`);
       if (!m.uni) continue;
-      // The lead side is the weaker one of the limb that works, left when neither is.
-      const kind = B.sideKind({ moveId: id, fam: m.family }), wantLead = lead[kind] || 'L';
-      for (const k of ['warmup', 'set', 'interval', 'cooldown']) { const f = st.find((x) => x.kind === k); if (f.side !== wantLead) bad.push(`${id} ${k}: first on ${f.side}, the weaker ${kind} is ${wantLead}`); }
+      // The weaker side of the limb that works goes first. With neither weaker it's left first, and
+      // that's only the order: no side is called weaker (1.16.1; it was the left until then).
+      const kind = B.sideKind({ moveId: id, fam: m.family }), wantFirst = lead[kind] || 'L';
+      for (const k of ['warmup', 'set', 'interval', 'cooldown']) { const f = st.find((x) => x.kind === k); if (f.side !== wantFirst) bad.push(`${id} ${k}: first on ${f.side}, not ${wantFirst}`); }
+      if (weak(S, { moveId: id, fam: m.family }) !== lead[kind]) bad.push(`${id}: the weaker ${kind} is ${weak(S, { moveId: id, fam: m.family })}, not ${lead[kind]}`);
       if (m.leadLimbs && m.leadLimbs[0] && kind !== (m.leadLimbs[0][0] === 'l' ? 'leg' : 'arm')) bad.push(`${id}: works a ${kind}, its figure leads with ${m.leadLimbs[0]}`);
     }
-    check(`${name}: both sides everywhere, the weaker first (${walked} steps: ${[...kinds].join(', ')})`, !bad.length && kinds.size === 5, bad.slice(0, 12));
+    check(`${name}: both sides everywhere, ${lead.arm ? 'the weaker first' : 'left first, neither called weaker'} (${walked} steps: ${[...kinds].join(', ')})`, !bad.length && kinds.size === 5, bad.slice(0, 12));
   }
 }
 
@@ -149,6 +155,97 @@ section('A workout as it runs');
   B.swapItem(S2, item, B.swapOptions(S2, item, MON)[0].id);
   const left = A2.steps.slice(A2.idx).filter((x) => x.kind === 'interval').map((x) => `${x.round}${x.side}`);
   check('re-expanding the steps after a swap keeps what\'s left of the finisher', left.join() === '0R,1L,1R', left);
+}
+
+section('The weaker side, and none (1.16.1)');
+{
+  const D = (n) => MON + n * 14;
+  // One set of a one-sided move, its first side short of the target: what the second is asked for.
+  const second = (S, id, first) => {
+    const m = MOVES[id];
+    const it = { kind: 'move', fam: m.family, moveId: id, name: m.name, group: m.group, sets: 2, target: 10, timed: false, uni: true, rest: 60, load: null, superset: null };
+    const session = { warmup: [], tests: [], items: [it], extras: [], finisher: null, mobility: [] };
+    S.active = { day: MON, session, steps: B.steps(S, session), idx: 0, logs: [{ fam: it.fam, moveId: id, kind: 'move', target: 10, sets: [], uni: true }], tests: {} };
+    const A = S.active, asked = [];
+    for (let k = 0; k < 4; k++) { asked.push(`${A.steps[A.idx].side}${B.currentTarget(A, A.steps[A.idx], S)}`); B.completeStep(S, { reps: k === 0 ? first : B.currentTarget(A, A.steps[A.idx], S) }); }
+    S.active = null;
+    return asked.join(' ');
+  };
+  const extra = (S, kind) => { const x = B.extraItem(S, kind === 'arm' ? 'curl' : 'squat', kind, MON); return x ? x.leadOnly : null; };
+  {
+    // The owner: a weaker left arm, legs equal.
+    const S = fresh({ arm: 'L', leg: null });
+    check('a weaker left arm and equal legs: the arm is the weaker side, no leg is', weak(S, 'arm') === 'L' && weak(S, 'leg') === null && weak(S, { moveId: 'sq_split' }) === null && weak(S, { moveId: 'curl_1arm' }) === 'L', [weak(S, 'arm'), weak(S, 'leg')]);
+    check('the right leg isn\'t held to the left: 7 of 10 on the left leaves the right its own 10, and the left 8 next', second(S, 'sq_split', 7) === 'L10 R10 L8 R10', second(S, 'sq_split', 7));
+    check('the right arm is held to the weaker left', second(S, 'curl_1arm', 7) === 'L10 R7 L8 R8', second(S, 'curl_1arm', 7));
+    check('the extra set is the left arm\'s, and no leg gets one', extra(S, 'arm') === 'L' && extra(S, 'leg') === null, [extra(S, 'arm'), extra(S, 'leg')]);
+  }
+  {
+    const S = fresh({ arm: null, leg: null });
+    check('both equal: no side is weaker, each has its own target, no extra set', weak(S, 'arm') === null && weak(S, 'leg') === null && second(S, 'curl_1arm', 7) === 'L10 R10 L8 R10' && extra(S, 'arm') === null && extra(S, 'leg') === null, [weak(S, 'arm'), second(S, 'curl_1arm', 7), extra(S, 'arm')]);
+    check('the second side short lowers only its own', (() => { const s = second(S, 'curl_1arm', 10); return s === 'L10 R10 L10 R10'; })());
+  }
+  {
+    const S = fresh({ arm: 'R', leg: 'R' });
+    check('a weaker right from set-up: right first, the left held to it, the extra set on the right', weak(S, 'arm') === 'R' && weak(S, 'leg') === 'R' && second(S, 'sq_split', 7) === 'R10 L7 R8 L8' && extra(S, 'leg') === 'R', [weak(S, 'arm'), second(S, 'sq_split', 7), extra(S, 'leg')]);
+  }
+  {
+    // Found by a test, where set-up said nothing.
+    const S = fresh({ arm: null, leg: null });
+    const r = B.recordTest(S, D(1), 'arm', 18, 12);
+    check('a test of left 18, right 12 finds a weaker right arm', weak(S, 'arm') === 'R' && r.active && Math.round(r.gap * 100) === 33 && /^Right arm gap is 33%: extra right set added$/.test(r.line), [weak(S, 'arm'), r]);
+    const r2 = B.recordTest(S, D(2), 'arm', 18, 15);
+    check('it stays the right arm\'s while the gap is over 10%', weak(S, 'arm') === 'R' && r2.line === 'Right arm gap: 17%', r2);
+    const r3 = B.recordTest(S, D(3), 'arm', 18, 17);
+    check('a gap that closes leaves no weaker side: no extra set, each arm its own target', weak(S, 'arm') === null && !r3.active && /^Arms within 6% of each other: extra right set dropped$/.test(r3.line) && extra(S, 'arm') === null && second(S, 'curl_1arm', 7).endsWith('R8 L10'), [weak(S, 'arm'), r3, second(S, 'curl_1arm', 7)]);
+    const r4 = B.recordTest(S, D(4), 'arm', 16, 18);
+    check('11% the other way isn\'t enough to start again, 15% is', weak(S, 'arm') === null && !r4.active && B.recordTest(S, D(5), 'arm', 15, 18).active && weak(S, 'arm') === 'L', r4);
+    // Named left in set-up, and the test says right.
+    const T = fresh({ arm: 'L', leg: null });
+    T.catchup.arm.tests = [];
+    const t = B.recordTest(T, D(1), 'arm', 20, 15);
+    check('a test outweighs what set-up said', weak(T, 'arm') === 'R' && t.active && /Right arm gap is 25%/.test(t.line), t);
+  }
+  {
+    // A test at the start of a workout: what it finds is how the rest of it goes.
+    const S = fresh({ arm: 'L', leg: null });
+    S.catchup.arm.tests = [{ day: MON - 20, left: 10, right: 12, gap: 0.167 }];
+    B.startWorkout(S, MON, { now: MON * B.DAY_MS + 17 * 3600000 });
+    const A = S.active;
+    const has = A.steps.some((x) => x.kind === 'test' && x.item.test === 'arm') && A.steps.some((x) => x.leadOnly);
+    for (let g = 0; g < 60 && A.steps[A.idx].kind !== 'set'; g++) B.completeStep(S, A.steps[A.idx].kind === 'test' ? { value: A.steps[A.idx].side === 'L' ? 18 : 12 } : {});
+    const arms = A.steps.slice(A.idx).filter((x) => x.kind === 'set' && x.side && B.sideKind(x.item) === 'arm');
+    check('a test at the start that finds the right arm weaker: the rest of the session leads with the right, its extra set too', has && arms.length > 2 && arms.every((x) => (x.leadOnly ? x.side === 'R' && x.item.leadOnly === 'R' : x.side === (x.first ? 'R' : 'L'))) && !sidesOf(S, A.steps.slice(A.idx)).length, arms.map((x) => `${x.side}${x.first ? 1 : 2}${x.leadOnly ? '+' : ''}`).join(' '));
+  }
+  {
+    // States saved by 1.16.0: a test was scored for the side set-up named, left when it named none.
+    const old = (catchup, lead) => { const S = JSON.parse(JSON.stringify(fresh(lead))); S.catchup = catchup; GH.store.migrate(S); return S; };
+    const a = old({ arm: { side: 'L', active: false, tests: [{ day: MON, left: 18, right: 12, gap: 0 }] }, leg: { side: 'L', active: false, tests: [] } }, { arm: null, leg: null });
+    check('a state saved by 1.16.0 with the right arm behind: it is found on loading, its gap with it', weak(a, 'arm') === 'R' && a.catchup.arm.tests[0].gap === 0.333 && weak(a, 'leg') === null, a.catchup.arm);
+    const b = old({ arm: { side: 'L', active: true, tests: [{ day: MON, left: 14, right: 18, gap: 0.222 }, { day: MON + 14, left: 15, right: 17, gap: 0.118 }] }, leg: { side: 'L', active: false, tests: [] } }, { arm: 'L', leg: null });
+    check('one with a weaker left arm and equal legs loads as it was', weak(b, 'arm') === 'L' && weak(b, 'leg') === null && b.catchup.arm.tests.map((t) => t.gap).join() === '0.222,0.118', b.catchup.arm);
+    const c = old({ arm: { side: 'L', active: true, tests: [] }, leg: { side: 'R', active: true, tests: [] } }, { arm: 'L', leg: 'R' });
+    check('and so does one with set-up\'s answers and no tests yet', weak(c, 'arm') === 'L' && weak(c, 'leg') === 'R', c.catchup);
+    const again = JSON.stringify(a.catchup); GH.store.migrate(a);
+    check('loading it again changes nothing', JSON.stringify(a.catchup) === again);
+  }
+}
+
+section('What the sides are called');
+{
+  const I = GH.insights, H = GH.coach;
+  const S = fresh({ arm: null, leg: null });
+  S.catchup.arm = { side: 'L', active: false, tests: [] };
+  for (const [n, l, r] of [[0, 12, 20], [1, 12, 20], [2, 17, 20]]) B.recordTest(S, MON + n * 14, 'arm', l, r);
+  const day = MON + 30;
+  const lr = (X) => I.all(X, day).find((x) => x.metric === 'lr');
+  check('a left arm catching up is called that', lr(S) && lr(S).title === 'Left arm gap: 40% → 15%' && /doing its job/.test(lr(S).body), lr(S));
+  const T = fresh({ arm: null, leg: null });
+  T.catchup.arm = { side: 'L', active: false, tests: [] };
+  for (const [n, l, r] of [[0, 20, 12], [1, 20, 19]]) B.recordTest(T, MON + n * 14, 'arm', l, r);
+  check('a right arm that caught up is the right\'s, with its extra set off', lr(T) && lr(T).title === 'Right arm gap: 40% → 5%' && /extra set is off/.test(lr(T).body), lr(T));
+  const say = (X) => H.ask(X, day, 'is one arm weaker').text;
+  check('the coach names no weaker arm once they\'re even, and the right one while it is', /neither arm gets an extra set/.test(say(T)) && !/left arm|right arm/i.test(say(T)) && (() => { const U = fresh({ arm: null, leg: null }); B.recordTest(U, MON, 'arm', 20, 12); return /right arm is behind/.test(say(U)); })(), say(T));
 }
 
 section('A light day\'s mobility flow');

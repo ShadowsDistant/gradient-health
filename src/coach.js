@@ -281,12 +281,11 @@
       return `${a} Sharp pain, swelling, or pain that lasts more than a week or two is worth getting checked.`;
     },
     sides: (S, day, f) => {
-      const c = S.catchup.arm;
       const t = f.tests[f.tests.length - 1];
       if (!t) return 'You haven\'t done a left vs right test yet. It runs every two weeks on an arm day.';
-      const side = c.side === 'R' ? 'right' : 'left';
+      const weak = B().weakSide(S, 'arm');
       let a = `Your last test had a ${pct(t.gap)} gap between arms.`;
-      a += c.active ? ` Your ${side} arm goes first and gets one extra set until the gap is under 10%.` : ' That\'s under 10%, so the extra set is off. It comes back if the gap reaches 15%.';
+      a += weak ? ` Your ${weak === 'R' ? 'right' : 'left'} arm is behind, so it goes first and gets one extra set until the gap is under 10%.` : ` That's ${t.gap < 0.1 ? 'even enough' : 'small'}, so neither arm gets an extra set. One starts if the gap reaches 15%.`;
       return `${a} Training one side also helps the other a little, so keep doing both.`;
     },
     deload: (S, day, f) => {

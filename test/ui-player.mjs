@@ -122,7 +122,7 @@ const look = () => page.evaluate(() => {
     howBtn: txt('.pl-howto'), figAct: q('.pl-fig-card') ? q('.pl-fig-card').getAttribute('data-act') : null, fig: !!q('.pl-fig > *, .pl-fig-how > *'),
     next: txt('.pl-next'), nextPic: !!q('.pl-next-row .pl-fig-sm > *'), nextAct: q('.pl-next-row') ? q('.pl-next-row').getAttribute('data-act') : null, logged: txt('.pl-logged'),
     idx: A ? A.idx : -1, kind: st ? st.kind : null, stSide: st ? st.side || null : null, move: st ? st.item.moveId : null,
-    how: !!q('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-step')].map((li) => ({ beat: li.querySelector('.how-beat').textContent, words: li.querySelector('.how-text span').textContent.trim(), pic: !!li.querySelector('.how-pic > svg, .how-pic > img') })),
+    lead: !!q('.pl-side.is-lead'), how: !!q('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-step')].map((li) => ({ beat: li.querySelector('.how-beat').textContent, words: li.querySelector('.how-text span').textContent.trim(), pic: !!li.querySelector('.how-pic > svg, .how-pic > img') })),
     mistake: txt('.how-mistake'), paused: txt('.pl-paused'), half: txt('.pl-half'),
   };
 });
@@ -325,25 +325,35 @@ section('A one-sided warm-up: both legs, with a changeover');
   check('Skip on the first side skips both', (await look()).move !== 'wu_legswing', (await look()).move);
 }
 
-section('A one-sided set: both sides, the second never more than the first');
+section('A one-sided set: both sides, each its own reps, or the second held to a weaker first');
 {
-  await craft();
-  await at(`st.kind === 'set' && st.item.moveId === 'sq_split' && st.first === true`);
-  const a = await look();
+  // (1.16.1: these legs are equal. Until then the left counted as a weaker leg, coloured as one, and
+  // the right was held to what it did.)
+  const splits = async (leg) => {
+    await craft();
+    await page.evaluate((side) => { window.GH.ui.S.catchup.leg = { side: side || 'L', active: !!side, tests: [] }; }, leg);
+    await at(`st.kind === 'set' && st.item.moveId === 'sq_split' && st.first === true`);
+    const a = await look();
+    await shot(leg ? 'side-left-weaker' : 'side-left');
+    await page.evaluate(() => { window.__live.length = 0; window.__hx.length = 0; });
+    await tap('[data-act="plFewer"]');
+    await page.fill('#player #plReps', '8');
+    await tap('[data-act="plDone"]');
+    await page.clock.fastForward(600);
+    const b = await look(), said = await live();
+    await shot(leg ? 'side-right-held' : 'side-right');
+    return { a, b, said };
+  };
+  const { a, b, said } = await splits(null);
   check('S2: a split squat says how many and which leg, and which one that is', a.amount === '10 reps' && /^Left leg first ?the one in front$/.test(a.side), a.side);
-  await shot('side-left');
-  await page.evaluate(() => { window.__live.length = 0; window.__hx.length = 0; });
-  await tap('[data-act="plFewer"]');
-  await page.fill('#player #plReps', '8');
-  await tap('[data-act="plDone"]');
-  await page.clock.fastForward(600);
-  const b = await look();
   check('S2, S3: Done on the first leg brings Switch sides and the other leg, no rest between', /^Switch sides ?Right leg ?the one in front$/.test(b.side) && b.stSide === 'R' && !b.ring && b.tinted.join() === 'plDone:Done', b.side);
-  check('S4: the second leg is asked for what the first did, never more', b.amount === '8 reps' && /Match the first side, never more/.test(b.hint), [b.amount, b.hint]);
-  const said = await live();
-  check('told as a switch, then the step for the other side', types(said) === 'switch step' && said[0][1].side === 'R' && said[0][1].secs === 0 && said[1][1].side === 'R' && said[1][1].reps === 8, types(said));
+  check('equal legs: 8 on the left still asks the right for its own 10, and nothing calls the left weaker', b.amount === '10 reps' && !/Match the first side/.test(b.hint) && !a.lead && !b.lead, [b.amount, b.hint, a.lead, b.lead]);
+  check('told as a switch, then the step for the other side', types(said) === 'switch step' && said[0][1].side === 'R' && said[0][1].secs === 0 && said[1][1].side === 'R' && said[1][1].reps === 10, types(said));
   check('and felt', await page.evaluate(() => window.__hx.join() === 'tick,setDone,swap' || window.__hx.slice(-2).join() === 'setDone,swap'), await page.evaluate(() => window.__hx.join()));
-  await shot('side-right');
+  const w = await splits('L');
+  check('S4: with a weaker left leg, the right is asked for what the left did, never more', w.b.amount === '8 reps' && /Match the first side, never more/.test(w.b.hint) && w.said[1][1].reps === 8, [w.b.amount, w.b.hint]);
+  check('and the left is the one in the weaker side\'s colour', w.a.lead && !w.b.lead, [w.a.lead, w.b.lead]);
+  await page.evaluate(() => { window.GH.ui.S.catchup.leg = { side: 'L', active: false, tests: [] }; });
 }
 
 section('A one-sided finisher and stretch');

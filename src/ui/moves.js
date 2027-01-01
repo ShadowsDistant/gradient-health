@@ -55,7 +55,7 @@
     return `<div class="sheet-fig-card"><div class="sheet-fig"></div>${U.tempoHtml ? U.tempoHtml(m) : ''}${views || pause ? `<div class="fig-view" data-key="figview">${views ? U.seg('figView', [['three-quarter', 'Angle'], ['side', 'Side'], ['front', 'Front']], 'three-quarter', 'View', ' data-size="sm" data-on="figView"') : ''}${pause}</div>` : ''}</div>
       <div class="sheet-pad">
         <p class="t-footnote rf-muted">${U.esc(what.join(' · '))}${load && load.label ? ` · ${U.esc(load.label)}` : ''}${m.uni ? ' · one side at a time, both sides' : turns ? ` · ${U.esc(turns)}` : ''}</p>
-        ${side ? `<p class="sheet-side t-headline${side === B().leadSide(S, { moveId: m.id }) ? ' is-lead' : ''}">${U.esc(sideWords.label)} shown${sideWords.note ? `<span class="t-footnote rf-muted"> · ${U.esc(sideWords.note)}</span>` : ''}</p>` : ''}
+        ${side ? `<p class="sheet-side t-headline${side === B().weakSide(S, { moveId: m.id }) ? ' is-lead' : ''}">${U.esc(sideWords.label)} shown${sideWords.note ? `<span class="t-footnote rf-muted"> · ${U.esc(sideWords.note)}</span>` : ''}</p>` : ''}
         ${U.howTo ? U.howTo.html(m.id, { side, more: true, load: load && load.key }) : `<ol class="cue-list">${cues.map((c) => `<li class="t-body">${U.esc(c)}</li>`).join('')}</ol>
         ${m.mistake ? `<p class="t-callout"><b>Common mistake:</b> ${U.esc(m.mistake)}</p>` : ''}
         ${m.breathe ? `<p class="t-callout rf-muted">${U.esc(m.breathe)}</p>` : ''}`}
@@ -119,6 +119,7 @@
     const st = S.prog[fam];
     let showing = st ? st.rung : lad.rungs[0];
     const avail = B().rungs(S, fam, U.today(), lad.gym ? { place: 'gym' } : undefined);
+    const later = (id) => B().NOT_FOR[B().notFor(S, id, U.today(), lad.gym ? 'gym' : undefined)];
     const body = () => {
       const m = M().MOVES[showing];
       const rows = lad.rungs.map((id) => {
@@ -127,8 +128,8 @@
         const cur = st && st.rung === id;
         const miss = needs(mv, lad.gym ? B().eqAt(S, 'gym') : S.profile.equipment);
         const why = lad.gym
-          ? (i >= 0 ? (cur ? `Now: ${U.target(mv, st.reps)}${st.loads && st.loads[id] != null ? ` at ${B().fmtLoad(S, st.loads[id], String(mv.load || '').split('|')[0], mv)}` : ''}` : i === 0 ? 'First pick at your gym' : 'Also at your gym') : miss.length ? `Needs ${miss.join(', ')}` : S.excluded.includes(id) ? 'Hidden by you' : 'Not for now')
-          : i >= 0 ? `Level ${i + 1} of ${avail.length}${cur ? ` · now: ${U.target(mv, st.reps)}` : ''}` : miss.length ? `Needs ${miss.join(', ')}` : S.excluded.includes(id) ? 'Hidden by you' : (GH.access && GH.access.why(S.profile, mv, U.today())) || (mv.impact ? 'Has jumping or slamming' : 'Not for now');
+          ? (i >= 0 ? (cur ? `Now: ${U.target(mv, st.reps)}${st.loads && st.loads[id] != null ? ` at ${B().fmtLoad(S, st.loads[id], String(mv.load || '').split('|')[0], mv)}` : ''}` : i === 0 ? 'First pick at your gym' : 'Also at your gym') : miss.length ? `Needs ${miss.join(', ')}` : S.excluded.includes(id) ? 'Hidden by you' : later(id) || 'Not for now')
+          : i >= 0 ? `Level ${i + 1} of ${avail.length}${cur ? ` · now: ${U.target(mv, st.reps)}` : ''}` : miss.length ? `Needs ${miss.join(', ')}` : S.excluded.includes(id) ? 'Hidden by you' : (GH.access && GH.access.why(S.profile, mv, U.today())) || (mv.impact ? 'Has jumping or slamming' : later(id) || 'Not for now');
         return `<li><button type="button" class="rf-list-row${id === showing ? ' is-showing' : ''}${i < 0 ? ' is-muted' : ''}" data-act="ladderShow" data-arg="${id}">
           <span class="rf-list-icon" data-tone="${cur ? 'green' : i >= 0 ? 'sky' : 'indigo'}">${U.icon(cur ? 'star' : i >= 0 ? 'check' : 'lock')}</span>
           <span class="rf-list-text"><span class="rf-list-title">${U.esc(mv.name)}</span><span class="rf-list-sub">${U.esc(why)}</span></span></button></li>`;
@@ -196,7 +197,7 @@
     }).join('');
     // The warm-ups and stretches this person's kit and body allow (the halo needs a kettlebell, the
     // pull-apart a band; plans built around age or a health condition add gentler and seated ones).
-    const ok = (id) => M().MOVES[id] && (!M().allowed || M().allowed(M().MOVES[id], S.profile.equipment)) && (!GH.access || GH.access.moveOk(S.profile, id));
+    const ok = (id) => M().MOVES[id] && (!M().allowed || M().allowed(M().MOVES[id], S.profile.equipment)) && (!GH.access || GH.access.moveOk(S.profile, id)) && !B().notFor(S, id, day, 'home');
     const wu = [...new Set(((GH.access && GH.access.warmupIds(S.profile)) || []).concat(M().WARMUP.all || M().WARMUP.kb))].filter(ok);
     const mob = [...new Set(M().MOBILITY.concat(B().mobilityFlow(S).map((x) => x.moveId)))].filter(ok);
     const extra = wu.concat(mob, ['walk']).filter((id) => M().MOVES[id]).map((id) => U.row({ art: mob.includes(id) ? 'leaf' : id === 'walk' ? 'walk' : 'sun', title: U.esc(M().MOVES[id].name), act: 'moveInfo', arg: id, chevron: true })).join('');

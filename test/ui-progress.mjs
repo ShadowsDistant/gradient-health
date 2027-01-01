@@ -148,6 +148,24 @@ check('and Enter opens its sheet', await page.evaluate(() => { const d = [...doc
 await page.evaluate(() => window.GH.ui.closeSheets());
 await settle(900);
 
+section('Left vs right');
+{
+  // (1.16.1: the arm that's behind is found by the test, and with neither behind none is marked. Until
+  // then the left was the weaker arm unless set-up said the right.)
+  const lr = async (tests) => {
+    await page.evaluate((list) => { const U = window.GH.ui, S = U.S; S.catchup.arm = { side: 'L', active: false, tests: [] }; for (const [d, l, r] of list) window.GH.brain.recordTest(S, U.today() - d, 'arm', l, r); U.render(); }, tests);
+    await settle(300);
+    return page.evaluate(() => { const c = document.querySelector('#screen .lr'); return { sides: [...c.querySelectorAll('.lr-side')].map((x) => `${x.textContent.replace(/\s+/g, ' ').trim()}${x.classList.contains('is-lead') ? '*' : ''}`), text: c.textContent.replace(/\s+/g, ' ').trim() }; });
+  };
+  const was = await page.evaluate(() => JSON.stringify(window.GH.ui.S.catchup));
+  const right = await lr([[3, 18, 12]]);
+  check('left 18, right 12: the right arm first and marked, a 33% gap, its extra set on', right.sides[0] === 'Right12*' && right.sides[1] === 'Left18' && /33%/.test(right.text) && /Extra right set: on/.test(right.text), right);
+  const even = await lr([[3, 15, 15]]);
+  check('15 each: no arm marked, no extra set', even.sides.join() === 'Left15,Right15' && /No extra set for either arm/.test(even.text), even);
+  await page.evaluate((x) => { window.GH.ui.S.catchup = JSON.parse(x); window.GH.ui.render(); }, was);
+  await settle(300);
+}
+
 section('Nobody trained yet');
 await page.evaluate(() => { const S = window.GH.ui.S; S.log = S.log.filter((l) => l.type !== 'workout'); for (const st of Object.values(S.prog)) if (st && st.e1rm) st.e1rm = {}; window.GH.store.save(S); });
 await page.reload();

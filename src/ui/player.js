@@ -372,8 +372,8 @@
       const m0 = M().MOVES[id];
       if (!m0) continue;
       for (const kind of ['sheet', 'player']) {
-        // A one-sided move is drawn for each side in the player; the sheet shows the catch-up side.
-        const sides = m0.uni ? (kind === 'player' ? ['L', 'R'] : [(U.S.catchup && U.S.catchup.arm && U.S.catchup.arm.side) || 'L']) : [null];
+        // A one-sided move is drawn for each side in the player; the sheet shows the one that goes first.
+        const sides = m0.uni ? (kind === 'player' ? ['L', 'R'] : [B().leadSide(U.S, { moveId: id })]) : [null];
         for (const side of sides) jobs.push({ id, kind, side });
       }
     }
@@ -611,9 +611,9 @@
     const m = M().forPerson(m0, B().eqFor(S, S.active ? S.active.day : U.today()));
     const side = st.side || null;
     const o = { reducedMotion: U.reduced() };
-    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().leadSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
+    if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().weakSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
     const lk = look();
-    return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
+    return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${o.lead ? 1 : 0}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
   }
   function mountFig(host, st, playing) {
     const m0 = st && st.item && M().MOVES[st.item.moveId];
@@ -687,7 +687,7 @@
     const counted = st.kind === 'set' || st.kind === 'interval';
     return {
       i, kind: st.kind, name: it.name, side: st.side || null,
-      reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st) : Number(st.target || it.target) || null,
+      reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st, U.S) : Number(st.target || it.target) || null,
       secs: timed ? durationOf(st) : null,
       set: st.kind === 'set' ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: counted ? st.of : null,
       load: load ? (/^[\d.]+ \S+/.exec(load) || [load])[0] : null,
@@ -709,7 +709,7 @@
   function isTimed(st) { return st.kind === 'interval' || st.kind === 'cooldown' || (!!st.item.timed && st.kind !== 'test'); }
   function durationOf(st) {
     if (st.kind === 'interval') return st.work;
-    if (st.kind === 'set') return B().currentTarget(A(), st);
+    if (st.kind === 'set') return B().currentTarget(A(), st, U.S);
     return st.target || st.item.target || 30;
   }
   // A one-sided step's side in words: { label: "Left leg", note: "the one in front" } (src/data/moves.js).
@@ -754,7 +754,7 @@
       return turns ? `<p class="pl-side"><b>${U.esc(U.cap(turns))}</b></p>` : '';
     }
     const w = sideOf(st);
-    const isLead = st.side === B().leadSide(U.S, st.item);
+    const isLead = st.side === B().weakSide(U.S, st.item);
     const second = st.first === false && !st.leadOnly;
     const txt = st.kind === 'test' ? `${w.label}: max clean reps` : `${w.label}${st.first === true && !st.leadOnly ? ' first' : ''}`;
     return `<p class="pl-side${isLead ? ' is-lead' : ''}${second ? ' is-switch' : ''}" data-key="side-${st.side}">${second ? `${U.badge('Switch sides', 'accent')} ` : ''}<b>${U.esc(txt)}</b>${w.note ? `<span class="pl-side-note t-footnote rf-muted">${U.esc(w.note)}</span>` : ''}</p>`;
@@ -777,8 +777,8 @@
     if (st.kind !== 'set') return '';
     if (isTimed(st)) return (A1 && A1.setHint(U.S.profile, it, true)) || 'Hold with good form. Stop early if it breaks.';
     const w = weightOf(it);
-    if (w && w.first) return `New exercise: pick a weight you could lift about ${B().currentTarget(A(), st) + 2} times. It's remembered for next time.`;
-    return `${st.leadOnly ? 'One set on this side only.' : (A1 && A1.setHint(U.S.profile, it)) || 'Stop with 1-3 reps left in the tank.'}${st.first === false ? ' Match the first side, never more.' : ''}`;
+    if (w && w.first) return `New exercise: pick a weight you could lift about ${B().currentTarget(A(), st, U.S) + 2} times. It's remembered for next time.`;
+    return `${st.leadOnly ? 'One set on this side only.' : (A1 && A1.setHint(U.S.profile, it)) || 'Stop with 1-3 reps left in the tank.'}${B().heldToFirst(U.S, st) ? ' Match the first side, never more.' : ''}`;
   }
   function dots(st) {
     if (st.kind !== 'set' || st.leadOnly || st.of <= 1) return '';
@@ -798,7 +798,7 @@
     if (!st) return '<p class="t-callout rf-muted">Last one.</p>';
     const it = st.item;
     const w = st.kind === 'set' ? weightOf(it) : null;
-    const amount = st.kind === 'test' ? 'max reps' : isTimed(st) ? amountText(durationOf(st), true) : amountText(st.kind === 'set' ? B().currentTarget(A(), st) : st.target || it.target, false);
+    const amount = st.kind === 'test' ? 'max reps' : isTimed(st) ? amountText(durationOf(st), true) : amountText(st.kind === 'set' ? B().currentTarget(A(), st, U.S) : st.target || it.target, false);
     const side = st.side ? sideOf(st).label.toLowerCase() : M().countWords(M().MOVES[it.moveId]);
     const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? `round ${st.round + 1} of ${st.of}` : eyebrow(st).toLowerCase();
     const cue = cueOf(st);
@@ -963,7 +963,7 @@
       target = amountHtml(durationOf(st), true);
       actions = mainBtn('plStartTimer', 'Start', 'play');
     } else if (st.kind === 'set') {
-      const t = B().currentTarget(A(), st);
+      const t = B().currentTarget(A(), st, U.S);
       P.reps = t;
       target = amountHtml(t, false);
       // The reps done are asked only when they say they did fewer.
@@ -1349,7 +1349,7 @@
     if (!w) return;
     U.sheet({
       title: 'Weight', size: 'auto',
-      body: `<div class="sheet-pad"><p class="t-callout rf-muted">${U.esc(st.item.name)}. ${w.first ? `A first guess. Pick one you could lift about ${B().currentTarget(A(), st) + 2} times.` : 'For the rest of this exercise.'}</p>${loadChips(st.item, w.kg, 'plLoadPick')}</div>`,
+      body: `<div class="sheet-pad"><p class="t-callout rf-muted">${U.esc(st.item.name)}. ${w.first ? `A first guess. Pick one you could lift about ${B().currentTarget(A(), st, U.S) + 2} times.` : 'For the rest of this exercise.'}</p>${loadChips(st.item, w.kg, 'plLoadPick')}</div>`,
     });
   };
   U.on.plLoadPick = (el, ev, v) => {

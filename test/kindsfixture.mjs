@@ -4,6 +4,9 @@
 // before the kinds engine existed; test/kinds.mjs runs the same function on today's engine. A state
 // saved before 1.16 has no S.kindsFrom and must plan exactly this until its person answers "How you
 // like to train"; one that answers on Wednesday keeps the weeks before next Monday as they were.
+// (One thing in it is 1.16.1's: muscle4x45's 35 lb bell is a fifth of his weight, too heavy to pass
+// round his head, so arm circles lead his warm-ups where the kettlebell halo did. Safety rules apply
+// at once, to every week.)
 
 export const HOME = { db: [], kb: [], ball: false, ballLb: null, ballSlam: false, band: false, bar: false, chair: true, wall: true, towel: true, table: false, door: false };
 export const PEOPLE = {
@@ -525,8 +528,8 @@ export const V115 = {
     "09-28 workout* 0/chest+arms+back: push_std 3x14, curl_std 3x20, chest_press 3x20, curl_hammer 3x20, tri_oh 3x20, pull_neg 3x7, tri_close_knee 3x12",
     "09-29 workout* 1/arms+abs: curl_hammer 3x12, tri_close_knee 3x14, curl_std 3x10, tri_band_oh 3x15, abl_kb 3x20",
     "09-30 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
-    "10-01 workout 2/chest+arms+back: chest_press_slow 3x12/60, curl_hammer 2x14/60, push_std 2x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, pull_neg 3x8/60, tri_close_knee 3x16/60, abl_kb 3x20/60 | wu wu_halo wu_circles wu_scap | fin - | cd  | 44 of 45 min",
-    "10-02 workout 3/chest+legs+shoulders: push_std 4x16/60, hg_rdl 3x12/60, chest_press_slow 3x12/90, sq_split 3x12/60, raise 2x16/60, press_db 3x12/90 | wu wu_halo wu_circles wu_squat | fin - | cd  | 43 of 45 min",
+    "10-01 workout 2/chest+arms+back: chest_press_slow 3x12/60, curl_hammer 2x14/60, push_std 2x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, pull_neg 3x8/60, tri_close_knee 3x16/60, abl_kb 3x20/60 | wu wu_circles wu_scap wu_angels | fin - | cd  | 44 of 45 min",
+    "10-02 workout 3/chest+legs+shoulders: push_std 4x16/60, hg_rdl 3x12/60, chest_press_slow 3x12/90, sq_split 3x12/60, raise 2x16/60, press_db 3x12/90 | wu wu_circles wu_scap wu_squat | fin - | cd  | 43 of 45 min",
     "10-03 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
     "10-04 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30"
    ]
@@ -534,11 +537,11 @@ export const V115 = {
   "2026-10-05": {
    "phase": "1",
    "days": [
-    "10-05 workout 0/chest+arms+back: push_std 3x16/60, curl_std 3x11/60, chest_press_slow 3x12/60, curl_hammer 3x14/60, tri_band_oh 3x17/60, pull_neg 4x8/60, tri_close_knee 3x16/90 | wu wu_halo wu_circles wu_scap | fin - | cd  | 43 of 45 min",
-    "10-06 workout 1/arms+abs: curl_hammer 4x14/60, tri_close_knee 3x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, abl_kb 3x20/90 | wu wu_halo wu_circles wu_scap | fin fin_swing 4x20/40 | cd fin_march_easy 240 mob_catcow 60 mob_chest 30 mob_openbook 30 | 44 of 45 min",
+    "10-05 workout 0/chest+arms+back: push_std 3x16/60, curl_std 3x11/60, chest_press_slow 3x12/60, curl_hammer 3x14/60, tri_band_oh 3x17/60, pull_neg 4x8/60, tri_close_knee 3x16/90 | wu wu_circles wu_scap wu_angels | fin - | cd  | 43 of 45 min",
+    "10-06 workout 1/arms+abs: curl_hammer 4x14/60, tri_close_knee 3x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, abl_kb 3x20/90 | wu wu_circles wu_scap wu_angels | fin fin_swing 4x20/40 | cd fin_march_easy 240 mob_catcow 60 mob_chest 30 mob_openbook 30 | 44 of 45 min",
     "10-07 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
-    "10-08 workout 2/chest+arms+back: chest_press_slow 3x12/60, curl_hammer 2x14/60, push_std 2x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, pull_neg 3x8/60, tri_close_knee 3x16/60, abl_kb 3x20/60 | wu wu_halo wu_circles wu_scap | fin - | cd  | 44 of 45 min",
-    "10-09 workout 3/chest+legs+shoulders: push_std 4x16/60, hg_rdl 3x12/60, chest_press_slow 3x12/90, sq_split 3x12/60, raise 2x16/60, press_db 3x12/90 | wu wu_halo wu_circles wu_squat | fin - | cd  | 43 of 45 min",
+    "10-08 workout 2/chest+arms+back: chest_press_slow 3x12/60, curl_hammer 2x14/60, push_std 2x16/60, curl_std 3x11/60, tri_band_oh 3x17/60, pull_neg 3x8/60, tri_close_knee 3x16/60, abl_kb 3x20/60 | wu wu_circles wu_scap wu_angels | fin - | cd  | 44 of 45 min",
+    "10-09 workout 3/chest+legs+shoulders: push_std 4x16/60, hg_rdl 3x12/60, chest_press_slow 3x12/90, sq_split 3x12/60, raise 2x16/60, press_db 3x12/90 | wu wu_circles wu_scap wu_squat | fin - | cd  | 43 of 45 min",
     "10-10 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
     "10-11 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30"
    ]
@@ -546,11 +549,11 @@ export const V115 = {
   "2026-10-12": {
    "phase": "0.7 onramp",
    "days": [
-    "10-12 workout 0/chest+arms+back: push_std 3x16/60, curl_std 3x11/60, tri_band_oh 2x17/60, pull_neg 2x8/60 | wu wu_halo wu_circles wu_scap | fin fin_swing 4x20/40 | cd fin_march_easy 1140 mob_chest 30 mob_openbook 30 mob_child 45 | 45 of 45 min",
-    "10-13 workout 1/arms+abs: curl_hammer 2x14/60, tri_close_knee 3x16/60, ab_revcrunch 3x10/90 | wu wu_halo wu_scap wu_legswing | fin fin_swing 4x20/40 | cd fin_march_easy 1140 mob_catcow 60 mob_wgs 30 mob_chest 30 | 44 of 45 min",
+    "10-12 workout 0/chest+arms+back: push_std 3x16/60, curl_std 3x11/60, tri_band_oh 2x17/60, pull_neg 2x8/60 | wu wu_circles wu_scap wu_angels | fin fin_swing 4x20/40 | cd fin_march_easy 1140 mob_chest 30 mob_openbook 30 mob_child 45 | 45 of 45 min",
+    "10-13 workout 1/arms+abs: curl_hammer 2x14/60, tri_close_knee 3x16/60, ab_revcrunch 3x10/90 | wu wu_circles wu_scap wu_legswing | fin fin_swing 4x20/40 | cd fin_march_easy 1140 mob_catcow 60 mob_wgs 30 mob_chest 30 | 44 of 45 min",
     "10-14 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
-    "10-15 workout 2/chest+arms+back: chest_press_slow 3x12/60, pull_neg 2x8/60, curl_std 3x11/60, tri_band_oh 3x17/60 | wu wu_halo wu_scap wu_angels | fin fin_swing 4x20/40 | cd fin_march_easy 1020 mob_chest 30 mob_openbook 30 mob_child 45 | 45 of 45 min",
-    "10-16 workout 3/chest+legs+shoulders: push_std 2x16/90, hg_rdl 4x12/60, raise 3x16/60, ab_revcrunch 1x10/90 | wu wu_halo wu_circles wu_legswing | fin fin_swing 4x20/40 | cd fin_march_easy 720 mob_wgs 30 mob_chest 30 mob_9090 30 | 44 of 45 min",
+    "10-15 workout 2/chest+arms+back: chest_press_slow 3x12/60, pull_neg 2x8/60, curl_std 3x11/60, tri_band_oh 3x17/60 | wu wu_circles wu_scap wu_angels | fin fin_swing 4x20/40 | cd fin_march_easy 1020 mob_chest 30 mob_openbook 30 mob_child 45 | 45 of 45 min",
+    "10-16 workout 3/chest+legs+shoulders: push_std 2x16/90, hg_rdl 4x12/60, raise 3x16/60, ab_revcrunch 1x10/90 | wu wu_circles wu_scap wu_legswing | fin fin_swing 4x20/40 | cd fin_march_easy 780 mob_wgs 30 mob_chest 30 mob_9090 30 | 45 of 45 min",
     "10-17 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30",
     "10-18 light walk 12 | mob_catcow 60 mob_wgs 30 mob_squat 45 mob_chest 30 mob_openbook 30"
    ]

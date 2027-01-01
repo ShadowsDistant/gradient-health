@@ -57,7 +57,11 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // and the other reviewed families' poses about 1,100. It ships at 2,236,274. Holding back what
 // launch's first frame doesn't show until it's drawn, and the move library's quicker merge, add 511
 // bytes, and the glass speed test's wait for a fling to stop 126 more: it ships at 2,236,911.
-const BUDGET = 2237500;
+// 1.16.1's safety rules are in the engine the calendar plans with at launch: which weights are too
+// heavy for a person and the moves that aren't for them yet (about 5,300 bytes), the weaker side and
+// reading saved tests again (about 1,500), and the order groups take turns in when a week is short
+// (about 500). With their words in the plan and the Moves tab it ships at 2,244,852.
+const BUDGET = 2245500;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
