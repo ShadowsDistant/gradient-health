@@ -164,11 +164,16 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   (`hold`, `kit`). A family without one keeps a natural straight back.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
+  Skin more than `UNDER` inside an edge of the clothes isn't drawn (`character.hide_covered`), and with an
+  arm up `render.py` hides what of the bare arm folds back under the sleeve, whose hem stays a ring round
+  it. In the fold of the hip the top lies over whatever is only just above it (`into_crease`).
 - **`continuity.py`** finds the moves where a bone would jump from one picture to the next, in seconds
   and without rendering. Run it before any big render. Two more of the same kind: **`visible.py`**
   lists the moves whose camera hides the muscle they're for, with a better camera (put it in
-  `views.json`), and **`clothes.py`** the ones where the top would be torn, spiked, folded through
-  itself or standing off his neck. Nobody looks at every picture of 310 moves at full size; these do.
+  `views.json`), and **`clothes.py`** the ones where skin or shorts would show through the top, where its
+  outline turns a sharp corner, and where it's spiked, folded through itself or standing off his neck.
+  It sets each picture up as `render.py` does and casts the clip camera's own rays, so its counts are in
+  pixels of the clip. Nobody looks at every picture of 310 moves at full size; these do.
 - **`muscles.py`** has the app's muscles in their real shapes; `render.py` lights the move's own.
 - **`looks.py`** has the materials, the lights and the layers; `views.json` the cameras.
 - **`pack_clip.py`** puts the neutral color beside its masks in one H.264 clip, and **`compose.mjs`**

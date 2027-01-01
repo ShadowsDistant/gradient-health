@@ -410,23 +410,24 @@ def dress(body, eyes, rig, R):
     hide_covered(body, shirt, shorts, R)
 
 
+UNDER = 0.025  # skin further than this inside a hem, a collar or a sleeve's end isn't drawn (m)
+
+
 def hide_covered(body, shirt, shorts, R):
     """The skin well inside the clothes and shoes isn't drawn: nothing can show through a fold."""
     me = body.data
     co = verts(me)
     far = np.zeros(len(co))
-    arms = {g.index for g in body.vertex_groups if g.name[:2] in ('ua', 'fa') or g.name[:4] == 'hand'}
-    bare = np.array([sum(g.weight for g in v.groups if g.group in arms) for v in me.vertices]) > 0.22
     for ob in (shirt, shorts):
         g = ob.data
         bvh = BVHTree.FromPolygons([tuple(p) for p in verts(g)], [tuple(p.vertices) for p in g.polygons])
         edge = np.minimum(read(g, 'from_hem'), read(g, 'from_neck')) if 'from_neck' in g.attributes else np.minimum(read(g, 'from_hem'), read(g, 'from_waist') + 1)
         for i, p in enumerate(co):
             loc, nor, f, d = bvh.find_nearest(p, 0.045)
-            if loc is None or (ob is shirt and bare[i]):  # sleeves ride up: the arms are all there
+            if loc is None:
                 continue
             e = np.mean([edge[v] for v in g.polygons[f].vertices])
-            if (Vector(p) - loc).dot(nor) < 0.001 and e > 0.040:
+            if (Vector(p) - loc).dot(nor) < 0.001 and e > UNDER:
                 far[i] = 1
     # Where the top and the shorts meet his skin is all there: the two can part as he bends.
     far[(co[:, 2] > R.hip_mid.z + 0.03) & (co[:, 2] < R.hip_mid.z + 0.15)] = 0

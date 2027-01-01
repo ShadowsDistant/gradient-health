@@ -34,6 +34,7 @@ import posing  # noqa: E402
 CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
+PIT = 0.022  # bare skin this far back past a sleeve's hem is inside the sleeve (m)
 
 
 def iron(m, X, passes=4):
@@ -264,6 +265,7 @@ class Stage:
         self._kit()
         self._glow()
         self.wardrobe = None
+        self.pits = self._armpits()
         self.cloth = {}
 
     # ---------------------------------------------------------------- what this entry needs
@@ -463,33 +465,66 @@ class Stage:
             self.trunk = np.nonzero((raw[:, 2] > 86) & (raw[:, 2] < 146) & (np.abs(raw[:, 0]) < 24))[0]
         bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
 
-        def above(P, N, near, always=None):
+        def above(P, N, near, always=None, within=False, far=False):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
             # Only what faces the same way as the top there: a thigh folded against the belly is over it.
-            # (The waistband is always under it, however it's bunched.)
+            # (The waistband is always under it, however it's bunched. What of the shorts is further down is
+            # only where the top goes well on past it: in the fold of the hip, where they bunch up.)
             way = (nor * N).sum(1) > 0.25
             if always is not None:
                 way |= always
-            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
+            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
         m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
         P = c['shorts'].copy()
         band = character.read(self.shorts.data, 'from_waist')
         for _ in range(3):
-            loc, nor, k = above(P, m.normals(P), band < 0.135, band < 0.105)
+            loc, nor, k = above(P, m.normals(P), band < 0.30, band < 0.105, far=band > 0.135)
             if not k.any():
                 break
             # Its neighbors give a little too, so the band goes under as a whole.
             P -= nor * np.maximum(k, 0.8 * m.smooth(k, 2))[:, None]
         character.set_verts(self.shorts.data, P)
         B, N = self.body_now(normals=True)
-        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool))
+        # With an arm up, the bare skin just past the underside of the sleeve folds back into the armpit:
+        # what ends up on the top's side of the sleeve's hem is under it, and isn't drawn further in.
+        g = self.body.vertex_groups['covered']
+        within = np.zeros(len(self.body.data.vertices), bool)
+        for s, (ring, skin, near) in self.pits.items():
+            H = c['shirt'][ring]
+            mid = H.mean(0)
+            n = np.linalg.svd(H - mid)[2][2]
+            arm = self.S['ua2.' + s].to_3x3() @ (self.B.R.J['elbow.' + s] - self.B.R.J['shoulder.' + s])
+            past = (B[skin] - mid) @ (n * np.sign(n @ np.array(arm)))
+            within[skin] = past < -0.003
+            deep = past < np.where(near, -PIT / 3, -PIT)
+            g.add([int(v) for v in skin[deep]], 1.0, 'REPLACE')
+            g.add([int(v) for v in skin[~deep]], 0.0, 'REPLACE')
+        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk])
         g = self.body.vertex_groups['tuck']
         g.remove(range(len(self.body.data.vertices)))
         for v, w in zip(self.trunk, k):
             if w > 0:
                 g.add([int(v)], float(min(1, w * 1.15 / 0.02)), 'REPLACE')
+        self.body.data.update_tag()
+
+    def _armpits(self):
+        """For each arm: the points of its sleeve's hem, and the bare skin within reach of the
+        underside of it, and which of that is right at it."""
+        me, out = self.shirt.data, {}
+        X, arm = character.verts(me), character.read(me, 'arm')
+        rim = garments.Mesh(garments.polys(me), len(X)).rim & (arm > 0.5) & (character.read(me, 'from_hem') < 0.03)
+        P = character.read(self.body.data, 'raw', True) * posing.SIZE * CM
+        gi = self.body.vertex_groups['covered'].index
+        covered = np.array([any(g.group == gi and g.weight > 0.5 for g in v.groups) for v in self.body.data.vertices])
+        for s, sg in (('L', 1), ('R', -1)):
+            ring = np.nonzero(rim & (X[:, 0] * sg > 0))[0]
+            inner = X[ring][np.abs(X[ring][:, 0]).argmin()]
+            far = np.linalg.norm(P - inner, axis=1)
+            skin = np.nonzero(~covered & (far < 0.14))[0]
+            out[s] = ring, skin, far[skin] < 0.08
+        return out
 
     def _hold(self, ob, e):
         """A held weight goes with the hand that holds it (which the spine's source may have moved)."""

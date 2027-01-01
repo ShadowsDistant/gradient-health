@@ -48,7 +48,7 @@ def check(blend, src, names, clothes_too, numbers):
         if seen and visible.hidden(seen):
             out[n]['camera'] = visible.hidden(seen)
     if clothes_too:
-        got = dict(clothes.rows(fig, src, names))
+        got = dict(clothes.rows(blend, src, names))
         for n, r in got.items():
             if clothes.faults(r):
                 out[n]['clothes'] = '; '.join(clothes.faults(r))
