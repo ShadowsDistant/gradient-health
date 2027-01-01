@@ -823,6 +823,12 @@
     if (e.why === 'light') return 'Stop when you could do one more at most. Lighter sets only work near your limit.';
     return `Stop with ${left} reps left in the tank.`;
   }
+  // Whether heart rate zones and "ease off" hints say anything true for this body (src/hr.js). Zones
+  // are shares of a maximum worked out from age alone. A heart condition changes it, and so can what
+  // people take for that or for high blood pressure (beta blockers hold the heart rate down), nerve
+  // damage from diabetes, and training seated or with a spinal injury. They see the number, and go by
+  // whether they could still talk.
+  const hrZones = (p) => !conditions(p).some((id) => ['heart', 'bp', 'diabetes', 'seated'].includes(id));
   // The on-device coach's answer to "is this OK with my arthritis?" and the like.
   function answer(p, q) {
     const t = String(q || '').toLowerCase();
@@ -948,7 +954,7 @@
     BANDS, CONDITIONS, OA_JOINTS, STAND_IN, BACK_WEEKS,
     band, conditions, rulesOf, why, moveOk, program, filterRungs, famFor, startRung, repStep, testsOk,
     balancePerWeek, getupOn, powerOn, restPlus, mobilityEvery, flareOk, flareOn, mobilityIds, warmupIds, adjustSession, adjustFinisher, cooldownIds, flowItems,
-    plannedAround, planLines, doctorLines, briefLine, decisions, setHint, answer,
+    plannedAround, planLines, doctorLines, briefLine, decisions, setHint, hrZones, answer,
   };
   // 1.13: the questions a condition brings, when the new rules start, power, bones, rep ranges and
   // strength days (boneLoad is what the reps-left target asks).

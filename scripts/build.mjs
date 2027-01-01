@@ -392,6 +392,11 @@ export const APP_CHUNKS = [
   // page for them (src/ui/live.js). U.live in src/ui/core.js loads it at a workout's first event, for
   // someone who turned either on.
   { name: 'live', scripts: ['src/live.js', 'src/ui/live.js'] },
+  // Live heart rate from a watch or a chest strap: what's made of its readings (src/hr.js), and the
+  // number in the workout player and on an activity, a workout's graph and connecting one
+  // (src/ui/hr.js). Loaded for someone with a device as a workout or an activity opens, by Settings'
+  // While you train, and where a workout has a heart rate to show or to fetch (src/ui/lazy.js).
+  { name: 'hr', scripts: ['src/hr.js', 'src/ui/hr.js'], styles: ['src/styles/parts/hr.css'] },
 ];
 
 // Heavy parts that load only when they're used (the 3D figure, the on-device model runtime, the

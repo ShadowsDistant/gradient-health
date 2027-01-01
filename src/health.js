@@ -819,7 +819,10 @@
     if (l.planned && !l.doneSets && !l.min) return null; // nothing of it done
     const start = l.startedAt, end = l.activeMs > 0 ? start + Math.max(60000, l.activeMs) : Math.max(l.endedAt, start + 60000);
     if (end - start > 4 * 3600000) return null; // (from before 1.16.1) checked in much later: no honest end time
-    return { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: hcType(l), title: l.title || 'Workout', notes: l.kind ? `${l.min || 0} min in Gradient Health` : `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
+    const rec = { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: hcType(l), title: l.title || 'Workout', notes: l.kind ? `${l.min || 0} min in Gradient Health` : `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
+    // (Heart rate read live goes along; Android saves it only where that's allowed.)
+    if (l.hr && l.hr.live && l.hr.pts) rec.hr = l.hr.pts.map(([s, b]) => [start + s * 1000, b]);
+    return rec;
   }
   const pendingWrites = {};
   const writeListeners = [];

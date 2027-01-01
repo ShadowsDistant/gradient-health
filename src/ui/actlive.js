@@ -223,6 +223,7 @@
     startTimer();
     awake();
     U.render();
+    U.hrWake();
     if (!was && !U.reduced() && el.animate) {
       el.animate([{ opacity: 0, transform: 'translateY(24px) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.05, 0.7, 0.1, 1)' });
     }
@@ -469,6 +470,7 @@
     const route = liveRoute();
     const bn = L.splitBanner && L.splitBanner.until > now ? L.splitBanner : null;
     const kcal = n.steps == null ? liveKcal(n) : null;
+    const hr = U.hrTile ? U.hrTile() : ''; // (with a watch or strap connected: src/ui/hr.js)
     const clock = `<div class="al-clock${a.noGps ? ' al-clock-solo' : ''}">
         <span class="al-time" data-live="time">${U.esc(U.actClock(n.ms / 1000))}</span>
         <span class="al-cap" data-live="cap">${autoPaused() ? 'Auto-paused' : paused() ? 'Paused' : 'Time'}</span>
@@ -478,7 +480,7 @@
     if (a.noGps) {
       const watch = A().canSession() ? ' A watch\'s steps, distance and heart rate come in when you finish.' : '';
       return `${clock}
-      ${n.steps != null ? `<div class="al-grid"><div class="al-m al-m-wide rf-glass" data-variant="thick" data-interactive><span class="al-m-l">Steps</span><span class="al-m-v"><b data-live="steps">${U.num(n.steps)}</b></span><span class="al-m-s">from your phone</span></div></div>` : ''}
+      ${n.steps != null || hr ? `<div class="al-grid">${hr}${n.steps != null ? `<div class="al-m al-m-wide rf-glass" data-variant="thick" data-interactive><span class="al-m-l">Steps</span><span class="al-m-v"><b data-live="steps">${U.num(n.steps)}</b></span><span class="al-m-s">from your phone</span></div>` : ''}</div>` : ''}
       <div class="al-map al-map-none rf-glass" data-variant="thick" data-interactive data-type="${U.esc(a.type)}"><p class="al-map-wait t-footnote">${U.icon('pin', 'sm')}<span>${U.esc(`No GPS, so no distance or route.${watch}`)}</span></p></div>`;
     }
     return `${clock}
@@ -486,6 +488,7 @@
       <div class="al-grid">
         <div class="al-m rf-glass" data-variant="thick" data-interactive><span class="al-m-l">Distance</span><span class="al-m-v"><b data-live="dist">${U.esc(U.actDistNum(n.dist))}</b><small>${U.esc(unitShort())}</small></span><span class="al-m-s">&nbsp;</span></div>
         <div class="al-m rf-glass" data-variant="thick" data-interactive><span class="al-m-l">${tp.speed ? 'Avg speed' : 'Avg pace'}</span><span class="al-m-v"><b data-live="avg">${U.esc(n.avg)}</b><small>${U.esc(tp.speed ? U.actSpeedUnit() : `/${unitShort()}`)}</small></span><span class="al-m-s" data-live="cur">${n.cur ? (n.cur === 'stopped' ? 'Now: stopped' : `Now ${U.esc(n.cur)}`) : '&nbsp;'}</span></div>
+        ${hr}
         ${n.steps != null
     ? `<div class="al-m rf-glass" data-variant="thick" data-interactive><span class="al-m-l">Steps</span><span class="al-m-v"><b data-live="steps">${U.num(n.steps)}</b></span><span class="al-m-s">from your phone</span></div>`
     : `<div class="al-m rf-glass" data-variant="thick" data-interactive><span class="al-m-l">Calories</span><span class="al-m-v"><b data-live="kcal">${U.num(kcal)}</b><small>kcal</small></span><span class="al-m-s">estimated</span></div>`}
@@ -769,6 +772,7 @@
     const act = A().build(S, { id: a.id, type: a.type, title: a.title, start: a.goAt, end: endAt, points, pauses: a.pauses, pausedMs: Math.max(0, endAt - a.goAt - movingMs), movingMs, steps: st && st.steps, distanceM: st && st.distanceM });
     A().add(S, act);
     A().countLight(S, act);
+    U.hrAct(act, a);
     S.actLive = null;
     U.save(true);
     R().clear(act.id);

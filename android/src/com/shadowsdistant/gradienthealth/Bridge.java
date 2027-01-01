@@ -1488,6 +1488,125 @@ public final class Bridge {
     }
     // [live] (end of while you train)
 
+    // ---------------------------------------------------------------- [hr] live heart rate (HeartRate)
+
+    /** What the heart rate side is doing (see HeartRate.state); each change comes as window.__gh.onHr(state). */
+    @JavascriptInterface
+    public String hrState() {
+        if (!trusted()) {
+            return "{}";
+        }
+        try {
+            return HeartRate.state(activity);
+        } catch (Throwable t) {
+            return "{}";
+        }
+    }
+
+    /** Whether a watch or strap has been connected and is remembered. */
+    @JavascriptInterface
+    public boolean hrPaired() {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return HeartRate.paired(activity);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Asks for the Bluetooth permissions (location before Android 12). Answers with window.__gh.onHr. */
+    @JavascriptInterface
+    public void hrRequest() {
+        if (!trusted()) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.requestHeartPermissions();
+            }
+        });
+    }
+
+    /** Has Android ask to turn Bluetooth on. */
+    @JavascriptInterface
+    public void hrBluetooth() {
+        if (!trusted()) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.askForBluetooth();
+            }
+        });
+    }
+
+    /** Looks for devices that share their heart rate, for 20 seconds (true), or stops. */
+    @JavascriptInterface
+    public void hrLook(boolean on) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            HeartRate.pick(activity, on);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Connects to one of the devices found, by its number there. False if it isn't one. */
+    @JavascriptInterface
+    public boolean hrChoose(int n) {
+        if (!trusted()) {
+            return false;
+        }
+        try {
+            return HeartRate.choose(activity, n);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Keeps the remembered device connected while true: a workout or an activity is open. */
+    @JavascriptInterface
+    public void hrRun(boolean on) {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            HeartRate.run(activity, on);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The readings after a time (epoch ms), at most 4,000: [[t, bpm (0: none), contact (1, 0, or -1: it can't tell)], ...]. */
+    @JavascriptInterface
+    public String hrReadings(double since) {
+        if (!trusted()) {
+            return "[]";
+        }
+        try {
+            return HeartRate.readings(activity, since > 0 && since < 1e15 ? (long) since : 0L);
+        } catch (Throwable t) {
+            return "[]";
+        }
+    }
+
+    /** Disconnects and forgets the device. */
+    @JavascriptInterface
+    public void hrForget() {
+        if (!trusted()) {
+            return;
+        }
+        try {
+            HeartRate.forget(activity);
+        } catch (Throwable ignored) {
+        }
+    }
+    // [hr] (end of live heart rate)
+
 
     // ---------------------------------------------------------------- on-device AI models (ModelStore)
 

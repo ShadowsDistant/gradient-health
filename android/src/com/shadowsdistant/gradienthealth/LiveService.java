@@ -374,6 +374,18 @@ public final class LiveService extends Service {
         }
     }
 
+    /** [hr] The heart rate beside it has changed (HeartRate): shown again as it is. Any thread. */
+    static void again(final Context context) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                if (running != null && running.foreground) {
+                    post(context.getApplicationContext());
+                }
+            }
+        });
+    }
+
     private static void stopNow(Context app) {
         card = null;
         endSeq++;
@@ -761,8 +773,9 @@ public final class LiveService extends Service {
         if (!c.text.isEmpty()) {
             b.setContentText(c.text);
         }
-        if (!c.sub.isEmpty()) {
-            b.setSubText(c.sub);
+        String sub = (c.sub + HeartRate.note()).replaceFirst("^ · ", ""); // [hr] "3 of 24 · 128 bpm"
+        if (!sub.isEmpty()) {
+            b.setSubText(sub);
         }
         if (c.endAt > now) {
             // The notification's own clock, counting down to the end.

@@ -37,6 +37,9 @@ src/widget.js            home-screen widgets' page side (GH.widget, a lazy chunk
 src/live.js              while you train (GH.live, a lazy chunk with src/ui/live.js): what the voice coach
                          says and when, and what the lock-screen notification shows, from the workout
                          player's events; src/ui/live.js speaks and shows it through the Android shell
+src/hr.js                live heart rate (GH.hr, a lazy chunk with src/ui/hr.js): the number from a watch's
+                         or strap's readings, zones and hints, a session's line, and a workout's heart
+                         rate from Health Connect; src/ui/hr.js shows it and connects the device
 src/planweek.js          one week of the plan for the Plan tab (GH.planWeek), cached
 src/body.js              weighted sets per muscle, how training splits, what improved (GH.body)
 src/health.js            Health Connect client (read and write), hand logs, per-day records
@@ -144,6 +147,8 @@ android/src/…/Notif*.java          notifications: the schedule the page plans,
 android/src/…/Widget*.java, NextWidget, WeekWidget   the home-screen widgets (see Widgets)
 android/src/…/LiveService.java     while you train: the voice coach's voice, and the workout's notification
                                    with the lock-screen controls (a foreground service, see While you train)
+android/src/…/HeartRate*.java      live heart rate over Bluetooth: HeartRate does it, HeartRateLogic (no Android
+                                   in it) reads the measurements and says when to connect and try again
 android/src/…/PhotoStore.java      progress photos as files in the app's no-backup folder, and a picture
                                    saved to the gallery
 android/jni/             the on-device coach's native engine (C++ over llama.cpp) and its host test
@@ -175,7 +180,8 @@ npm test          # simulations, insights, AI (mocked API), what a model is told
                   # before a release), badges, haptics, the controls' gesture rules, the calendar
                   # (dates: clock changes, the turn of the year, time zones), widgets (with their Java
                   # on this machine's JVM), notifications, the voice coach and lock-screen controls
-                  # (live), progress photos and posts, security, the build
+                  # (live), live heart rate (hr, with its Java on the JVM), progress photos and posts,
+                  # security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/ and docs/PRIVACY.md
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, the
@@ -196,7 +202,8 @@ node test/ui-sheetsize.mjs [--all] [--shots] [--dark]   # every sheet: sized to 
 node test/ui-icons.mjs [--shots]   # every icon name draws, the warm-up's sun, the muscle groups' glyphs
 npm run apk       # build/gradient-health.apk (see below)
 bash scripts/check-widgets.sh [26 31 34]   # the home-screen widgets drawn by Android's own code, on
-                  # this machine (Robolectric; needs Maven and the framework jars, see Widgets)
+                  # this machine (Robolectric; needs Maven and the framework jars, see Widgets), and
+                  # live heart rate's Bluetooth side on it too
 node scripts/screenshots.mjs          # docs/screenshots/, light and dark
 node scripts/frame-shots.mjs [name …] # the README's copies of them, in a phone
 node test/contact-sheet.mjs [filter,…] [--dark]   # every move's keyframes, to build/
@@ -1154,7 +1161,8 @@ when the app opens or comes back (at most once a minute), every 15 minutes while
 workout and on pull-to-refresh. The first read covers 90 days; later reads cover the gap since the
 last one plus two days. With the app closed, the background sync below reads every 15 minutes.
 1.4 adds, for outdoor activities, reading total calories and writing exercise routes, distance and
-active calories; the permission request asks for them along with the rest.
+active calories; the permission request asks for them along with the rest. 1.17 adds writing heart
+rate, for what was read live (see Live heart rate).
 
 **Background sync.** `HealthSyncJob` is a periodic JobScheduler job (15 minutes, Android's minimum,
 with 5 minutes of flex; Doze can space runs out), persisted across reboots (`RECEIVE_BOOT_COMPLETED`)
@@ -1288,7 +1296,8 @@ in plain text by an older version is encrypted on first read, and one that can't
 restored backup, a reset Keystore) is dropped so the person enters it again. Background reads,
 activity tracks and models are in `noBackupFilesDir`, so backups never include them, and the backup
 rules leave out notifications' preferences (`notify.xml`: the schedule, what was posted, the last
-night's sleep) and what the widgets show (`widgets.xml`), which are for this phone only.
+night's sleep), what the widgets show (`widgets.xml`) and the watch or strap connected
+(`heart_rate.xml`), which are for this phone only.
 
 **The bridge.** `AndroidBridge` only answers the app's own page: `MainActivity` follows the main
 frame's address and sets `pageTrusted` only for `https://appassets.androidplatform.net/`, and every
@@ -2376,6 +2385,79 @@ The player's calls are the lines marked `[live]` in `src/ui/player.js` (with `li
 sides, so it never sends `pause`, `resume` or `switch`, and answers false to a `pause` from the
 notification (whose button then goes).
 
+### Live heart rate
+
+A watch or chest strap that shares its heart rate over Bluetooth shows it in the workout player and on
+an activity's live screen, and the workout or activity keeps its graph. The person connects one in
+Settings, While you train; from then on it connects by itself when a workout or an activity opens and
+lets go when it ends. Without one nothing of this loads, and nothing is asked for.
+
+**What it speaks.** Bluetooth's standard Heart Rate service (0x180D) and its measurement (0x2A37:
+8 or 16 bits, with the skin contact bits; energy and RR intervals aren't used), plus the battery
+level (0x180F) where there is one. That's what Pixel Watch 2 and newer (Connected Fitness in Quick
+Settings), Garmin, Polar, COROS and some Huawei watches send once their sharing is on, and most
+straps always. Galaxy Watch doesn't seem to send it by itself, so it needs a watch app that does.
+
+**Android.** `HeartRateLogic.java` has no Android in it: reading a measurement, making a device's name
+safe to show, the readings kept while the page sleeps (six hours at one a second), and the connection
+as a state machine (`Link`: events and times in, what to do out). `HeartRate.java` does the Bluetooth
+with the framework's own API. The states are `off`, `blocked` (Bluetooth off or not allowed),
+`connecting`, `looking`, `live` and `waiting` (for the next try: 1, 2, 4, 8, 15, 30, then 60 s apart
+for as long as it's wanted). It tries the address it knows, then looks for the device, then leaves a
+connection open to Android (`autoConnect`) and looks again in turn. A watch can change its address:
+where the remembered one is of that kind, the only device around with the same name is taken for it,
+and two with the name never are. A connection silent for 45 s is made again.
+- The bridge (`[hr]`, all behind `trusted()`): `hrState()`, `hrPaired()`, `hrRequest()` (the
+  permissions), `hrBluetooth()` (Android asks to turn it on), `hrLook(on)` and `hrChoose(n)` (the list
+  to pick from: devices go by a number, their address never reaches the page), `hrRun(on)` (a
+  connection is wanted), `hrReadings(since)` (`[[t, bpm, contact], …]`) and `hrForget()`. Every
+  change, and each reading, comes as `window.__gh.onHr(state)`, only while the app is in front.
+- Permissions: `BLUETOOTH_SCAN` (`neverForLocation`) and `BLUETOOTH_CONNECT` from Android 12; before
+  that `BLUETOOTH`, `BLUETOOTH_ADMIN` and location, which those versions need to find a Bluetooth
+  device (and location switched on). Asked for only when Connect is tapped.
+- It has no service of its own. With the screen off the connection lasts while `ActivityService`
+  (recording) or `LiveService` (the lock-screen controls) keeps the app running; their notifications
+  show the number too (`HeartRate.note()`). It's let go when the page is gone with nothing recording,
+  or after 45 minutes without a word from the page.
+- `heart_rate.xml` (the device's address and name) is out of every backup.
+
+**The page.** `src/hr.js` is the logic, with no page and no phone in it (`test/hr.mjs`):
+- `monitor()`: rates under 30 or over 230, with no skin contact, or further off than a heart can jump
+  aren't taken (three in a row that agree are); the number is the mean of the last 4 s; after 10 s
+  without a reading there's none ("No signal").
+- `recorder()` keeps a session as means of 5 s (wider past an hour), saved with it as it goes
+  (`S.active.hrs`, `S.actLive.hrs`); `stats()` makes `{ avg, max, hrMax, zones, pts, live: true }` of
+  it with `GH.activity.hrStats`, 120 points at most, a gap counting for nothing. It goes on the
+  workout's log as `hr` (the newest 60 keep `pts`) or the activity's.
+- Zones are `zoneOf` of `hrMaxFor(age)`: none without an age, or when `GH.access.hrZones` says a
+  condition or its medicine changes the heart rate (a heart condition, high blood pressure, type 2
+  diabetes, a seated plan). Those people see the number alone: no zones, no hints, here and on an
+  activity's summary.
+- A hint is held against the session's own target: `aim` on a kind's rounds (`src/kinds.js`: `walk`,
+  `easy`, `moderate`, `hard`, `brisk`, `fast`), with the shares in `AIM`. "Ease off a little" after
+  15 s over it, "Go quicker if you can" after 40 s under a brisk or fast part. Strength sets have none.
+- 13 or more over the estimated maximum, 20 s into a rest and for 10 s: one calm line (`REST_LINE`).
+  Never an alarm.
+
+`src/ui/hr.js` draws it. The player gives it three slots (`U.hrSlot('step' | 'rest' | 'note')`), which
+are laid over its screen and take no room; it follows the player's events (`U.hrEvent`, from `U.live`).
+`U.hrTile()` is an activity's tile, `U.hrDone(act, live)` adds the heart rate to a saved one,
+`U.hrLog(day)` is a workout's graph (in its day on Plan) and `U.hrPage(S, k)` Settings' rows.
+`src/ui/lazy.js` has the stand-ins that load the part.
+
+**From Health Connect.** A workout of the last day with no heart rate is looked up there when the app
+opens or comes back, and when its day is opened on Plan (`due`, `fill`: 8 times at most, 3 minutes
+apart), for the time Health Connect is told it took (`workoutRecord`). Strength and every other kind
+of session: that's how a Galaxy Watch's heart rate gets in, if Samsung Health recorded it. Heart rate
+read live is saved to Health Connect with its workout or activity only with `WRITE_HEART_RATE` allowed
+(asked for in Settings, While you train, or with the rest).
+
+Heart rate is never part of what a model is told: `test/hr.mjs` compares what Claude is sent about the
+same person with it and without, and reads the files that write to a model. `test/ui-hr.mjs` runs the
+screens against a scripted watch (`test/hrfixture.mjs`), and `scripts/check-widgets.sh` runs
+`HeartRate.java` on Android's own classes (`test/java/HeartRateTest.java`). None has a radio: finding, pairing, range and
+battery need a phone and a real device.
+
 ## Badges
 
 About 60 badges in ten categories and four tiers (bronze to platinum, Common to Very rare).
@@ -2650,12 +2732,16 @@ SHA-256.
    with the same key as the APKPure build, so people can move between the two without reinstalling.
    The same key uploads the bundles.
 4. **Health apps declaration** (App content). Pick the features: activity and fitness, nutrition and
-   weight management, sleep. Describe the optional Claude transfer: it only happens after the person
+   weight management, sleep. Live heart rate is part of activity and fitness: the app shows it and
+   diagnoses nothing, so it isn't a medical device feature. Describe the optional Claude transfer: it only happens after the person
    allows it on a screen that lists what's sent (`U.claudeConsent`).
 5. **Health Connect permissions declaration.** One justification per data type, with the reasons the
    privacy page gives: reads of steps, sleep, weight, height, body fat, heart rate, resting heart
    rate, HRV, exercise, active and total calories burned, distance and nutrition, and writes of
-   exercise, exercise routes, distance, active calories and nutrition. Total calories, routes,
+   exercise, exercise routes, distance, active calories, heart rate and nutrition. Heart rate is written
+   only when the app read it live from a watch or strap the person connected, with the workout or
+   activity it belongs to; it's read for a resting heart rate estimate and for the graph of a workout
+   or activity a watch recorded. Total calories, routes,
    distance and active calories are for outdoor activities: the summary shows total calories, and a
    saved run, walk, hike or ride goes to Health Connect with its route, plus distance and calories
    when no watch recorded them. **Background reads** (`READ_HEALTH_DATA_IN_BACKGROUND`) have their
@@ -2668,7 +2754,10 @@ SHA-256.
    on-device model download), `ACCESS_NETWORK_STATE` (so a model download can wait for Wi-Fi),
    `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` (an activity's route, only while one the person
    started records; no `ACCESS_BACKGROUND_LOCATION`, so no location declaration form),
-   `ACTIVITY_RECOGNITION` (steps during an activity), `POST_NOTIFICATIONS` (the recording's
+   `ACTIVITY_RECOGNITION` (steps during an activity), `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` (live
+   heart rate from a watch or chest strap the person picks, asked for when they tap Connect; scanning
+   is declared `neverForLocation` and filtered to the heart rate service; `BLUETOOTH` and
+   `BLUETOOTH_ADMIN` stop at Android 11), `POST_NOTIFICATIONS` (the recording's
    notification, the workout's with the lock-screen controls on, and the reminders the person turns
    on, each asked for then), `WAKE_LOCK` (held only while a workout's countdown runs with the
    lock-screen controls on, so its end is said on time with the screen off) and
@@ -2700,6 +2789,8 @@ SHA-256.
    - shared with Open Food Facts when online food search is on: the search words and barcodes;
    - a workout plan someone shares goes only where they send it themselves (Android's share sheet, or
      a QR code on their screen), never through a server;
+   - live heart rate is read from the person's own device over Bluetooth and processed only on the
+     phone, so it isn't "collected" in the form's sense; it isn't in what Claude is sent either;
    - nothing else leaves the phone. The on-device model is a download from Hugging Face. Location
      (an activity's route) and the background Health Connect reads are processed only on the phone
      (Health Connect is on the phone too). One exception to weigh: with maps on, the map pieces of an

@@ -204,7 +204,8 @@
       <h2 class="t-title-2 pw-title">${U.esc(e.title)}</h2>
       <p class="t-callout rf-muted">${U.esc(bits.filter(Boolean).join(' · '))}</p>
       ${tags(e.groups)}
-      ${logList(l)}`;
+      ${logList(l)}
+      ${U.hrLog(e.day)}`;
   }
   function missedBody(w, e, day) {
     const frozen = e.kind === 'frozen';

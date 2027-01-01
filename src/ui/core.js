@@ -1917,6 +1917,8 @@
     if (type === 'start') L.last = { start: data };
     else if (type === 'step') (L.last || (L.last = {})).step = data;
     else if (type === 'done' || type === 'close') L.last = null;
+    // (Live heart rate follows them too, once its part is in: src/ui/hr.js.)
+    if (U.hrEvent) safe(() => U.hrEvent(type, data)); else if (type === 'start') U.hrWake();
     const p = U.S && U.S.profile.prefs.live;
     if (!U.liveEvent && !(p && (p.voice === true || p.lock === true))) return;
     const q = L.q || (L.q = []);

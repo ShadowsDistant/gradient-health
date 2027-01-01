@@ -850,25 +850,26 @@
       let bouts = std ? (min >= 20 ? 12 : min >= 15 ? 10 : 8) - (((S.kindProg || {}).i || {}).n ? 0 : 2) : Math.max(2, Math.round((min - warm - (min >= 20 ? 2 : min >= 15 ? 1 : 0)) / stations.length)) * stations.length;
       while (bouts * work > 600 && bouts > stations.length) bouts -= stations.length;
       const rounds = Math.max(2, Math.ceil(bouts / stations.length));
-      const its = stations.map((id, k) => item(S, id, day, 'conditioning', work, Math.ceil((bouts - k) / stations.length), easy, std ? 'Intervals' : 'Circuit'));
+      const its = stations.map((id, k) => item(S, id, day, 'conditioning', work, Math.ceil((bouts - k) / stations.length), easy, std ? 'Intervals' : 'Circuit', { aim: ctx.easeIn ? 'easy' : I.effort }));
       let done = 0;
       for (let r = 0; r < rounds && done < bouts; r++) for (const it of its) { if (done >= bouts) break; if (r >= it.sets) continue; order.push([it, r, it.uni ? (r % 2 ? 'R' : 'L') : null, easy]); done++; }
       items.push(...its.filter((it) => it.sets > 0));
       // (The 15 and 20 minute sizes end with a minute or two of easy walking.)
       const tail = min >= 20 ? 120 : min >= 15 ? 60 : 0;
-      if (tail && canDo(S, I.seated ? 'fin_seat_march' : 'walk', day, f, null, {})) { const w = item(S, I.seated ? 'fin_seat_march' : 'walk', day, 'conditioning', tail, 1, 0, 'Easy', I.seated ? { name: 'Easy seated march' } : { name: 'Easy walk', cardio: true }); items.push(w); order.push([w, 0, null, 0]); }
+      if (tail && canDo(S, I.seated ? 'fin_seat_march' : 'walk', day, f, null, {})) { const w = item(S, I.seated ? 'fin_seat_march' : 'walk', day, 'conditioning', tail, 1, 0, 'Easy', I.seated ? { name: 'Easy seated march' } : { name: 'Easy walk', cardio: true, aim: 'walk' }); items.push(w); order.push([w, 0, null, 0]); }
       ctx.hard += (bouts * work) / 60;
       ctx.effort = I.effort;
       ctx.intervals = { work, easy, bouts, step, std };
     } else if (t === 'W-1' || t === 'W-4' || t === 'W-2' || t === 'I-3') {
-      const mk = (name, secs, sets) => item(S, 'walk', day, 'conditioning', secs, sets, 0, 'Walk', { name, cardio: true });
+      // (aim: the effort each part asks for, which a live heart rate is held against: src/hr.js.)
+      const mk = (name, secs, sets, aim) => item(S, 'walk', day, 'conditioning', secs, sets, 0, 'Walk', { name, cardio: true, aim });
       if (t === 'W-2' || t === 'I-3') {
         // The interval walk (Nemoto et al. 2007): 3 minutes easy then 3 fast, 3 to 5 rounds; the
         // starter is 2 fast and 3 easy. Fast is "can talk in short sentences, can't sing".
         const starter = !(((S.kindProg || {}).w || {}).n >= 2);
         const fast = starter ? 120 : 180;
         const rounds = clamp(Math.floor((min * 60) / (180 + fast)), 2, 5);
-        const easy = mk('Easy walk', 180, rounds), quick = mk(blk.brisk || blk.own ? 'Brisk walk' : 'Fast walk', fast, rounds);
+        const easy = mk('Easy walk', 180, rounds, 'walk'), quick = mk(blk.brisk || blk.own ? 'Brisk walk' : 'Fast walk', fast, rounds, blk.own ? 'easy' : blk.brisk ? 'brisk' : 'fast');
         for (let r = 0; r < rounds; r++) { order.push([easy, r, null, 0]); order.push([quick, r, null, 0]); }
         items.push(easy, quick);
         ctx.aerobic += (rounds * (180 + fast)) / 60;
@@ -876,7 +877,7 @@
       } else {
         // The brisk walk: 2 minutes easy, brisk ("you can talk but not sing"), the last 2 easy.
         const m2 = Math.max(6, min);
-        const easy = mk('Easy walk', 120, 2), brisk = mk(blk.own ? 'Walk at your own pace' : t === 'W-4' ? 'Easy to brisk walk' : 'Brisk walk', (m2 - 4) * 60, 1);
+        const easy = mk('Easy walk', 120, 2, 'walk'), brisk = mk(blk.own ? 'Walk at your own pace' : t === 'W-4' ? 'Easy to brisk walk' : 'Brisk walk', (m2 - 4) * 60, 1, blk.own ? null : t === 'W-4' ? 'easy' : 'brisk');
         order.push([easy, 0, null, 0], [brisk, 0, null, 0], [easy, 1, null, 0]);
         items.push(easy, brisk);
         ctx.aerobic += m2;
@@ -887,7 +888,7 @@
       const ids = pickMoves(S, blk.seated || gate.walk.seated ? 'W-3s' : 'W-3', day, f, gate, { circuit: true });
       if (ids.length) {
         const total = Math.max(ids.length, Math.round((min * 60) / 63));
-        const its = ids.map((id, k) => item(S, id, day, 'conditioning', 60, Math.ceil((total - k) / ids.length), 0, 'Steady'));
+        const its = ids.map((id, k) => item(S, id, day, 'conditioning', 60, Math.ceil((total - k) / ids.length), 0, 'Steady', { aim: 'easy' }));
         for (let n = 0; n < total; n++) order.push([its[n % ids.length], Math.floor(n / ids.length), null, 0]);
         items.push(...its.filter((it) => it.sets > 0));
         ctx.aerobic += total;
@@ -1001,7 +1002,7 @@
     const wk = meta.wk;
     const gate = wk.gate;
     const f = b.filtersFor(S, day);
-    const ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row };
+    const ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row, easeIn: answers(S.profile).blocker === 'hard' && !!wk.x && wk.x.kweeks < 4 };
     const items = [], order = [];
     const done = [];
     // With osteoporosis and no break the impact block for bones opens the session, as it opens a
@@ -1118,7 +1119,7 @@
     const g = wk.gate;
     if (tiers.some((t) => t === 'I-1' || t === 'I-2')) {
       const e = ctx.effort;
-      const easeIn = answers(S.profile).blocker === 'hard' && wk.x && wk.x.kweeks < 4;
+      const easeIn = ctx.easeIn;
       out.push({ kind: 'effort', text: e === 'easy' || easeIn ? 'Effort about 5 or 6 out of 10: you can still say a full sentence.' : e === 'moderate' ? 'Effort about 6 out of 10: you can say a short sentence. March easily between rounds.' : tiers.includes('I-2') ? 'Effort 7 to 8 out of 10: a few words at a time. Never all out.' : 'Effort 6 to 7 out of 10: you can say a short sentence.' });
     }
     if (tiers.some((t) => t === 'W-1' || t === 'W-2' || t === 'I-3' || t === 'W-4')) {
