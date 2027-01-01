@@ -960,7 +960,8 @@ nothing for five seconds has failed.
 
 `test/media.mjs` (in `npm test`) checks the folder: each clip is a move's as it is now, decodes, has the
 picture its rep needs at every moment, the files match the list, and all of it is under 48 MB. It says how
-many moves have no clip; `--strict` makes that fail, for once the full set is in. With no
+many moves have no clip; `--strict` makes that fail, for once the full set is in (decoding takes
+`ffmpeg`, which `--strict` needs too). With no
 `media/figure` it checks the tests' own small set, `test/figure` (six moves at a quarter of the size,
 made with `--shrink=4`). `test/ui-figclip.mjs` plays those in the app: the pixels against compose.mjs, the
 tempo, pausing, turning it, what falls back to what, coming back from the background, a lost GPU, and
