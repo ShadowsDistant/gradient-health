@@ -310,7 +310,24 @@ def default_view(d):
         return v[d['form']]
     if d.get('cam'):
         return d['cam']
-    return VIEWS.get(d['view'], VIEWS['side'])
+    # As the app picks it (figure3d.js View): lying moves from higher up, a wall in front of him from
+    # behind it, seated and face-down front views from further round, back moves from the back.
+    j = d['unique'][0]['j']
+    az, el = VIEWS.get(d['view'], VIEWS['side'])
+    low, face_down = max(j['shN'][1], j['hip'][1]), posing._rb(j['q']['chest']).col[2].z < -0.5
+    if d['view'] == 'side':
+        if low < 75:
+            el = 20
+        if any(p['type'] in ('wall', 'door') and p['x'] > j['hip'][0] + 8 for p in d['props']):
+            az = -32
+    elif d['view'] == 'front':
+        if face_down:
+            return [40, 30]
+        if j['hip'][1] < 70:
+            return [52, 16]
+        if d['muscles'] and set(d['muscles']) <= {'rearDelts', 'upperBack', 'lats', 'lowerBack'}:
+            az = 152
+    return [az, el]
 
 
 def drape_order(d):
