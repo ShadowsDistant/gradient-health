@@ -910,12 +910,12 @@ section('Moments: the workout player');
   // next's picture, the rest's ring fills from nothing, and what was logged settles in.
   const at = await page.evaluate(() => {
     const U = window.GH.ui, a = U.S.active;
-    // (A move with a third straight set if there is one: the interrupted tap below does the second
-    // set and needs another of the same move after it, and 1.15's moves often have only two.)
-    const same = (s, k, n) => [...Array(n)].every((_, j) => a.steps[k + j + 1] && a.steps[k + j + 1].item === s.item && a.steps[k + j + 1].kind === 'set');
-    const first = (n) => a.steps.findIndex((s, k) => s.kind === 'set' && !s.item.timed && s.set === 0 && s.rest > 0 && same(s, k, n));
-    const i = first(2) >= 0 ? first(2) : first(1);
+    // (Both sides together, and with a third set after: the interrupted tap below does the second and
+    // needs another of the same move. Most moves of a plan have two, so it's given one.)
+    const i = a.steps.findIndex((s, k) => s.kind === 'set' && !s.item.timed && !s.side && s.set === 0 && s.rest > 0 && a.steps[k + 1] && a.steps[k + 1].item === s.item);
     if (i < 0) return null;
+    if (a.steps[i].of < 3) a.steps.splice(i + 1, 0, Object.assign({}, a.steps[i], { set: 1 }));
+    for (let k = i, n = 0; a.steps[k] && a.steps[k].item === a.steps[i].item; k++, n++) Object.assign(a.steps[k], { set: n, of: Math.max(3, a.steps[k].of) });
     a.idx = i;
     U.openPlayer();
     return { i, name: a.steps[i].item.name, of: a.steps[i].of };
@@ -1009,6 +1009,30 @@ section('Moments: the workout player');
     return out;
   });
   check('a tap while the scene is still moving takes over at once, and nothing is left behind', cut.mid > 0 && cut.step && cut.rest && Object.values(cut.left).every((n) => n === 0), cut);
+
+  // A one-sided move's second side, then the first again next set: the figure changes sides, and still
+  // travels from exactly where its card was (it faded in a little small there, so it set off 4% too big).
+  const sided = await page.evaluate(async () => {
+    const U = window.GH.ui, m = window.__m, a = U.S.active, pl = document.querySelector('.player');
+    const i = a.steps.findIndex((s, k) => s.kind === 'set' && s.side && s.rest > 0 && a.steps[k + 1] && a.steps[k + 1].item === s.item && a.steps[k + 1].side !== s.side);
+    if (i < 0) return null;
+    a.idx = i;
+    U.openPlayer();
+    await window.GH.ui.motion.settled();
+    await new Promise((res) => setTimeout(res, 500));
+    const c = pl.querySelector('.pl-fig-card').getBoundingClientRect();
+    pl.querySelector('[data-act="plDone"]').click();
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const thumb = pl.querySelector('.pl-next-row .pl-fig-sm'), list = m.pauseAll(), r = thumb.getBoundingClientRect();
+    const out = { side: a.steps[i].side, card: Math.round(c.height), at0: Math.round(r.height), dy: Math.abs(r.top + r.height / 2 - c.top - c.height / 2), seen: getComputedStyle(thumb).opacity, moves: m.anims(thumb).map((x) => m.props(x).join()) };
+    m.playAll(list);
+    await window.GH.ui.motion.settled();
+    const skip = pl.querySelector('[data-act="plSkipRest"]');
+    if (skip) skip.click();
+    await window.GH.ui.motion.settled();
+    return out;
+  });
+  check('a one-sided move\'s figure travels from its card too, at its size and in sight', sided && Math.abs(sided.at0 - sided.card) <= 2 && sided.dy <= 2 && sided.seen === '1' && sided.moves.join() === 'transform', sided);
 
   // A hold: the ring pops in where the seconds were; each of the 3-2-1 is a beat on the count.
   const hold = await page.evaluate(async () => {

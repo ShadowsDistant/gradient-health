@@ -248,6 +248,9 @@
         main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'linear' });
         read(() => {
           if (!can(f1)) return;
+          // (The other side's figure is a new one, which fades in by itself a little small: here it's the
+          // same move carried across, so it's measured, and seen, at its own size.)
+          for (const x of f1.getAnimations()) x.cancel();
           const b = f1.getBoundingClientRect(), a = was.box;
           if (!b.height || !a.height) return;
           const s = a.height / b.height;
