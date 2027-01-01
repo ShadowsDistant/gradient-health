@@ -652,8 +652,8 @@
   // floor) is taken out of each day and put back once its answer is in (back). A move that stands in
   // for a usual one goes by a number and without "seated" in its name: real() gives the move. A name
   // or a day's title that says too much (one they typed, on a plan of their own) gives way to the
-  // app's own. { draft, ids, id(move), name(move), real(move), back(answer), held (the most practice
-  // moves a day has) }.
+  // app's own. { draft, ids, name(id), real(id), back(answer), held (the most practice moves a day
+  // has) }.
   function claudeView(draft, ids) {
     const P = GH.person, MV = M().MOVES;
     const practice = (id) => ['balance', 'getup', 'impact'].includes((MV[id] || {}).family);

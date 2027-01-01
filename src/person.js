@@ -176,9 +176,10 @@
     const ev = (type) => (S.events || []).filter((e) => e && e.type === type && !e.undone && e.day > day - 84);
     const asked = [].concat(...ev('tailor').slice(-2).map((e) => e.lines || [])).filter((x) => !(claude && (/gentl|full plan/i.test(x) || tells(x)))).slice(-3).map(lower);
     if (asked.length) out.push(`asked for: ${asked.join(', ')}`);
-    const took = [].concat(...ev('review').slice(-2).map((e) => e.lines || [])).slice(-3).map(lower);
+    const told = (x) => !(claude && tells(x));
+    const took = [].concat(...ev('review').slice(-2).map((e) => e.lines || [])).filter(told).slice(-3).map(lower);
     if (took.length) out.push(`took the coach's ideas: ${took.join(', ')}`);
-    const no = [].concat(...ev('review').slice(-2).map((e) => e.declined || [])).map(lower)
+    const no = [].concat(...ev('review').slice(-2).map((e) => e.declined || [])).filter(told).map(lower)
       .concat(Object.keys(S.coachDismissed || {}).filter((id) => S.coachDismissed[id] > day - 28).map((id) => TURNED[id.split('-')[0]]).filter(Boolean));
     if (no.length) out.push(`turned down: ${[...new Set(no)].slice(0, 3).join(', ')}`);
     return out;

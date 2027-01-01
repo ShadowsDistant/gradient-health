@@ -60,6 +60,7 @@ function person(over, o = {}) {
     for (const l of last) for (const it of l.items || []) if ((GH.moves.LADDERS[it.fam] || {}).alt) it.swapped = true;
     S.health.days[D0] = { steps: 1000, sleepMin: 420, rhr: 60, hrv: 50, exercise: [{ typeName: 'Wheelchair', minutes: 55 }] };
     S.events.push({ type: 'tailor', day: D0 - 2, lines: ['A gentler plan', 'Leaves out Seated band row', 'More legs'] });
+    S.events.push({ type: 'review', day: D0 - 1, lines: ['Seated rows for your back pain', 'Rest 1 minute between sets'], declined: ['Less balance practice'], before: {} });
     S.feel[D0] = { flare: true, energy: 'low', sore: 'very' };
   }
   Object.assign(S.ai, { consentAt: 1, consentV: 3, mode: 'api', enabled: true });
@@ -127,6 +128,13 @@ section('No health condition reaches Claude');
       for (const re of [ANY].concat(id ? [OWN[id]] : [])) for (const g of gives(t, plainAt[age][what], re)) bad.push(`${what}: ${g}`);
     }
     check(`${name}: nothing in ${Object.keys(out).length} kinds of request says so`, Object.keys(out).length === 10 && !bad.length, [...new Set(bad)].slice(0, 8));
+  }
+  // The same with the lists allowed before this one (each sends less, and differently).
+  for (const v of [1, 2]) {
+    const old = (S) => { S.ai.consentV = v; return S; };
+    const base = await requests(old(person({}))), out = await requests(old(person({ conditions: ['osteo', 'seated', 'bp', 'diabetes'] }, { extras: true })));
+    const bad = Object.entries(out).flatMap(([what, t]) => (t ? [ANY, OWN.osteo, OWN.seated, OWN.bp, OWN.diabetes].flatMap((re) => gives(t.replace('Is my plan right for my age?', ''), base[what], re)).map((g) => `${what}: ${g}`) : [`${what}: nothing was sent`]));
+    check(`nor under the OK as it was in ${v === 1 ? '1.14' : '1.15'}`, !bad.length, bad.slice(0, 8));
   }
 }
 
