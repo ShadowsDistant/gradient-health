@@ -248,6 +248,10 @@ async function run(dark) {
   };
   await ask('Am I getting stronger?');
   await shot('answer');
+  // (In a chat of its own, so nothing of the last answer is left at its top.)
+  await page.click('[data-act="chatNew"]');
+  await settle(900);
+  await ask('What\'s my workout today?');
   await ask('I only have 15 minutes today');
   if (!(await page.$('.act-card'))) throw new Error('The coach offered no card for a shorter workout');
   await shot('act');

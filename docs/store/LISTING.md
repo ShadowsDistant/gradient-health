@@ -19,13 +19,16 @@ WORKOUTS MADE FOR YOU
 • No equipment? A chair, a wall and a towel are enough to start
 • More reps, then more weight, then a harder move as you get stronger
 • Easier days after a short night or a high resting heart rate
-• 302 exercises, and plans that fit your goals, your weights, your age and your health
+• 344 exercises, and plans that fit your goals, your weights, your age and your health
 • Or build your own: pick from a list with a picture of every move, or start from Full body, Upper and lower, or Push, pull, legs
 • Share a plan as a short code, and start a friend's plan by typing theirs
 
-SEE EVERY MOVE IN 3D
-• A 3D figure shows each exercise at the right tempo
-• The working muscles light up, and you can turn the figure to any angle
+SEE EVERY MOVE DONE RIGHT
+• A realistic athlete shows each exercise at the right tempo
+• The working muscles light up, and you can see it from any angle
+
+YOUR HEART RATE AS YOU TRAIN
+• Connect a chest strap, or a watch that broadcasts over Bluetooth, and see your heart rate and zone on the workout screen
 
 MORE THAN WORKOUTS
 • Sleep, steps, heart rate, weight and more from Health Connect
@@ -33,8 +36,8 @@ MORE THAN WORKOUTS
 • Calories and macros by meal, with a barcode scanner, or just protein
 • 64 badges as 3D medals to earn, open and share
 
-A PRIVATE AI COACH
-Ask about your sleep, your steps or your training. The AI runs on your phone after a one-time download, so it works offline and nothing you ask leaves the phone. Or connect Claude with your own API key.
+A COACH THAT CAN ACT
+Say "I only have 15 minutes" or "swap split squats" and the coach offers the change. You confirm it, and you can undo it. Ask about your sleep, your steps or your training too. It works right away with no AI. Add the AI that runs on your phone with a one-time download, and it still works offline. Or connect Claude with your own API key.
 
 YOUR DATA STAYS WITH YOU
 There's no account, no ads and no analytics. Your data stays on your phone unless you choose to send it.

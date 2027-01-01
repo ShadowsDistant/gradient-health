@@ -268,7 +268,8 @@ await part('In the workout', async () => {
   // A dropout: no old number, then it comes back.
   await x.ev(() => { window.__hr.away = true; }); await x.settle(8000);
   const held = await chip(x.ev);
-  await x.ev(() => window.GH.ui.act.plMore()); await x.settle(5000);
+  // (Long enough a rest to sit through the rest of this, whatever length the plan gives it.)
+  await x.ev(() => { for (let i = 0; i < 16; i++) window.GH.ui.act.plMore(); }); await x.settle(5000);
   c = await chip(x.ev);
   check('out of reach: "No signal" within seconds, never an old number', held.n === '127' && c.none && c.n === '–' && c.sub === 'No signal' && /no signal/.test(c.label), [held, c]);
   await x.shot('lost');
@@ -280,7 +281,7 @@ await part('In the workout', async () => {
   await x.ev(() => { window.__hr.contact = 1; window.__hr.bpm = 110; }); await x.settle(3000);
 
   // Far too high for a rest.
-  await x.ev(() => { window.__hr.bpm = 212; for (let i = 0; i < 4; i++) window.GH.ui.act.plMore(); });
+  await x.ev(() => { window.__hr.bpm = 212; });
   await x.settle(7000);
   const before = await x.ev(() => document.querySelector('.pl-hr-note').textContent);
   await x.settle(20000);
