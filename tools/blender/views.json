@@ -5,5 +5,13 @@
   "pushup": [36, 15],
   "kbCrunch": [32, 17],
   "legSwing": [-30, 3],
-  "catCow": [20, 11]
+  "catCow": [20, 11],
+  "benchBB": [50, 16],
+  "closeGrip": [50, 16],
+  "inclineBB": [50, 14],
+  "benchSmith": [50, 16],
+  "inclineSmith": [50, 14],
+  "squatBB": [20, 10],
+  "squatSmith": [45, 10],
+  "calfSmith": [45, 10]
 }
