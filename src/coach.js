@@ -503,7 +503,7 @@
     const guesses = (s.items || []).filter((it) => it.load && it.load.guess).length;
     if (guesses) out.push({ icon: 'dumbbell', tone: 'sky', text: `Pick your weight on ${guesses === 1 ? 'one new exercise' : `${guesses} new exercises`}`, why: 'Start with one you could lift about 12 times. It\'s remembered after that.', rule: 'overload' });
     if (s.trimmed && s.trimmed.length) out.push({ icon: 'clock', tone: 'sky', text: `Trimmed to fit ${s.short ? '12-15' : S.profile.minutes} minutes`, why: `Left out: ${s.trimmed.map((x) => x.toLowerCase()).join(', ')}.`, rule: null });
-    for (const l of (S.pendingLines || []).filter((x) => x && x.text).slice(0, 3)) out.push({ icon: 'arrow-up-right', tone: 'green', text: l.text, why: l.why ? `${l.why[0].toUpperCase()}${l.why.slice(1)}.` : '', rule: 'overload' });
+    for (const l of (S.pendingLines || []).filter((x) => x && x.text && ((s.items || []).some((it) => x.text.includes(it.name)) || !(M && Object.values(M.MOVES).some((m) => x.text.startsWith(m.name))))).slice(0, 3)) out.push({ icon: 'arrow-up-right', tone: 'green', text: l.text, why: l.why ? `${l.why[0].toUpperCase()}${l.why.slice(1)}.` : '', rule: 'overload' });
     // Age and health (src/access.js): balance, power, stand-ins, breathing, a flare day.
     if (GH.access) for (const d of GH.access.decisions(S, s)) out.push(d);
     return out;

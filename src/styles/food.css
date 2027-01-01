@@ -24,14 +24,15 @@
 .fd-kcal > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .fd-kcal b { color: var(--label); font-weight: 700; }
 .fd-go { flex: none; margin-inline-start: auto; display: inline-flex; color: var(--label-tertiary); }
-/* Each macro: its name and grams on a line, its bar under them. The grams so far (to the right) and the
-   target (to the left) are columns the three rows share (a subgrid), so the slashes line up. */
+/* Each macro: its name and grams on a line, its bar under them. The grams so far and the target are
+   columns the three rows share (a subgrid), each to the right: the figures, the slashes and the bars'
+   ends line up. */
 .fd-macros { display: grid; grid-template-columns: minmax(min-content, 1fr) max-content max-content; column-gap: .3em; row-gap: var(--space-2); font-size: .75rem; line-height: 1.3; }
 .fd-macro { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; row-gap: 3px; }
 .fd-mk { font-weight: 620; color: var(--label-secondary); }
 .fd-mhave { font-weight: 680; text-align: end; white-space: nowrap; }
 .fd-msl, .fd-mwant { font-weight: 500; color: var(--label-secondary); }
-.fd-mwant { white-space: nowrap; }
+.fd-mwant { text-align: end; white-space: nowrap; }
 .fd-macro > .rf-progress { grid-column: 1 / -1; block-size: 5px; }
 @supports not (grid-template-columns: subgrid) {
   .fd-macro { grid-template-columns: minmax(min-content, 1fr) auto auto; column-gap: .3em; }
@@ -95,6 +96,35 @@ p > .fd-link.rf-btn { vertical-align: baseline; }
 
 /* ---------------------------------------------------------------- the Food page */
 /* The day: a control as wide as the cards under the title, the day centred between its arrows. */
+.fd-view { margin: calc(-1 * var(--space-2)) var(--space-4) var(--space-4); }
+.fd-view + .fd-days { margin-top: 0; }
+/* A day's fibre, a line under the macros on their edges. */
+.fd-fib { margin: 0; display: flex; justify-content: space-between; gap: var(--space-2); color: var(--label-secondary); }
+.fd-fib b { color: var(--label); font-weight: 680; }
+/* The week: an average over its bars, a day each with the day's number on it, and the target as a line
+   across them. The whole column is the day's button. */
+.card.fw-card { gap: var(--space-3); }
+.fw-card { --_c: var(--accent-fill); }
+.fw-card[data-tone="positive"] { --_c: var(--positive-fill, var(--hue-green)); }
+.fw-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-3); }
+.fw-avg { font-size: .9375rem; color: var(--label-secondary); }
+.fw-avg b { color: var(--label); font-weight: 700; }
+.fw-plot { --_h: 112px; position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-inline: calc(-1 * var(--space-1)); }
+.fw-day { appearance: none; border: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; display: grid; grid-template-rows: 1rem var(--_h) auto; justify-items: center; gap: 3px; border-radius: var(--radius-sm); cursor: pointer; min-width: 0; }
+.fw-day:disabled { cursor: default; opacity: .45; }
+.fw-day:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.fw-day:active:not(:disabled) { background: var(--fill-3); }
+.fw-v { align-self: end; font-size: .6875rem; font-weight: 600; color: var(--label-secondary); white-space: nowrap; }
+.fw-track { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 100%; border-bottom: 1px solid var(--separator); }
+.fw-bar { width: min(22px, 62%); height: var(--v); min-height: 0; border-radius: 5px 5px 0 0; background: var(--_c); }
+.fw-day[data-today] .fw-bar { opacity: .45; }
+.fw-wd { font-weight: 600; color: var(--label-secondary); }
+.fw-day[data-today] .fw-wd { color: var(--accent); font-weight: 700; }
+.fw-goal { position: absolute; z-index: 1; pointer-events: none; inset-inline: var(--space-1); top: calc(1rem + 3px + var(--_h) * (1 - var(--at-n, 0))); border-top: 1.5px dashed var(--label-tertiary); }
+.fw-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.fw-stat { display: grid; gap: 1px; color: var(--label-secondary); }
+.fw-stat b { color: var(--label); font-size: 1.125rem; font-weight: 700; }
+.fw-card > p { margin: 0; }
 .fd-days { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; margin: calc(-1 * var(--space-2)) var(--space-4) var(--space-4); border-radius: var(--radius-full); background: var(--bg-raised); box-shadow: var(--shadow-card); }
 .fd-days .rf-btn { --_h: var(--hit-min); }
 .fd-days .rf-btn:active:not([aria-disabled="true"]) { background-color: var(--fill-3); }

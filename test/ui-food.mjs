@@ -84,7 +84,7 @@ const lineUp = (root) => ev((rootSel) => {
     }
     const rows = [...sum.querySelectorAll('.fd-macro')];
     if (rows.length) {
-      const have = rows.map((m) => ink(m.querySelector('.fd-mhave')).r), want = rows.map((m) => ink(m.querySelector('.fd-mwant')).l), bars = rows.map((m) => R(m.querySelector('.rf-progress')));
+      const have = rows.map((m) => ink(m.querySelector('.fd-mhave')).r), want = rows.map((m) => ink(m.querySelector('.fd-mwant')).r), bars = rows.map((m) => R(m.querySelector('.rf-progress')));
       have.forEach((x, i) => off(`the slash of ${rows[i].querySelector('.fd-mk').textContent}`, x, have[0], 0.5));
       want.forEach((x, i) => off(`the target of ${rows[i].querySelector('.fd-mk').textContent}`, x, want[0], 0.5));
       bars.forEach((b, i) => { off(`bar ${i} starts`, b.left, bars[0].left, 0.5); off(`bar ${i} ends at the card's text edge`, b.right, c.r, 1); });

@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { build } from 'esbuild';
 import { LAZY } from '../scripts/build.mjs';
 import { load, root, check, section, done } from './lib.mjs';
+import { measure, p95, slowdown, against } from './pace.mjs';
 
 const F = load('src/data/foods.js').foods;
 const all = F.all();
@@ -74,30 +75,18 @@ check('foods are read-only', Object.isFrozen(egg) && Object.isFrozen(egg.portion
 
 section('Speed');
 // The search index is built on the first search; after that a search has to fit well inside a frame.
-let t0 = performance.now();
+// (Against the machine it runs on, test/pace.mjs: in ms, as a phone's budget, and against what it took
+// before. One first search a page: the quickest wait for it, by the time this thread worked.)
+const cpu = () => { const c = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (c.user + c.system) / 1000; };
+const t0 = cpu();
 F.search('chicken breast');
-const firstMs = performance.now() - t0;
-check(`first search, building the index: ${firstMs.toFixed(1)} ms`, firstMs < 150);
+const firstMs = cpu() - t0, slow = slowdown();
+check(`first search, building the index: ${firstMs.toFixed(0)} ms (150 or less, on a machine ${slow.toFixed(1)} times slower)`, firstMs <= 150 * slow, firstMs);
 const QUERIES = ['chicken', 'egg', 'banana', 'rice', 'oats', 'greek yogurt', 'peanut butter', 'milk', 'pizza', 'coke',
   'b', 'c', 's', 'p', 'ch', 'co', 'sweet potato fries', 'mac n cheese', 'straw', 'jalapeño', 'xyzzy', 'a b c d'];
-// Best of three runs of 220 searches: on a shared CI runner one stall (a GC, a neighbour's job) can
-// land in the top 5% of a single run, and that's the machine, not the search.
-let avg = Infinity, p95 = Infinity;
-for (let attempt = 0; attempt < 3 && !(avg < 5 && p95 < 5); attempt++) {
-  const times = [];
-  for (let round = 0; round < 10; round++) {
-    for (const q of QUERIES) {
-      t0 = performance.now();
-      F.search(q);
-      times.push(performance.now() - t0);
-    }
-  }
-  times.sort((a, b) => a - b);
-  const a = times.reduce((s, x) => s + x, 0) / times.length;
-  const p = times[Math.floor(times.length * 0.95)];
-  if (p < p95) { avg = a; p95 = p; }
-}
-check(`then ${avg.toFixed(2)} ms per search on average, ${p95.toFixed(2)} ms at the 95th percentile (budget 5 ms)`, avg < 5 && p95 < 5);
+const all22 = measure(() => () => { for (const q of QUERIES) F.search(q); }, { each: QUERIES.length }), top = p95(QUERIES.map((q) => () => () => F.search(q))), was = against(all22, 0.39);
+check(`then ${all22.ms.toFixed(2)} ms per search on average, ${top.ms.toFixed(2)} ms at the 95th percentile (budget 5 ms)`, all22.ms < 5 * slow && top.ms < 5 * slow, [all22, top]);
+check(`and no slower than it was: ${was.text}`, was.ok, all22);
 
 section('Search');
 function expect(label, query, ok, n = 3) {

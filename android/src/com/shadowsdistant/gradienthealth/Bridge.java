@@ -260,6 +260,17 @@ public final class Bridge {
         });
     }
 
+    /** A tall sheet has set the page back: the status bar is over the dark around it, in any theme. */
+    @JavascriptInterface
+    public void setStatusOverDark(final boolean dark) {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.setStatusOverDark(dark);
+            }
+        });
+    }
+
     /** Safe-area insets in CSS pixels: {"top","bottom","left","right","keyboard"}. */
     @JavascriptInterface
     public String insets() {

@@ -284,6 +284,26 @@
     t.kcal = Math.round(t.kcal);
     return t;
   }
+  // A week of food, Monday first: { ws, days: [{ day, n, kcal, p, c, f, fib, other? }], counted (how
+  // many days the averages are over), avg: { kcal, p, c, f, fib } or null, target }. A day counts once
+  // it's over and something was logged; today's, still going, would only pull the average down.
+  function week(S, ws, today) {
+    const days = [], sum = { kcal: 0, p: 0, c: 0, f: 0, fib: 0 };
+    let counted = 0;
+    for (let d = ws; d < ws + 7; d++) {
+      const t = d <= today ? totals(S, d) : { kcal: 0, p: 0, c: 0, f: 0, fib: 0, n: 0 };
+      days.push(Object.assign({ day: d }, t));
+      if (d >= today || !(t.kcal > 0)) continue;
+      counted++;
+      for (const k of Object.keys(sum)) sum[k] += t[k];
+    }
+    const avg = counted ? { kcal: Math.round(sum.kcal / counted) } : null;
+    if (avg) for (const k of ['p', 'c', 'f', 'fib']) avg[k] = round1(sum[k] / counted);
+    return { ws, days, counted, avg, target: targets(S, Math.min(today, ws + 6)) };
+  }
+  // Fibre that goes with a calorie target: 14 g for each 1,000 kcal (the US and Canadian adequate
+  // intake, Institute of Medicine 2005), to the nearest 5 g.
+  const fibreFor = (kcal) => Math.max(20, Math.round((14 * kcal) / 5000) * 5);
   function byMeal(S, day) {
     const out = {};
     for (const [id] of MEALS) out[id] = [];
@@ -484,7 +504,7 @@
   }
 
   GH.food = {
-    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, canLose, goalOf, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, byMeal,
+    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, canLose, goalOf, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, week, fibreFor, byMeal,
     copyMeal, regulars, saveMeal, addSaved, addCustom, toggleFav, smoothWeights, slope, learnBurn, refreshBurn, holdsVolume, watchItem, suggestions, targetLine,
     proteinOn, pendingWrites, markWritten, markRemoved, ingestOther, mealFor, mealTimes, usualMin, timeFor, atClock, minOf, KCAL_PER_KG,
   };

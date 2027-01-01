@@ -1016,7 +1016,7 @@ await S((c) => { window.__clip = `Sam: Here's my plan, try it!\n“${c.toLowerCa
 await page.click('dialog[open] [data-act="cpCodePaste"]');
 await until(() => !!document.querySelector('dialog[open] .cp-import'));
 await settle(900);
-const prev = await S(() => { const d = document.querySelector('dialog[open]'), kit = d.querySelector('.cp-kit'); return { title: d.querySelector('.rf-sheet-title').textContent, text: d.querySelector('.cp-import').innerText, kit: kit && kit.innerText.replace(/\s+/g, ' ').trim(), btn: kit && kit.querySelector('[data-act="cpImpKit"]').textContent.trim(), swaps: d.querySelectorAll('.cp-imp-list .cp-swap').length, sheets: document.querySelectorAll('dialog.gh-sheet[open]').length }; });
+const prev = await S(() => { const d = document.querySelector('dialog[open]'), kit = d.querySelector('.cp-needs'); return { title: d.querySelector('.rf-sheet-title').textContent, text: d.querySelector('.cp-import').innerText, kit: kit && kit.innerText.replace(/\s+/g, ' ').trim(), btn: kit && kit.querySelector('[data-act="cpImpKit"]').textContent.trim(), swaps: d.querySelectorAll('.cp-imp-list .cp-swap').length, sheets: document.querySelectorAll('dialog.gh-sheet[open]').length }; });
 check('Paste reads the clipboard once and opens the plan it finds there, in one tap', await S(() => window.__pastes) === 1 && prev.title === 'A 2-day plan' && prev.sheets === 1 && /Garage days/.test(prev.text) && /Pull-up/.test(prev.text) && /Tue and Fri/.test(prev.text) && await S(() => window.__haptics.includes('success')), prev);
 check('the equipment it uses that isn\'t theirs is named, with "I have this"', prev.kit && /^Uses a pull-up bar, which isn't in your equipment\. Those exercises are swapped for the closest you can do, shown below\./.test(prev.kit) && prev.btn === 'I have this' && prev.swaps === 2, prev);
 await settle(1200);
@@ -1031,7 +1031,7 @@ await settle(500);
 await page.click('.ob-actions [data-variant="tinted"]');
 await until(() => !!document.querySelector('dialog[open] .cp-import'));
 await settle(900);
-const again = await S(() => { const d = document.querySelector('dialog[open]'); return { title: d.querySelector('.rf-sheet-title').textContent, bar: window.GH.ui.S.profile.equipment.bar, kit: !!d.querySelector('.cp-kit'), swaps: d.querySelectorAll('.cp-imp-list .cp-swap').length, setup: document.getElementById('onboard').hidden }; });
+const again = await S(() => { const d = document.querySelector('dialog[open]'); return { title: d.querySelector('.rf-sheet-title').textContent, bar: window.GH.ui.S.profile.equipment.bar, kit: !!d.querySelector('.cp-needs'), swaps: d.querySelectorAll('.cp-imp-list .cp-swap').length, setup: document.getElementById('onboard').hidden }; });
 check('and saving there comes back to the preview, checked again: nothing is swapped now', again.title === 'A 2-day plan' && again.bar === true && !again.kit && again.swaps === 0 && again.setup, again);
 await page.click('dialog[open] [data-act="cpImpSave"]');
 await settle(600);

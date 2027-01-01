@@ -1133,7 +1133,9 @@ password is public: builds signed with it are for trying the app only, never for
 **Edge to edge.** The app draws behind the status and navigation bars. `MainActivity` sends the bar
 and keyboard insets to the page (`__gh.setInsets`), which pads itself with `--sat`, `--sab`, `--sal`
 and `--sar`. The page reports its theme back (`AndroidBridge.setSystemBars`) so the bar icons stay
-readable when the app's theme differs from the phone's.
+readable when the app's theme differs from the phone's, and says when a tall sheet has set the page back
+(`setStatusOverDark`): the status bar is over the dark around it then, so its icons go light in the
+light theme too.
 
 **Haptics.** `AndroidBridge.haptic(kind)` plays one of its kinds, in five groups: touch (`tap`,
 `press`, `select`, `tick`, `edge`, `toggleOn`, `toggleOff`, `detent`, `hold` for a long press that
@@ -2371,9 +2373,11 @@ when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
   through immutable PendingIntents that name the class; a tap on the notification opens the app as
   it is. What the page sends is checked (4 KB, 80-character texts, known button words, an end at
   most two hours ahead).
-- *Staying alive.* It's a foreground service, started (`startForegroundService`, then
-  `startForeground` at once) while the app is in front, which is the only time Android 12 and newer
-  allow, and the only time a workout opens. From Android 14 a foreground service has to name a type
+- *Staying alive.* It's a foreground service, started (`startService`, then `startForeground` at once)
+  while the app is in front, which is the only time Android 12 and newer allow, and the only time a
+  workout opens. It isn't `startForegroundService` (nor is `ActivityService`): that's a promise to
+  reach `startForeground`, and a service Android refuses, or that's stopped on its way up, breaks it,
+  for which Android ends the app. Refused, the notification shows without the service. From Android 14 a foreground service has to name a type
   the app declares, and each type has its own permission and, for some, a runtime permission that
   must already be granted:
 

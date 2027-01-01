@@ -324,6 +324,7 @@
             <button type="button" class="ph-pill" data-act="phGuide" aria-label="Line up with: ${U.esc(GUIDE_WORD[st.guide])}" hidden>${U.icon('layers', 'sm')}<span>${U.esc(GUIDE_WORD[st.guide])}</span></button>
           </div>
           <p class="ph-msg t-footnote" role="status">Starting the camera…</p>
+          <button type="button" class="ph-pill ph-set" data-act="phSettings" hidden>${U.icon('settings', 'sm')}<span>Open settings</span></button>
         </div>
         <div class="ph-live">
           <button type="button" class="rf-btn ph-side" data-variant="gray" data-act="phGallery">${U.icon('image')}Gallery</button>
@@ -360,6 +361,7 @@
     const nav = G.navigator;
     const view = q(c, '.ph-view');
     view.removeAttribute('data-off');
+    q(c, '.ph-set').hidden = true;
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { view.setAttribute('data-off', ''); say(c, 'The camera isn\'t available here. Add a photo from your gallery instead.'); return; }
     say(c, 'Starting the camera…');
     c.starting = true;
@@ -371,7 +373,10 @@
       c.starting = false;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       view.setAttribute('data-off', '');
-      say(c, denied ? 'Camera access is off. Allow it in the app\'s Android settings, or add a photo from your gallery.' : 'Couldn\'t start the camera. Add a photo from your gallery instead.');
+      // (In the app, a button to where it's allowed; back from there it starts by itself, below.)
+      const set = denied && plat() && plat().canAppSettings && plat().canAppSettings();
+      q(c, '.ph-set').hidden = !set;
+      say(c, denied ? `Camera access is off. Allow it in ${set ? 'Android\'s settings, under Permissions' : 'the app\'s Android settings'}, or add a photo from your gallery.` : 'Couldn\'t start the camera. Add a photo from your gallery instead.');
       return;
     }
     if (c.closed || c.token !== mine0) { for (const t of stream.getTracks()) { try { t.stop(); } catch (e) { /* ignore */ } } return; }
@@ -592,6 +597,7 @@
   // picker included) and starts again when the app is back.
   // (Heard as the page hidden or shown, and from the Android app as its pause and resume: Android
   // asking for the camera permission pauses the app too, and the camera starts once it's back.)
+  U.act.phSettings = () => { U.haptic('tap'); plat().appSettings(); };
   const away = () => { const c = cam; if (!c || c.closed) return; if (c.phase === 'count') setPhase(c, 'live'); stopStream(c); };
   const back = () => { const c = cam; if (c && !c.closed && c.phase === 'live' && !c.stream && !c.starting && (!doc || doc.visibilityState !== 'hidden')) startStream(c); };
   if (doc) doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') away(); else back(); });

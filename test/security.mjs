@@ -386,7 +386,7 @@ section('The bridge answers only the app\'s page');
   const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|paste|pendingLink|diag\w+|trace\w+|notify\w+|update\w+|widget\w+|live\w+|hr[A-Z]\w*|photo\w+|imageSave)$/;
   // The rest: the screen, haptics and harmless facts about the phone (imageSaveSupported: whether
   // this Android can keep a picture in the gallery).
-  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|insets|claudeInstalled|appVersion|deviceMemory|rendererGone|imageSaveSupported)$/;
+  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|setStatusOverDark|insets|claudeInstalled|appVersion|deviceMemory|rendererGone|imageSaveSupported)$/;
   const methods = [...BR.matchAll(/@JavascriptInterface\n(?:\s*@\w+(?:\([^)]*\))?\n)?\s*public [\w<>[\]]+ (\w+)\(([^)]*)\) \{\n([^\n]*)/g)].map((m) => ({ name: m[1], first: m[3].trim() }));
   const ungated = methods.filter((m) => GATED.test(m.name) && m.first !== 'if (!trusted()) {');
   const unknown = methods.filter((m) => !GATED.test(m.name) && !OPEN.test(m.name)).map((m) => m.name);

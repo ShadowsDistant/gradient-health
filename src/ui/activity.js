@@ -108,7 +108,12 @@
       }
       dist += seg;
     }
-    return out;
+    // (One that would sit on the start's or the finish's marker, or on another of these on the way
+    // back, is left out: where it would be drawn on a picture of the route this size.)
+    const P = projector(A().boundsOf(route), 360, 240, 22), at = (p) => P(p.lat, p.lon);
+    const near = (a, b, px) => Math.hypot(a[0] - b[0], a[1] - b[1]) < px;
+    const ends = [at(route[0]), at(route[route.length - 1])], kept = [];
+    return out.filter((m) => { const q = at(m); if (ends.some((e) => near(q, e, 17)) || kept.some((k) => near(q, k, 13))) return false; kept.push(q); return true; });
   }
   // The route as SVG: a soft casing, the line (by pace, or one colour), start and end markers and a
   // marker at each km or mile. o: { W, H, pace, marks, live (a current-position dot), cls }.
@@ -286,8 +291,8 @@
     if (route.length < 2) {
       return `<div class="card am-card am-empty" data-key="map"><span class="rf-list-icon" data-tone="sky">${U.icon('map')}</span><p class="t-callout rf-muted">${a.trimmed ? 'Routes are kept for your newest activities. This one\'s totals are still here.' : 'No route for this one: GPS didn\'t find you, or it was off.'}</p></div>`;
     }
-    const { avg } = paceBuckets(route);
-    const avgTxt = isSpeed(a.type) ? `${fmtSpeed(avg * 3600 / UNIT().m)} ${speedUnit()}` : `${fmtPace(avg > 0 ? UNIT().m / avg : null)} ${paceUnit()}`;
+    // (The average the top of the page gives, not the stored line's own, a few seconds off it.)
+    const [av, au] = paceOrSpeed(a.type, a.distanceM, a.movingMs), avgTxt = `${av} ${au}`;
     const on = mapsOn();
     // OpenFreeMap's credit is a line of the page's, over the map's foot.
     return `<div class="card am-card" data-key="map">

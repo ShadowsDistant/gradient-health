@@ -191,8 +191,8 @@ html, body { touch-action: pan-x pan-y; }
 .topbar > .rf-navbar-leading, .topbar > .rf-navbar-trailing { pointer-events: auto; min-block-size: 44px; }
 .topbar > .rf-scroll-edge { pointer-events: none; }
 /* The bar's edge, once the page is scrolled under it (#topbar[data-scrolled]): the page's own colour
-   over everything under the bar, nearly solid there, which fades out below it on an eased curve
-   (--edge-fade). The tint alone hides the page under the title, so it looks the same at rest and
+   over everything under the bar, solid there (at 95% a large title still read through it, behind the
+   bar's own), which fades out below it on an eased curve (--edge-fade). The tint alone hides the page under the title, so it looks the same at rest and
    while the page moves, in every Glass effects setting. With Liquid and Frosted the same layer
    frosts what's under it too (when it's drawn: src/styles/perf.css), and the frost fades out below
    the bar with the tint, so what scrolls up comes out of it softly; Auto and Flat have none, so Auto
@@ -208,8 +208,7 @@ html, body { touch-action: pan-x pan-y; }
 .topbar > .rf-scroll-edge::after {
   --_e: var(--rf-edge-color, var(--bg));
   background: linear-gradient(to bottom,
-    color-mix(in oklab, var(--_e) 96%, transparent),
-    color-mix(in oklab, var(--_e) 94%, transparent) calc(100% - var(--edge-fade) - 4px));
+    var(--_e), color-mix(in oklab, var(--_e) 99%, transparent) calc(100% - var(--edge-fade) - 4px));
   -webkit-mask-image: linear-gradient(to bottom,
     #000 calc(100% - var(--edge-fade) - 4px),
     rgb(0 0 0 / .957) calc(100% - (var(--edge-fade) + 4px) * .875), rgb(0 0 0 / .844) calc(100% - (var(--edge-fade) + 4px) * .75),
@@ -575,7 +574,9 @@ textarea.preview { border: 0; resize: vertical; }
 .fig-pending { opacity: 0; pointer-events: none; }
 .pl-fig > svg, .pl-fig-how > svg { display: block; width: 100%; height: 100%; }
 /* How many or how long, with the side as part of it and the weight under it. */
-.pl-amount { display: grid; justify-items: center; gap: var(--space-1); }
+/* (On a tall phone the figure is as high as it goes before the room is used up: what's left goes
+   above and below the words, which sit in the middle of it, not in one band over the buttons.) */
+.pl-amount { display: grid; justify-items: center; gap: var(--space-1); margin-top: auto; }
 .pl-with { margin: 0; }
 .pl-target { display: flex; align-items: baseline; gap: var(--space-2); }
 .pl-big { font-size: 4rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
@@ -586,7 +587,7 @@ textarea.preview { border: 0; resize: vertical; }
 .pl-cue.is-quiet { font-size: 1rem; font-weight: 400; color: var(--label-secondary); max-width: 34ch; }
 .pl-then { color: var(--label); font-weight: 600; }
 .pl-paused { margin: 0; color: var(--label-secondary); }
-.pl-meta { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-height: 20px; }
+.pl-meta { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-height: 20px; margin-bottom: auto; }
 .pl-dots { display: flex; gap: 6px; }
 .pl-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--fill-1); box-shadow: inset 0 0 0 1.5px var(--label-tertiary); }
 .pl-dots i.done { background: var(--accent-fill); box-shadow: none; }
@@ -660,13 +661,6 @@ button.pl-next-row:active { scale: .98; transition-duration: var(--duration-inst
 .me-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .me-edit { color: var(--label-tertiary); flex: none; }
 .stat small { font-size: .75rem; font-weight: 500; color: var(--label-secondary); }
-.ach-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.ach { display: grid; justify-items: center; text-align: center; gap: 4px; padding: var(--space-3) var(--space-2); border-radius: var(--radius-lg); background: var(--bg-raised); box-shadow: var(--shadow-card); min-width: 0; }
-.ach .ach-badge { width: 44px; height: 44px; border-radius: 50%; --rf-icon-size: 22px; }
-.ach-badge[data-tone="none"] { background: var(--fill-2); color: var(--label-tertiary); }
-.ach:not(.is-earned) .ach-title { color: var(--label-secondary); }
-.ach-title { font-weight: 600; line-height: 1.2; }
-.celebrate.is-ach .ach-badge { width: 36px; height: 36px; border-radius: 50%; }
 .celebrate-text { display: grid; }
 .news-title { margin: 0 0 var(--space-1); }
 .gh-nw { white-space: nowrap; }

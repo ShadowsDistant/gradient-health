@@ -300,7 +300,7 @@
   }
 
   /* ---------------------------------------------------------------- the screen */
-  const SECTIONS = [['week', 'This week'], ['moves', 'Moves']];
+  const SECTIONS = [['week', 'Your week'], ['moves', 'Moves']];
   let planSeen = false;
   U.screens.plan = {
     render(S, day) {

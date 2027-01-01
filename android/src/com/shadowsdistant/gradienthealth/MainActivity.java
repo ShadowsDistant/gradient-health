@@ -1077,17 +1077,18 @@ public final class MainActivity extends Activity {
             Window w = getWindow();
             w.setBackgroundDrawable(new ColorDrawable(color));
             View decor = w.getDecorView();
-            int flags = decor.getSystemUiVisibility();
-            if (dark) {
-                flags &= ~(FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR);
-            } else {
-                flags |= FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR;
+            int flags = decor.getSystemUiVisibility() & ~(FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR);
+            if (!dark) {
+                flags |= FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            if (!dark && !statusOverDark) {
+                flags |= FLAG_LIGHT_STATUS_BAR;
             }
             decor.setSystemUiVisibility(flags);
             if (Build.VERSION.SDK_INT >= 30) {
                 // On 30+ the bar appearance goes through WindowInsetsController, after which the
                 // legacy flags above no longer change it.
-                Api30.setLightBars(w, !dark);
+                Api30.setLightBars(w, !dark && !statusOverDark, !dark);
             }
         } catch (Throwable ignored) {
             // Cosmetic only.
@@ -1184,6 +1185,14 @@ public final class MainActivity extends Activity {
     void setPageTheme(boolean dark) {
         pageDark = dark;
         applyBarAppearance(dark);
+    }
+
+    /** What's behind the status bar is dark whatever the theme: the page set back under a tall sheet. */
+    void setStatusOverDark(boolean dark) {
+        if (statusOverDark != dark) {
+            statusOverDark = dark;
+            applyBarAppearance(isDarkMode());
+        }
     }
 
     // ---------------------------------------------------------------- sharing and haptics
@@ -1318,14 +1327,15 @@ public final class MainActivity extends Activity {
             return new int[]{bars.top, bars.bottom, bars.left, bars.right, ime.bottom};
         }
 
-        static void setLightBars(Window window, boolean light) {
+        static void setLightBars(Window window, boolean status, boolean navigation) {
             WindowInsetsController c = window.getInsetsController();
             if (c == null) {
                 return;
             }
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            c.setSystemBarsAppearance(light ? mask : 0, mask);
+            c.setSystemBarsAppearance((status ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0)
+                    | (navigation ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0), mask);
         }
     }
 

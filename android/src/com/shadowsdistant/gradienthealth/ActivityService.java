@@ -149,15 +149,15 @@ public final class ActivityService extends Service {
         return false;
     }
 
-    /** Starts the service (or pokes it). Android only allows that while the app is in front. */
+    /**
+     * Starts the service (or pokes it), which puts itself in the foreground (onStartCommand). Only
+     * while the app is in front, where a plain start is allowed: startForegroundService() is a promise
+     * to get there, and a service that Android then refuses (12 and newer, or location taken away), or
+     * that's stopped on its way up, breaks it, for which Android ends the app.
+     */
     private static boolean launch(Context context) {
         try {
-            Intent intent = new Intent(context, ActivityService.class).setAction(ACTION_START);
-            if (Build.VERSION.SDK_INT >= 26) {
-                context.startForegroundService(intent);
-            } else {
-                context.startService(intent);
-            }
+            context.startService(new Intent(context, ActivityService.class).setAction(ACTION_START));
             return true;
         } catch (Throwable t) {
             return false;
@@ -355,7 +355,6 @@ public final class ActivityService extends Service {
         } else if (ACTION_RESUME.equals(action)) {
             track.resume(now);
         }
-        // startForegroundService() must be followed by startForeground(), whatever comes next.
         boolean ok = foreground || goForeground(build(track.snapshot(now), now));
         if (!ok || !track.isActive()) {
             shutDown();

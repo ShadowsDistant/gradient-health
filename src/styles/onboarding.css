@@ -48,7 +48,7 @@
 .ob-page.is-bare { padding-top: var(--space-2); }
 /* One column that never grows past the screen, whatever is in it (an input's own width, long words). */
 .ob-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: 0 var(--space-4); }
-.ob-body .rf-list-header { padding-inline: var(--space-2); }
+.ob-body .rf-list-header { padding-inline: 0; } /* (on the fields' labels' edge) */
 .ob-lead { margin: 0; color: var(--label-secondary); }
 .ob-note { margin: 0; }
 /* Full-width segments need little padding of their own: six minute options (or four paces) still

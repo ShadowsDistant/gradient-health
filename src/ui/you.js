@@ -11,64 +11,11 @@
   const B = () => GH.brain;
   const H = () => GH.health;
 
-  /* ---------------------------------------------------------------- achievements */
-  // The twelve achievements from before 1.6, moved here from Profile unchanged. src/ui/badges.js
-  // (loaded after this file) replaces all three exports with the badges; the workout check-in uses
-  // whichever is there.
-  const ACH = [
-    { id: 'first', icon: 'play', tone: 'green', title: 'First workout', need: 'Finish a workout', prog: (x) => [x.workouts, 1] },
-    { id: 'streak7', icon: 'flag', tone: 'amber', title: '7-day streak', need: 'Keep a streak for a week', prog: (x) => [x.best, 7] },
-    { id: 'levelup', icon: 'arrow-up-right', tone: 'green', title: 'Level up', need: 'Move up a level', prog: (x) => [x.ups, 1] },
-    { id: 'w10', icon: 'bolt', tone: 'indigo', title: '10 workouts', need: 'Finish 10 workouts', prog: (x) => [x.workouts, 10] },
-    { id: 'weeks4', icon: 'calendar', tone: 'sky', title: 'Four full weeks', need: 'Four weeks in a row with every workout done', prog: (x) => [x.weeklyBest, 4] },
-    { id: 'pr', icon: 'star', tone: 'amber', title: 'Personal best', need: 'Beat a best set', prog: (x) => [x.prs, 1] },
-    { id: 'protein7', icon: 'check-circle', tone: 'teal', title: 'Protein week', need: 'Hit your protein goal 7 days in a row', prog: (x) => [x.proteinRun, 7] },
-    { id: 'even', icon: 'shuffle', tone: 'coral', title: 'Caught up', need: 'Even out your sides', prog: (x) => [x.caughtUp ? 1 : 0, 1] },
-    { id: 'streak30', icon: 'flag', tone: 'rose', title: '30-day streak', need: 'Keep a streak for 30 days', prog: (x) => [x.best, 30] },
-    { id: 'w50', icon: 'bolt', tone: 'violet', title: '50 workouts', need: 'Finish 50 workouts', prog: (x) => [x.workouts, 50] },
-    { id: 'connected', icon: 'heart', tone: 'rose', title: 'Connected', need: 'Connect Health Connect', prog: (x) => [x.connected ? 1 : 0, 1] },
-    { id: 'w100', icon: 'star', tone: 'amber', title: '100 workouts', need: 'Finish 100 workouts', prog: (x) => [x.workouts, 100] },
-  ];
-  U.achievements = (S, day) => {
-    const x = U.profileStats(S, day);
-    return ACH.map((a) => { const [have, need] = a.prog(x); return Object.assign({}, a, { have: Math.min(have, need), goal: need, earned: have >= need }); });
-  };
-  // New achievements since last time: celebrated once (after a workout, or when You opens).
-  U.newAchievements = (S, day) => {
-    const got = U.achievements(S, day).filter((a) => a.earned);
-    const known = (S.seen && S.seen.ach) || [];
-    const fresh = got.filter((a) => !known.includes(a.id));
-    if (fresh.length) { S.seen = S.seen || {}; S.seen.ach = got.map((a) => a.id); U.save(); }
-    return fresh;
-  };
-  // Each burst within Refract 1.4's 8 to 14 beads: one badge gets 12, several get 8 each, three at
-  // most.
-  function celebrate(list) {
-    const grid = document.querySelector('.ach-grid');
-    const els = list.map((a) => grid && grid.querySelector(`[data-key="ach-${a.id}"] .ach-badge`)).filter(Boolean);
-    if (G.Refract && G.Refract.burst && !U.reduced()) for (const el of els.slice(0, 3)) { try { G.Refract.burst(el, { count: els.length > 1 ? 8 : 12 }); } catch (e) { /* ignore */ } }
-    U.haptic('celebrate');
-  }
-  U.celebrateAchievements = celebrate;
-  // Until the badges arrive: the achievements as tiles (badge tiles carry data-badge, like the
-  // badges' own).
-  function achievementTiles(S, day) {
-    const ach = U.achievements(S, day);
-    const earned = ach.filter((a) => a.earned).length;
-    return `<div class="card you-ach" data-key="badges">
-      <p class="t-subhead rf-muted rf-num">${earned} of ${ach.length} earned</p>
-      <div class="ach-grid">${ach.map((a) => `<div class="ach${a.earned ? ' is-earned' : ''}" data-key="ach-${a.id}" data-badge="${a.id}">
-        <span class="rf-list-icon ach-badge" data-tone="${a.earned ? a.tone : 'none'}">${U.icon(a.earned ? a.icon : 'lock')}</span>
-        <span class="t-footnote ach-title">${U.esc(a.title)}</span>
-        <span class="t-caption rf-muted">${a.earned ? 'Earned' : a.goal > 1 ? `${U.num(a.have)} of ${U.num(a.goal)}` : U.esc(a.need)}</span>
-      </div>`).join('')}</div>
-    </div>`;
-  }
   // Earned badges: the badges' own record when it's there (they're kept for good), else the count.
   function badgeCount(S, day) {
     const e = S.achievements && S.achievements.earned;
     if (e && typeof e === 'object') return Object.keys(e).length;
-    return U.achievements ? U.achievements(S, day).filter((a) => a && a.earned).length : 0;
+    return U.achievements(S, day).filter((a) => a && a.earned).length;
   }
 
   /* ---------------------------------------------------------------- your card */
@@ -128,7 +75,7 @@
           ${youCard(S, day)}
         </div>
         <h2 class="sec-title t-title-3">Badges</h2>
-        <div class="section you-badges">${U.badgeStrip ? U.badgeStrip(S, day) : achievementTiles(S, day)}</div>
+        <div class="section you-badges">${U.badgeStrip(S, day)}</div>
         <div class="section you-app">
           <ul class="rf-list" data-key="app">
             ${U.row({ key: 'answers', icon: 'pencil', tone: 'indigo', title: 'Your answers', sub: workouts ? 'Goals, experience, equipment, joints and more' : 'Age, weight, height and more', act: 'editAnswers', chevron: true })}

@@ -1519,7 +1519,6 @@
     P.phase = from === 'running' || from === 'rest' ? from : 'step';
     draw();
   };
-  U.act.plDiscard = U.act.plCancel; // 1.2's name for it
 
   /* ---------------------------------------------------------------- check-in */
   function viewCheckin() {

@@ -38,10 +38,6 @@
 /* Row descriptions wrap without leaving one word on a line of its own. */
 .screen[data-view="you"] .rf-list-sub, .you-help .rf-list-sub, .screen[data-view="settings"] .rf-list-sub { text-wrap: pretty; }
 
-/* Achievements, until the badges arrive. */
-.you-ach { gap: var(--space-3); }
-.you-ach .ach { box-shadow: none; background: var(--fill-3); }
-
 /* Progress's Totals: each tile's words sit at the top, whatever its neighbour's height. */
 [data-key="totals"] .stat { align-content: start; }
 
