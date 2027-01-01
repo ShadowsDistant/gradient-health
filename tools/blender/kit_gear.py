@@ -111,6 +111,7 @@ def turn(a, b):
 
 
 NEW = set(equipment.MOVING)
+BAR = np.linspace(-44, 44, 41)[:, None] * Z  # along a bar, from its middle
 
 
 def closing(B, r, y):
@@ -147,7 +148,7 @@ class Gear:
         self.hands = hands
         self.pieces, self.hold = [], [{} for _ in d['unique']]
         self.on = bool(set(self.kinds) & NEW)
-        self._skins, self._solids = {}, {}
+        self._skins, self._solids, self._eases = {}, {}, {}
         self.n = len(d['unique'])
         if not self.on:
             return
@@ -222,7 +223,7 @@ class Gear:
         return np.array(self.d['unique'][i]['j'][k], float)
 
     # ---------------------------------------------------------------- hands
-    def close(self, i, s, at, axis=None, R=None, much=1.0):
+    def close(self, i, s, at, axis=None, R=None, much=1.0, turned=None):
         """Hand s closes on a handle through `at` running along `axis`. R: how the hand is turned, if not
         as the motion has it."""
         R = self.grips[i][s][1] if R is None else R
@@ -233,11 +234,12 @@ class Gear:
             R = turn(R[:, 0], a) @ R
         k = max(self.hands[i][s], key=self.hands[i][s].get)
         w = np.asarray(at, float) - R @ self.middle.get(k, GRIP)
-        if much < 1:
-            # On its way to or from what it holds.
+        turned = much if turned is None else turned
+        if min(much, turned) < 1:
+            # On its way to or from what it holds, its turn (turned) ahead of it.
             p, R0 = self.grips[i][s]
             qa, qb = (mat3(m).to_quaternion() for m in (R0, R))
-            R = np.array(qa.slerp(qb, much).to_matrix())
+            R = np.array(qa.slerp(qb, turned).to_matrix())
             w = (1 - much) * (p - R0 @ GRIP) + much * w
         self.hold[i][s] = {'at': [float(v) for v in w], 'fingers': [float(v) for v in R[:, 1]], 'palm': [float(v) for v in R[:, 2]], 'hand': self.hands[i][s]}
 
@@ -325,7 +327,7 @@ class Gear:
         seq = order * 3 if ring else order
         cost, back = np.linalg.norm(can[seq[0]], axis=1), []
         for a, b in zip(seq, seq[1:]):
-            step = cost[:, None] + 0.25 * ((can[a][:, None] - can[b][None]) ** 2).sum(-1)
+            step = cost[:, None] + 0.6 * ((can[a][:, None] - can[b][None]) ** 2).sum(-1)
             back.append(step.argmin(0))
             cost = step.min(0) + np.linalg.norm(can[b], axis=1)
         k, pick = int(cost.argmin()), []
@@ -340,23 +342,24 @@ class Gear:
 
     def off(self, i, c, r, half=44.0):
         """Where a bar along z through c (or a ball, half 0) goes to be out of him and clear by r."""
-        zs = np.linspace(-half, half, 41)[:, None] * Z if half else np.zeros((1, 3))
-        return np.asarray(c, float) + self.push(i, c + zs, r, flat=half > 0)
+        return np.asarray(c, float) + self.push(i, c + BAR * (half / 44), r, flat=half > 0)
 
     def room(self, sides, end, both=False, lead=(4.0, 7.0, 10.0)):
         """Hands whose handles would be in his legs or chest, moved out: {side: a move for each picture}.
         end(i, s, p): where what hangs from the handle goes."""
         out = {}
         for s in sides:
-            T = []
+            X, rs = [], [1.9 + CLOTH] * 5 + [1.2 + CLOTH] * len(lead)
             for i in range(self.n):
                 p, R = self.grips[i][s]
                 if both:
                     p = (p + self.grips[i]['F'][0]) / 2
                 a, w = R[:, 0], unit(end(i, s, p) - p)
-                X = [p + a * k for k in (-6.8, -3.4, 0, 3.4, 6.8)] + [p + w * k for k in lead]
-                T.append(self.push(i, X, [1.9 + CLOTH] * 5 + [1.2 + CLOTH] * len(lead)))
-            out[s] = self.smooth(np.array(T), 1.5)
+                X.append([p + a * k for k in (-6.8, -3.4, 0, 3.4, 6.8)] + [p + w * k for k in lead])
+            if both or self.d['view'] != 'side':
+                out[s] = self.smooth(np.array([self.push(i, X[i], rs) for i in range(self.n)]), 1.5)
+            else:
+                out[s] = self.way_round(X, rs, self.out(s))
         return out
 
     def rest_on(self, origin, n, half, span, which=None, press=GIVE, pictures=None):
@@ -385,16 +388,19 @@ class Gear:
             elif rail:
                 c[0] = rail[0]['x']
             c[2] = 0.0
-            if not where:
+            if rail and not where:
                 c = self.off(i, c, 1.44 + CLOTH)
-                if rail:
-                    c[0] = rail[0]['x']
+                c[0] = rail[0]['x']
             C.append(c)
         if where and rail:
             # The bar only goes up and down its rods: they stand where it lies on him, and it comes down to him.
             x = self.rail = float(np.mean(C, 0)[0])
             C = [self.slide(self.trunk_near(i), np.array([x, c[1] + 14, 0.0]), -Y, TRAPS) for i, c in enumerate(C)]
-        self.bar = C = self.smooth(np.array(C))
+        C = self.smooth(np.array(C))
+        if not rail and not where:
+            # Round his knees, not now over them and now under.
+            C += self.way_round(C[:, None] + np.linspace(-44, 44, 41)[:, None] * Z, 1.44 + CLOTH)
+        self.bar = C
         for i in range(self.n):
             for s in self.who(e):
                 self.close(i, s, [C[i][0], C[i][1], self.grips[i][s][0][2]], Z)
@@ -425,24 +431,11 @@ class Gear:
         return self.slide(self.trunk_near(i, True), hip + 34 * out, -out, 3.3)
 
     def smooth(self, A, w=1.2):
-        """A path eased a little along the order the body goes through its pictures."""
-        order, ring = render.drape_order(self.d)
-        q = np.asarray(A, float)[order]
-        k = np.exp(-0.5 * (np.arange(-4, 5) / w) ** 2)
-        m = len(order)
-        out, tot = np.zeros_like(q), np.zeros(m)
-        for j, v in zip(range(-4, 5), k):
-            a = np.arange(m) + j
-            a = a % m if ring else np.abs(a) if j < 0 else np.minimum(a, 2 * (m - 1) - a)
-            out += v * q[np.clip(a, 0, m - 1)]
-            tot += v
-        out /= tot.reshape(-1, *[1] * (q.ndim - 1))
-        new = np.zeros_like(np.asarray(A, float))
-        count = np.zeros(len(new))
-        for at, i in enumerate(order):
-            new[i] += out[at]
-            count[i] += 1
-        return new / count.reshape(-1, *[1] * (q.ndim - 1))
+        """A path eased along the way he goes, over about w pictures (render.spread)."""
+        A = np.asarray(A, float)
+        if w not in self._eases:
+            self._eases[w] = render.spread(self.d, 1000 * w / self.d['fps'])
+        return (self._eases[w] @ A.reshape(len(A), -1)).reshape(A.shape)
 
     def hold_ez(self, e):
         at = float(np.mean([abs(self.grips[i][s][0][2]) for i in range(self.n) for s in 'NF']))
@@ -458,9 +451,12 @@ class Gear:
             R = np.stack([np.cross(up, Z), up, Z], 1)
             c = self.mean_grip(i) - up * h
             c[2] = 0
-            c = self.off(i, c, 1.44 + CLOTH + 0.5)
             place.append((R, c))
-            m = math.tan(math.radians(gym.EZ_RISE))
+        C = np.array([c for _, c in place])
+        C += self.clear([self.off(i, c, 1.44 + CLOTH + 0.5) - c for i, c in enumerate(C)], C[:, None] + BAR, 1.44 + CLOTH, flat=True)
+        place, m = [(R, c) for (R, _), c in zip(place, C)], math.tan(math.radians(gym.EZ_RISE))
+        for i, (R, c) in enumerate(place):
+            g = self.grips[i]
             for s in 'NF':
                 sz = math.copysign(1, g[s][0][2])
                 self.close(i, s, c + R @ np.array([0, h, sz * at]), R @ np.array([0, m * sz, 1.0]))
@@ -469,15 +465,13 @@ class Gear:
 
     def hold_latbar(self, e):
         at = float(np.mean([abs(self.grips[i][s][0][2]) for i in range(self.n) for s in 'NF']))
-        place = []
         line = gym.lat_curve()
         k = line[:, 2] > 0
         h, h2 = (float(np.interp(z, line[k, 2], line[k, 1])) for z in (at, at + 1))
-        for i in range(self.n):
-            c = self.mean_grip(i) - Y * h
-            c[2] = 0
-            c = self.off(i, c, 1.4 + CLOTH)
-            place.append((np.eye(3), c))
+        C = np.array([(self.mean_grip(i) - Y * h) * (1, 1, 0) for i in range(self.n)])
+        C += self.clear([self.off(i, c, 1.4 + CLOTH) - c for i, c in enumerate(C)], C[:, None] + BAR, 1.4 + CLOTH, flat=True)
+        place = [(np.eye(3), c) for c in C]
+        for i, c in enumerate(C):
             for s in 'NF':
                 q = math.copysign(1, self.grips[i][s][0][2])
                 self.close(i, s, c + [0, h, q * at], [0, (h2 - h) * q, 1])
@@ -564,7 +558,7 @@ class Gear:
                 self.close(i, s, self.grips[i][s][0] + T[i])
         return T
 
-    def clear(self, T, X=None, r=0, w=1.5, reach=2):
+    def clear(self, T, X=None, r=0, w=1.5, reach=2, flat=False):
         """Moves that keep something (X[i], clear by r) out of him, eased along the way, and still whole
         where it was deepest."""
         order, ring = render.drape_order(self.d)
@@ -577,7 +571,7 @@ class Gear:
         out = self.smooth(out, w)
         for _ in range(3 if X is not None else 0):
             # What the easing put back in him comes out again.
-            more = np.array([self.push(i, np.asarray(X[i], float) + out[i], r) for i in range(self.n)])
+            more = np.array([self.push(i, np.asarray(X[i], float) + out[i], r, flat) for i in range(self.n)])
             if np.linalg.norm(more, axis=1).max() < 0.3:
                 break
             out += self.smooth(more, 1.0)
@@ -596,14 +590,16 @@ class Gear:
             k = held[i] = 1 - posing.smoothstep(13.0, 19.0, held[i])
             if k > 0:
                 c = (1 - k) * c + k * np.mean([self.grips[i][s][0] + 0.8 * self.grips[i][s][1][:, 1] for s in 'NF'], 0)
-            c = self.off(i, c, r + CLOTH, 0)
-            c[1] = max(c[1], r + 0.1)
             C.append(c)
-        C = self.smooth(np.array(C), 1.0)
+        C = np.array(C)
+        C = self.smooth(C, 0.6) + self.clear([self.push(i, [c], r + CLOTH) for i, c in enumerate(C)], C[:, None], r + CLOTH)
+        C[:, 1] = np.maximum(C[:, 1], r + 0.1)
         self.held = held
+        # A hand turns to it a few pictures before it's there.
+        soon = self.clear(np.array(held)[:, None], w=1.5)[:, 0]
         for i in range(self.n):
             g = self.grips[i]
-            if held[i] <= 0:
+            if soon[i] <= 0.01:
                 continue
             across = unit(g['N'][0] - g['F'][0]) if np.linalg.norm(g['N'][0] - g['F'][0]) > 2 else unit(self.joint(i, 'shN') - self.joint(i, 'shF'))
             wr = (self.joint(i, 'wrN') + self.joint(i, 'wrF')) / 2
@@ -614,7 +610,7 @@ class Gear:
                 f = -back + 0.8 * g[s][1][:, 1]
                 f = unit(f - out * (f @ out))
                 self.hands[i][s] = {'ball': 1.0}
-                self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i])
+                self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i], turned=max(held[i], soon[i]))
         self.pieces.append(Piece('ball', gym.ball(r), lambda i: (self.roll[i], C[i]), see='him', holds='NF'))
         self.roll = []
         for i in range(self.n):
@@ -649,22 +645,39 @@ class Gear:
             a, b = b, a
         return a, b, o + R @ np.array([(lo + hi) / 2, at, low + r + 0.15]), R
 
-    def clasp(self, i, axis=None, at=None):
+    def clasp(self, i, at):
         """Both hands on one handle: N closes on it, F closes over N's fist."""
-        g = self.grips[i]
-        c = (g['N'][0] + g['F'][0]) / 2 if at is None else at
-        if axis is None:
-            a, b = g['N'][1][:, 0], g['F'][1][:, 0]
-            axis = unit(a - b if a @ b < 0 else a + b)
+        if not hasattr(self, 'between'):
+            # Which way round each fist is on it is one thing for the whole move. It's upright where the
+            # cable pulls across him; else it turns slowly, and where the two fists don't agree on it, it's
+            # as it was before and after.
+            X = np.array([[q[s][1][:, 0] for s in 'NF'] for q in self.grips])
+            way = lambda a, b: 1 if (a * b).sum(1).mean() > 0 else -1
+            up = self.d['form'] in ('pallof', 'seatPallof')
+            A = np.tile(Y, (self.n, 1)) if up else self.smooth(X[:, 0] + X[:, 1] * way(X[:, 0], X[:, 1]), 5.0)
+            self.between = [(unit(a), {s: way(X[:, k], A) for k, s in enumerate('NF')}) for a in A]
+        axis, sg = self.between[i]
+        R = {s: turn(self.grips[i][s][1][:, 0], axis * sg[s]) @ self.grips[i][s][1] for s in 'NF'}
         self.hands[i]['F'] = {'cup': 1.0}
-        self.close(i, 'N', c, axis)
-        self.close(i, 'F', c, axis)
-        return c, unit(axis)
+        for s in 'NF':
+            self.close(i, s, at, R=R[s])
+        at = at - unit(at - (self.joint(i, 'shN') + self.joint(i, 'shF')) / 2) * max(self.longer(i, s) for s in 'NF')
+        for s in 'NF':
+            self.close(i, s, at, R=R[s])
+        return at, axis
 
-    def lean(self, i, s, way, most=32.0):
-        """Hand s turned a little so that what it holds runs out of it toward `way`."""
+    def longer(self, i, s):
+        """How much longer an arm hand s, as it's now closed, wants than he has it: an elbow that locks for
+        a picture or two lets go with a jerk."""
+        p, R = self.grips[i][s]
+        was, now = p - R @ GRIP, np.array(self.hold[i][s]['at'])
+        return max(0.0, float(np.linalg.norm(now - self.joint(i, 'sh' + s)) - np.linalg.norm(was - self.joint(i, 'sh' + s))))
+
+    def lean(self, i, s, sign, way, most=32.0):
+        """Hand s turned a little so that what it holds runs out of it toward `way`. sign: at which end of
+        the fist (+1 along the hand's X), the same in every picture, or the hand would turn over."""
         R = self.grips[i][s][1]
-        a = R[:, 0] * (1 if R[:, 0] @ way > 0 else -1)
+        a = R[:, 0] * sign
         q = Vector(a).rotation_difference(Vector(unit(way)))
         k = min(1.0, math.radians(most) / max(q.angle, 1e-6))
         return np.array(Quaternion((1, 0, 0, 0)).slerp(q, k).to_matrix()) @ R
@@ -805,7 +818,7 @@ class Gear:
         for i in range(self.n):
             g = self.grips[i]
             for s, t in (('N', 'F'), ('F', 'N')):
-                self.close(i, s, g[s][0], R=self.lean(i, s, g[t][0] - g[s][0]))
+                self.close(i, s, g[s][0], R=self.lean(i, s, sg[s], g[t][0] - g[s][0]))
             a, ta = self.grasp(i, 'N', sg['N'], 9 if kind == 'towel' else 7)
             b, tb = self.grasp(i, 'F', sg['F'], 9 if kind == 'towel' else 7)
             A = self.around(i)
@@ -838,12 +851,10 @@ class Gear:
             a, b = (self.grips[i][s][0] for s in 'NF')
             line = a + (b - a) * np.linspace(0.25, 0.75, 15)[:, None]
             k = 0.0
-            while k < 24:
-                if self.depth(i, line + f * k)[0].min() < 0.5 + CLOTH:
-                    break
+            while k < 24 and self.depth(i, line + f * k)[0].min() >= 0.5 + CLOTH:
                 k += 0.4
             T.append(f * k)
-        self.shift('NF', self.clear(T))
+        self.shift('NF', self.clear(T, w=3.5))
         lines, ups = [], []
         for i in range(self.n):
             A = self.around(i, arms=False)
@@ -857,7 +868,7 @@ class Gear:
             legs = {}
             for s, q in (('N', 1), ('F', -1)):
                 e = C3I @ np.array(S['fa1.' + self.side(s)] @ posing.bones(self.B.R)['fa1.' + self.side(s)][0]) * 100
-                legs[s] = soft.taut([g[s], (g[s] + e) / 2 + Z * q * 8, e + Z * q * 9, self.under(i, s)[0]], self.around(i), 0.9 + CLOTH, 40, free=5.0)
+                legs[s] = soft.taut([g[s], (g[s] + e) / 2 + Z * q * 8, e + Z * q * 9, self.under(i, s)[0]], self.around(i), 1.5 + CLOTH, 40, free=5.0)
             (oN, iN, mN, _), (oF, iF, mF, _) = (self.under(i, s, r=0.3) for s in 'NF')
             under = [soft.along([oN, mN, iN], 9)[1:], soft.along([iN, iF], 9)[1:-1], soft.along([iF, mF, oF], 9)]
             L = np.concatenate([top, legs['F'][1:], under[2][::-1][1:], under[1][::-1], under[0][::-1], legs['N'][::-1][1:]])
@@ -896,7 +907,7 @@ class Gear:
             o, n, m, R = F[i]
             g = self.grips[i]
             for s, t in (('N', o), ('F', n)):
-                self.close(i, s, g[s][0], R=self.lean(i, s, t - g[s][0]))
+                self.close(i, s, g[s][0], R=self.lean(i, s, sg[s], t - g[s][0]))
             a, ta = self.grasp(i, 'N', sg['N'])
             b, tb = self.grasp(i, 'F', sg['F'])
             A = self.around(i)
@@ -938,7 +949,7 @@ class Gear:
         for i in range(self.n):
             g = self.grips[i]
             for s in 'NF':
-                self.close(i, s, g[s][0], R=self.lean(i, s, ring - g[s][0], 40))
+                self.close(i, s, g[s][0], R=self.lean(i, s, sg[s], ring - g[s][0], 40))
             a, ta = self.grasp(i, 'N', sg['N'], 10)
             b, tb = self.grasp(i, 'F', sg['F'], 10)
             mid = [ring + [-0.5, 0.6, 3.0], ring + [1.0, 2.2, 1.6], ring + [1.6, 2.6, 0], ring + [1.0, 2.2, -1.6], ring + [-0.5, 0.6, -3.0]]
@@ -1074,7 +1085,9 @@ class Gear:
             clip = mids[i] + unit(c - mids[i]) * ahead[i]
             clip = clip + self.push(i, [clip], 3.4)
             for s in 'NF':
-                self.close(i, s, g[s][0], R=self.lean(i, s, clip - g[s][0], 35))
+                p, R = g[s][0], self.lean(i, s, sg[s], clip - g[s][0], 35)
+                self.close(i, s, p, R=R)
+                self.close(i, s, p - unit(p - self.joint(i, 'sh' + s)) * self.longer(i, s), R=R)
             S = self.pose(i)
             A = self.around(i)
             H = {s: self.grip(S, s) for s in 'NF'}
@@ -1499,7 +1512,9 @@ class Gear:
                 v = unit([v[0], 0, v[2]])
                 T[s].append((np.stack([v, Y, np.cross(v, Y)], 1), np.array([q[s] * cx, py, cz])))
                 self.close(i, s, np.array([q[s] * cx, y, cz]) + v * r, Y)
-        fr = gym_m.fly_frame(float(np.median(seat)) + GIVE, py, cx, rear, at, pad_y, sg * (abs(at) + 24), self.floor)
+        # (The column stands beyond his toes when he faces it: his feet are either side of its base bar.)
+        toes = max(float(self.body(i)[self.skin.foot][:, 2].max()) for i in range(self.n)) if rear else 0
+        fr = gym_m.fly_frame(float(np.median(seat)) + GIVE, py, cx, rear, at, pad_y, sg * max(abs(at) + 24, toes + 7), self.floor)
         self.pieces.append(Piece('pec deck', fr))
         for s in 'NF':
             self.pieces.append(Piece('arm ' + s, gym_m.fly_arm(r, py - y), lambda i, s=s: T[s][i], holds=s))
