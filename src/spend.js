@@ -274,7 +274,7 @@
   /* ------------------------------------------------------------------ what people see */
   // The usual cost of a feature's request with the person's model and level: the average of the
   // last ones like it (same feature, model and level), else an estimate from typical sizes.
-  const TYPICAL = { chat: [3500, 450], report: [6500, 900], review: [5500, 600], build: [6000, 1400], suggest: [3500, 350], tailor: [2500, 200] };
+  const TYPICAL = { chat: [5000, 450], report: [6500, 900], review: [5500, 600], build: [6000, 1400], suggest: [3500, 350], tailor: [2500, 200] };
   const THINKS = { off: 0, low: 0.4, medium: 1.2, high: 2.5, xhigh: 5, max: 8 };
   function typical(S, feature) {
     const sh = shape(S, feature);

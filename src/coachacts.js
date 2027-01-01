@@ -578,18 +578,19 @@
   };
   // Claude's tools: the eight above, and Tailor my plan's fields as one more (GH.tailor.schema). The
   // same for everyone and every question, so they stay in the cached part of the request. Claude only
-  // ever proposes: each call is checked here and shown as a card.
+  // ever proposes: each call is checked here and shown as a card. (It's told so once, in GH.ai's rules, not
+  // with each tool: they're sent with every question.)
   const TOOL = 'offer_';
   function tools() {
     const prop = (f) => Object.assign(f.type === 'int' ? { type: 'integer' } : f.type === 'pick' ? { type: 'string', enum: f.of } : { type: 'string' }, { description: f.ask });
     const out = Object.entries(SPEC).map(([k, s]) => ({
-      name: `${TOOL}${k}`, description: `${s.ask} The app checks it and shows it as a card; nothing changes unless they tap Confirm.`,
+      name: `${TOOL}${k}`, description: s.ask,
       input_schema: { type: 'object', properties: Object.fromEntries(Object.entries(s.fields).map(([n, f]) => [n, prop(f)])), required: Object.keys(s.fields).filter((n) => s.fields[n].need), additionalProperties: false },
     }));
     const t = T().schema();
     delete t.properties.note; delete t.properties.today; delete t.properties.today_minutes;
     for (const f of T().FIELDS) if (t.properties[f.k]) t.properties[f.k] = Object.assign({ description: T().askOf(f) }, t.properties[f.k]);
-    out.push({ name: `${TOOL}plan_change`, description: 'Offer a change to their plan from now on: muscles to train more, days, minutes, joints to rest, harder or easier, new weights or kit. Fill in only what they asked for and leave the rest out. The app checks it and shows it as a card; nothing changes unless they tap Confirm.', input_schema: { type: 'object', properties: t.properties, required: [], additionalProperties: false } });
+    out.push({ name: `${TOOL}plan_change`, description: 'Offer a change to their plan from now on: muscles to train more, days, minutes, joints to rest, harder or easier, new weights or kit. Fill in only what they asked for and leave the rest out.', input_schema: { type: 'object', properties: t.properties, required: [], additionalProperties: false } });
     return out;
   }
   // A tool call as a proposal, or null for a tool that isn't one.

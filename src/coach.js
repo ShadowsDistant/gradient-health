@@ -304,10 +304,13 @@
   // sentences (or table rows), each through the same two checks first. A function of the text so far
   // that gives the text to show. (The caret shows that more is coming.)
   function steady(given, strict) {
+    let was = '', shown = ''; // (worked out again only when another sentence has ended)
     return (soFar) => {
       const t = String(soFar || '');
       const at = Math.max(t.lastIndexOf('\n') + 1, ...[...t.matchAll(/[.!?](?:\*\*|["')])?(?=\s)/g)].slice(-1).map((m) => m.index + m[0].length));
-      return at > 0 ? keepSafe(keepToGiven(t.slice(0, at), given).text, strict).text : '';
+      const done = t.slice(0, Math.max(0, at));
+      if (done !== was) { was = done; shown = keepSafe(keepToGiven(done, given).text, strict).text; }
+      return shown;
     };
   }
 
