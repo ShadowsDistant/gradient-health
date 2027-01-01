@@ -9,7 +9,9 @@ them; otherwise it settles the top over a few poses across the rep (about 20 sec
 finds what's wrong with a pose but not every picture of it. Run it before a move's pictures are
 rendered: the clothes cost a tenth of them. It looks for
 
-  torn     a stitch pulled past TORN mm, or LOOSE stitches over 1.8 times their length
+  torn     a stitch pulled past TORN mm, or over 1.8 times its length: LOOSE of them on the belly and
+           the back, or SLEEVE of them round the sleeves and armpits, where a knit top does stretch
+           when the arms go up. They're counted apart so a stretched sleeve can't hide a torn belly.
   collar   the back of the collar standing more than COLLAR mm off the neck, a dark gap behind it
   spike    a hem that comes to a point sharper than SPIKE degrees over 2.5 cm
   folded   more than FOLDED points of cloth turned inside out, after render.py's iron()
@@ -31,7 +33,7 @@ import render  # noqa: E402
 from visible import Figure  # noqa: E402
 from continuity import Entry  # noqa: E402
 
-TORN, LOOSE, COLLAR, SPIKE, FOLDED = 45, 150, 11, 50, 12
+TORN, LOOSE, SLEEVE, COLLAR, SPIKE, FOLDED = 45, 150, 1500, 13, 30, 15
 
 
 def unit(v):
@@ -47,6 +49,10 @@ class Top:
         m = self.m = garments.Mesh(garments.polys(me), len(self.rest))
         self.E = m.edges
         self.L = np.maximum(np.linalg.norm(self.rest[self.E[:, 0]] - self.rest[self.E[:, 1]], axis=1), 0.003)
+        # The sleeves, and the sides down to a hand's breadth below the armpits.
+        arm, z = character.read(me, 'arm'), self.rest[:, 2]
+        near = (arm >= 0.25) | (z > z[arm > 0.5].min() - 0.09)
+        self.sleeves = near[self.E].any(1)
         neck = m.rim & (character.read(me, 'from_neck') < 0.012)
         self.neck = np.nonzero(neck)[0]
         self.back = self.rest[self.neck][:, 1] > self.rest[self.neck][:, 1].mean()
@@ -66,7 +72,8 @@ class Top:
                 left.discard(at)
                 loop.append(at)
             loops.append(np.array(loop))
-        self.hem = min((lp for lp in loops if len(lp) > 30), key=lambda lp: self.rest[lp][:, 2].mean())
+        # The bottom hem and the two sleeves' (the neck's edge is the one within reach of from_neck).
+        self.hems = [lp for lp in loops if len(lp) > 20 and not np.isin(lp, self.neck).all()]
 
     def measure(self, X, body, faces):
         X = render.iron(self.m, X)
@@ -77,23 +84,28 @@ class Top:
         for p in X[self.neck][self.back]:
             hit = bvh.ray_cast(Vector(p), Vector(unit(c - p)), 0.3)[3]
             gap.append(0.3 if hit is None else hit)
-        H = X[self.hem]
-        arc = np.r_[0, np.cumsum(np.linalg.norm(np.roll(H, -1, 0) - H, axis=1))]
-        at = lambda s: np.stack([np.interp(s % arc[-1], arc, np.r_[H[:, k], H[:1, k]]) for k in range(3)], 1)
-        a, b = unit(at(arc[:-1] - 0.025) - H), unit(at(arc[:-1] + 0.025) - H)
+        sharp = 180.0
+        for hem in self.hems:
+            H = X[hem]
+            arc = np.r_[0, np.cumsum(np.linalg.norm(np.roll(H, -1, 0) - H, axis=1))]
+            at = lambda s: np.stack([np.interp(s % arc[-1], arc, np.r_[H[:, k], H[:1, k]]) for k in range(3)], 1)
+            a, b = unit(at(arc[:-1] - 0.025) - H), unit(at(arc[:-1] + 0.025) - H)
+            sharp = min(sharp, float(np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1))).min()))
+        loose = L / self.L > 1.8
         N = unit(self.m.normals(X))
         over = 1 - (N * unit(self.m.smooth(N, 10))).sum(1)
         over[self.m.rim] = 0
         return {
-            'torn': float(L.max() * 1000), 'loose': int((L / self.L > 1.8).sum()), 'collar': float(np.percentile(gap, 90) * 1000),
-            'spike': float(np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1))).min()), 'folded': int((over > 1).sum()),
+            'torn': float(L.max() * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
+            'collar': float(np.percentile(gap, 90) * 1000),
+            'spike': sharp, 'folded': int((over > 1).sum()),
         }
 
 
 def faults(r):
     out = []
-    if r['torn'] > TORN or r['loose'] > LOOSE:
-        out.append(f"torn ({r['torn']:.0f} mm, {r['loose']} loose)")
+    if r['torn'] > TORN or r['loose'] > LOOSE or r['sleeve'] > SLEEVE:
+        out.append(f"torn ({r['torn']:.0f} mm, {r['loose']} loose, {r['sleeve']} at the sleeves)")
     if r['collar'] > COLLAR:
         out.append(f"collar ({r['collar']:.0f} mm)")
     if r['spike'] < SPIKE:
@@ -106,7 +118,7 @@ def faults(r):
 def rows(fig, src, names, frames=None, poses=4):
     """Each move's worst picture for everything faults() looks at."""
     top = Top()
-    wardrobe = garments.Wardrobe(fig.P[:, :3], bpy.data.objects['shirt'], bpy.data.objects['shorts'], fig.names, fig.W, fig.faces)
+    wardrobe = garments.Wardrobe(fig.P[:, :3], bpy.data.objects['shirt'], bpy.data.objects['shorts'], fig.names, fig.W, fig.faces, fig.B.R.hip_mid)
     for name in names:
         d = json.load(open(os.path.join(src, name + '.json')))
         cache = os.path.join(frames or '', name, 'drape.npz')

@@ -888,8 +888,10 @@ them). Everything is procedural: no textures, fonts or models.
 `ASSETS.md` every asset and licence). Each clip holds the neutral color beside its masks (outline and
 shadow, skin, shirt, working muscles, shine), so one set of clips covers light and dark, every skin
 tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `test/figureclip.mjs`
-checks what gets rendered and that sum, without Blender. The app plays them where a build has them
-(Rendered clips, below), and draws the live figure for a move that has none.
+checks what gets rendered, that all its kit is modelled and that sum, without Blender. His kit is made in
+code (`kit_gear.py` fits it to him for every picture, `kit_check.py` measures the fit). The clip's layout, the sum, its timing and
+its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app plays
+them where a build has them (Rendered clips, below), and draws the live figure for a move that has none.
 
 All figures share one WebGL renderer. It draws at most 30 frames a second (60 while you drag) and
 stops while a figure is off screen, covered by the how-to sheet or the page is hidden. With no figure

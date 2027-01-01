@@ -80,11 +80,11 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // weeks before S.sessionsFrom still plan by. It's all in the engine the calendar plans today with, so
 // it can't wait for a part of its own; the words behind it (src/kindswhy.js, science, set-up) are in
 // theirs. The coach's answers moved out to a part that loads with the chat (coachQa), which took 22,600
-// off.
+// off. The Smith presses' bars going straight up and down took 300.
 // The rendered clips add 2,000: what picks a clip, the live figure or the flat one for a box, and the
 // pictures' way from a clip to a tile (src/ui/player.js, stills.js). Their player is a part of its own
 // (figclip), and the clips are files beside the page.
-const BUDGET = 2271000;
+const BUDGET = 2271300;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }
