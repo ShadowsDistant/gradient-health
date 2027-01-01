@@ -888,7 +888,8 @@ check(`at least 90% of sessions with 20 min or more reach 0.8 of their time (${(
 check(`buildSession p95 is 3 ms or less (${madeTop.ms.toFixed(2)} ms, on a machine ${slow.toFixed(1)} times slower)`, madeTop.ms <= 3 * slow, madeTop);
 check(`a new week's plan p95 is 50 ms or less (${planTop.ms.toFixed(2)} ms)`, planTop.ms <= 50 * slow, planTop);
 if (!ONLY.length && !FULL) {
-  const was = [against(made, 0.84), against(plan, 16.5)];
+  // (0.84 and 16.5 before 1.17's sessions, as in test/optimizer.mjs.)
+  const was = [against(made, 0.97), against(plan, 20)];
   check(`a session is no slower to build than it was: ${was[0].text}`, was[0].ok, made);
   check(`nor a week's plan: ${was[1].text}`, was[1].ok, plan);
 }

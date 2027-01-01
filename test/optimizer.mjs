@@ -874,7 +874,9 @@ section('Timing');
   const made = measure(turns(builds)), madeTop = p95(builds, { turns: 5 });
   check(`a week's plan for a new state takes 50 ms or less (${plans.length} plans, p95 ${planTop.ms.toFixed(1)} ms, on a machine ${slow.toFixed(1)} times slower)`, planTop.ms <= 50 * slow, planTop);
   check(`buildSession p95 is 3 ms or less with its week planned (${builds.length} builds, ${madeTop.ms.toFixed(2)} ms)`, madeTop.ms <= 3 * slow, madeTop);
-  const was = [against(plan, 8.9), against(made, 0.73)];
+  // (8.9 and 0.73 before 1.17's sessions: lighter sets on the way up, circuits, a knee bend and a pull
+  // in every week.)
+  const was = [against(plan, 10.4), against(made, 0.84)];
   check(`a plan is no slower to make than it was: ${was[0].text}`, was[0].ok, plan);
   check(`nor a session: ${was[1].text}`, was[1].ok, made);
 }
