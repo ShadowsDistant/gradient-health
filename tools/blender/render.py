@@ -252,12 +252,16 @@ class Stage:
             # muscles show on the arm, below the sleeve: through it they'd be a stray patch.
             low, arms = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}, {'biceps', 'triceps', 'forearms'}
             mine = {k: v for k, v in which.items() if k not in arms and (k in low) == (ob is self.shorts)}
-            g, fibre, along = muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), mine)
+            q4, n4 = m.smooth(q, 4), m.smooth(nor, 4)
+            _, fibre, along = muscles.masks(q4, n4, mine)
             # Cloth spreads the light: neighbors (chest and front shoulder) run into one soft shape, bright
             # in the middle. It's spread over the cloth itself, not over the picture, so it never lands on
-            # what's behind.
-            # (The shorts hold big muscles side by side: spread as wide, they'd only look tan.)
-            g = spread_over(q, m.smooth(nor, 4), g, 3.4 if ob is self.shirt else 2.0) ** (1.25 if ob is self.shirt else 1.9)
+            # what's behind. (The shorts hold big muscles side by side: spread as wide, they'd only look
+            # tan. There each keeps its own full light, or a buttock would drown the hamstring beside it.)
+            if ob is self.shirt:
+                g = spread_over(q, n4, muscles.masks(q4, n4, mine)[0], 3.4) ** 1.25
+            else:
+                g = np.max([spread_over(q, n4, muscles.masks(q4, n4, {k: v})[0], 2.0) for k, v in mine.items()] or [np.zeros(len(P))], axis=0) ** 1.9
             # It eases off at the edges, all the way at the neck and the waistband. At a hem some of it
             # stays: the muscle goes on below, and an unlit band there reads as a dark ring.
             for e, gone in (('from_hem', 0.35 if ob is self.shirt else 0.72), ('from_neck', 0.0), ('from_waist', 0.0)):
@@ -451,12 +455,16 @@ class Stage:
             D *= max(max((h1 - h0) / 2, (v1 - v0) / 2) / self.FILL, all_in)
         if self.standing() and D < self.STAND * 1.12:
             # (Arms or a bar overhead need more room than that: those keep their own fit.)
-            top = heads[int(np.argmax([h[2] for h in heads]))]
+            top, own = heads[int(np.argmax([h[2] for h in heads]))], (t, D)
             D = self.STAND
             for _ in range(12):
                 x0, x1, _, _ = seen(Q, t, D)
                 h = seen(top[None], t, D)[2]
                 t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
+            if max(abs(v) for v in seen(P, t, D)) > 0.97:
+                # Never cut off: a foot that swings at the camera may want it lower down (views.json).
+                print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
+                t, D = own
         h0, h1, v0, v1 = seen(P, t, D)
         x0, x1, y0, y1 = seen(Q, t, D)
         self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
