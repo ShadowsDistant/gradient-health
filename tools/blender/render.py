@@ -131,20 +131,15 @@ def ways(d):
     return [[(v * w['long'], i) for v, i in w['run']] for s in at.values() for w in s] + list(links.values())
 
 
-def ease_joints(d, ms=45.0):
-    """The bakes' limbs snap: one that locks straight stops dead a few pictures before the body does, a
-    foot is on the floor the picture after it was a hand's breadth over it. Every joint eased over a few
-    hundredths of a second takes that out. It spreads along the way the body goes as heat does along a
-    wire: a picture the rep passes twice stays one picture, both ways over the same ground ease alike,
-    nothing overshoots (a foot never goes through the floor), and what stays still isn't moved."""
-    U = d['unique']
-    if d.get('$eased') or len(U) < 6:
-        return
-    d['$eased'] = True
-    n = len(U)
+def spread(d, ms):
+    """How much of each picture goes into each other one (rows add up to 1) when something is eased over
+    this many milliseconds along the way the body goes, as heat spreads along a wire: a picture the rep
+    passes twice stays one picture, both ways over the same ground ease alike, nothing overshoots, and
+    the longer he holds still in a picture, the less it gives."""
+    n = len(d['unique'])
     flow, room = np.zeros((n, n)), np.full(n, 1e-3)
     for p, q in zip(d['loop'], d['loop'][1:]):
-        room[p['f']] += 0.25 * (p['f'] == q['f'])  # the longer a hold is, the less it gives
+        room[p['f']] += 0.25 * (p['f'] == q['f'])
     for way in ways(d):
         for (a, i), (b, j) in zip(way, way[1:]):
             if i != j:
@@ -155,6 +150,19 @@ def ease_joints(d, ms=45.0):
     w, V = np.linalg.eigh(flow / np.sqrt(np.outer(room, room)))
     K = (V * np.exp(-0.5 * (ms * d['fps'] / 1000) ** 2 * w)) @ V.T * np.sqrt(room / room[:, None])
     K /= K.sum(1, keepdims=True)
+    return K
+
+
+def ease_joints(d, ms=45.0):
+    """The bakes' limbs snap: one that locks straight stops dead a few pictures before the body does, a
+    foot is on the floor the picture after it was a hand's breadth over it. Every joint eased over a few
+    hundredths of a second takes that out (`spread`: a foot never goes through the floor, and what stays
+    still isn't moved)."""
+    U = d['unique']
+    if d.get('$eased') or len(U) < 6:
+        return
+    d['$eased'] = True
+    K = spread(d, ms)
     old = [u['j'] for u in U]
     pts = [k for k, v in old[0].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
     unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
@@ -271,21 +279,16 @@ class Stage:
                 h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
             out.append(h)
         # A hand opens and closes over a few pictures, never between two.
-        loop = [p['f'] for p in self.d['loop']]
-        if all(h == out[loop[0]] for h in out):
+        if all(h == out[0] for h in out):
             return out
-        reach = 5
-        bell = [math.exp(-0.5 * (k / 2.2) ** 2) for k in range(-reach, reach + 1)]
+        K = spread(self.d, 75.0)
         eased = [{'N': {}, 'F': {}} for _ in out]
-        for at, i in enumerate(loop):
-            for k, w in zip(range(-reach, reach + 1), bell):
-                for s, mix in out[loop[(at + k) % len(loop)]].items():
-                    for shape, v in mix.items():
-                        eased[i][s][shape] = eased[i][s].get(shape, 0.0) + w * v
-        for h in eased:
+        for i, h in enumerate(eased):
             for s in 'NF':
-                total = sum(h[s].values()) or 1.0
-                h[s] = {k: v / total for k, v in h[s].items() if v / total > 1e-3}
+                for shape in sorted({k for o in out for k in o[s]}):
+                    v = float(sum(K[i, k] * o[s].get(shape, 0.0) for k, o in enumerate(out)))
+                    if v > 1e-3:
+                        h[s][shape] = v
         return eased
 
     def _kit(self):

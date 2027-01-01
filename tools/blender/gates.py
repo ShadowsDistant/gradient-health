@@ -24,23 +24,28 @@ def check(blend, src, names, clothes_too):
     sys.path.insert(0, HERE)
     import clothes
     import continuity
-    import kit_check
+    import kit_gear
     import render
     import visible
     out = {n: {} for n in names}
+    fig, views = visible.Figure(blend), visible.load_views()
+    tips = continuity.ends(fig.B)
     for n in names:
-        missing = render.kit_missing(json.load(open(os.path.join(src, n + '.json'))))
+        d = json.load(open(os.path.join(src, n + '.json')))
+        missing = render.kit_missing(d)
         if missing:
             out[n]['kit'] = 'not modelled: ' + ', '.join(missing)
-    for n, w in continuity.rows(src, names).items():
-        out[n]['jump'] = f'{w[1]} by {w[3]:.0f} mm at picture {w[2]}'
-    for n, wrong, _ in kit_check.rows(blend, src, [n for n in names if 'kit' not in out[n]]):
+            continue
+        g = kit_gear.alone(d, fig.B, fig.kit.skin)  # (worked out once for all of them)
+        jump = continuity.jump(g, tips)
+        if jump:
+            out[n]['jump'] = jump
+        wrong, _ = fig.kit.look(d, g)
         if wrong:
             out[n]['hold'] = '; '.join(wrong.values())
-    fig = visible.Figure(blend)
-    for r in visible.rows(fig, src, names):
-        if visible.hidden(r):
-            out[r['name']]['camera'] = visible.hidden(r)
+        seen = visible.row(fig, d, g, views)
+        if seen and visible.hidden(seen):
+            out[n]['camera'] = visible.hidden(seen)
     if clothes_too:
         for n, r in clothes.rows(fig, src, names):
             if clothes.faults(r):

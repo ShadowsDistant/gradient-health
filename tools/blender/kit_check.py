@@ -27,7 +27,6 @@ import garments  # noqa: E402
 import kit_gear  # noqa: E402
 import posing  # noqa: E402
 import render  # noqa: E402
-from continuity import Entry  # noqa: E402
 
 HAND, FOOT, DEEP = 1.3, 1.5, 1.6
 SOFT = {'vinyl': 1.2, 'fabric': 1.2, 'foam': 0.8, 'mat': 0.8, 'wood': 1.0}  # these give, or he does where he sits: this much more is fine
@@ -89,7 +88,7 @@ class Checker:
     def __init__(self, blend):
         bpy.ops.wm.open_mainfile(filepath=blend)
         self.B = posing.Body()
-        self.skin = kit_gear.Skin(bpy.data.objects['body'], [bpy.data.objects[n] for n in ('shoe.L', 'shoe.R')], self.B)
+        self.skin = kit_gear.Skin.of(self.B)
         part = self.skin.part[self.skin.tri]
         hand = np.isin(part, ['hand', 'thumb', 'index', 'middle', 'ring', 'pinky'])
         self.hand_face = hand.any(1)
@@ -102,17 +101,27 @@ class Checker:
             bpy.data.objects.remove(ob)
         return self.held[kind]
 
-    def look(self, d):
-        """What's wrong with a move's kit: {what: why}, and the measures it's judged by."""
+    def standing(self, d):
+        """What stands in the room that kit_gear.py doesn't make: (name, parts)."""
+        for p in d['props'] + (d.get('spine') or {}).get('kit', []):
+            if p['type'] in ('chair', 'wall'):
+                ob = render.standing_kit()[p['type']](p, d)
+                yield p['type'], parts_of(ob)
+                bpy.data.objects.remove(ob)
+
+    def weights(self, g, S, i):
+        """The weights he holds at picture i, where they are: (name, its parts)."""
+        for e in g.d['unique'][i]['j'].get('eq') or []:
+            if e['type'] in equipment.MAKERS:
+                R, t = self.place(g, S, e)
+                yield e['type'], [(v @ R.T + t, f, m) for v, f, m in self.maker(e['type'])]
+
+    def look(self, d, g=None):
+        """What's wrong with a move's kit: {what: why}, and the measures it's judged by. g: its gear."""
         miss = render.kit_missing(d)
         if miss:
             return {'kit': 'not modelled: ' + ', '.join(miss)}, {}
-        render.ease_joints(d)
-        st = Entry(d)
-        lying = render.Stage._lying(st)
-        hands = render.Stage._hands(st)
-        g = kit_gear.Gear(d, self.B, hands, self.skin, -0.8 if lying else 0.0)
-        g.n = len(d['unique'])
+        g = g or kit_gear.alone(d, self.B, self.skin)
         order, ring = render.drape_order(d)
         at = np.linspace(0, len(order) - 1, PICTURES + 2 * ring).round().astype(int)
         picks = sorted({order[a] for a in at})
@@ -120,12 +129,8 @@ class Checker:
         for p in g.pieces:
             if not p.shape:
                 rigid.append((p.name, p.rest, [spread(q) for q in p.rest], p.place))
-        for p in d['props'] + (d.get('spine') or {}).get('kit', []):
-            if p['type'] in ('chair', 'wall'):
-                ob = render.standing_kit()[p['type']](p, d)
-                q = parts_of(ob)
-                bpy.data.objects.remove(ob)
-                rigid.append((p['type'], q, [spread(x) for x in q], None))
+        for name, q in self.standing(d):
+            rigid.append((name, q, [spread(x) for x in q], None))
         worst = {'hand': (0.0, '', 0), 'foot': (0.0, '', 0), 'deep': (-9.0, '', 0)}
 
         def note(k, v, what, i):
@@ -141,10 +146,8 @@ class Checker:
             for p in g.pieces:
                 if p.shape:
                     now += [(p.name, q[2], spread(q)) for q in p.at(i)]
-            for k, e in enumerate(d['unique'][i]['j'].get('eq') or []):
-                if e['type'] in equipment.MAKERS:
-                    R, t = self.place(g, S, e)
-                    now += [(e['type'], m, spread((v @ R.T + t, f, m))) for v, f, m in self.maker(e['type'])]
+            for name, q in self.weights(g, S, i):
+                now += [(name, p[2], spread(p)) for p in q]
             if not now:
                 continue
             every = cKDTree(np.concatenate([x for _, _, x in now]))

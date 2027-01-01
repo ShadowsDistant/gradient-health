@@ -70,6 +70,11 @@ class Skin:
         self.foot = np.isin(top, ['foot', 'toe'])
         self.head = np.isin(top, ['head', 'neck'])
 
+    @classmethod
+    def of(cls, B):
+        """Of the figure in the open file."""
+        return cls(bpy.data.objects['body'], [bpy.data.objects[n] for n in ('shoe.L', 'shoe.R')], B)
+
     def at(self, S):
         M = np.array([[v for r in S[b] for v in r] for b in self.names])
         T = (self.W @ M).reshape(-1, 4, 4)[:, :3]  # each point's own blend of its bones' places
@@ -140,9 +145,9 @@ class Gear:
         self.pieces, self.hold = [], [{} for _ in d['unique']]
         self.on = bool(set(self.kinds) & NEW)
         self._skins, self._solids = {}, {}
+        self.n = len(d['unique'])
         if not self.on:
             return
-        self.n = len(d['unique'])
         self.hands = [{s: dict(h[s]) for s in 'NF'} for h in hands]
         self.floor = floor  # what the kit stands on: under a mat's top where there is one
         self.props = {}
@@ -1576,12 +1581,27 @@ class Gear:
         self.pieces.append(Piece('treadmill', gym_m.treadmill(p, float(np.percentile(low, 35)), self.floor)))
 
 
+class Entry:
+    """What render.Stage needs of an entry to choose its hands, without a figure loaded."""
+
+    def __init__(self, d):
+        self.d = d
+
+
+def alone(d, B, skin):
+    """An entry's gear with nothing rendered, for the checks: its pose(i) is him in picture i as render.py
+    would have him, his hands on what they hold. B: a posing.Body. skin: a Skin of his."""
+    render.ease_joints(d)
+    st = Entry(d)
+    return Gear(d, B, render.Stage._hands(st), skin, -0.8 if render.Stage._lying(st) else 0.0)
+
+
 def on_stage(d, st):
     """Builds an entry's gear in the render's scene (render.Stage) and returns what moves it. All of it is
     made the first time one of its kinds is asked for."""
     if getattr(st, 'gear', None):
         return lambda st, i: None
-    g = st.gear = Gear(d, st.B, st.hands, Skin(st.body, [bpy.data.objects[n] for n in ('shoe.L', 'shoe.R')], st.B), -0.8 if st.lying else 0.0)
+    g = st.gear = Gear(d, st.B, st.hands, Skin.of(st.B), -0.8 if st.lying else 0.0)
     st.hands = g.hands
     obs = [(p, lay(p.name, p.shape(0) if p.shape else p.rest)) for p in g.pieces]
 

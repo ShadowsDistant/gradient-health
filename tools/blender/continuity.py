@@ -1,43 +1,43 @@
 """Finds where the rendered figure would jump: every bone's path, picture to picture, for any number of
-moves, with nothing rendered (all 310 in about 20 seconds).
+moves, with nothing rendered (a second each, and some ten for one with kit).
 
-  python continuity.py <entries dir> [name …] [--top=40]
+  python continuity.py <figure.blend> <entries dir> [name …] [--top=40]
 
 A jump is a bone whose speed changes, from one picture to the next, by more than half the pace around
-it (and by over 6 mm). Run it before a render, and after any change to posing.py, a spine source or a
-bake; a move listed here needs its cause fixed first.
+it (and by over 6 mm). The pace is the most it moves in the two pictures before and the two after, not
+the step itself: a limb that leaps once and stops has no pace to hide in. He's posed as render.py poses
+him, his hands on his kit. Run it before a render, and after any change to posing.py, a spine source or
+a bake; a move listed here needs its cause fixed first.
 """
 import glob
 import json
 import os
 import sys
 
-import bpy  # noqa: F401  (mathutils comes with it)
+import bpy
 import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit_gear  # noqa: E402
+from kit_gear import Entry  # noqa: E402, F401  (clothes.py takes it from here)
 import posing  # noqa: E402
-import render  # noqa: E402
 
 LIMIT = 1.5
 
 
-class Entry:
-    """What render.Stage needs of an entry to choose its hands, without a figure loaded."""
-
-    def __init__(self, d):
-        self.d = d
+def ends(B):
+    """Each bone by its far end and two points beside it, so a turn about its own length shows too."""
+    return {b: (t, t + Vector((0.06, 0, 0)), t + Vector((0, 0.06, 0))) for b, (h, t) in posing.bones(B.R).items()}
 
 
-def worst(B, ends, d):
-    """The worst jump in an entry's loop: (how bad, bone, picture, mm of change, speeds)."""
-    render.ease_joints(d)
-    hands = render.Stage._hands(Entry(d))
-    S = [B.solve(u['j'], d['nRight'], d.get('spine'), u['pose'], hands[i], 0.0, render.feet_down(d, i)) for i, u in enumerate(d['unique'])]
+def worst(g, tips):
+    """The worst jump in a move's loop: (how bad, bone, picture, mm of change, speeds). g: its gear."""
+    d = g.d
+    S = [g.pose(i) for i in range(len(d['unique']))]
     loop = [p['f'] for p in d['loop']]
     n, out = len(loop), (0.0,)
-    for bone, pts in ends.items():
+    for bone, pts in tips.items():
         X = np.array([[c for p in pts for c in S[i][bone] @ p] for i in loop]) * 1000
         v = np.roll(X, -1, 0) - X
         size = lambda a: np.linalg.norm(a.reshape(n, len(pts), 3), axis=2).max(1)
@@ -50,24 +50,21 @@ def worst(B, ends, d):
     return out
 
 
-def rows(src, names):
-    """{name: worst()} for the moves that jump, and how many were looked at."""
-    B = posing.Body()
-    # Each bone by its far end and two points beside it, so a turn about its own length shows too.
-    ends = {b: (t, t + Vector((0.06, 0, 0)), t + Vector((0, 0.06, 0))) for b, (h, t) in posing.bones(B.R).items()}
-    out = {}
-    for n in names:
-        w = worst(B, ends, json.load(open(os.path.join(src, n + '.json'))))
-        if w[0] > LIMIT:
-            out[n] = w
-    return out
+def jump(g, tips):
+    """What's wrong with a move, or None."""
+    w = worst(g, tips)
+    return f'{w[1]} by {w[3]:.0f} mm at picture {w[2]}' if w[0] > LIMIT else None
 
 
 def main(argv):
     pos = [a for a in argv if not a.startswith('--')]
     opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
-    names = pos[1:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[0], '*.json')))]
-    bad = sorted(((w, n) for n, w in rows(pos[0], names).items()), reverse=True)
+    names = pos[2:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[1], '*.json')))]
+    bpy.ops.wm.open_mainfile(filepath=pos[0])
+    B = posing.Body()
+    skin, tips = kit_gear.Skin.of(B), ends(B)
+    got = ((worst(kit_gear.alone(json.load(open(os.path.join(pos[1], n + '.json'))), B, skin), tips), n) for n in names)
+    bad = sorted((w for w in got if w[0][0] > LIMIT), reverse=True)
     for w, n in bad[:int(opt.get('top', 40))]:
         print(f'{n:34s} {w[1]:10s} at picture {w[2]:3d}: {w[3]:5.0f} mm of change (speed {w[4]:.0f} to {w[5]:.0f} mm a picture)')
     print(f'{len(bad)} of {len(names)} moves jump')

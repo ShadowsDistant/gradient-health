@@ -1,14 +1,14 @@
 """Finds the moves whose camera hides what they're for: how much of each working muscle the picture
-shows, for any number of moves, with nothing rendered (a second or two each).
+shows, for any number of moves, with nothing rendered (a second or two each, ten and more with kit).
 
   python visible.py <figure.blend> <entries dir> [name …] [--json=<out.json>]
 
-For a few pictures of each rep it counts the muscle's lit skin that faces the camera with nothing of
-his in the way, as the camera sees it (turned away counts less), beside the same from every camera that
-still shows the move (within 55 degrees of its own side, either way round, at three heights). It lists
-the moves whose main muscle, the first the app names, shows less than UNDER of what it could, and the
-nearest camera that shows three quarters of the best. Kit isn't in the way here, so a move with a bench,
-a wall or a machine needs a look before its camera changes: they're marked.
+For a few pictures of each rep it counts the muscle's lit skin that faces the camera with nothing in the
+way, neither his own limbs nor his kit, as the camera sees it (turned away counts less), beside the same
+from every camera that still shows the move (within 55 degrees of its own side, either way round, at
+three heights). It lists the moves whose main muscle, the first the app names, shows less than UNDER of
+what it could, and the nearest camera that shows three quarters of the best. That one is a place to
+start from: whether it makes the move readable is for a look to say.
 """
 import glob
 import json
@@ -23,23 +23,25 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character  # noqa: E402
+import kit_check  # noqa: E402
+import kit_gear  # noqa: E402
 import muscles  # noqa: E402
 import posing  # noqa: E402
 import render  # noqa: E402
-from continuity import Entry  # noqa: E402
 
 UNDER = 0.35  # the least a camera may show of what the best one does
 AWAY = 55  # how far off a move's own side (or its back view) a camera may stand
+MANY = 300  # so many of a muscle's triangles are looked at, evenly spread over it
 
 
 class Figure:
     """His skin, posed without Blender's own (slower) way: points, faces and bone weights."""
 
     def __init__(self, blend):
-        bpy.ops.wm.open_mainfile(filepath=blend)
+        self.kit = kit_check.Checker(blend)
         me = bpy.data.objects['body'].data
         ob = bpy.data.objects['body']
-        self.B = posing.Body()
+        self.B = self.kit.B
         self.names = [g.name for g in ob.vertex_groups if g.name in set(self.B.names)]
         col = {g.index: self.names.index(g.name) for g in ob.vertex_groups if g.name in self.names}
         self.P = np.c_[character.verts(me), np.ones(len(me.vertices))]
@@ -73,9 +75,11 @@ def toward(az, el):
     return np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
 
 
-def shown(X, bvh, tri, lit, views):
-    """The lit area (cm2) each view sees, over one pose."""
+def shown(X, ways, tri, lit, views):
+    """The lit area (cm2) each view sees, over one pose. ways: what can be in the way."""
     t = np.nonzero(lit > 0.15)[0]
+    each = max(1.0, len(t) / MANY)
+    t = t[(np.arange(0, len(t), each)).astype(int)]
     a, b, c = X[tri[t, 0]], X[tri[t, 1]], X[tri[t, 2]]
     n = np.cross(b - a, c - a) / 2  # as long as the triangle's area
     mid = (a + b + c) / 3
@@ -87,60 +91,73 @@ def shown(X, bvh, tri, lit, views):
         d = Vector(v)
         for i in see:
             o = Vector(mid[i] + n[i] / size[i] * 0.004)
-            if bvh.ray_cast(o, d, 3.0)[0] is None:
+            if all(w.ray_cast(o, d, 3.0)[0] is None for w in ways):
                 out[k] += face[i] * lit[t[i]]
-    return out * 1e4
+    return out * 1e4 * each
 
 
-def rows(fig, src, names):
-    """What each move's camera shows of its muscles, and the camera that would show more."""
-    views = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'views.json')))
-    why = {k: v[2] for k, v in views.items() if isinstance(v, list) and len(v) > 2}
-    for name in names:
-        d = json.load(open(os.path.join(src, name + '.json')))
-        az, el = render.default_view(d)
-        which = muscles.working(d)
-        if not which:
-            continue
-        near = [a for a in range(-180, 180, 15) if min(abs(a), 180 - abs(a)) <= AWAY]
-        cams = [(float(az), float(el))] + [(float(a), float(e)) for e in sorted({9, 20, 40} | {el}) for a in near]
-        views = [toward(*c) for c in cams]
-        order, _ = render.drape_order(d)
-        picks = sorted({order[int(round(k * (len(order) - 1)))] for k in (0.0, 0.5, 1.0)})
-        hands = render.Stage._hands(Entry(d))
-        seen = {m: np.zeros(len(cams)) for m in which}
-        for i in picks:
-            u = d['unique'][i]
-            X = fig.posed(fig.B.solve(u['j'], d['nRight'], d.get('spine'), u['pose'], hands[i], 0.0, render.feet_down(d, i)))
-            bvh = BVHTree.FromPolygons([tuple(p) for p in X], fig.faces)
-            for m, sides in which.items():
-                seen[m] += shown(X, bvh, fig.tri, fig.muscle(m, sides), views) / len(picks)
-        row = {'name': name, 'title': d['title'], 'camera': [az, el], 'kit': sorted({p['type'] for p in d['props'] if p['type'] != 'mat'}), 'muscles': {}}
-        for m in which:
-            row['muscles'][m] = {'cm2': round(float(seen[m][0])), 'of best': round(float(seen[m][0] / max(seen[m].max(), 1e-6)), 2)}
-        main_ = next(iter(which))
-        row['main'] = main_
-        # The nearest camera that shows three quarters of the main muscle's best, and the most of the others.
-        turn = [abs((c[0] - az + 180) % 360 - 180) + 0.7 * abs(c[1] - el) for c in cams]
-        good = [k for k in range(len(cams)) if seen[main_][k] >= 0.75 * seen[main_].max()]
-        k = min(good, key=lambda k: turn[k])
-        row['use'] = [int(cams[k][0]), int(cams[k][1])]
-        row['then'] = {m: round(float(seen[m][k] / max(seen[m].max(), 1e-6)), 2) for m in which}
-        row['why'] = why.get(name) or why.get(d['form'])
-        yield row
+def solid(parts):
+    """Kit's parts (centimetres, the app's axes) as one thing to look past, or nothing."""
+    P, F, at = [], [], 0
+    for v, f, _ in parts:
+        P.append(np.asarray(v, float))
+        F += [tuple(int(k) + at for k in q) for q in f]
+        at += len(v)
+    return [BVHTree.FromPolygons([tuple(p) for p in np.concatenate(P) @ kit_gear.C3I * posing.CM], F)] if P else []
+
+
+def row(fig, d, g, views):
+    """What a move's camera shows of its muscles, and the camera that would show more; None for a move
+    that lights none. g: its gear. views: views.json."""
+    name, (az, el) = d['name'], render.default_view(d)
+    which = muscles.working(d)
+    if not which:
+        return None
+    near = [a for a in range(-180, 180, 15) if min(abs(a), 180 - abs(a)) <= AWAY]
+    cams = [(float(az), float(el))] + [(float(a), float(e)) for e in sorted({9, 20, 40} | {el}) for a in near]
+    way = [toward(*c) for c in cams]
+    order, _ = render.drape_order(d)
+    picks = sorted({order[int(round(k * (len(order) - 1)))] for k in (0.0, 0.5, 1.0)})
+    seen = {m: np.zeros(len(cams)) for m in which}
+    still = [q for _, parts in fig.kit.standing(d) for q in parts]
+    for i in picks:
+        S = g.pose(i)
+        X = fig.posed(S)
+        kit = still + [q for p in g.pieces for q in p.at(i)] + [q for _, parts in fig.kit.weights(g, S, i) for q in parts]
+        past = [BVHTree.FromPolygons([tuple(p) for p in X], fig.faces)] + solid(kit)
+        for m, sides in which.items():
+            seen[m] += shown(X, past, fig.tri, fig.muscle(m, sides), way) / len(picks)
+    out = {'name': name, 'title': d['title'], 'camera': [az, el], 'muscles': {}}
+    for m in which:
+        out['muscles'][m] = {'cm2': round(float(seen[m][0])), 'of best': round(float(seen[m][0] / max(seen[m].max(), 1e-6)), 2)}
+    main_ = out['main'] = next(iter(which))
+    # The nearest camera that shows three quarters of the main muscle's best, and the most of the others.
+    turn = [abs((c[0] - az + 180) % 360 - 180) + 0.7 * abs(c[1] - el) for c in cams]
+    good = [k for k in range(len(cams)) if seen[main_][k] >= 0.75 * seen[main_].max()]
+    k = min(good, key=lambda k: turn[k])
+    out['use'] = [int(cams[k][0]), int(cams[k][1])]
+    out['then'] = {m: round(float(seen[m][k] / max(seen[m].max(), 1e-6)), 2) for m in which}
+    out['why'] = next((v[2] for v in (views.get(name), views.get(d['form'])) if v and len(v) > 2), None)
+    return out
+
+
+def load_views():
+    return json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'views.json')))
 
 
 def hidden(r):
     """Why a move's camera won't do, or None. (views.json can say why it has to: a third value.)"""
     m = r['muscles'][r['main']]
-    return None if m['of best'] >= UNDER or r['why'] else f"{r['main']} {m['of best'] * 100:.0f}% in view from {r['camera'][0]:g},{r['camera'][1]:g}; {r['then'][r['main']] * 100:.0f}% from {r['use'][0]},{r['use'][1]}{' (look first: ' + ', '.join(r['kit']) + ')' if r['kit'] else ''}"
+    return None if m['of best'] >= UNDER or r['why'] else f"{r['main']} {m['of best'] * 100:.0f}% in view from {r['camera'][0]:g},{r['camera'][1]:g}; {r['then'][r['main']] * 100:.0f}% from {r['use'][0]},{r['use'][1]}"
 
 
 def main(argv):
     pos = [a for a in argv if not a.startswith('--')]
     opt = dict(a[2:].split('=', 1) for a in argv if a.startswith('--'))
     names = pos[2:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[1], '*.json')))]
-    got = list(rows(Figure(pos[0]), pos[1], names))
+    fig, views = Figure(pos[0]), load_views()
+    moves = (json.load(open(os.path.join(pos[1], n + '.json'))) for n in names)
+    got = [r for r in (row(fig, d, kit_gear.alone(d, fig.B, fig.kit.skin), views) for d in moves) if r]
     bad = sorted((r for r in got if hidden(r)), key=lambda r: r['muscles'][r['main']]['of best'])
     for r in bad:
         print(f"{r['name']:<24}{hidden(r)}")
