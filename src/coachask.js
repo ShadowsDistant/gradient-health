@@ -974,10 +974,12 @@
   function embedsFor(S, day, q, r) {
     const a = r.about || {}, E = GH.embeds;
     if (!r.topic) return [];
-    if (['strength', 'plateau', 'best'].includes(r.topic) && (a.muscle || (a.move || []).length)) {
-      const L = lifts(S, day), rows = chosen(L, a.move || [], a.muscle)(L.rose.concat(L.fell, L.held));
+    if (['strength', 'plateau', 'best'].includes(r.topic)) {
+      // The chart is of the lift the answer names first; asked about one thing, it's the only card.
+      const L = lifts(S, day), one = !!(a.muscle || (a.move || []).length), rows = chosen(L, a.move || [], a.muscle)(L.rose.concat(L.fell, L.held));
       const d = rows.map((x) => `lift:${x.id}`).find((t) => { const y = E.data(S, day, t); return y && !y.empty; });
-      return d ? [d] : [];
+      if (one) return d ? [d] : [];
+      if (d && r.topic === 'strength') return [`${d}:90d`].concat(E.forQuestion(S, day, q, r.topic).filter((t) => !/^lift:/.test(t)));
     }
     return E.forQuestion(S, day, q, r.topic);
   }

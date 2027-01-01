@@ -13,28 +13,30 @@ Training, food and health in one private Android app, with a coach that runs on 
 
 <p align="center"><a href="#credits"><img src="docs/refract-badge.svg" height="32" alt="Built with Refract"></a></p>
 
+<p align="center"><img src="docs/social/github-preview-1280x640.jpg" width="820" alt="Gradient Health: workouts that adapt to you. The app's Today screen beside the athlete who shows each exercise"></p>
+
 <p align="center">
   <img src="docs/screenshots/framed/today.png" width="200" alt="Today: a 35-day streak and today's workout">
-  <img src="docs/screenshots/framed/workout.png" width="200" alt="The workout player: the 3D figure doing a dumbbell curl, with the tempo strip lit">
+  <img src="docs/screenshots/framed/workout.png" width="200" alt="The workout player: the athlete doing a dumbbell curl, with the reps, the weight and the tempo">
+  <img src="docs/screenshots/framed/act-dark.png" width="200" alt="The coach, in dark mode: told there are only 15 minutes today, it offers a shorter workout to confirm">
   <img src="docs/screenshots/framed/around.png" width="200" alt="Built around you: a plan for a 68-year-old with balance problems and a sore knee">
-  <img src="docs/screenshots/framed/answer-dark.png" width="200" alt="The coach chat, in dark mode: a short answer with a card of how your curl has gone">
 </p>
 
 ## Why it's different
 
-**Built on research, and it shows its work.** Sets, reps, rest and how often each muscle trains come from the studies, not a template. Every rule is in the app with its sources and how strong the evidence is, and Why this plan explains your week.
+**Built on research, and it shows its work.** Sets, reps, rest and how often each muscle trains come from studies, not a template. Every rule is in the app with its sources and how strong the evidence is, and Why this plan explains your week.
 
-**It learns from one question.** After each exercise it asks how many more reps you could have done. That answer moves you on (more reps, more weight, then a harder version), and a short night or sore muscles take a set off each exercise that day.
+**It learns from one question.** After each exercise it asks how many more reps you could have done. Your answer moves you on: more reps, more weight, then a harder version. A short night or sore muscles make that day easier.
 
-**It fits your body, not just your goals.** Your age, sore joints and weaker side change the plan. So do health conditions like osteoporosis, type 2 diabetes, high blood pressure, arthritis and back pain. From 60, leg days get fast reps and every muscle trains twice a week, and wheelchair users get a seated plan.
+**It fits your body, not just your goals.** Your age, sore joints and a weaker arm or leg change the plan. So do health conditions like osteoporosis, type 2 diabetes, high blood pressure, arthritis and back pain. From 60, every muscle trains twice a week, and wheelchair users get a seated plan.
 
-**A 3D figure shows every move.** 344 exercises for home or the gym, with motion made in Blender, at the right tempo with the working muscles lit; the moves plans use most are checked against coaching guides. The first time you meet a move it walks you through it, and one-sided moves tell you when to switch. No equipment? A chair, a wall and a towel go a long way.
+**Every move, shown properly.** 344 exercises for home or the gym, rendered in Blender at the right tempo with the working muscles lit. Drag to turn the athlete and look from any side. The first time you meet a move, the app walks you through it. No equipment? A chair, a wall and a towel go a long way.
 
-**A coach on your phone.** Ask about your numbers, or change your plan by saying what you want: "more legs, my knees hurt, 20 minutes". The AI runs offline, and every answer is checked against your own data. Or use Claude with your own API key and spending limits.
+**A coach that can act.** Say "I only have 15 minutes", "swap split squats" or "move tomorrow to Saturday" and it offers the change as a card. Nothing happens until you confirm, and you can undo it. It works with no AI at all, with a model that runs offline on your phone, or with Claude and your own API key and spending limit.
+
+**Your heart rate while you train.** Connect a chest strap, or a watch that broadcasts over Bluetooth, and your heart rate and zone are on the workout screen. It stays on your phone. (A Galaxy Watch needs a broadcasting app, such as Heart for Bluetooth.)
 
 **Private by design.** No account, no ads, no analytics. Your health data stays on your phone, and your health conditions are never sent to Claude.
-
-**Made to feel good.** Liquid glass, smooth motion and 59 distinct haptics, in light and dark.
 
 <p align="center">
   <img src="docs/screenshots/framed/rest-dark.png" width="200" alt="Rest timer, in dark mode, asking how many more you could have done">
@@ -50,7 +52,7 @@ Training, food and health in one private Android app, with a coach that runs on 
 | **Today** | Today's workout, how long it takes, and Start; what the coach changed is a tap away |
 | **Plan** | Your week from your answers: strength, plus walks, intervals, mobility, balance or short snacks, why it's built that way, and an AI check you approve |
 | **Your plans** | Build your own from pictures of every move or a ready-made split, or ask the coach, and share it with a short code or a QR code; a newer version of a plan updates the one you have |
-| **While you train** | A voice coach that says each move and counts it out, and lock-screen controls with the timer |
+| **While you train** | A voice coach that says each move and counts it out, live heart rate, and lock-screen controls with the timer |
 | **Widgets** | Your next workout and your week on your home screen |
 | **Activities** | Runs, walks, hikes and rides with GPS, auto-pause and spoken splits |
 | **Food** | Calories and macros by meal, with a barcode scanner |

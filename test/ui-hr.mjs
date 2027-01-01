@@ -258,6 +258,8 @@ await part('In the workout', async () => {
   await onTo(x, resting);
   await x.settle(1200);
   check('a rest: the number is inside the ring, and the ring, the time and the rest are where they were', (await chip(x.ev)).at === 'rest' && JSON.stringify((await x.ev(places)).filter((p) => !/pl-count/.test(p))) === JSON.stringify(restAt.filter((p) => !/pl-count/.test(p))), [await x.ev(places), restAt]);
+  // (Time enough in it for all of what follows: the plan's own can be a 20-second change of exercise.)
+  await x.ev(() => { for (let i = 0; i < 16; i++) window.GH.ui.act.plMore(); });
   await x.settle(4000);
   await x.ev(() => { window.__hr.bpm = 139; }); await x.settle(5000);
   await x.ev(() => { window.__hr.bpm = 127; }); await x.settle(6000);
@@ -280,7 +282,7 @@ await part('In the workout', async () => {
   await x.ev(() => { window.__hr.contact = 1; window.__hr.bpm = 110; }); await x.settle(3000);
 
   // Far too high for a rest.
-  await x.ev(() => { window.__hr.bpm = 212; for (let i = 0; i < 4; i++) window.GH.ui.act.plMore(); });
+  await x.ev(() => { window.__hr.bpm = 212; });
   await x.settle(7000);
   const before = await x.ev(() => document.querySelector('.pl-hr-note').textContent);
   await x.settle(20000);

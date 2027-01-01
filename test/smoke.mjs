@@ -149,6 +149,8 @@ await page.waitForSelector('#screen[data-view="today"] .session');
 await page.waitForTimeout(1600);
 check('Look around first: Today, and no tour before the first workout', await page.evaluate(() => !document.querySelector('dialog.tour-sheet[open]')));
 check('the page draws edge to edge with the shell\'s insets', await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sat').trim() === '32px'));
+const blank = await page.evaluate(() => [...new Set(window.GH.CHANGELOG.flatMap((e) => e.items.map(([icon]) => icon)))].filter((icon) => !/<(path|circle|rect|line)/.test(window.GH.ui.icon(icon))));
+check('every note in What\'s new has an icon that draws', blank.length === 0, blank);
 check('status bar icons follow the page theme', await page.evaluate((d) => window.__bars === d, dark));
 
 section('Today');
