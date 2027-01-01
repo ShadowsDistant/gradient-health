@@ -159,11 +159,6 @@
       "ankle": "the ankle goes past its range: anF 41°@0ms (3.5 past)"
     }
   },
-  "pecFly": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
-    }
-  },
   "pistol": {
     "open": {
       "ankle": "the ankle goes past its range: anN 38°@2000ms (0.8 past)"
@@ -172,11 +167,6 @@
   "proneLift": {
     "open": {
       "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
-    }
-  },
-  "revFlyMachine": {
-    "open": {
-      "ankle": "the ankle goes past its range: anN 56°@0ms (18.6 past)"
     }
   },
   "sideLyingLift": {

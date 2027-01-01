@@ -2369,7 +2369,7 @@
  },
  "pecFly": {
   "hash": "2s0mn1t6cy",
-  "inputs": "1q0l13qqy13",
+  "inputs": "gocq1rgglr",
   "form": "pecFly",
   "moves": [
    "fly_pec"
@@ -2379,7 +2379,7 @@
    0.02,
    0.8
   ],
-  "bytes": 468
+  "bytes": 486
  },
  "pelvicTilt": {
   "hash": "t5ssih7qlk",
@@ -2668,7 +2668,7 @@
  },
  "revFlyMachine": {
   "hash": "15hw43aeqxb",
-  "inputs": "24141f0u74r",
+  "inputs": "jwpf6su13j",
   "form": "revFlyMachine",
   "moves": [
    "rev_fly_machine"
@@ -2678,7 +2678,7 @@
    0.02,
    0.8
   ],
-  "bytes": 476
+  "bytes": 494
  },
  "row": {
   "hash": "2fakcy25ozb",

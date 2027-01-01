@@ -1942,5 +1942,142 @@
     },
     "reviewed": "2027-01-01: start, middle and bottom of the rep from the front and from three-quarters, before and after, on the rendered figure",
     "notes": "The lift had him hovering: the kneeling knee 33 cm up with its foot under him, the front foot 11 cm off the floor."
+  },
+  "pecFly": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Pec deck (sitting with the back on the pad and the feet flat, the arms at about chest height, brought together in front in a wide arc and let back until the chest stretches, the elbows kept bent)",
+    "rules": [
+      {
+        "say": "Start with the arms open, a little behind the chest",
+        "m": "upperArmFwd.N",
+        "when": "a",
+        "lo": -30,
+        "hi": 0
+      },
+      {
+        "say": "Brought together in front",
+        "m": "handsApart",
+        "when": "b",
+        "hi": 30
+      },
+      {
+        "say": "Hands at shoulder height all the way",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 12
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from in front and behind, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 56 degrees back under the seat and the feet stood inside the machine's post. The arms were right."
+  },
+  "revFlyMachine": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Reverse fly on the pec deck (facing the pad, the feet flat, the arms taken from in front out to the sides at about shoulder height, the elbows kept bent, no shrug)",
+    "rules": [
+      {
+        "say": "Start with the hands together in front",
+        "m": "handsApart",
+        "when": "a",
+        "hi": 30
+      },
+      {
+        "say": "Opened until the arms are out to the sides",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "hi": 0
+      },
+      {
+        "say": "Hands at shoulder height all the way",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "The shoulders do not shrug",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Sitting tall",
+        "m": "trunkTilt",
+        "hi": 3
+      },
+      {
+        "say": "Thighs along the seat",
+        "m": "thighDrop.N",
+        "hi": 12
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.N",
+        "hi": 10
+      },
+      {
+        "say": "Shins upright, feet under the knees",
+        "m": "shinTilt.F",
+        "hi": 10
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "Feet flat on the floor",
+        "m": "heelLift.F",
+        "hi": 0.5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "sit"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: start and peak of the rep from in front and behind, before and after, on the rendered figure",
+    "notes": "He now sits as in seatSqueeze. The shins sloped 56 degrees back under the seat and the feet stood inside the machine's post. The arms were right."
   }
 }
