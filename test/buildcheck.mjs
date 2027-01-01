@@ -68,7 +68,14 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // 1.17: live heart rate adds 3,200: half is the privacy policy's words, and the rest its places in the
 // player, an activity and Plan, and the stand-ins for its part (src/hr.js and src/ui/hr.js, 27 KB,
 // load only for someone with a watch or strap connected).
-const BUDGET = 2258900;
+// 1.17's sessions add 27,400: what a week holds and how it moves on (a knee bend and a pull every week,
+// strength sessions with their own rests and lighter sets on the way up, strength as a circuit, a gym's
+// own exercises, one dumbbell or a pair, easing back after a break), beside 1.16.1's rules, which the
+// weeks before S.sessionsFrom still plan by. It's all in the engine the calendar plans today with, so
+// it can't wait for a part of its own; the words behind it (src/kindswhy.js, science, set-up) are in
+// theirs. The coach's answers moved out to a part that loads with the chat (coachQa), which took 22,600
+// off.
+const BUDGET = 2264000;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

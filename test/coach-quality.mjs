@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { people, QUESTIONS, TAILOR } from './coachfixture.mjs';
 
-const FLOOR = { questions: 392, tailor: 16 };
+const FLOOR = { questions: 394, tailor: 16 };
 
 const other = process.env.COACH_ROOT;
 const { load, check, section, done } = await import(other ? pathToFileURL(join(other, 'test/lib.mjs')).href : './lib.mjs');
@@ -36,6 +36,7 @@ function holds(got, want, day) {
   return Object.entries(want).every(([k, v]) => {
     let g = got[k];
     if (got.kind === 'move' && (k === 'from' || k === 'to')) g = g - day;
+    if (Array.isArray(v) && !Array.isArray(g)) return v.includes(g); // (any one of these)
     if (Array.isArray(v)) return Array.isArray(g) && v.every((e) => g.includes(e)) && (k !== 'weekdays' || g.length === v.length);
     if (v && typeof v === 'object') return !!g && Object.entries(v).every(([kk, vv]) => JSON.stringify(g[kk]) === JSON.stringify(vv));
     return g === v;
@@ -90,5 +91,15 @@ if (!scoreOnly) {
   check(`at least ${FLOOR.questions} of ${results.length} questions answered as a good coach would`, good >= FLOOR.questions, results.filter((r) => r.f.length).map((r) => `[${r.x.who}] "${r.x.q}": ${r.f.join('; ')}`).join('\n      '));
   check(`at least ${FLOOR.tailor} of ${tailored.length} requests to Tailor my plan read right`, goodT >= FLOOR.tailor, tailored.filter((r) => r.f.length).map((r) => `"${r.x.q}": ${r.f.join('; ')}`).join('\n      '));
   check('the floor is where the score is (raise it when the score goes up)', good <= FLOOR.questions && goodT <= FLOOR.tailor, `${good} and ${goodT}`);
+  // The same questions from someone who trains seated: no answer sends them for a walk.
+  const walks = [];
+  for (const x of QUESTIONS) {
+    if (/walk|\brun|jog|step/i.test(`${x.q} ${(x.after || []).join(' ')}`)) continue;
+    const { S, day } = P[x.who], T = JSON.parse(JSON.stringify(S));
+    T.profile.conditions = [...new Set([...(T.profile.conditions || []), 'seated'])];
+    const a = ask(T, day, x);
+    if (/\bwalk|shoes on/i.test(a.text)) walks.push(`"${x.q}": ${a.text.slice(0, 200)}`);
+  }
+  check('someone who trains seated is never sent for a walk', walks.length === 0, walks.slice(0, 8).join('\n      '));
   done();
 }

@@ -167,7 +167,7 @@
       if (S.active) return nope('start', {}, 'There\'s an unfinished workout from an earlier day. Check in or discard it on Today first.');
       const p = B().todayPlan(S, day);
       const n = WK().week(S, day);
-      if (p.type === 'done') return nope('start', {}, `Today's workout is already done. ${n && n.next ? `Next is ${low(n.next.title)} ${WK().when(day, n.next.day)}. ` : ''}If you want to move, an easy walk is the best extra.`);
+      if (p.type === 'done') return nope('start', {}, `Today's workout is already done. ${n && n.next ? `Next is ${low(n.next.title)} ${WK().when(day, n.next.day)}. ` : ''}If you want to move, ${GH.brain.seatedPlan(S.profile) ? 'some easy seated cardio' : 'an easy walk'} is the best extra.`);
       if (p.type !== 'workout' && !p.next) return nope('start', {}, `There's nothing left to train this week.${n && n.next ? ` The next workout is ${low(n.next.title)} ${WK().when(day, n.next.day)}.` : ''}`);
       if (p.type !== 'workout') {
         const x = WK().day(S, day, p.next.day);
@@ -314,7 +314,7 @@
         tried = tried || (v.rejected[0] && v.rejected[0].reason);
       }
       if (want.length) {
-        const can = near(open(fam)).slice(0, 3).map(moveName);
+        const can = near(open(fam)).filter((m) => M().MOVES[m].name.split(',')[0] !== M().MOVES[id].name.split(',')[0]).slice(0, 3).map(moveName); // (not another version of the one they're dropping)
         return nope('swap', args, `${cap(moveName(want[0]))} can't take its place${tried ? `: ${low(tried).replace(/\.$/, '')}` : ' with your kit and joints, or works other muscles'}.${can.length ? ` These can: ${list(can)}.` : ''}`, can.length ? { or: { kind: 'swap', from: args.from, to: null } } : null);
       }
     }

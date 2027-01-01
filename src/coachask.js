@@ -66,7 +66,7 @@
     ['away', [[/\b(?:im|i am|we are|were) (?:off|going|flying|heading|away) (?:to|for|in) \w+.*\b(?:week|weekend|month|tomorrow|days?|monday|friday|saturday|sunday)\b/, 10], [/\b(vacation|holidays?|traveling|travel|trip|hotel|camping|cruise|festival|abroad|going away|on the road)\b/, 9], [/\b(?:week|weeks|days|month|fortnight|some time) off\b|\btak(?:e|ing) (?:a |some |the )?(?:\w+ )?(?:break|time off|week off)\b/, 12]]],
     ['streak', [[/\bstreak\b/, 10], [/\bfreeze\b/, 8], [/\bhabit\b/, 5]]],
     ['deload', [[/\bdeload\w*\b/, 11], [/\b(?:light|lighter|easy|easier|rest|recovery) week\b/, 9]]],
-    ['sides', [[/\b(?:left|right) (?:arm|leg|side|bicep|hand|one)\b/, 7], [/\b(?:one|either|which|an?) (?:of my )?(?:arm|leg|side)s? (?:\w+ )?(?:weaker|stronger|smaller|bigger|behind)\b|\b(?:weaker|stronger) (?:side|arm|leg)\b|\bimbalance\w*|\buneven\b|\blopsided\b|\barm gap\b/, 10], [/\bgap\b/, 3]]],
+    ['sides', [[/\b(?:left|right) (?:arm|leg|side|bicep|hand|one)\b/, 7], [/\b(?:left|right) (?:arm|leg|side|bicep)\b.*\b(?:weaker|stronger|smaller|bigger|behind)\b|\b(?:weaker|stronger|smaller|bigger)\b.*\b(?:left|right)\b/, 10], [/\b(?:one|either|which|an?) (?:of my )?(?:arm|leg|side)s? (?:\w+ )?(?:weaker|stronger|smaller|bigger|behind)\b|\b(?:weaker|stronger) (?:side|arm|leg)\b|\bimbalance\w*|\buneven\b|\blopsided\b|\barm gap\b/, 10], [/\bgap\b/, 3]]],
     ['effort', [[/\b(?:cant|cannot|couldnt|didnt|dont|fail\w*) (?:to )?(?:quite )?(?:finish|complete|hit|reach|do|get|manage)\b.*\b(?:sets?|reps?|target)\b/, 13], [/\bto failure\b|\bfailure\b/, 9], [/\breps? left\b|\breps in reserve\b|\bin the tank\b/, 11], [/\bhow hard\b/, 9], [/\beffort\b/, 6], [/\b(?:burn|burns|burning)\b(?!.*\b(?:fat|calories)\b)/, 9], [/\bpush (?:myself|it|harder)\b/, 5]]],
     ['rest', [[/\b(?:rest|wait|break)\b.*\bbetween\b|\bbetween (?:sets|exercises|moves|rounds)\b/, 12], [/\bhow long\b.*\brest\b|\brest (?:time|times|period|periods|timer|longer|shorter|more|less|enough)\b/, 10]]],
     ['warmup', [[/\bwarm(?:ing)? ups?\b/, 11], [/\bcool downs?\b/, 9], [/\bstretch(?:es|ing)?\b/, 8], [/\bmobility\b/, 5]]],
@@ -735,9 +735,9 @@
       }
       const c = S.catchup.arm, t = (c.tests || [])[(c.tests || []).length - 1], f = (c.tests || [])[0], weak = B().weakSide(S, 'arm');
       if (!t) return `You haven't done a left and right test yet. It runs every two weeks on an arm day, and then I can tell you.${weak ? ` Until then your **${say(weak)} arm** goes first and gets an extra set, as you set it.` : ''}`;
-      const low1 = t.L != null && t.R != null ? (t.L < t.R ? 'L' : t.R < t.L ? 'R' : null) : weak;
+      const low1 = t.left < t.right ? 'L' : t.right < t.left ? 'R' : null;
       if (!low1 || t.gap < 0.02) return `Your arms are even: the last test had a gap of ${pct(t.gap)}.`;
-      return `${f !== t && t.gap < f.gap - 0.02 ? `Yes: the gap is down from ${pct(f.gap)} to **${pct(t.gap)}**.` : `Your last test had a **${pct(t.gap)} gap**, with your ${say(low1)} arm behind.`} ${weak ? `Your ${say(weak)} arm goes first and gets an extra set until the gap is under 10%.` : `That's ${t.gap < 0.1 ? 'even enough' : 'small'}, so neither arm gets an extra set. One starts if the gap reaches 15%.`}`;
+      return `${f !== t && t.gap < f.gap - 0.02 ? `The gap is down from ${pct(f.gap)} to **${pct(t.gap)}**.` : `Your last test had a **${pct(t.gap)} gap**, and your ${say(low1)} arm is behind.`} ${weak ? `Your ${say(weak)} arm goes first and gets an extra set until the gap is under 10%.` : `That's ${t.gap < 0.1 ? 'even enough' : 'small'}, so neither arm gets an extra set. One starts if the gap reaches 15%.`}`;
     },
     deload(S, day, x) {
       const w = B().calendar(S, day).weeks[B().weekStart(day)], on = !!(w && w.phase.deload);
@@ -917,8 +917,21 @@
     const acts = ok.slice();
     if (x.topic === 'grow' && A && x.about.muscle && !acts.length) { const c = A.check(S, day, Object.assign({ kind: 'tailor' }, GROUP[x.about.muscle] ? { muscles: [x.about.muscle] } : { focus: x.about.muscle === 'arms' ? ['biceps', 'triceps'] : [x.about.muscle] })); if (c.ok) acts.push(c); }
     if (x.topic === 'motivation' && A && !acts.length) { const c = A.check(S, day, { kind: 'shorter', minutes: 10 }); if (c.ok) acts.push(c); }
-    return Object.assign(base, { topic: x.topic, text: String(text).trim(), acts, did: ok.length > 0 });
+    return Object.assign(base, { topic: x.topic, text: seatedWords(S, String(text).trim()), acts, did: ok.length > 0 });
   }
+  // Someone who trains seated has seated cardio where others have a walk (GH.brain.lightPlan), so no
+  // answer sends them for one.
+  const SEATED = [
+    [/\b[Pp]ut your shoes on and walk for (\d+) minutes/g, 'Do $1 easy minutes of seated cardio'],
+    [/\ba (\d+)-minute walk after a meal adds about [\d,]+/gi, '$1 minutes of seated cardio after a meal helps'],
+    [/\b(a|A) (\d+)-minute walk\b/g, '$2 minutes of seated cardio'],
+    [/\b(?:an|a) \*\*?easy walk\*\*?|\ban \*\*easy walk\*\*/gi, 'easy **seated cardio**'],
+    [/\bor go for a walk instead/g, 'or do something easy instead'], [/\b(?:take|go for) a walk\b/g, 'move gently'],
+    [/\bwalk a lot\b/g, 'keep moving'], [/\bany extra walk counts/g, 'anything extra counts'], [/\bbrisk walks count\b/g, 'seated cardio counts'],
+    [/\b(?:an|a|any) (?:easy |brisk |short )?walk\b/g, 'some seated cardio'], [/\b(?:An|A|Any) (?:easy |brisk |short )?walk\b/g, 'Some seated cardio'],
+    [/\bWalks\b|\bWalking\b/g, 'Seated cardio'], [/\bwalks\b|\bwalking\b/g, 'seated cardio'], [/\bwalk\b/g, 'seated cardio'], [/\bWalk\b/g, 'Seated cardio'],
+  ];
+  const seatedWords = (S, text) => (B().seatedPlan(S.profile) ? SEATED.reduce((t, [re, to]) => t.replace(re, to), text.replace(/\bwalk you through\b/g, 'take you through')).replace(/(^|[.!?]\s+)([a-z])/g, (m, a, c) => a + c.toUpperCase()) : text);
   // The answer's words alone, without marks: what the on-device model is given, and what stands in for
   // a model's answer (GH.coach.grounded).
   const plainText = (t) => String(t || '').replace(/\*\*/g, '').replace(/^\s*(?:-|\d\.)\s+/gm, '').replace(/\n+/g, ' ').replace(/ {2,}/g, ' ').trim();

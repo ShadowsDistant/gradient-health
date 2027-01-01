@@ -99,7 +99,7 @@ export function sourceOf(m) {
   const rep = m.rep || [];
   const flowing = !!m.flow || rep.some((s) => s.through);
   return {
-    view: m.view || 'side', pin: m.pin || null, poses: m.poses, bend: m.bend || null, props: m.props || [], equip: m.equip || [],
+    view: m.view || 'side', pin: m.pin || null, poses: m.poses, bend: m.bend || null, props: m.props || [], equip: (m.equip || []).map((e) => { if (!e.one) return e; const o = Object.assign({}, e); delete o.one; return o; }), // (one dumbbell or two, the motion's the same)
     form: m.form || null, uni: !!m.uni, lead: m.leadLimbs || null, chin: /chin/.test(m.id || ''),
     // The muscles only where the lift reads them: a curl's palms-up grip, and which way up a figure
     // seen from above lies.

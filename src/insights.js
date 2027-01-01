@@ -94,7 +94,7 @@
       const up = r.avg > b.avg;
       out.push({ id: `trend:steps:${up ? 'up' : 'down'}`, cat: 'trend', metric: 'steps', icon: 'navigate', tone: up ? 'good' : 'watch', n: r.n + b.n, effect: Math.abs(r.avg / b.avg - 1) / 0.15,
         title: `Steps ${up ? 'up' : 'down'} ${pct(r.avg / b.avg - 1)}`,
-        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
+        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up || (GH.brain.seatedPlan && GH.brain.seatedPlan(S.profile)) ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
         evidence: `${plural(r.n, 'day')} this week vs ${b.n} before` });
     }
     // Resting heart rate: ±3 bpm.

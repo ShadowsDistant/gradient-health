@@ -23,7 +23,7 @@ const CASES = [
   ['a shorter workout', 'main', { kind: 'shorter', minutes: 12 }, (S, d) => plan(S, d).estimateMin <= 14],
   ['an easier one', 'main', { kind: 'easier' }, (S, d) => B.readiness(S, d).minus === 1],
   ['a workout moved', 'main', { kind: 'move', from: 'tomorrow', to: 'sat' }, (S, d) => GH.planWeek(S, d).days.some((x) => x.day === d + 2 && x.kind === 'workout')],
-  ['an exercise swapped', 'main', { kind: 'swap', from: 'single leg bridge' }, (S, d) => !GH.planWeek(S, d).days.concat(GH.planWeek(S, d).next.days).some((x) => x.session && x.session.items.some((it) => it.moveId === 'hg_bridge1'))],
+  ['an exercise swapped', 'main', { kind: 'swap', from: 'split squat' }, (S, d) => !GH.planWeek(S, d).days.concat(GH.planWeek(S, d).next.days).some((x) => x.session && x.session.items.some((it) => /^sq_split(_slow)?$/.test(it.moveId)))],
   ['the workout started', 'main', { kind: 'start' }, (S) => !!S.active],
   ['protein added', 'main', { kind: 'protein', grams: 25 }, (S, d) => B.proteinToday(S, d) === 85],
   ['a run logged', 'main', { kind: 'log', activity: 'run', minutes: 30 }, (S, d) => logged(S, d, 30)],

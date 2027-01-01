@@ -38,7 +38,7 @@
     const S = U.S;
     const load = B().loadInfo(S, m);
     const side = opts && opts.side;
-    const cues = M().cuesFor(m, load && load.key).slice(0, S.complexity > 0 ? 1 : 3);
+    const cues = M().cuesFor(m, load && load.key, B().eqFor(S, U.today())).slice(0, S.complexity > 0 ? 1 : 3);
     // The muscles doing the work (the move's first `prime`), then the ones helping.
     const muscles = (m.muscles || []).map(MUSCLE_NAME);
     const and = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');

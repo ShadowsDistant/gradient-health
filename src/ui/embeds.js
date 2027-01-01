@@ -168,6 +168,13 @@
         if (loads.size === 1) at = ` at ${Math.round(b.toUnit([...loads][0], units) * 2) / 2} ${units}`;
         points = Object.keys(best).map(Number).sort((a, c) => a - c).filter((d) => (loaded ? best[d].load > 0 : best[d].amount > 0)).map((d) => ({ day: d, value: loaded ? b.toUnit(best[d].load, units) : best[d].amount }));
       }
+      // (A ladder that has just moved on to a harder version, not done yet: the one before it, which is
+      // where its history is.)
+      if (!points.length && !sp.prev) { // (said as what's next)
+        const on = Object.keys(GH.moves.LADDERS).find((f) => S.prog && S.prog[f] && S.prog[f].rung === id);
+        const was = on && S.log.slice().reverse().flatMap((l) => (l.type === 'workout' && l.checkedIn ? l.items || [] : [])).find((it) => it.kind === 'move' && it.fam === on && it.moveId !== id && it.sets && it.sets.length);
+        if (was) return DATA.lift(S, day, Object.assign({}, sp, { arg: was.moveId, prev: true, next: mv.name.toLowerCase() }));
+      }
       if (!points.length) return { kind: 'lift', empty: `No ${mv.name.toLowerCase()} logged ${sp.range < 90 ? `in the last ${sp.range} days` : 'yet'}` };
       const unit = what === 'reps' ? 'reps' : what === 'time' ? 's' : units;
       const r = (v) => (unit === 'kg' ? Math.round(v * 2) / 2 : Math.round(v));
@@ -179,7 +186,7 @@
         kind: 'lift', token: sp.token, title: mv.name, icon: 'dumbbell', tone: 'indigo', range: `Last ${sp.range} days`,
         text: String(r(last.value)), unit, per: what === 'max' ? 'estimated max' : `best set${at}`,
         vs: points.length > 1 && delta ? { trend: `${delta > 0 ? '+' : '-'}${Math.abs(delta)} ${unit}`, dir: delta > 0 ? 'up' : 'down', tone: delta > 0 ? 'good' : 'neutral', text: `since ${b.fmtDay(first.day, false)}` } : null,
-        note: lv ? `Level ${lv.level} of ${lv.of}` : '',
+        note: lv ? `Level ${lv.level} of ${lv.of}` : sp.next ? `Next: ${sp.next}` : '',
         chart: { kind: 'line', points, from: first.day, to: day, gap: 45 }, open: { act: 'move', arg: id },
       };
     },

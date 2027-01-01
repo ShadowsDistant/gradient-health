@@ -86,19 +86,21 @@
       if (x.day === today && D === today) { let m = null; try { m = x.estimateMin; } catch (err) { m = null; } if (num(m) && m > 0) return Math.round(m); }
       return minutes(S, c, cal, x.day, x.tpl, today);
     };
+    // (Its name as its minutes: the session's for this week and next, the week's own after that.)
+    const name = (x) => text(b.weekStart(x.day) <= b.weekStart(today) + 7 ? x.title : x.about) || 'Workout';
     const v = {
       kind: KIND[e.kind] || 'none',
       streak: Math.max(0, Math.round((w.streak && w.streak.current) || 0)),
       week: w.days.map((x) => (x.light && x.light.done ? 'L' : MARK[x.kind] || 'r')).join(''),
     };
     if (e.kind === 'today') {
-      v.title = text(e.title) || 'Workout';
+      v.title = name(e);
       v.min = min(e);
       if (D === today && S.active && S.active.day === today) v.active = true;
     } else if (e.kind === 'done') v.title = text(e.title);
     // The workout after this day: later this week, or in next week's plan.
     const nx = w.days.concat(w.next.days).find((x) => x.day > D && x.kind === 'workout');
-    if (nx) v.next = { in: nx.day - D, title: text(nx.title) || 'Workout', min: min(nx) };
+    if (nx) v.next = { in: nx.day - D, title: name(nx), min: min(nx) };
     return v;
   }
 

@@ -706,7 +706,7 @@
         <p class="t-footnote rf-muted" id="dsDaysNote">${U.esc(daysNote(d))}</p>
         <p class="t-headline">Minutes per workout: <span id="dsMinOut" class="rf-num">${d.minutes}</span></p>
         <div class="rf-slider"><div class="rf-slider-control"><input class="rf-slider-input" type="range" min="10" max="60" step="5" value="${d.minutes}" aria-label="Minutes per workout" data-on="dsMin" id="dsMin"></div></div>
-        <ul class="rf-list sheet-gap">${U.sw('Light days', d.lightDays, 'data-on="dsLight"', 'Walk and mobility on off days')}</ul>
+        <ul class="rf-list sheet-gap">${U.sw('Light days', d.lightDays, 'data-on="dsLight"', `${B().seatedPlan(U.S.profile) ? 'Seated cardio' : 'Walk'} and mobility on off days`)}</ul>
         <p class="t-footnote rf-muted">If this week has started, new days begin next Monday. Time changes apply from today.</p>
       </div>`;
     const ctl = U.sheet({ title: 'Days and time', size: 'auto', body: body(), action: { label: 'Save', act: 'daysSave' } });

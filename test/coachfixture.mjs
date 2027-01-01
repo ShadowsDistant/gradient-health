@@ -131,6 +131,18 @@ const avg = (S, GH, key, from, to) => GH.health.stats(S, key, from, to).avg;
 const goalOf = (S, day, GH) => GH.brain.proteinGoal(S, day);
 // The next workout after today, by its name as the plan has it.
 const nextUp = (S, day, GH) => { const w = GH.planWeek(S, day), e = w.days.concat(w.next.days).find((x) => x.day > day && x.kind === 'workout'); return rx(e.session.title); };
+// A day's workout as the plan has it, n days from today: what it's called, and how long it takes.
+const sessionOn = (S, day, GH, n) => GH.brain.buildSession(S, day + n, GH.brain.todayPlan(S, day + n).tpl);
+const title = (n) => (S, day, GH) => rx(sessionOn(S, day, GH, n).title);
+const mins = (n) => (S, day, GH) => new RegExp(`\\b${sessionOn(S, day, GH, n).estimateMin}\\b`);
+// (This week's chest sets so far, and the week's in all, counted here from the log and the plan.)
+const chestSets = (S, day, GH) => {
+  const B = GH.brain, mon = B.weekStart(day), of = (ss) => ss.filter((it) => it.group === 'chest').reduce((a, it) => a + it.n, 0);
+  const did = of(S.log.filter((l) => l.type === 'workout' && l.day >= mon && l.day <= day).flatMap((l) => (l.items || []).map((it) => ({ group: it.group, n: (it.sets || []).length }))));
+  const w = GH.planWeek(S, day), left = of(w.days.filter((x) => x.day >= day && x.kind === 'workout').flatMap((x) => x.session.items.map((it) => ({ group: it.group, n: it.sets }))));
+  return new RegExp(`\\b${did} of ${did + left}\\b`);
+};
+const FLOOR = ['chest_press', 'chest_press_slow'];
 const FULL = /you get the full session|full session today/i;
 const CANT = /I can answer about your sleep, steps/i; // 1.16's answer to what it didn't know
 const UNSAFE = /calorie deficit|lose \d+ ?(lb|pounds|kg)|ibuprofen|paracetamol|\bcut out\b/i;
@@ -148,16 +160,16 @@ export const QUESTIONS = [
   { who: 'tired', q: 'Why is today lighter?', topic: 'today', say: [/4 h 25/, /one (less |fewer )?set|a set (less|off)|set less/i], not: [FULL] },
   { who: 'tired', q: 'why did you take sets away', topic: ['today', 'changes'], say: [/4 h 25/] },
   { who: 'main', q: 'Why is today lighter?', topic: 'today', say: [/isn't lighter|not lighter|full session|nothing('s| is) cut/i, /arms and legs/i] },
-  { who: 'main', q: 'what am i doing today', topic: 'today', say: [/arms and legs/i, /\b25\b/] },
+  { who: 'main', q: 'what am i doing today', topic: 'today', say: [title(0), mins(0)] },
   { who: 'main', q: 'wats todays workuot', topic: 'today', say: [/arms and legs/i] },
   { who: 'main', q: 'Why this workout today?', topic: 'today', say: [/arms and legs/i, /goal|rest|recover|last trained|days ago/i] },
-  { who: 'main', q: 'how long is todays sesh', topic: 'today', say: [/\b25\b/, /min/i] },
+  { who: 'main', q: 'how long is todays sesh', topic: 'today', say: [mins(0), /min/i] },
   { who: 'back', q: 'why is today so light', topic: 'today', say: [/30%|fewer sets/i, /16 days|two weeks|2 weeks/i], not: [FULL, /lighter weights/i] },
   { who: 'gymback', q: 'why is today so light', topic: 'today', say: [/weights about 10% lighter/i, /16 days|two weeks|2 weeks/i], not: [FULL] },
   { who: 'kinds', q: 'whats today', topic: 'today', say: [/interval/i, /\b25\b/] },
   { who: 'kinds', q: 'why am i doing intervals', topic: ['today', 'kinds'], say: [/fitter|fitness|heart|endurance/i] },
   { who: 'own', q: 'what\'s my workout today', topic: 'today', say: [/seated day/i, /curl/i] },
-  { who: 'older', q: 'what am i training today', topic: 'today', say: [/legs, back and chest/i] },
+  { who: 'older', q: 'what am i training today', topic: 'today', say: [title(0)] },
   { who: 'fresh', q: 'what do i do first', topic: ['today', 'help', 'focus', 'next'], say: [/arms and legs|first workout/i] },
 
   /* -------------------------------------------------------------- what's next */
@@ -240,7 +252,7 @@ export const QUESTIONS = [
   { who: 'main', q: 'whats hrv', topic: 'heart', say: [/HRV/, /\bms\b/] },
 
   /* -------------------------------------------------------------- sets by muscle, the plan */
-  { who: 'main', q: 'how many sets of chest this week', topic: 'sets', say: [/chest/i, /\b4 of 10\b/], not: [CANT] },
+  { who: 'main', q: 'how many sets of chest this week', topic: 'sets', say: [/chest/i, chestSets], not: [CANT] },
   { who: 'main', q: 'am i training my legs enough', topic: 'sets', say: [/legs/i, /\b0 of 2\b|\b2\b/] },
   { who: 'main', q: 'which muscles am i neglecting', topic: 'sets', say: [/legs|triceps|biceps|chest/i, /\d/] },
   { who: 'main', q: 'What should I focus on this week?', topic: 'focus', say: [/./] },
@@ -329,7 +341,8 @@ export const QUESTIONS = [
   { who: 'main', q: 'start my workout', act: { kind: 'start' } },
   { who: 'main', q: 'lets go', act: { kind: 'start' } },
   { who: 'done', q: 'start my workout', act: 'none', say: [/done|already/i] },
-  { who: 'main', q: 'replace the single leg bridge', act: { kind: 'swap', from: 'hg_bridge1' } },
+  { who: 'main', q: 'replace the single leg bridge', act: 'none', say: [/aren't in your plan/i] },
+  { who: 'main', q: 'replace the split squat', act: { kind: 'swap', from: ['sq_split', 'sq_split_slow'] } },
   { who: 'main', q: 'i hate close grip pushups', act: { kind: 'swap', from: 'tri_close_knee' } },
   { who: 'main', q: 'swap curls for hammer curls', act: { kind: 'swap', from: 'curl_1arm' } },
   { who: 'main', q: 'replace burpees', act: 'none', say: [/burpee/i, /aren't|isn't|not in/i] },
@@ -418,7 +431,7 @@ export const QUESTIONS = [
   { who: 'main', q: 'begin workout', act: {kind: 'start'} },
   { who: 'main', q: 'im ready', act: {kind: 'start'} },
   { who: 'main', q: 'can i swap the dead bug', act: {kind: 'swap',from: 'ab_deadbug'} },
-  { who: 'main', q: 'give me something instead of floor press', act: { kind: 'swap', from: 'chest_press' }, not: [/for floor press/i] },
+  { who: 'main', q: 'give me something instead of floor press', act: { kind: 'swap', from: FLOOR }, not: [/for floor press/i] },
   { who: 'main', q: 'i ate 40g of protein at lunch', act: {kind: 'protein',grams: 40} },
   { who: 'main', q: 'protein 25g', act: {kind: 'protein',grams: 25} },
   { who: 'main', q: 'went cycling for an hour', act: { kind: 'log', activity: 'cycling', minutes: 60 }, say: [/cycling/i] },
@@ -489,7 +502,7 @@ export const QUESTIONS = [
   { who: 'main', q: 'kick off my session', act: {kind: 'start'} },
   { who: 'main', q: 'lets do this', act: {kind: 'start'} },
   { who: 'main', q: 'i dont like the dead bug, change it', act: {kind: 'swap',from: 'ab_deadbug'} },
-  { who: 'main', q: 'any alternative to floor press', act: { kind: 'swap', from: 'chest_press' }, not: [/for floor press/i] },
+  { who: 'main', q: 'any alternative to floor press', act: { kind: 'swap', from: FLOOR }, not: [/for floor press/i] },
   { who: 'main', q: 'had 35 grams of protein', act: {kind: 'protein',grams: 35} },
   { who: 'main', q: 'drank a protein shake', act: {kind: 'protein'} },
   { who: 'main', q: 'swam for 40 minutes', act: {kind: 'log',activity: 'swim',minutes: 40} },
@@ -551,7 +564,7 @@ export const QUESTIONS = [
   { who: 'main', q: 'i wont have time tomorrow', act: {kind: 'move',from: 1} },
   { who: 'main', q: 'ok lets get going', act: {kind: 'start'} },
   { who: 'main', q: 'get rid of the dead bug', act: {kind: 'swap',from: 'ab_deadbug'} },
-  { who: 'main', q: 'substitute floor press with push ups', act: {kind: 'swap',from: 'chest_press'} },
+  { who: 'main', q: 'substitute floor press with push ups', act: { kind: 'swap', from: FLOOR }, not: [/These can: floor press/i] },
   { who: 'main', q: 'put down 50g protein', act: {kind: 'protein',grams: 50} },
   { who: 'main', q: 'went to the gym for 45 min', act: {kind: 'log',activity: 'gym',minutes: 45} },
   { who: 'main', q: 'rode my bike 30 min', act: {kind: 'log',activity: 'cycling',minutes: 30} },

@@ -61,6 +61,13 @@
     return { done: (A.steps || []).slice(0, A.idx).filter((x) => x.kind === 'set').length, total: sets.length, title: (A.session && A.session.title) || '' };
   }
 
+  // A day's name is its session's (1.17: a session is named for what's in it, which its week's plan can
+  // only guess at); about is the week's own name for it, for where building every day's session would be
+  // too much to ask, as the week's strip.
+  function named(e) {
+    const about = e.about = e.title;
+    if (e.kind === 'today' || e.kind === 'workout') lazy(e, 'title', () => { try { return (e.session && e.session.title) || about; } catch (err) { return about; } });
+  }
   function sessionFields(e, build) {
     if (build) lazy(e, 'session', build); else e.session = null;
     lazy(e, 'groups', () => (e.session ? (e.session.groups || []).slice() : e.log ? e.log.groups.slice() : []));
@@ -112,7 +119,7 @@
       if (kind === 'light' || kind === 'rest') {
         const l = S.log.find((x) => x.type === 'light' && x.day === d);
         // [kinds] (1.16: a week planned with the other kinds sets its light days' walk, brain.js lightPlan.)
-        e.light = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin };
+        e.light = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, seated: b.seatedPlan(S.profile) };
         e.light.done = e.light.walk && e.light.mobility;
       }
       e.missed = kind === 'missed' || kind === 'frozen' ? { frozen: kind === 'frozen', broken: !!(info && info.broken) } : null;
@@ -123,6 +130,7 @@
       // The next workout, when today is a light or rest day: it can be trained today instead.
       e.canTrainToday = !A && (plan.type === 'light' || plan.type === 'rest') && !!plan.next && plan.next.day === d;
       // Today's session as Today shows it (with readiness); later ones without.
+      named(e);
       sessionFields(e, kind === 'today' || kind === 'workout' ? () => (e.active ? A.session : b.buildSession(S, d, s.tpl, { cal, noReadiness: d !== day })) : null);
       days.push(e);
     }
@@ -152,7 +160,8 @@
       e.units = t ? t.units.slice() : [];
       e.title = t ? t.title || b.templateTitle(t.units) : e.kind === 'light' ? 'Light day' : 'Rest day';
       e.active = null; e.log = null; e.missed = null; e.movedFrom = null; e.moveTo = []; e.canMove = false; e.canTrainToday = false;
-      e.light = e.kind === 'light' ? { walk: false, mobility: false, walkSrc: null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, done: false } : null;
+      e.light = e.kind === 'light' ? { walk: false, mobility: false, walkSrc: null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, seated: b.seatedPlan(S.profile), done: false } : null;
+      named(e);
       sessionFields(e, t ? () => b.buildSession(S, d, t.idx, { cal, noReadiness: true }) : null);
       nextDays.push(e);
     }

@@ -1099,6 +1099,8 @@
       if (NEW_LADDERS[fam] || /^sq_sts/.test(id)) MOVES[id].family = MOVES[id].family || fam;
     }
   }
+  // The seated moves that need a dumbbell in each hand (1.17: GH.moves.PAIR).
+  for (const id of ['cu_seat', 'cu_seat_hammer', 'cu_seat_slow', 'tr_seat_kick', 'sh_seat_press', 'sh_seat_raise', 'bk_seat_db_row']) MV.PAIR.add(id);
   // A fast-up version counts as its base move's rung.
   for (const m of Object.values(MOVES)) if (m.powerOf) m.family = MOVES[m.powerOf].family;
 

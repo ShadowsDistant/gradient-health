@@ -80,7 +80,7 @@
     const t = day(S, now, now);
     const ask = b.askedOf(S, now);
     const A = S.active && S.active.day === now ? S.active : null;
-    out.push(`Today: ${A ? 'their workout is under way, ' : ''}${!t ? 'nothing planned' : t.kind === 'workout' ? what(t) : t.kind === 'done' ? 'the workout is done' : t.kind === 'light' ? 'a light day (a walk and some mobility), no workout' : 'a rest day, no workout'}${ask ? ` (they asked for ${[ask.minutes ? `about ${ask.minutes} minutes` : '', ask.easier ? 'an easier day' : ''].filter(Boolean).join(' and ')})` : ''}`);
+    out.push(`Today: ${A ? 'their workout is under way, ' : ''}${!t ? 'nothing planned' : t.kind === 'workout' ? what(t) : t.kind === 'done' ? 'the workout is done' : t.kind === 'light' ? `a light day (${B().seatedPlan(S.profile) ? 'seated cardio' : 'a walk'} and some mobility), no workout` : 'a rest day, no workout'}${ask ? ` (they asked for ${[ask.minutes ? `about ${ask.minutes} minutes` : '', ask.easier ? 'an easier day' : ''].filter(Boolean).join(' and ')})` : ''}`);
     out.push(`This week: ${w.done} of ${w.planned} workouts done${w.left.filter((x) => x.day > now).length ? `; still to come: ${w.left.filter((x) => x.day > now).map((x) => `${WD[b.weekday(x.day)]} ${what(x, !claude)}`).join('; ')}` : ''}`);
     if (w.nextWeek.length) out.push(`Next week: ${w.nextWeek.map((x) => `${WD[b.weekday(x.day)].slice(0, 3)} ${claude && x.other ? OTHER[x.other] : claude || x.own ? low(b.templateTitle(x.units)) : low(x.title)}`).join('; ')}`);
     if (w.free.length && claude) out.push(`Free days left this week: ${w.free.map((d) => WD[b.weekday(d)]).join(', ')}`);

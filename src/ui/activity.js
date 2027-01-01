@@ -921,7 +921,7 @@
   U.actTodayCard = (S, day, plan) => {
     if (U.actIsLive && U.actIsLive()) return '';
     const last = A().list(S)[0];
-    const lightWalk = plan && plan.type === 'light' && !(plan.light && plan.light.walk);
+    const lightWalk = plan && plan.type === 'light' && !(plan.light && plan.light.walk) && !GH.brain.seatedPlan(S.profile);
     const title = lightWalk ? 'Track today\'s walk' : 'Record a walk, run or ride';
     const sub = lightWalk ? 'With GPS, and it ticks off the walk.' : last ? `Last: ${last.distanceM > 0 ? `${fmtDist(last.distanceM)} ` : ''}${A().typeOf(last.type).noun}, ${U.ago(last.end)}` : 'Time, distance and your route, with GPS';
     return U.row({ key: 'act-cta', cls: 'act-cta', icon: 'navigate', tone: 'green', title: U.esc(title), sub: U.esc(sub), act: 'actStart', arg: lightWalk ? 'walk' : null, chevron: true });
