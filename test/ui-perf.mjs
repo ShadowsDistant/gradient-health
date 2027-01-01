@@ -766,6 +766,8 @@ if (!measureOnly) {
   const MODELS = [{ type: 'model', id: 'opus-test-2', display_name: 'Opus Test 2', created_at: '2026-07-01T00:00:00Z', capabilities: { effort: { supported: true }, structured_outputs: { supported: true }, thinking: { supported: true, types: { adaptive: { supported: true } } } } }];
   const REPORT = { headline: 'A steady week.', glance: [], wins: ['4 of 4 workouts'], watch: [], focus: ['Protein on rest days.'], focus_one: 'Protein on rest days', ask_me: ['How do I sleep more?'] };
   const TAILOR = { focus: ['legs'], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], no_jumping: null, gentle: null, note: 'More leg work each week.' };
+  // (A few sentences: an answer shows a whole one at a time, each checked first, src/claude.js ask.)
+  const ANSWER = 'Keep the same bedtime on weekends. Get up at the same time too. Keep the room cool and dark.';
   const sse = (events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
   const stream = (text) => sse([
     ['message_start', { type: 'message_start', message: { id: 'msg_perf', type: 'message', role: 'assistant', model: 'opus-test-2', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }],
@@ -784,7 +786,7 @@ if (!measureOnly) {
     if (req.url().includes('/v1/models')) return route.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'application/json' }, cors), body: JSON.stringify({ data: MODELS, has_more: false, first_id: MODELS[0].id, last_id: MODELS[0].id }) });
     const body = JSON.parse(req.postData() || '{}');
     const props = (body.output_config && body.output_config.format && body.output_config.format.schema && body.output_config.format.schema.properties) || null;
-    const text = !props ? 'Keep the same bedtime on weekends.' : props.headline ? JSON.stringify(REPORT) : props.no_jumping ? JSON.stringify(TAILOR) : JSON.stringify({ days: ['Push', 'Pull'] });
+    const text = !props ? ANSWER : props.headline ? JSON.stringify(REPORT) : props.no_jumping ? JSON.stringify(TAILOR) : JSON.stringify({ days: ['Push', 'Pull'] });
     return route.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'text/event-stream' }, cors), body: stream(text) });
   });
   const before = await page.evaluate(() => ({ loaded: !!window.GH.claude, tags: [...document.scripts].filter((s) => /lazy\/claude\.js/.test(s.src)).length }));
@@ -805,7 +807,7 @@ if (!measureOnly) {
     out.saved = !!GH.ai.reportFor(S, day);
     return out;
   });
-  check('a question loads it, once, and the answer streams in', ai.ask === 'Keep the same bedtime on weekends.' && ai.streamed > 1 && ai.tags === 1, ai);
+  check('a question loads it, once, and the answer streams in', ai.ask === ANSWER && ai.streamed > 1 && ai.tags === 1, ai);
   check('Tailor my plan works through it', ai.tailor === TAILOR.note, ai.tailor);
   check('Build me a plan works through it', ai.json === 'Push,Pull', ai.json);
   check('the weekly report works through it, and is kept for the week', ai.report === REPORT.headline && ai.saved, ai);

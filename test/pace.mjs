@@ -5,8 +5,11 @@
 // sorting, strings: the yardstick below), and what's asserted is how many yardsticks it takes. Both
 // are counted in the time this thread worked, not the time that passed (a busy machine makes a run
 // wait its turn, which says nothing about the code), and a slower processor, or one sharing its core,
-// slows both by as much. So the number holds on any machine, and code that does 30% more work takes
-// 30% more yardsticks. A budget is what it took when last looked at, and SLACK over it fails.
+// slows both by about as much, and code that does 30% more work takes 30% more yardsticks. The number
+// still moves: by a tenth or so from run to run, more for some work than other (a year's badges took 9.4
+// to 12.3 of them), and between kinds of processor, since code and yardstick lean on their caches
+// differently (those badges, 11.5 on GitHub's). So a budget is the middle of what several runs took, here
+// and on GitHub, not the best of them, and SLACK over it fails.
 //
 //   GH_SLOW=1.3 node test/<suite>.mjs   makes everything timed here 30% slower, to see its checks fail
 //   node test/pace.mjs                  shows both: a loaded machine passes, 30% slower code fails
@@ -14,7 +17,7 @@ import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const SLOW = Math.max(1, Number(process.env.GH_SLOW) || 1);
-export const SLACK = 1.2; // more than the noise (within 10%), less than a 30% slowdown
+export const SLACK = 1.2; // more than the noise around the middle run, less than a 30% slowdown
 
 // (The kernel brings a thread's count up to date every few milliseconds, so what's timed is long. Node
 // before 22.19 has the process's count only.)
