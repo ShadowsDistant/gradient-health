@@ -290,6 +290,7 @@ class Body:
         self.names = list(bones(self.R))
         R = self.R
         self.c7 = R.spine[5]
+        self.turned = {}  # _finger's answers
         self.HANDS = dict(self.HANDS, flat=self._flat(), grip=self._grip(1.58), hook=self._grip(1.68), fist=self._grip(0.7))
 
     def _grip(self, r):
@@ -750,42 +751,42 @@ class Body:
     }
 
     def _fingers(self, S, s, mix, curl):
+        """Every finger's pieces, each joint turned partway between the hand's shapes."""
         R, d = self.R, '.' + s
-        F = R.F['hand' + d].to_3x3()
+        for f in FINGERS:
+            shapes = [(w, self._finger(s, f, k)) for k, w in mix.items()]
+            m = S['hand' + d]
+            for i in range(3):
+                q = Quaternion((0, 0, 0, 0))
+                for w, turns in shapes:
+                    q += turns[i] * (w if turns[i].w >= 0 else -w)
+                m = m @ about(R.J[f + d][i], q.normalized().to_matrix())
+                S[f'{f}{i + 1}{d}'] = m
+
+    def _finger(self, s, f, shape):
+        """How each of a finger's three joints turns in one of the hand's shapes."""
+        got = self.turned.get((s, f, shape))
+        if got:
+            return got
+        R, rad = self.R, math.radians
+        F = R.F['hand.' + s].to_3x3()
         sg = 1 if s == 'L' else -1
         palm, along = F.col[2], F.col[1]
-        for f in FINGERS:
-            n = 5 if f == 'thumb' else 4
-            a = [0.0] * n
-            for k, w in mix.items():
-                for i, v in enumerate(self.HANDS[k][f][:n]):
-                    a[i] += w * v
-            p = R.J[f + d]
-            m = S['hand' + d]
-            rad = math.radians
-            if f == 'thumb' and mix.get('flat', 0) > 0.5:
-                # Pressed down with the palm: every joint about the axis that moves it to the floor.
-                for i in range(3):
-                    m = m @ about(p[i], Matrix.Rotation(rad(a[i + 1]), 3, self._bend_axis(p, i, palm)))
-                    S[f'{f}{i + 1}{d}'] = m
-                continue
-            if f == 'thumb':
-                # Root: swing across the palm (about the hand's length) and bend toward the fingers.
-                root = Matrix.Rotation(rad(a[0]) * sg, 3, along) @ Matrix.Rotation(rad(a[1]), 3, self._bend_axis(p, 0, palm))
-                m = m @ about(p[0], root)
-                S[f'{f}1{d}'] = m
-                for i in (1, 2):
-                    m = m @ about(p[i], Matrix.Rotation(rad(a[i + 1]), 3, self._thumb_axis(p, i, palm, along, a[4])))
-                    S[f'{f}{i + 1}{d}'] = m
-                continue
-            dirn = (p[1] - p[0]).normalized()
-            ax = (dirn.cross(palm)).normalized()
-            spread = Matrix.Rotation(rad(a[3]) * sg * (-1 if f in ('ring', 'pinky') else 1), 3, palm)
-            m = m @ about(p[0], spread @ Matrix.Rotation(rad(a[0]), 3, ax))
-            S[f'{f}1{d}'] = m
-            for i in (1, 2):
-                m = m @ about(p[i], Matrix.Rotation(rad(a[i]), 3, ax))
-                S[f'{f}{i + 1}{d}'] = m
+        a, p = self.HANDS[shape][f], R.J[f + '.' + s]
+        rot = lambda deg, ax: Matrix.Rotation(rad(deg), 3, ax)
+        if f == 'thumb' and shape == 'flat':
+            # Pressed down with the palm: every joint about the axis that moves it to the floor.
+            out = [rot(a[i + 1], self._bend_axis(p, i, palm)) for i in range(3)]
+        elif f == 'thumb':
+            # Root: swing across the palm (about the hand's length) and bend toward the fingers.
+            out = [rot(a[0] * sg, along) @ rot(a[1], self._bend_axis(p, 0, palm))]
+            out += [rot(a[i + 1], self._thumb_axis(p, i, palm, along, a[4])) for i in (1, 2)]
+        else:
+            ax = (p[1] - p[0]).normalized().cross(palm).normalized()
+            spread = rot(a[3] * sg * (-1 if f in ('ring', 'pinky') else 1), palm)
+            out = [spread @ rot(a[0], ax), rot(a[1], ax), rot(a[2], ax)]
+        self.turned[(s, f, shape)] = out = [m.to_quaternion() for m in out]
+        return out
 
     @staticmethod
     def _bend_axis(p, i, palm):
