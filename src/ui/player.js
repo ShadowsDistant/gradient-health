@@ -1582,6 +1582,13 @@
     if (fresh.length && U.badgeSpring) U.badgeSpring(el);
   };
 
+  // What the workout brought, a card each; three new bests or more share one.
+  function celebrations(list) {
+    const icon = (c) => U.icon(c.kind === 'pr' ? 'star' : c.kind === 'weight' ? 'bolt' : 'sparkle');
+    const bests = list.filter((c) => c.kind === 'pr'), many = bests.length > 2;
+    return (many ? `<div class="card celebrate is-many">${icon(bests[0])}<div><p class="t-headline">${bests.length} new bests</p><ul class="t-callout">${bests.map((c) => `<li>${U.nb(c.text.replace(/^New best: /, ''))}</li>`).join('')}</ul></div></div>` : '')
+      + list.filter((c) => !many || c.kind !== 'pr').map((c) => `<div class="card celebrate">${icon(c)}<span class="t-headline">${U.esc(c.text)}</span></div>`).join('');
+  }
   function viewNext() {
     const res = P.result || { lines: [], celebrate: [], done: true };
     const S = U.S;
@@ -1591,7 +1598,7 @@
       <div class="pl-scroll">
         <h1 class="rf-large-title">Next time</h1>
         ${res.done ? `<p class="t-callout pl-pad">Streak <span class="streak-roll rf-num t-headline" data-from="${P.streakFrom || 0}" data-to="${streak}">${streak}</span> ${streak === 1 ? 'day' : 'days'}</p>` : `<p class="t-callout rf-muted pl-pad">Saved. Under half ${res.entry && (res.entry.kind || !res.entry.planned) ? 'of it' : 'the sets'}, so it doesn't count for your streak.</p>`}
-        ${res.celebrate.map((c) => `<div class="card celebrate">${U.icon(c.kind === 'pr' ? 'star' : c.kind === 'weight' ? 'bolt' : 'sparkle')}<span class="t-headline">${U.esc(c.text)}</span></div>`).join('')}
+        ${celebrations(res.celebrate)}
         ${U.badgeCard ? U.badgeCard(P.ach) : ''}
         ${U.hcInvite ? U.hcInvite(S) : ''}
         ${lines.length ? `<ul class="rf-list next-lines">${lines.map((l) => U.row({ title: U.nb(l.text), sub: l.why ? U.esc(U.cap(l.why)) : '', icon: l.buy ? 'bag' : /Deload|less/.test(l.text) ? 'moon' : 'arrow-up-right', tone: l.buy ? 'amber' : /Deload|less|Eat/.test(l.text) ? 'indigo' : 'green' })).join('')}</ul>` : '<p class="t-callout rf-muted pl-pad">Same targets next time. Keep it up.</p>'}

@@ -14,8 +14,8 @@
 // scrolled the same way just before and after it (test/pace-ui.mjs, scrollYard). What a frame costs to
 // draw, in the GPU process's own CPU time over the yardstick's, hardly changes on a busy machine: each
 // screen is held to what it cost when last looked at (WAS) and half as much again, and all of them
-// together to a fifth more, which a slowdown of 30% fails (GH_SLOW=1.3 shows it: 30% more pixels to
-// draw). The times themselves, and the frames dropped, are held to 1.7.0's plus a margin when the
+// together to a fifth more, which a slowdown of 30% fails (GH_SLOW=1.3 shows it: that much more glass
+// over each). The times themselves, and the frames dropped, are held to 1.7.0's plus a margin when the
 // yardstick says the machine is free.
 //
 // At rest on Today, nothing may animate forever unless the compositor can run it alone (transform and
@@ -38,7 +38,7 @@ import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { check, section, done, serveDist, load } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
-import { scrollYard, scrolled, cpu, together, SLOW, QUIET } from './pace-ui.mjs';
+import { scrollYard, scrolled, glass, cpu, together, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -145,14 +145,14 @@ function asyncBridge() {
 
 // What a frame of each screen costs to draw, over the yardstick's, when last looked at: the line "was:"
 // a run prints.
-const WAS = { today: 1 };
+const WAS = { today: 1.5, plan: 1.47, health: 1.59, progress: 1.77, you: 0.72, badges: 0.8, 'badges-next': 0.82, coach: 1.25, settings: 1.42, setup: 1.33 };
 
 // The build measured (checked against the budgets), and with --vs the one it's compared with.
 const builds = [{ name: arg('dist', '') ? `${arg('dist', '')}` : 'dist', server: await serve(arg('dist', '')) }];
 if (arg('vs', '')) builds.push({ name: arg('vs', ''), server: await serve(arg('vs', '')) });
 const server = builds[0].server;
 const browser = await chromium.launch();
-const ctxOpts = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 * Math.sqrt(SLOW), isMobile: true, hasTouch: true, colorScheme: 'light' };
+const ctxOpts = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light' };
 const errors = [];
 const watch = (page) => {
   page.on('pageerror', (e) => errors.push(e.message));
@@ -255,6 +255,7 @@ for (const id of SCREENS) {
       // The yardstick before and after it: what's left is the page's own.
       const y1 = await yard.scroll();
       await page.bringToFront();
+      await glass(page);
       const r = await scroll(page, cdp);
       await ctx.close();
       const y2 = await yard.scroll();

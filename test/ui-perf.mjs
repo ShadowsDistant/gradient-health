@@ -93,7 +93,7 @@ const BASE = {
 //   a tap that waits on a long task, or draws a page or the player inside the tap, fails.
 // What each was when last looked at, as a machine with nothing else running has it (`was:` in the
 // output prints them again): the whole of it may be 20% over this, and no more.
-const WAS = { boot: 1 };
+const WAS = { boot: 779, again: 833, tab: 116, tapAnswered: 61, tapPage: 183, firstTap: 68, "a move's how-to, answered": 101, "a move's how-to": 155, "a Settings row's sheet, answered": 119, "a Settings row's sheet": 119, "How it works, answered": 149, "How it works": 149, "Plan's next week, answered": 55, "Plan's next week": 55, "start a workout, answered": 205, "start a workout": 205, "Done set, answered": 182, "Done set": 182, "reps left, answered": 69, "reps left": 69, "the next exercise, answered": 25, "the next exercise": 25, "the Food page, answered": 171, "the Food page": 171, "a letter in Add food's search, answered": 5, "a letter in Add food's search": 172 };
 const BUDGET = {
   bootMs: 980, // the first launch of a day
   againMs: 900, // a launch later the same day

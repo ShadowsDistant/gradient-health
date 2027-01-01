@@ -338,6 +338,8 @@ section('Offered once, after the first workout finished');
   };
   const card = () => ev(() => { const c = document.querySelector('#player .live-ask'); return c && { text: c.innerText.replace(/\s+/g, ' '), on: [...c.querySelectorAll('input')].map((i) => `${i.dataset.k}:${i.checked}`).join() }; });
   await finish(0);
+  const bests = await ev(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1], n = l.celebrate.filter((x) => x.kind === 'pr').length, c = [...document.querySelectorAll('#player .celebrate')].filter((x) => /new best/i.test(x.textContent)); return { n, cards: c.length, rows: c[0] ? c[0].querySelectorAll('li').length : 0, text: c[0] && c[0].innerText.slice(0, 80) }; });
+  check('three new bests or more share one card, a line each', bests.n > 2 && bests.cards === 1 && bests.rows === bests.n && bests.text.startsWith(`${bests.n} new bests`), bests);
   const c = await card();
   check('the finish screen has one quiet card with both, off', c && /Hands-free next time\?/.test(c.text) && c.on === 'voice:false,lock:false' && /Settings, While you train/.test(c.text), c);
   await page.click('#player .live-ask input[data-k="voice"]', { force: true });

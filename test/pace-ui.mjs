@@ -13,12 +13,12 @@
 //
 // A scroll has a yardstick of its own (`scrollYard()`): a page that never changes, of cards under two
 // blurred bars, scrolled and traced the same way. Drawing a frame is the GPU process's work, which no
-// CPU throttling reaches, so there a deliberate slowdown is that many more pixels to draw. What a frame
-// costs is that process's CPU time, over the yardstick's: on a busy machine a frame waits its turn, but
-// costs about the same.
+// CPU throttling reaches, so there a deliberate slowdown is glass: blurred bars over the page (`glass()`),
+// each about 15% more for a frame to draw. What a frame costs is that process's CPU time, over the
+// yardstick's: on a busy machine a frame waits its turn, but costs about the same.
 //
 //   GH_SLOW=1.3 node test/ui-perf.mjs    throttles the measured pages 30% more, not the yardstick's
-//   GH_SLOW=1.3 node test/ui-scroll.mjs  gives the measured pages 30% more pixels, not the yardstick's
+//   GH_SLOW=1.3 node test/ui-scroll.mjs  gives the measured pages 30% more to draw, not the yardstick's
 //   (and test/ui-sheet.mjs both)
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -127,6 +127,12 @@ export async function scrolled(browser, page, cdp, o = {}) {
   }
   return { presented, dropped, frames: presented + dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((a, x) => a + x, 0) / Math.max(1, draws.length), drawn: draws.length, cost: gpuMs / Math.max(1, draws.length) };
 }
+// A deliberate slowdown (GH_SLOW), for what's measured with scrolled(): more glass over the page, or over
+// the sheet on top of it.
+export const glass = (page) => (SLOW > 1 ? page.evaluate((n) => {
+  const on = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  for (let i = 0; i < n; i++) { const e = document.createElement('div'); e.style.cssText = `position:fixed;left:12px;right:12px;top:${150 + i * 90}px;height:64px;border-radius:32px;background:#fff1;backdrop-filter:blur(18px);pointer-events:none;z-index:9`; on.appendChild(e); }
+}, Math.max(1, Math.round((SLOW - 1) / 0.15))) : undefined);
 // Past this many times its best, a machine is too busy for a frame's own time to say anything about the
 // page: what it costs still does.
 export const QUIET = 1.4;

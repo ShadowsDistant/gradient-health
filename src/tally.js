@@ -33,9 +33,10 @@
   // sets", "8 of 25 min", "2 of 6 moves"), say (the same, with "minutes") }. A: S.active; cut: the
   // seconds run on the step on screen (brain.doneOf, which the check-in goes by too).
   function done(A, cut) {
-    const d = B().doneOf(A, cut);
-    let o;
-    if (A.session.kind) o = { done: d.min, total: d.of, pct: d.pct, unit: 'min' };
+    let d, o;
+    // (One kept by an older version, or cut short by a crash, may be short of a list: it has done none.)
+    try { d = B().doneOf(A, cut); } catch (e) { d = { planned: (A.steps || []).length, doneSets: 0, pct: 0 }; }
+    if (d.of != null) o = { done: d.min, total: d.of, pct: d.pct, unit: 'min' };
     else if (d.planned) o = { done: d.doneSets, total: d.planned, pct: d.pct, unit: 'set' };
     else {
       // (Both sides of a one-sided move are one move.)

@@ -166,4 +166,10 @@ section('On the lock screen and aloud');
   check('a finisher still is', c({ name: 'Jumping jacks', set: 1, of: 1 }).text.startsWith('Finisher') && c({ name: 'Jumping jacks', set: 2, of: 4, word: 'round' }).text.startsWith('Round 2 of 4'));
   check('the voice says "Last round" of a round', GH.live.intro({ kind: 'interval', name: 'A', secs: 20, set: 3, of: 3, word: 'round' }, { name: 'A', set: 2 }, 'side') === 'Last round, 20 seconds.', GH.live.intro({ kind: 'interval', name: 'A', secs: 20, set: 3, of: 3, word: 'round' }, { name: 'A', set: 2 }, 'side'));
 }
+section('A workout kept by an older version');
+{
+  const t = GH.tally.done({ idx: 1, steps: [{ kind: 'set' }, { kind: 'set' }], session: { title: 'Old', items: [] }, logs: [] });
+  check('one short of a list counts as none done, and breaks no screen', t.done === 0 && t.total === 2 && t.text === '0 of 2 sets', t);
+}
+
 done();

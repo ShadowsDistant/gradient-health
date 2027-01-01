@@ -1121,7 +1121,7 @@
     const body = () => `<div class="sheet-pad cp-share">
         <div class="cp-imp-head">${art(plan, 'is-lg')}<div class="cp-imp-head-text cp-share-what"><p class="t-title-3 cp-name">${U.esc(plan.name)}</p><p class="t-footnote rf-muted">${U.esc(`${C().summary(plan)}${st.withName ? ` · from ${name}` : ''}`)}</p></div></div>
         <button type="button" class="rf-btn cp-share-main" data-variant="filled" data-size="lg" data-act="cpSend"${code ? '' : ' disabled'}>${U.icon('share')}Share</button>
-        <p class="t-footnote rf-muted">It sends a short message with the plan's code. They copy it, then tap Paste under Your plans.</p>
+        <p class="t-footnote rf-muted">It sends a short message with the plan's code. They share it to Gradient Health, or copy it and tap Paste under Your plans.</p>
         <div class="cp-share-btns">
           <button type="button" class="rf-btn" data-size="lg" data-act="cpShowQr" aria-expanded="${st.qr}">${U.icon('qr')}${st.qr ? 'Hide QR code' : 'Show QR code'}</button>
           <button type="button" class="rf-btn" data-size="lg" data-act="cpCopyCode"${code ? '' : ' disabled'}>${U.icon('copy')}Copy code</button>

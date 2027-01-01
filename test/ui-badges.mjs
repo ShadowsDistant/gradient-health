@@ -387,11 +387,11 @@ section('What\'s closest, on a workout\'s finish');
     const html = U.finishParts.map((f) => f({ done: x.done !== false, entry: null }, T) || '').join('');
     if (x.sealed) E[was].opened = true;
     const d = document.createElement('div'); d.innerHTML = html;
-    const n = U.badgeSummary(T, U.today()).next, r = d.querySelector('.bdg-next');
-    return { text: d.innerText || d.textContent, id: r && r.dataset.badge, next: n && n.id, have: n && n.have, goal: n && n.goal };
+    const items = A.evaluate(T, U.today()), n = items.filter((i) => i.shown && !i.earned && !i.def.secret && A.CAT[i.def.cat].workouts).sort((a, b) => b.pct - a.pct)[0], r = d.querySelector('.bdg-next');
+    return { text: d.innerText || d.textContent, id: r && r.dataset.badge, got: r && (items.find((i) => i.id === r.dataset.badge) || {}).pct, pct: n && n.pct };
   }, o);
   const n = await near({});
-  check('the one the You tab calls next, with how far along it is', n.id === n.next && /Your closest badge/.test(n.text) && /\d+ of \d+/.test(n.text), n);
+  check('of the badges workouts bring, the furthest along, with how far that is', n.id && Math.abs(n.pct - n.got) < 1e-9 && /Your closest badge/.test(n.text) && /\d+ of \d+/.test(n.text), n);
   check('not with one waiting to be opened, nor after a workout cut short', !(await near({ sealed: true })).id && !(await near({ done: false })).id);
 }
 

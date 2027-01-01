@@ -17,7 +17,7 @@
 import { createRequire } from 'node:module';
 import { check, section, done, serveDist } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
-import { scrollYard, scrolled, SLOW, QUIET } from './pace-ui.mjs';
+import { scrollYard, scrolled, glass, SLOW, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -28,7 +28,7 @@ const width = Number((process.argv.find((a) => a.startsWith('--width=')) || '--w
 const cpu = Number((process.argv.find((a) => a.startsWith('--cpu=')) || '--cpu=4').split('=')[1]); // how much slower the drags' CPU is
 const server = await serveDist();
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2 * Math.sqrt(SLOW), isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
+const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -690,6 +690,7 @@ async function sheetScroll(expr) {
   await open(expr);
   await scrollTo(60, 600);
   await throttle(4);
+  await glass(page);
   const f = await scrolled(browser, page, cdp, { y: 560, far: 1600 });
   await throttle(1);
   await closeAll();

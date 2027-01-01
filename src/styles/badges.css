@@ -186,7 +186,6 @@
 .bdg-new { position: absolute; top: -4px; right: -10px; padding: 1px 6px; border-radius: 999px; background: var(--hue-rose); color: #fff; font-weight: 700; letter-spacing: .02em; box-shadow: 0 2px 6px rgb(192 42 100 / .35); }
 .bdg-nexts { display: grid; gap: var(--space-2); }
 .bdg-next { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--bg-raised); box-shadow: var(--shadow-card); cursor: pointer; color: var(--label); min-width: 0; }
-.bdg-close { margin: var(--space-2) 0 calc(-1 * var(--space-1)); }
 .bdg-next-text { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .bdg-next-text .rf-progress { margin-top: 2px; }
 .bdg-next-n { flex: none; font-variant-numeric: tabular-nums; }

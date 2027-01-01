@@ -643,7 +643,12 @@ button.pl-next-row:active { scale: .98; transition-duration: var(--duration-inst
 .pl-pad { padding: 0 var(--space-4); margin: 0 0 var(--space-4); }
 .celebrate { margin: 0 var(--space-4) var(--space-3); display: flex; align-items: center; gap: var(--space-3); color: var(--accent); }
 .celebrate .t-headline { color: var(--label); }
+.celebrate.is-many { align-items: start; }
+.celebrate.is-many :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+.celebrate.is-many ul { display: grid; gap: 2px; margin-top: var(--space-1); color: var(--label-secondary); }
 .next-lines { margin: 0 var(--space-4); }
+.pl-part { display: grid; gap: var(--space-2); margin: var(--space-5) var(--space-4) 0; } /* (a block of the finish screen's: U.finishParts) */
+.pl-part > * { margin: 0; }
 .streak-roll { display: inline-block; }
 
 /* ---------------------------------------------------------------- charts draw in */

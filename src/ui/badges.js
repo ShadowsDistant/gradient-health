@@ -860,12 +860,12 @@
       ${U.icon('chevron-right', null, 'bdg-card-go')}
     </button>`;
   };
-  // On the same screen when a workout brought none: the one that's closest (the You tab's Next), with how
-  // far along it is.
+  // On the same screen when a workout brought none: the one workouts bring that's closest, with how far
+  // along it is.
   (U.finishParts = U.finishParts || []).push((res, S) => {
     if (!res.done || !A() || A().unopened(S).length) return '';
-    const items = list(S, U.today()), x = A().summary(S, U.today(), items).next;
-    return x && x.goal > 1 && x.have > 0 ? `<h2 class="t-headline pl-pad bdg-close">Your closest badge</h2>${nextRow(x, items)}` : '';
+    const items = list(S, U.today()), x = A().summary(S, U.today(), items.filter((i) => A().CAT[i.def.cat].workouts)).next;
+    return x && x.goal > 1 && x.have > 0 ? `<div class="pl-part" data-key="bdg-close"><h2 class="t-headline">Your closest badge</h2>${nextRow(x, items)}</div>` : '';
   });
   U.badgeSpring = (root) => {
     const stage = root && root.querySelector('.bdg-card .bdg-stage');

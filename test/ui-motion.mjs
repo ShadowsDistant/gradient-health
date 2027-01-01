@@ -94,7 +94,8 @@ section('Lint: keyframes in src/ui move by transform and opacity');
   }
   check(`no layout properties in ${seen} keyframe lists`, bad.length === 0, bad.join(', '));
   check('the old height animation in guide.js is gone', !/height:\s*`\$\{h\}px`/.test(readFileSync(join(root, 'src/ui/guide.js'), 'utf8')));
-  // Refract 1.4's bursts are 8 to 14 beads: every count the app asks for is in that range.
+  // Refract 1.4's bursts are 8 to 14 beads: every count the app asks for is in that range. (Five since
+  // 1.17: the sixth was the old achievements', which nothing showed any more.)
   const counts = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     const src = readFileSync(join(dir, f), 'utf8');
@@ -104,7 +105,7 @@ section('Lint: keyframes in src/ui move by transform and opacity');
     }
   }
   const off = counts.filter((c) => !c.ns.length || c.ns.some((n) => n < 8 || n > 14));
-  check(`bursts are 8 to 14 beads, as Refract 1.4's (${counts.length} of them)`, counts.length >= 6 && off.length === 0, off);
+  check(`bursts are 8 to 14 beads, as Refract 1.4's (${counts.length} of them)`, counts.length >= 5 && off.length === 0, off);
 }
 
 /* ---------------------------------------------------------------- the page */

@@ -117,7 +117,7 @@
     const voice = (b && b.liveSay) || (G.speechSynthesis && G.SpeechSynthesisUtterance), lock = b && b.liveCard;
     if (!e || !res.done || !(voice || lock) || (seen ? seen !== e.startedAt : p.voice != null || p.lock != null)) return '';
     U.markSeen('liveAsk', e.startedAt);
-    return `<div class="live-ask" data-key="live-ask"><h2 class="t-headline pl-pad bdg-close">Hands-free next time?</h2><ul class="rf-list">${voice ? U.sw('Voice coach', p.voice === true, 'data-on="liveSet" data-k="voice"', 'Counts your reps and rests out loud') : ''}${lock ? U.sw('Lock-screen controls', p.lock === true, 'data-on="liveSet" data-k="lock"', 'The timer, Done and Pause with your phone locked') : ''}</ul><p class="t-footnote rf-muted pl-pad">You can change these in Settings, While you train.</p></div>`;
+    return `<div class="live-ask pl-part" data-key="live-ask"><h2 class="t-headline">Hands-free next time?</h2><ul class="rf-list">${voice ? U.sw('Voice coach', p.voice === true, 'data-on="liveSet" data-k="voice"', 'Counts your reps and rests out loud') : ''}${lock ? U.sw('Lock-screen controls', p.lock === true, 'data-on="liveSet" data-k="lock"', 'The timer, Done and Pause with your phone locked') : ''}</ul><p class="t-footnote rf-muted">You can change these in Settings, While you train.</p></div>`;
   });
 
   /* ---------------------------------------------------------------- live heart rate (src/hr.js, src/ui/hr.js) */
