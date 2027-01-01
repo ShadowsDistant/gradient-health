@@ -107,7 +107,7 @@ class Stage:
                 j = u['j']
                 lo += [j[k] for k in ('head', 'hip', 'anN', 'anF', 'knN', 'knF', 'wrN', 'wrF') if j[k][1] < 30]
                 if j['head'][1] < 30:
-                    lo += [[j['head'][0] + s * 13, 0, j['head'][2]] for s in (1, -1)]
+                    lo += [[j['head'][0] + s * 25, 0, j['head'][2]] for s in (1, -1)]  # his head is higher up than the bakes' figure's
                 # Fingertips and toes, past the wrists and ankles.
                 for k, q, n in (('wrN', 'hdN', 19), ('wrF', 'hdF', 19), ('anN', 'ftN', 20), ('anF', 'ftF', 20), ('anN', 'ftN', -8), ('anF', 'ftF', -8)):
                     if j[k][1] < 20:

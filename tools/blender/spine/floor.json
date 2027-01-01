@@ -12,8 +12,8 @@
     "source": "ACE Exercise Library: Crunch (the low back stays pressed into the floor while the ribs curl toward the hips); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Abdominal crunch",
     "free": "shoulders",
     "poses": {
-      "a": { "arms": 30 },
-      "b": { "pelvis": 30, "ribs": 15, "nod": -4, "arms": 30 }
+      "a": { "arms": 19 },
+      "b": { "pelvis": 30, "ribs": 15, "nod": -4, "arms": 14 }
     },
     "notes": "The bake lifts the trunk as a plank, 24 degrees at the top. Here the pelvis stays flat with a slight tuck and the shoulder blades peel off the floor. The weights rest over the top of the chest, out of the face."
   }
