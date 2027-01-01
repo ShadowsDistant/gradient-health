@@ -2307,5 +2307,106 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, a larger front frame and the feet close up",
     "notes": "The elbow was under the shoulder and the body in line, but the bottom shoe stood flat on its sole while the leg lay on its side (the foot twisted 90° at the ankle), the top foot hung 8 cm above it instead of resting on it, the bottom knee bent 12° on each sway and the top arm was crooked 60° halfway up. Now the bottom foot lies on its outer edge with both soles facing away from the head, the feet stacked, the legs straight, and the top arm reaches straight up. No plant fits a foot on its edge, so the bottom foot is left free and each leg is aimed at the same spot at both ends of the sway: it moves 0.3 cm at most while the hips sway."
+  },
+  "russianUp": {
+    "source": "ACE Exercise Library: Seated Medicine Ball Trunk Rotations, and Russian twist with the feet lifted (sit tall leaning back about 45° with the knees bent and the feet together off the floor, shins about level; turn the ribs to each side with the ball while the hips and legs stay still)",
+    "rules": [
+      {
+        "say": "Lean back, the spine long",
+        "m": "trunkLean",
+        "lo": -45,
+        "hi": -25
+      },
+      {
+        "say": "The feet are off the floor, out in front",
+        "m": "footHeight.N",
+        "lo": 8,
+        "hi": 45
+      },
+      {
+        "say": "The feet are off the floor, out in front",
+        "m": "hipBehindHeels",
+        "lo": 55
+      },
+      {
+        "say": "Knees bent, shins about level",
+        "m": "kneeFlex.N",
+        "lo": 40,
+        "hi": 110
+      },
+      {
+        "say": "Knees bent, shins about level",
+        "m": "shinTilt.N",
+        "lo": 70,
+        "hi": 110
+      },
+      {
+        "say": "Feet close together",
+        "m": "feetApart",
+        "hi": 35
+      },
+      {
+        "say": "The legs stay still while the ribs turn",
+        "m": "kneeHeight.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Turned to each side",
+        "m": "twist",
+        "when": "range",
+        "lo": 35
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "turn",
+          "part": "th*",
+          "about": "y",
+          "deg": 180,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            0.97,
+            0.17,
+            0.08
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "space": "world",
+          "dir": [
+            0,
+            -0.2,
+            1
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "ft*",
+          "dir": [
+            0.75,
+            0.65,
+            0.12
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "copy",
+          "part": "leg*",
+          "from": "m",
+          "pose": "l,r"
+        }
+      ]
+    },
+    "reviewed": "2026-12-31: four pictures of the rep from three-quarters, on the rendered figure",
+    "notes": "The lift turned his shins out and back, so his feet hung beside his hips. Now the thighs rise in front of him, the shins are about level and the feet stay together in front; the legs hold still while the ribs turn."
   }
 }

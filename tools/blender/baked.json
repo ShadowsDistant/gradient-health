@@ -2802,7 +2802,7 @@
  },
  "russianUp": {
   "hash": "1lznh1tmtnc",
-  "inputs": "gkt03gxkw",
+  "inputs": "zl23bu04mc",
   "form": "russianUp",
   "moves": [
    "rot_russian_up"
@@ -2812,7 +2812,7 @@
    0.03,
    0.9
   ],
-  "bytes": 524
+  "bytes": 501
  },
  "scapPull": {
   "hash": "1zfisotrit1",
