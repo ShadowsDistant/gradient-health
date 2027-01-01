@@ -66,12 +66,20 @@ def step(x, w, h, d=56, floor=0.0):
 PAD_T, PAD_W = 7.5, 29.0
 
 
-def bench_flat(x, w, h, floor=0.0):
-    """A flat bench: its pad from x to x + w, its top at h."""
+def bench_flat(x, w, h, floor=0.0, posts=None):
+    """A flat bench: its pad from x to x + w, its top at h. posts (x, z): its front stands on two round
+    legs there, for hands to hold."""
     P = pad((w, PAD_T, PAD_W), (x + w / 2, h - PAD_T / 2, 0))
     under = h - PAD_T
     P.append(box((w - 16, 6.0, 6.0), 0.9, (x + w / 2, under - 3.0, 0), mat='frame'))
     for s, fx in ((1, x + 15), (-1, x + w - 15)):
+        if posts and s < 0:
+            px, pz = posts
+            P.append(box((6, 5, 2 * pz + 5), 0.9, (px, under - 2.6, 0), mat='frame'))
+            for q in (1, -1):
+                P.append(rod((px, floor + 4, q * pz), (px, under - 2, q * pz), 2.3, 'frame'))
+            P += foot(px, -pz - 7, pz + 7, floor=floor)
+            continue
         P.append(beam((fx, under - 4.5, 0), (fx - s * 4.5, floor + 3, 0), 6.0, 6.0))
         P += foot(fx - s * 5, -22, 22, floor=floor)
         P.append(box((9, 0.9, 9), 0.3, (fx, under - 0.5, 0), mat='frame'))

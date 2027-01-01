@@ -227,6 +227,32 @@ Mirrored: negate a and T's x. The whole picture is the whole frame, with nothing
 standing move has the same D (542) and his head at the same height. `reach` is the part of the frame, from the
 bottom left, that was rendered; the rest is empty.
 
+### Kit
+
+Everything he uses is made in code, at the sizes and places the app's own figure has it (`figure3d.js`,
+`pose.js`): the hands and feet were baked against those.
+
+- `equipment.py`: the materials, the dumbbell, kettlebell, chair and wall, and the tables `render.py`
+  reads (`MAKERS`, `MOVING`) by the app's type names.
+- `kit_parts.py`: the shapes the rest is made of (rounded boxes and beams, lathed parts, pipes, pads).
+  `kit_gym.py`, `kit_machines.py` and `kit_soft.py` build the kit from them.
+- `kit_gear.py`: `Gear(d, …)` works out one move's kit for all its pictures before any is drawn. Bodies and
+  hands differ a little from the app's figure, so it measures his own skin: his fists close on the bar
+  (through the same `hold` a spine source uses), a pad comes to where his back is, a bar lies on his chest
+  and not in it, a dumbbell at his side is clear of his thigh, a taut band goes round him. Every picture
+  has its own answer, eased along the way he moves.
+
+A new type needs a `hold_<type>` or `prop_<type>` there (`machine_<kind>` for a machine), a maker in one
+of the files above, and its name in `equipment.MOVING`. Each `Piece` says how the camera treats it: `him`
+is framed with him, `in` stays inside the picture, `cut` may run out of it. Big kit stands behind him or is
+cut down to what the move needs.
+
+    python tools/blender/kit_check.py figure.blend in [name …] --all
+
+measures every move with nothing rendered: how far each palm is from what it holds and each planted foot
+from what it stands on, and how deep any kit is inside him. `gates.py` runs it, so a move that fails isn't
+rendered.
+
 ### Rendering on GitHub
 
 The full set takes days on one machine, so GitHub's runners do it: `.github/workflows/render-figure.yml`,
@@ -234,7 +260,8 @@ started by pushing a change to `render-set.json` on a `claude/**` branch. `rende
 settings: which moves to check, which to render, how many samples, how many machines (20 at most).
 
 1. **prep** builds the figure once, so every machine draws the same one, and runs `gates.py` on the moves
-   to render: is their kit modelled, does anything jump, does the camera show the muscle. A move that fails
+   to render: is their kit modelled and properly in his hands, does anything jump, does the camera show the
+   muscle. A move that fails
    is skipped and listed, unless `force` names it. The rest are shared out by how long they should take.
 2. **render**: each machine takes its moves one at a time (`render_entry.py`): the clothes first, checked
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as

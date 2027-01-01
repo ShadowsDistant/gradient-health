@@ -70,8 +70,9 @@ class Skin:
         self.head = np.isin(top, ['head', 'neck'])
 
     def at(self, S):
-        M = np.array([[list(r) for r in S[b]] for b in self.names])
-        return np.einsum('vb,bij,vj->vi', self.W, M, self.P)[:, :3] @ C3I.T * 100
+        M = np.array([[v for r in S[b] for v in r] for b in self.names])
+        T = (self.W @ M).reshape(-1, 4, 4)[:, :3]  # each point's own blend of its bones' places
+        return (T @ self.P[:, :, None])[:, :, 0] @ C3I.T * 100
 
 
 class Piece:
@@ -233,9 +234,9 @@ class Gear:
     def solid(self, i):
         """All of him but his arms at picture i, to measure from: inside is less than nothing."""
         if i not in self._solids:
-            P, t = self.body(i), self.skin.tri
-            t = t[~(self.skin.arm | self.skin.hand)[t].any(1)]
-            self._solids[i] = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(q) for q in t.tolist()])
+            if not hasattr(self, 'rest_of'):
+                self.rest_of = self.skin.tri[~(self.skin.arm | self.skin.hand)[self.skin.tri].any(1)].tolist()
+            self._solids[i] = BVHTree.FromPolygons(self.body(i).tolist(), self.rest_of)
         return self._solids[i]
 
     def push(self, i, X, r, flat=False, steps=40):
@@ -682,6 +683,20 @@ class Gear:
         """A loop band: under both feet, up to his hands and across the top of his back."""
         for s in 'NF':
             self.shape(s, 'grip')
+        # His hands come forward until what's between them lies on the top of his back.
+        T = []
+        for i in range(self.n):
+            f = C3I @ np.array(posing._rb(self.d['unique'][i]['j']['q']['chest']).col[2])
+            a, b = (self.grips[i][s][0] for s in 'NF')
+            line = a + (b - a) * np.linspace(0.25, 0.75, 15)[:, None]
+            k = 0.0
+            while k < 24:
+                loc, nor, _ = garments.nearest(self.solid(i), line + f * k)
+                if ((line + f * k - loc) * nor).sum(1).min() < 0.5 + CLOTH:
+                    break
+                k += 0.4
+            T.append(f * k)
+        self.shift('NF', T)
         lines, ups = [], []
         for i in range(self.n):
             A = self.around(i, arms=False)
@@ -690,14 +705,19 @@ class Gear:
             f = C3I @ np.array(posing._rb(self.d['unique'][i]['j']['q']['chest']).col[2])
             up = unit(j('neck') - j('hip'))
             top = soft.taut([g['N'], j('neck') - 13 * f + 2 * up + 8 * Z, j('neck') - 13 * f + 2 * up - 8 * Z, g['F']], A, 0.3 + CLOTH, 50)
-            legs = {s: soft.taut([g[s], self.under(i, s)[0]], self.around(i), 0.4 + CLOTH, 40, free=5.0) for s in 'NF'}
+            # Down the outside of his arms.
+            S = self.pose(i)
+            legs = {}
+            for s, q in (('N', 1), ('F', -1)):
+                e = C3I @ np.array(S['fa1.' + self.side(s)] @ posing.bones(self.B.R)['fa1.' + self.side(s)][0]) * 100
+                legs[s] = soft.taut([g[s], (g[s] + e) / 2 + Z * q * 8, e + Z * q * 9, self.under(i, s)[0]], self.around(i), 0.9 + CLOTH, 40, free=5.0)
             (oN, iN, mN, _), (oF, iF, mF, _) = (self.under(i, s, r=0.3) for s in 'NF')
             under = [soft.along([oN, mN, iN], 9)[1:], soft.along([iN, iF], 9)[1:-1], soft.along([iF, mF, oF], 9)]
             L = np.concatenate([top, legs['F'][1:], under[2][::-1][1:], under[1][::-1], under[0][::-1], legs['N'][::-1][1:]])
             lines.append(L)
             d, k = A.tree.query(L)
             n = A.n[k] * np.clip(1 - (d - 2) / 6, 0, 1)[:, None] + 0.25 * f
-            n[50:] = -f * 0 + X
+            n[50:] = X
             a, b = 50 + 39, 50 + 39 + len(np.concatenate(under)) - 1
             n[a:b] = Y
             ups.append(n)
@@ -968,7 +988,17 @@ class Gear:
             parts = gym.bench_end(p['x'], p['w'], p['h'] + lift, floor=self.floor)
         elif not p.get('incline'):
             lift = self.rest_on(np.array([p['x'] + p['w'] / 2, p['h'], 0]), Y, 14, (-p['w'] / 2, p['w'] / 2))
-            parts = gym.bench_flat(p['x'], p['w'], p['h'] + lift, floor=self.floor)
+            posts = None
+            if all('hdN' in u['held'] for u in self.d['unique']):
+                # Lying face down he holds its front legs.
+                for s in 'NF':
+                    self.shape(s, 'foam')
+                x, y, z = np.mean([self.grips[i][s][0] * (1, 1, q) for i in range(self.n) for s, q in (('N', 1), ('F', -1))], 0)
+                posts = (x, max(13.5, z - 1.5))
+                for i in range(self.n):
+                    for s, q in (('N', 1), ('F', -1)):
+                        self.close(i, s, [x, y, q * posts[1]], Y)
+            parts = gym.bench_flat(p['x'], p['w'], p['h'] + lift, self.floor, posts)
         else:
             inc, back, seat = math.radians(p['incline']), p.get('back', -1), p.get('seat', 36)
             hx = p['x'] + p['w'] - seat if back < 0 else p['x'] + seat
