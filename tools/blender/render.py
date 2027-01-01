@@ -36,6 +36,25 @@ VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
 
 
+def iron(m, X, passes=4):
+    """Cloth that folded over on itself, opened out: a fold tighter than the points can draw is a dark
+    nick with what's under it showing through. Only there, and more the tighter it is, so the folds that
+    can be drawn stay as they fell. m: the garment's garments.Mesh; X: its points."""
+    unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+    X = X.copy()
+    for _ in range(passes):
+        N = unit(m.normals(X))
+        over = 1 - (N * unit(m.smooth(N, 10))).sum(1)
+        over[m.rim] = 0
+        if over.max() < 0.35:
+            break
+        k = np.clip((over - 0.35) / 0.5, 0, 1)
+        k = np.clip(2.2 * m.smooth(k, 5), 0, 1)[:, None]
+        for _ in range(12):
+            X += 0.5 * k * (m.mean(X) - X)
+    return X
+
+
 def spread_over(P, N, g, reach):
     """A glow (0..1) at points P (raw, cm) softened over `reach` cm of the surface that faces the same
     way, and brought back to full over the brightest muscle."""
@@ -332,6 +351,10 @@ class Stage:
                 if self.wardrobe:
                     self.wardrobe.was = {}
                 c = self.drape(i, S)
+            if not c.get('ironed'):
+                if not hasattr(self, 'top'):
+                    self.top = garments.Mesh(garments.polys(self.shirt.data), len(c['shirt']))
+                c = self.cloth[i] = {**c, 'shirt': iron(self.top, c['shirt']), 'ironed': True}
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
             self.tuck(c)
