@@ -1592,7 +1592,8 @@ class Gear:
         y = float(np.percentile([q[1] for q in seat], 25))
         self.pieces.append(Piece('seat', gym_m.rower_seat(), lambda i: (np.eye(3), np.array([seat[i][0], y, 0.0]))))
         self.pieces.append(Piece('handle', gym_m.bar_grip(half + 7), lambda i: (np.eye(3), C[i]), holds='NF'))
-        self.pieces.append(Piece('chain', shape=lambda i: [soft.tube(soft.along([C[i] + unit(chain - C[i]) * 1.8, chain], 8), 0.42, 'steel', 10)]))
+        # (Painted, not bright: a mirror this thin is lost against a white page.)
+        self.pieces.append(Piece('chain', shape=lambda i: [soft.tube(soft.along([C[i] + unit(chain - C[i]) * 1.8, chain], 8), 0.42, 'frame', 10)]))
 
     def prop_bike(self, p):
         ball = {}
