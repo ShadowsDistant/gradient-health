@@ -146,12 +146,15 @@ class Pictures {
   constructor(c, scale, small, only, onFail) {
     this.c = c; this.wanted = scale; this.small = small; this.only = only; this.onFail = onFail;
     this.have = new Map(); this.feed = null; this.state = 'idle'; this.dead = false; this.behind = 0; this.tries = 0;
+    this.came = this.last = this.since = 0; // how many have come since it was started, which was the last, when the first did
     const w = c.box[2] * man.w, h = c.box[3] * man.h;
     this.scale = scale * Math.min(1, Math.sqrt(ROOM / (w * h * 3.5 * scale * scale * (only == null ? c.count : 1))));
     this.size = [Math.max(2, Math.round(w * this.scale)), Math.max(2, Math.round(h * this.scale))];
   }
 
   put(i, src) {
+    if (!this.came++) this.since = now();
+    this.last = i;
     if (this.dead || this.have.has(i) || (this.only != null && i !== this.only)) return;
     const p = keep(src, this.c.box, this.size[0], this.size[1], man.w * 2, man.h * 1.5, this.small);
     if (!p) throw new Error('no GPU');
@@ -163,7 +166,7 @@ class Pictures {
   // Decodes them, once.
   start() {
     if (this.state !== 'idle' || this.dead) return;
-    this.state = 'loading';
+    this.state = 'loading'; this.came = 0;
     fileOf(this.c.c).then((buf) => { if (!this.dead && this.state === 'loading' && !this.feed) this.open(new Uint8Array(buf)); }).catch((e) => this.fail(e));
   }
 
@@ -191,6 +194,17 @@ class Pictures {
     const { f } = this.c, n = f.length;
     for (let k = 0; k < n; k++) { const p = this.have.get(f[(at - k + n) % n]); if (p) { this.behind = k; return p; } }
     return null;
+  }
+
+  // Whether each picture still to come will be in by the time a rep running on from t needs it, if they
+  // go on coming as they have (and a quarter slower).
+  enough(plan, t, total) {
+    if (this.state === 'whole') return true;
+    const took = now() - this.since;
+    if (this.came < 6 || took < 120) return false;
+    const each = (took / (this.came - 1)) * 1.25;
+    for (let d = 0; d < total; d += 33) { const i = this.c.f[plan.at(t + d)]; if (!this.have.has(i) && (i - this.last) * each > d) return false; }
+    return true;
   }
 
   // Stops decoding for now, if it still is.
@@ -232,6 +246,18 @@ let hooked = false;
 const sheetMoving = () => document.documentElement.hasAttribute('data-sheet-moving');
 const BACK = 3400; // ms the live figure is left alone before the clip comes back
 
+// Work that holds the page's thread a while (the live 3D figure's warm-up: figure3d.js asks here before each
+// of its steps) keeps out of a clip's way: fn() once no clip is still taking its pictures in and none is
+// in the middle of a move (it's come to hold a position, or is paused), or when they've all been in for
+// 20 seconds and it never holds still. At once, with idle's deadline, where no clip plays, and at once if
+// someone's turning one: that's waiting for it.
+let since = 0;
+function between(fn, deadline) {
+  const all = [...live];
+  if (!all.length || all.some((x) => x.busy() === 'loading')) since = 0; else since = since || now();
+  if (!all.length) fn(deadline); else if (all.some((x) => x.busy() === 'turning') || (since && (now() - since > 20000 || !all.some((x) => x.busy())))) fn(); else setTimeout(() => between(fn), 25);
+}
+
 // The live figure's shaders, a while after the first clip plays and in a quiet moment, so a drag later
 // doesn't wait for them.
 let warmed = false;
@@ -239,7 +265,7 @@ function warm3d() {
   if (warmed) return;
   warmed = true;
   const U = GH.ui || {}, idle = (fn) => (G.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 60)), calm = (fn) => (U.whenCalm ? U.whenCalm(() => idle(fn)) : idle(fn));
-  if (!(navigator.deviceMemory < 3)) setTimeout(() => calm(() => GH.lazy('figure3d').then((f) => f && f.supported() && f.preload({ when: calm }), () => {})), 3000);
+  if (!(navigator.deviceMemory < 3)) setTimeout(() => calm(() => between(() => GH.lazy('figure3d').then((f) => f && f.supported() && f.preload({ when: calm }), () => {}))), 3000);
 }
 
 // opts: as the live figure's (figure3d.js mount): dark, skin, shirt, mirrored, reducedMotion, label,
@@ -259,6 +285,7 @@ function mount(host, move, opts) {
   let c = null, plan = null, pics = null, next = null, soft = null, look = null, view = null; // next: pictures of another size, on their way
   let dead = false, ready = false, playing = false, still = !!o.reducedMotion, visible = true, raf = 0, W = 0, H = 0;
   let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, lit = 0, shown = null, lastPh = null, markSince = 0, softly = 0;
+  let going = false, blank = true; // the rep runs (the pictures it needs will be in); nothing's on the canvas
 
   const fail = (reason) => {
     if (dead) return;
@@ -268,10 +295,19 @@ function mount(host, move, opts) {
   };
   const unplayable = () => fail('decode');
   // The phone took the GPU back. The canvas keeps its last picture, and tick() has them all decoded again.
-  const empty = () => { for (const p of [pics, next]) if (p) p.destroy(); if (soft) drop(soft); pics = next = soft = shown = null; };
+  const empty = () => { for (const p of [pics, next]) if (p) p.destroy(); if (soft) drop(soft); pics = next = soft = shown = null; going = false; begun = 0; };
   const self = {
     lost() { if (!dead) { empty(); kick(); } }, kick,
-    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level: lit, still, soft: !!soft, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, bytes: Math.round(pics.size[0] * pics.size[1] * 3.5) * c.count, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
+    // What a long task elsewhere would spoil: 'loading', 'moving', or someone 'turning' it, who waits for one.
+    busy() {
+      if (!visible || document.hidden) return '';
+      if (turned && turned.on) return '';
+      if (asking) return 'turning';
+      if (!pics || (next || pics).state !== 'whole') return 'loading';
+      const ph = playing && !still && phaseAt(move, clock);
+      return ph && !(ph.ph === 'hold' && (ph.step === 'iso' || ph.t < 0.4)) ? 'moving' : '';
+    },
+    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level: lit, still, soft: !!soft, going, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, bytes: Math.round(pics.size[0] * pics.size[1] * 3.5) * c.count, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
   };
   function teardown() {
     dead = true;
@@ -306,7 +342,7 @@ function mount(host, move, opts) {
     // (As sharp as the screen, and no sharper than the pictures.)
     const d = Math.max(1, Math.min(G.devicePixelRatio || 1, 3, man ? man.h / Math.max(1, el.clientHeight) : 1)), w = Math.max(1, Math.round(el.clientWidth * d)), h = Math.max(1, Math.round(el.clientHeight * d));
     if (!c || (w === W && h === H)) return;
-    W = w; H = h; canvas.width = w; canvas.height = h; shown = null;
+    W = w; H = h; canvas.width = w; canvas.height = h; shown = null; blank = true;
     if (w < 8 || h < 8) return;
     view = viewOf(c.box, W, H);
     look = lookOf(o, man.base, behind(el));
@@ -324,10 +360,12 @@ function mount(host, move, opts) {
     if (next && next.get(at) && (next.behind === 0 || !pics.get(at))) { pics.destroy(); pics = next; next = null; }
     const p = pics.get(at) || soft;
     if (!p) return false;
+    // (Its pictures decoded again in the middle of a rep: what it last showed stays till that one's in.)
+    if (!going && !blank && p !== soft && pics.behind) return false;
     if (p !== soft && soft) { drop(soft); soft = null; }
     lit = still ? 0.78 : level == null ? glowFor(phaseAt(move, clock), 0) : level;
     if (!draw(ctx, W, H, p, view, { look, level: lit, flip: !!o.mirrored })) { if (pics) fail('draw'); return false; } // (none left: the GPU's gone, and they're on their way again)
-    shown = p; drawn = now();
+    shown = p; drawn = now(); blank = false;
     if (!ready) {
       ready = true;
       el.dataset.ready = '1';
@@ -346,7 +384,7 @@ function mount(host, move, opts) {
   function tick(t) {
     raf = 0;
     if (dead || !c) return;
-    if (!visible || !el.isConnected || document.hidden) { last = 0; for (const p of [pics, next]) if (p) p.halt(); return; }
+    if (!visible || !el.isConnected || document.hidden) { last = 0; for (const p of [pics, next]) if (p) p.halt(); if (pics && pics.state !== 'whole') { going = false; begun = 0; } return; }
     if (view && !pics) { if (!use(self)) { fail('lost'); return; } gather(); }
     // A sheet being dragged or settling gets every frame: the figure holds its pose until it's done.
     // (A mark left on longer than a second and a half is stale.)
@@ -357,13 +395,15 @@ function mount(host, move, opts) {
     if (pics && !off) (next || pics).start(); // (again, if it was stopped halfway)
     let fresh = !shown || (!moving && !!pics && pics.behind > 0);
     if (moving) {
-      if (!begun) { begun = t; warm3d(); }
-      // The first rep starts once a few pictures are ahead of it, or it's waited long enough.
-      if (ready && (clock || pics.have.size > 3 || pics.have.size >= c.count || t - begun > 500)) clock += dt;
+      if (!begun) begun = t;
+      // It waits in its starting pose until the pictures are far enough ahead to stay there, so a rep is
+      // never short of one. (Eight seconds at most.)
+      if (ready && !going && (pics.enough(plan, clock, tl.total) || t - begun > 8000)) { going = true; warm3d(); }
+      if (going) clock += dt;
       const ph = phaseAt(move, clock), g = glowFor(ph, t), is = pics.have.get(c.f[plan.at(clock)]);
       level = level == null ? g : level + (g - level) * clamp(dt / 140, 0, 1);
       phase(ph);
-      fresh = fresh || is !== shown || t - drawn >= 32;
+      fresh = fresh || is !== shown || (going && t - drawn >= 32);
     }
     if (fresh) render();
     if (moving) kick();
@@ -524,7 +564,7 @@ function still(move, o, when) {
 }
 
 GH.figclip = {
-  load, mount, still, supported: gpu,
+  load, mount, still, supported: gpu, between,
   // Whether a move has a clip: undefined until the list of them is in.
   has: (move) => (man ? !!(clipOf(move) && planOf(move, clipOf(move))) : undefined),
   // The files of the first few different moves of these, which come next, so each starts at once when its
