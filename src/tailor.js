@@ -385,7 +385,7 @@
       const name = (u) => (u === 'arms' ? 'Arms' : b.GROUP_NAME[u]);
       const cap = (prog, u) => Math.max(...b.GROUPS.filter((g) => unitOf(g) === u).map((g) => prog.cap[g]));
       const tier = (prog, u) => Math.min(...b.GROUPS.filter((g) => unitOf(g) === u).map((g) => prog.tiers[g]));
-      const sub = (u) => `${after.freq[u]} ${after.freq[u] === 1 ? 'day' : 'days'} a week, building to ${cap(after, u)} sets (was ${before.freq[u]}, ${cap(before, u)})`;
+      const sub = (u) => `${after.freq[u]} ${after.freq[u] === 1 ? 'day' : 'days'} a week, building to ${cap(after, u)} sets (was ${before.freq[u]} ${before.freq[u] === 1 ? 'day' : 'days'}, ${cap(before, u)} sets)`;
       const up = units.filter((u) => tier(after, u) < tier(before, u));
       const down = units.filter((u) => tier(after, u) > tier(before, u));
       for (const u of up) lines.push({ icon: 'plus-circle', tone: 'positive', text: `${name(u)}: more each week`, sub: sub(u) });

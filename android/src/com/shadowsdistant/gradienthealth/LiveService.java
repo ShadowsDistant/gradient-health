@@ -343,15 +343,15 @@ public final class LiveService extends Service {
         // (Else the service is on its way up: it shows the newest card when it's there.)
     }
 
-    /** Starts the service. Android 12 and newer only allow that while the app is in front. */
+    /**
+     * Starts the service, which puts itself in the foreground (onStartCommand). Only while the app is
+     * in front, where a plain start is allowed: startForegroundService() is a promise to get there,
+     * and a service that Android then refuses (12 and newer), or that's stopped on its way up, breaks
+     * it, for which Android ends the app.
+     */
     private static boolean launch(Context app) {
         try {
-            Intent intent = new Intent(app, LiveService.class).setAction(ACTION_SHOW);
-            if (Build.VERSION.SDK_INT >= 26) {
-                app.startForegroundService(intent);
-            } else {
-                app.startService(intent);
-            }
+            app.startService(new Intent(app, LiveService.class).setAction(ACTION_SHOW));
             return true;
         } catch (Throwable t) {
             return false;
@@ -666,13 +666,12 @@ public final class LiveService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         starting = false;
         Card c = card;
-        // startForegroundService() must be followed by startForeground(), whatever comes next.
-        channel(this);
-        Notification n = build(this, c != null ? c : new Card(), System.currentTimeMillis(), true);
-        boolean ok = goForeground(n);
         if (c == null) {
             shutDown(); // taken away while the service was coming up
-        } else if (!ok) {
+            return START_NOT_STICKY;
+        }
+        channel(this);
+        if (!goForeground(build(this, c, System.currentTimeMillis(), true))) {
             shutDown();
             post(getApplicationContext()); // not allowed now: the notification alone
         }

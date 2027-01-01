@@ -113,13 +113,16 @@
           else if (i.planned === 'none') { k = 'none'; label = 'before you started'; }
           else { k = 'rest'; label = 'light day not done'; }
         }
-        cells.push(`<i class="hm-cell hm-${k}${d === day ? ' hm-today' : ''}" title="${U.esc(U.fmtDay(d))}: ${label}" aria-label="${U.esc(U.fmtDay(d))}: ${label}"></i>`);
+        // (A day there's something to open for: one since the plan began, up to today. One stop for the
+        // keyboard; a screen reader and a finger get them all.)
+        const at = `class="hm-cell hm-${k}${d === day ? ' hm-today' : ''}" aria-label="${U.esc(U.fmtDay(d))}: ${label}"`;
+        cells.push(i && d <= day && i.planned !== 'none' ? `<button type="button" ${at} data-act="dayOpen" data-arg="${d}" tabindex="${d === day ? 0 : -1}"></button>` : `<i ${at}></i>`);
       }
       cols.push(`<div class="hm-col">${cells.join('')}</div>`);
     }
     return `<div class="card" data-key="heatmap">
       <div class="row-between"><span class="t-headline">Last 12 weeks</span><span class="t-footnote rf-muted">${U.esc(U.fmtDay(first, false))} to ${U.esc(U.fmtDay(last + 6, false))}</span></div>
-      <div class="hm" role="img" aria-label="Calendar of the last 12 weeks"><div class="hm-days t-caption rf-muted">${WD.map((d) => `<span>${d}</span>`).join('')}</div><div class="hm-grid">${cols.join('')}</div></div>
+      <div class="hm" role="group" aria-label="Calendar of the last 12 weeks. Tap a day to open it."><div class="hm-days t-caption rf-muted">${WD.map((d) => `<span>${d}</span>`).join('')}</div><div class="hm-grid">${cols.join('')}</div></div>
       <div class="hm-legend t-caption">${[['work', 'Workout'], ['light', 'Light day'], ['freeze', 'Freeze'], ['miss', 'Missed'], ['plan', 'Planned']].map(([k, t]) => `<span><i class="hm-cell hm-${k}"></i>${t}</span>`).join('')}</div>
     </div>`;
   }

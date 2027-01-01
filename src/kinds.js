@@ -1218,7 +1218,7 @@
       const lead = B().leadSide(S, it);
       const sd = side ? (side === 'L' ? lead : B().otherSide(lead)) : null;
       if (it.play === 'set') out.push(Object.assign({ kind: 'set', item: it, set, of: it.sets, rest }, sd ? { side: sd, first: side === 'L' } : null));
-      else out.push(Object.assign({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set }, half ? { first: half === 1 } : null));
+      else out.push(Object.assign({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set }, side && s.order.some((o) => o[0] === i && o[1] === set && o[2] && o[2] !== side) ? { first: side === 'L' } : null));
     }
     // The reps-left tap after each ladder move's last set; one effort tap after an interval block.
     const last = new Map();
@@ -1367,6 +1367,8 @@
     for (const [it] of r.order) { if (seen.has(it)) continue; seen.add(it); out.push({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: true, target: Math.min(60, it.target * it.sets), uni: !!it.uni }); }
     return out;
   }
+  // A snack by its name: a seated plan's minute is a march in the chair, never stairs.
+  const snackName = (wk, id) => (id === 'S-1' && wk.gate && wk.gate.walk.seated ? 'Fast seated march' : TIER_NAME[id]);
   // Snacks for a day (R10): which are offered, how many are done, and whether today's is the rescue
   // for a session missed yesterday. { on, list: [{ id, title, min }], done, max, rescue } or null.
   // (o: { cal, plan }, the calendar and today's plan when the caller has them: Today.)
@@ -1382,7 +1384,7 @@
     const offDay = plan.type !== 'workout' && plan.type !== 'done';
     if (!(sn.on && offDay) && !rescue) return null;
     const done = (S.log || []).filter((l) => l && l.type === 'snack' && l.day === day).length;
-    const mk = (id) => ({ id, title: TIER_NAME[id], min: id === 'S-3' ? 4 : id === 'S-4' ? 2 : 1 });
+    const mk = (id) => ({ id, title: snackName(wk, id), min: id === 'S-3' ? 4 : id === 'S-4' ? 2 : 1 });
     let ids = sn.tiers.filter((t) => t !== 'S-3');
     if (rescue && sn.tiers.includes('S-3')) ids = ['S-3'].concat(ids);
     else if (sn.tiers.includes('S-3')) ids = ids.concat('S-3');
@@ -1394,7 +1396,7 @@
     const wk = week(S, b.weekStart(day));
     const f = Object.assign({}, b.filtersFor(S, day), { eq: b.eqAt(S, 'home') });
     const r = block(S, day, { t: id, min: 4 }, f, wk.gate, { hard: 0, aerobic: 0, balance: 0, row: wk.row });
-    return { id, title: TIER_NAME[id], items: r.order.map(([it, , side]) => ({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: !!it.timed, target: it.timed ? it.target : 30, uni: false, side: side || null })) };
+    return { id, title: snackName(wk, id), items: r.order.map(([it, , side]) => ({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: !!it.timed, target: it.timed ? it.target : 30, uni: false, side: side || null })) };
   }
   function logSnack(S, day, id, now) {
     const done = (S.log || []).filter((l) => l && l.type === 'snack' && l.day === day).length;

@@ -49,7 +49,6 @@
     const busy = w.api && ai.busy === 'report';
     const src = busy ? '<span class="hl-week-src is-busy"><span class="rf-spinner" data-size="sm"><i></i></span>Writing</span>'
       : `<span class="hl-week-src">${w.rep ? 'By Claude' : 'From your numbers'}</span>`;
-    const glance = (d.glance || []).length >= 2 ? d.glance.slice(0, 4) : [];
     const wins = (d.wins || []).slice(0, 2);
     // A spending limit that stopped the report says so, with the way to the limits.
     const err = ai.error && w.api ? `<div class="notice" data-tone="${ai.budget ? 'caution' : 'critical'}">${U.icon('alert')}<span>${U.esc(ai.error)}${ai.budget ? ' <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="claudePage">Limits</button>' : ''}</span></div>` : '';
@@ -58,7 +57,6 @@
       <button type="button" class="hl-week-main" data-act="healthReport">
         <span class="hl-week-head"><span class="hl-week-eyebrow">${U.icon('sparkle', 'sm')}This week</span>${src}<span class="hl-week-go">${U.icon('chevron-right', 'sm')}</span></span>
         <span class="hl-week-title">${U.esc(d.headline)}</span>
-        ${glance.length ? `<span class="hl-glance" data-n="${glance.length}">${glance.map((g) => U.metricPill(g)).join('')}</span>` : ''}
         ${wins.length ? `<span class="hl-wins">${wins.map((x) => `<span class="hl-win">${U.icon('star', 'sm')}<span>${U.esc(winText(x))}</span></span>`).join('')}</span>` : ''}
         ${d.focus_one ? `<span class="hl-focus"><span class="hl-focus-ico">${U.icon('flag', 'sm')}</span><span class="hl-focus-text"><span class="hl-focus-k">Focus next</span><span>${U.esc(winText(d.focus_one))}</span></span></span>` : ''}
       </button>
@@ -128,70 +126,78 @@
     }
   }
   U.act.aiReport = () => writeReport(false);
-  U.act.openCoachSettings = () => U.open('settings', 'coach');
 
-  /* ---------------------------------------------------------------- today */
+  /* ---------------------------------------------------------------- your numbers */
+  // Every number once, a row each in one format: what it is with what it's measured against, its last
+  // 28 days, and the newest value with what changed. A tap opens its sheet: the history, and adding or
+  // changing it.
   const ago = (d, day) => (d === day ? 'Today' : d === day - 1 ? 'Yesterday' : `${day - d} days ago`);
   const noValue = '<span class="mv"><span class="rf-num">–</span></span>';
-  // The four main numbers: the newest value, when it's from, and how it compares with the usual.
-  function heroTile(S, day, key) {
-    const h = H(), m = M(key);
-    const connected = h.connected(h.status());
-    let e, sub, chip = '', bar = '';
+  // The newest value, how old it may be, what goes under the name and the change worth showing.
+  function newest(S, day, key) {
+    const h = H(), connected = h.connected(h.status());
+    const BACK = { sleepMin: 1, weightKg: 60, bodyFat: 60, activeKcal: 1, distanceM: 1, waist: 364 };
+    const num = (v, d) => U.num(h.toDisplay(S, key, v), d);
+    let e, sub, chip = '';
     if (key === 'steps') {
       e = h.entry(S, 'steps', day);
       const goal = B().stepsGoal(S, day).goal;
-      sub = e ? `Goal ${U.num(goal)}` : connected ? 'None synced yet' : 'Tap to add';
-      if (e) bar = U.progress(e.value / goal, `${U.num(e.value)} of ${U.num(goal)} steps`);
+      sub = e ? (e.value >= goal ? `Goal of ${U.num(goal)} met` : `${Math.round((e.value / goal) * 100)}% of ${U.num(goal)}`) : connected ? 'None synced yet' : 'Tap to add';
+    } else if (key === 'activeMin') {
+      e = { value: h.activeMinutes(S, day, day), day }; sub = 'Today';
+    } else if (key === 'kcalIn') {
+      const t = GH.food.totals(S, day), g = GH.food.targets(S, day);
+      e = { value: t.kcal, day }; sub = g ? `of ${U.num(g.kcal)} kcal` : 'Today';
+    } else if (key === 'protein') {
+      const goal = B().proteinGoal(S, day);
+      e = { value: B().proteinToday(S, day), day }; sub = goal ? `of ${goal} g today` : 'Today';
     } else {
-      e = h.latestEntry(S, key, day, key === 'sleepMin' ? 1 : key === 'weightKg' ? 60 : 3);
-      const v = e ? h.versus(S, key, day, key === 'weightKg' ? 'week' : 'latest') : null;
+      e = h.latestEntry(S, key, day, BACK[key] || 3);
+      const v = e && key !== 'waist' ? h.versus(S, key, day, key === 'weightKg' ? 'week' : 'latest') : null;
       // Only a real change gets a chip (or a value worth watching whatever the usual); steady stays quiet.
       if (v && v.usual != null && v.dir && (v.dir !== 'flat' || v.tone === 'watch')) chip = U.trendChip({ trend: v.dir === 'flat' ? 'steady' : h.formatDelta(S, key, v.delta, v.rel), dir: v.dir, tone: v.tone });
+      const usual = v && v.usual != null && !chip ? ` · usual ${num(v.usual)}` : '';
       if (!e) sub = key === 'rhr' && connected ? 'Not shared by your watch app' : 'Tap to add';
       else if (key === 'sleepMin') { const bed = e.src === 'hc' && (S.health.days[day] || {}).bed; sub = e.day !== day ? 'The night before' : e.src === 'chip' ? 'From your check-in' : bed ? `Asleep ${U.fmtClock(bed)}` : 'Last night'; }
-      else if (key === 'rhr') sub = `${ago(e.day, day)}${e.src === 'est' ? ' · estimated' : !chip && v && v.usual != null ? ` · usual ${Math.round(v.usual)}` : ''}`;
-      else if (key === 'weightKg') { const avg = B().weightStats(S, day).avg7; sub = `${ago(e.day, day)}${avg != null && !chip ? ` · avg ${U.num(h.toDisplay(S, key, avg), 1)}` : ''}`; }
-      else sub = ago(e.day, day);
+      else if (key === 'weightKg') { const avg = B().weightStats(S, day).avg7; sub = `${ago(e.day, day)}${avg != null && !chip ? ` · avg ${num(avg, 1)}` : ''}`; }
+      else sub = `${ago(e.day, day)}${e.src === 'est' ? ' · estimated' : key === 'rhr' || key === 'hrv' ? usual : ''}`;
     }
-    return `<button type="button" class="stat hl-tile hl-hero" data-tone="${m.tone}" data-act="metricOpen" data-arg="${key}" data-key="t-${key}">
-      <span class="hl-tile-top"><span class="hl-ico">${U.icon(m.icon)}</span><span class="hl-tile-label">${U.esc(m.short)}</span></span>
-      <span class="hl-tile-value">${e ? U.metricNum(S, key, e.value, true) : noValue}</span>
-      <span class="hl-tile-foot"><span class="hl-tile-sub">${U.esc(sub)}</span>${chip}</span>
-      ${bar}
-    </button>`;
+    return { e, sub, chip };
   }
-  function miniTile(o) {
-    return `<button type="button" class="stat hl-tile hl-mini" data-tone="${o.tone}" data-act="${o.act || 'metricOpen'}" data-arg="${U.esc(o.key)}" data-key="t-${U.esc(o.key)}">
-      <span class="hl-ico">${U.icon(o.icon)}</span>
-      <span class="hl-mini-text"><span class="hl-mini-value">${o.value}</span><span class="hl-mini-label">${U.esc(o.label)}</span></span>
-    </button>`;
+  const ROW_LABEL = { activeMin: 'Active minutes', kcalIn: 'Calories eaten' };
+  function numberRow(S, day, key) {
+    const h = H(), m = M(key), measure = m.group === 'measure';
+    // (Measurements are monthly: their line is the last year's, from the first one in it, rather than
+    // a few points squeezed into the end.)
+    let from = day - (measure ? 364 : 27);
+    let hist = h.history(S, key, from, day);
+    if (measure && hist.length) { from = Math.max(from, hist[0].day - 2); hist = h.history(S, key, from, day); }
+    const x = newest(S, day, key);
+    const spark = U.spark(hist, { from, to: day, kind: m.kind === 'bar' ? 'bar' : 'line', gap: measure ? 120 : 7 });
+    return `<li data-key="n-${key}"><button type="button" class="hl-tr" data-tone="${m.tone}" data-act="metricOpen" data-arg="${key}">
+      <span class="hl-tr-label">${U.esc(ROW_LABEL[key] || m.short)}<span class="hl-tr-sub">${U.esc(measure && hist.length ? `Since ${U.fmtDay(hist[0].day, false)}` : x.sub)}</span></span>
+      <span class="hl-tr-spark">${spark || '<span class="hl-tr-none t-caption">Not enough yet</span>'}</span>
+      <span class="hl-tr-value">${x.e ? U.metricNum(S, key, x.e.value, true) : noValue}${x.chip}</span>
+      <span class="hl-tr-chev">${U.icon('chevron-right', 'sm')}</span>
+    </button></li>`;
   }
-  function todaySection(S, day) {
-    const h = H();
-    const tile = (key, e, extra) => Object.assign({ key, tone: M(key).tone, icon: M(key).icon, label: M(key).short, value: e ? U.metricNum(S, key, e.value, true) : noValue }, extra || {});
-    const minis = [];
-    minis.push(tile('hrv', h.latestEntry(S, 'hrv', day, 3)));
-    const act = h.activeMinutes(S, day, day);
-    minis.push(tile('activeMin', { value: act }, { label: 'Active today' }));
-    const kcal = h.latestEntry(S, 'activeKcal', day, 1);
-    if (kcal) minis.push(tile('activeKcal', kcal));
-    const dist = h.latestEntry(S, 'distanceM', day, 1);
-    if (dist) minis.push(tile('distanceM', dist));
-    const F = GH.food;
-    if (F && F.full(S)) {
-      const tot = F.totals(S, day), tg = F.targets(S, day);
-      minis.push(tile('kcalIn', null, { value: `<span class="mv">${U.roll(U.num(tot.kcal))}<small>${tg ? `of ${U.esc(U.num(tg.kcal))}` : 'kcal'}</small></span>` }));
-    } else if (!(S.profile.protein.track === false || (F && F.mode(S) === 'off'))) {
-      const got = B().proteinToday(S, day), goal = B().proteinGoal(S, day);
-      minis.push(tile('protein', null, { value: `<span class="mv">${U.roll(String(Math.round(got)))}<small>${goal ? `of ${goal} g` : 'g'}</small></span>` }));
-    }
+  function numbers(S, day) {
+    const h = H(), F = GH.food;
+    const has = (key, days) => h.history(S, key, day - days + 1, day).length > 0;
+    const keys = ['sleepMin', 'steps', 'rhr', 'weightKg'];
+    if (has('hrv', 90)) keys.push('hrv');
+    keys.push('activeMin');
+    for (const k of ['activeKcal', 'distanceM']) if (has(k, 28)) keys.push(k);
+    if (F && F.full(S)) keys.push('kcalIn');
+    else if (!(S.profile.protein.track === false || (F && F.mode(S) === 'off'))) keys.push('protein');
+    if (has('bodyFat', 60)) keys.push('bodyFat');
+    if (h.history(S, 'waist', day - 364, day).length >= 2) keys.push('waist');
     const f = S.feel[day] || {};
-    minis.push({ key: 'feel', tone: 'sky', icon: 'sparkle', label: 'Feel', value: f.energy ? `<span class="mv"><span>${U.esc({ low: 'Low', ok: 'OK', good: 'Good' }[f.energy] || U.cap(f.energy))}</span><small>energy</small></span>` : '<span class="mv"><span class="hl-mini-cta">Check in</span></span>' });
-    const fat = h.latestEntry(S, 'bodyFat', day, 60);
-    if (fat) minis.push(tile('bodyFat', fat));
-    return `<div class="hl-hero-grid">${['sleepMin', 'steps', 'rhr', 'weightKg'].map((k) => heroTile(S, day, k)).join('')}</div>
-      <div class="hl-mini-grid">${minis.map(miniTile).join('')}</div>`;
+    const feel = `<li data-key="n-feel"><button type="button" class="hl-tr" data-tone="sky" data-act="metricOpen" data-arg="feel">
+      <span class="hl-tr-label">How you feel<span class="hl-tr-sub">Energy and soreness</span></span><span class="hl-tr-spark"></span>
+      <span class="hl-tr-value">${f.energy ? `<span class="mv"><span>${U.esc({ low: 'Low', ok: 'OK', good: 'Good' }[f.energy] || U.cap(f.energy))}</span><small>energy</small></span>` : '<span class="hl-tr-cta">Check in</span>'}</span>
+      <span class="hl-tr-chev">${U.icon('chevron-right', 'sm')}</span></button></li>`;
+    return `<div class="card hl-trends" data-key="numbers"><ul class="rf-list">${keys.map((k) => numberRow(S, day, k)).join('')}${feel}</ul></div>`;
   }
 
   /* ---------------------------------------------------------------- insights */
@@ -217,42 +223,7 @@
   U.act.dismissInsight = (el) => { GH.insights.dismiss(U.S, el.dataset.arg, U.today()); U.commit(); U.haptic('dismiss'); U.toast('Hidden for 30 days', 'neutral'); };
   U.act.insightGo = (el) => U.go(el.dataset.arg, false, true); // answered in the next frame, as the tab bar is
 
-  /* ---------------------------------------------------------------- trends */
-  // A sparkline row per metric over the last 28 days (measurements over a year), with the newest
-  // value; each opens its metric sheet.
-  const TREND_LABEL = { activeMin: 'Active minutes', kcalIn: 'Calories eaten' };
-  function trendRow(S, day, key, days) {
-    const h = H(), m = M(key);
-    let from = day - days + 1;
-    let hist = h.history(S, key, from, day);
-    // Measurements are monthly: the line starts at the first one this year rather than squeezing
-    // a few points into the last weeks of a year.
-    if (m.group === 'measure' && hist.length) { from = Math.max(from, hist[0].day - 2); hist = h.history(S, key, from, day); }
-    const last = hist[hist.length - 1];
-    const spark = U.spark(hist, { from, to: day, kind: m.kind === 'bar' ? 'bar' : 'line', gap: m.group === 'measure' ? 120 : 7 });
-    return `<li data-key="tr-${key}"><button type="button" class="hl-tr" data-tone="${m.tone}" data-act="metricOpen" data-arg="${key}">
-      <span class="hl-tr-label">${U.esc(TREND_LABEL[key] || m.short)}${days > 28 && hist.length ? `<span class="hl-tr-sub">Since ${U.esc(U.fmtDay(hist[0].day, false))}</span>` : ''}</span>
-      <span class="hl-tr-spark">${spark || '<span class="hl-tr-none t-caption">Not enough yet</span>'}</span>
-      <span class="hl-tr-value rf-num">${last ? U.esc(h.format(S, key, last.value)) : '–'}</span>
-      <span class="hl-tr-chev">${U.icon('chevron-right', 'sm')}</span>
-    </button></li>`;
-  }
-  function trends(S, day) {
-    const h = H();
-    const has = (key, days) => h.history(S, key, day - days + 1, day).length > 0;
-    const keys = ['sleepMin', 'steps'];
-    if (has('rhr', 90)) keys.push('rhr');
-    keys.push('weightKg');
-    if (has('hrv', 90)) keys.push('hrv');
-    keys.push('activeMin');
-    if (has('activeKcal', 28)) keys.push('activeKcal');
-    if (GH.food && GH.food.full(S)) keys.push('kcalIn');
-    const rows = keys.map((k) => trendRow(S, day, k, 28));
-    if (h.history(S, 'waist', day - 364, day).length >= 2) rows.push(trendRow(S, day, 'waist', 365));
-    return `<div class="card hl-trends" data-key="trends"><ul class="rf-list">${rows.join('')}</ul></div>`;
-  }
-
-  /* ---------------------------------------------------------------- activity + sources */
+  /* ---------------------------------------------------------------- activity, Health Connect */
   function activity(S, day) {
     const list = H().activity(S, day - 27, day);
     // Starting an outdoor activity; the ones recorded here open their summary (src/ui/activity.js).
@@ -266,33 +237,22 @@
     if (list.length > 4) rows.push(U.row({ title: `See all ${list.length}`, act: 'metricOpen', arg: 'activeMin', chevron: true, cls: 'hl-seeall' }));
     return `${start}<ul class="rf-list hl-act" data-key="act">${rows.join('')}</ul>`;
   }
-  const TYPE_LABEL = { steps: 'steps', sleep: 'sleep', weight: 'weight', height: 'height', bodyFat: 'body fat', restingHr: 'resting heart rate', hrv: 'HRV', exercise: 'workouts', heartRate: 'heart rate', activeKcal: 'active calories', distance: 'distance', nutrition: 'food' };
-  const HC_TEXT = {
-    granted: 'Connected', partial: 'Partly connected: some data types are off', denied: 'Not connected',
-    unsupported: 'Needs Android 14 or newer', unavailable: 'Not available on this phone right now',
-  };
-  function sources(S) {
-    const st = H().status();
-    const app = GH.platform && GH.platform.isApp();
-    const on = H().connected(st);
-    const sync = U.syncState();
-    const last = S.health.lastSync;
-    const status = !app ? 'Works in the Android app' : on ? `${U.esc(HC_TEXT[st])} · ${sync.busy ? 'syncing now' : `updated <span data-ago="${last || 0}">${U.esc(U.ago(last))}</span>`}` : U.esc(HC_TEXT[st] || st);
-    const canWrite = on && H().canWrite && H().canWrite();
-    const rows = [`<li><div class="rf-list-row"><span class="rf-list-icon" data-tone="rose">${U.icon('heart')}</span><span class="rf-list-text"><span class="rf-list-title">Health Connect</span><span class="rf-list-sub">${status}</span></span><span class="rf-list-detail">${U.badge(on ? 'On' : 'Off', on ? 'positive' : 'neutral')}</span></div></li>`];
-    if (app && on) {
-      rows.push(`<li><button type="button" class="rf-list-row" data-act="hcSync" data-sync-spin${sync.busy ? ' data-spinning' : ''}><span class="rf-list-icon" data-tone="sky">${U.icon('refresh')}</span><span class="rf-list-text"><span class="rf-list-title">Sync now</span></span></button></li>`);
-      rows.push(U.row({ icon: 'lock', tone: 'indigo', title: 'Permissions', sub: 'What Gradient Health can read and write', act: 'hcManage', chevron: true }));
-      // (Its own tile, as the rows above have: every title in the list on one inset.)
-      rows.push(`<li>${U.sw('Save workouts to Health Connect', !!(S.health.write !== false && canWrite), 'data-on="hcWriteToggle"', canWrite ? 'Other apps can see them' : 'Needs the Exercise permission in Health Connect').replace('<span class="rf-list-text">', `<span class="rf-list-icon" data-tone="teal">${U.icon('upload')}</span><span class="rf-list-text">`)}</li>`);
-    }
-    const errs = (S.health.errors || []).length ? `<p class="t-footnote rf-muted">Couldn't read: ${U.esc(S.health.errors.map((k) => TYPE_LABEL[k] || k).join(', '))}. It tries again next sync.</p>` : '';
-    const failed = sync.error && !sync.busy ? `<div class="notice" data-tone="caution">${U.icon('alert')}<span>The last sync didn't finish${sync.error === 'timeout' ? ' (it took too long)' : ''}. Pull down to try again.</span></div>` : '';
-    const allow = on && !S.health.askedNew && H().missingTypes && H().missingTypes(S).length ? `<div class="notice" data-tone="info">${U.icon('info')}<span>This version can also read heart rate, active calories and distance${GH.food && GH.food.full(S) ? ', and share meals' : ''}. <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="hcAllowNew">Allow</button><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="hcSkipNew">Not now</button></span></div>` : '';
-    const connect = app && !on && st !== 'unsupported' && st !== 'unavailable' ? '<button type="button" class="rf-btn hl-connect" data-variant="filled" data-act="hcConnect">Connect Health Connect</button>' : '';
-    return `${allow}${failed}<ul class="rf-list hl-src" data-key="sources">${rows.join('')}</ul>${connect}${errs}
-      <p class="t-footnote rf-muted hl-src-note">Reads sleep, steps, weight, height, body fat, heart rate, resting heart rate, HRV, active calories, distance and workouts${GH.food && GH.food.full(S) ? ', plus meals from other apps' : ''}. Syncs when the app opens and every 15 minutes while it's open. <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="openPrivacy">Privacy</button></p>`;
+  // Health Connect in one row: how it is, and its page in Settings, which has everything about it
+  // (connecting, what it reads and writes, syncing in the background and now).
+  function hcRow(S) {
+    const st = H().status(), on = H().connected(st), app = !!(GH.platform && GH.platform.isApp());
+    const sync = U.syncState(), last = S.health.lastSync || 0;
+    const fresh = on && !S.health.askedNew && H().missingTypes && H().missingTypes(S).length;
+    const sub = !app ? 'Works in the Android app'
+      : st === 'unsupported' ? 'Needs Android 14 or newer' : st === 'unavailable' ? 'Not available on this phone right now'
+        : !on ? 'Not connected. Sleep, steps, weight and heart rate come from it.'
+          : sync.busy ? 'Syncing now' : sync.error ? 'The last sync didn\'t finish' : fresh ? 'This version can read more. See what\'s new.'
+            : st === 'partial' ? 'Connected, some data types are off' : `Connected · synced <span data-ago="${last}">${U.esc(U.ago(last))}</span>`;
+    const bad = app && ((on && (sync.error && !sync.busy)) || st === 'unavailable');
+    return `<ul class="rf-list hl-hc" data-key="hc">${U.row({ icon: 'heart', tone: bad ? 'amber' : 'rose', title: 'Health Connect', sub, act: 'openHc', detail: app && !on && st !== 'unsupported' && st !== 'unavailable' ? 'Off' : '', chevron: true })}</ul>`;
   }
+  // (Seen once, what's new to allow is on its page until it's allowed.)
+  U.act.openHc = () => { if (H().connected(H().status()) && !U.S.health.askedNew && H().missingTypes && H().missingTypes(U.S).length) { U.S.health.askedNew = Date.now(); U.save(); } U.open('settings', 'hc'); };
   U.act.hcSync = async () => {
     U.haptic('tap');
     const r = await U.syncHealth('manual');
@@ -311,9 +271,6 @@
     if (v) { const n = H().writeRecent ? H().writeRecent(S) : 0; if (n) U.toast(`Saving ${U.plural(n, 'workout')} to Health Connect`, 'positive'); }
   };
   U.act.hcManage = () => H().openSettings();
-  // Asked once on the Health tab; Settings keeps a row for it until everything's allowed.
-  U.act.hcAllowNew = async () => { U.S.health.askedNew = Date.now(); await U.act.hcConnect(); };
-  U.act.hcSkipNew = () => { U.S.health.askedNew = Date.now(); U.commit(); U.haptic('dismiss'); };
   U.act.hcConnect = async () => {
     const st = await H().request(U.S);
     U.S.health.status = st;
@@ -323,8 +280,6 @@
   };
   U.act.openPrivacy = () => { const t = U.topSheet(); if (t) t.close('ok'); U.open('privacy'); };
   // Older links into explainers now open the numbers themselves (the explanation is under About).
-  U.act.whyEstimate = () => U.metricSheet('rhr');
-  U.act.whyNoData = () => U.metricSheet('hrv');
 
   /* ---------------------------------------------------------------- logging (the + menu) */
   function logMenu() {
@@ -396,19 +351,16 @@
       const top = `${U.tip ? U.tip('health') : ''}${weekCard(S, day)}`;
       return `${U.navbar('Health', `${logMenu()}${connected ? U.glassBtn('refresh', 'Sync health data now', 'hcSync', `data-sync-spin${busy ? ' data-spinning' : ''}`) : ''}`)}
         <h1 class="rf-large-title">Health</h1>
-        ${connected ? `<p class="lt-sub t-footnote rf-muted">${busy ? 'Syncing with Health Connect…' : `Synced <span data-ago="${S.health.lastSync || 0}">${U.esc(U.ago(S.health.lastSync))}</span>. Pull down to sync.`}</p>` : ''}
+        ${connected ? `<p class="lt-sub t-footnote rf-muted">${busy ? 'Syncing with Health Connect…' : `Synced <span data-ago="${S.health.lastSync || 0}">${U.esc(U.ago(S.health.lastSync))}</span>`}</p>` : ''}
         ${top ? `<div class="section">${top}</div>` : ''}
         ${U.healthFood ? U.healthFood(S, day) : ''}
-        <h2 class="sec-title t-title-3">Today</h2>
-        <div class="section hl-today">${todaySection(S, day)}</div>
+        <h2 class="sec-title t-title-3 hl-sec">Your numbers<span class="hl-sec-aside t-footnote">Last 28 days</span></h2>
+        <div class="section">${numbers(S, day)}</div>
         <h2 class="sec-title t-title-3">Insights</h2>
         <div class="section">${insights(ins)}</div>
-        <h2 class="sec-title t-title-3 hl-sec">Trends<span class="hl-sec-aside t-footnote">Last 28 days</span></h2>
-        <div class="section">${trends(S, day)}</div>
         <h2 class="sec-title t-title-3">Activity</h2>
         <div class="section">${activity(S, day)}</div>
-        <h2 class="sec-title t-title-3">Sources</h2>
-        <div class="section">${sources(S)}</div>`;
+        <div class="section hl-foot">${hcRow(S)}</div>`;
     },
     shown(S, day) {
       if (AI() && AI().needsReport(S, day) && ai.tried !== day && !ai.busy) writeReport(true);

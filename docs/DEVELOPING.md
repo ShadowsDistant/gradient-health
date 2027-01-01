@@ -25,6 +25,8 @@ src/access.js            age and health (GH.access): the age bands, the health c
                          questions they bring, what each changes in the plan, and its words
 src/kinds.js             1.16's other kinds of session (GH.kinds): the week predicted from set-up's
                          answers, intervals, walks, flows, core, balance, snacks, and the re-plan
+src/tally.js             how much a session is and what each part of it is called (GH.tally), one way for
+                         every screen, the widgets, posts and notifications
 src/kindswhy.js          the answer behind each of those choices, in words (GH.kindsWhy, lazy)
 src/data/moves-kinds.js  the moves those sessions need (circuits, flows, Pilates-style mat, balance)
 src/achievements.js      the badges (GH.achievements): what each takes, earned for good with a date,
@@ -40,6 +42,7 @@ src/live.js              while you train (GH.live, a lazy chunk with src/ui/live
 src/hr.js                live heart rate (GH.hr, a lazy chunk with src/ui/hr.js): the number from a watch's
                          or strap's readings, zones and hints, a session's line, and a workout's heart
                          rate from Health Connect; src/ui/hr.js shows it and connects the device
+src/ui/day.js            a day tapped in Progress's calendar, in a sheet (the `day` part)
 src/planweek.js          one week of the plan for the Plan tab (GH.planWeek), cached
 src/body.js              weighted sets per muscle, how training splits, what improved (GH.body)
 src/health.js            Health Connect client (read and write), hand logs, per-day records
@@ -203,6 +206,8 @@ GH_DIST=<dir> node test/ui-<name>.mjs   # a screen suite on a copy of dist/ (cp 
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
+node test/pace.mjs   # shows what the timing checks do on this machine now: as it is, and 30% slower
+GH_SLOW=1.3 node test/<suite>.mjs   # a timing suite with what it measures slowed 30%, which fails
 node test/sweep.mjs [--quick]   # every screen at 360-600 px, light/dark, 100%/130% text, overflow checks
 node test/ui-sheetsize.mjs [--all] [--shots] [--dark]   # every sheet: sized to its content, nothing cut
                   # off, its header in line
@@ -633,9 +638,16 @@ its feature already lives, not on Today.
   included, and its search finds them. New rows from other parts go on the page of what they change:
   how a workout runs on Workouts (its list of controls), what shows outside the app (widgets) on
   General or a page of its own in the second group.
+- **Health** (`src/ui/healthtab.js`) has each number once: Your numbers, a row for each with today's
+  value, its last 28 days as a line and how it compares, in place of a grid of today's numbers over a
+  grid of trends. Health Connect is one row with its state, which opens its page in Settings (Last
+  synced with Sync now, the background sync, what couldn't be read, Privacy).
 - **Progress** has the streak's card, this week's sets by muscle and, for long lists, the newest few
   rows with the rest behind `U.more` (levels, moments). A row for something new about the body
-  (photos) goes in a list of its own after Totals.
+  (photos) goes in a list of its own after Totals. A day tapped in its calendar opens in a sheet
+  (`U.act.dayOpen`, `src/ui/day.js`): the workout as Plan's card for a day done shows it
+  (`U.dayLog`), its heart rate graph, activities (each opens its summary), a light day's walk and
+  flow, and its steps and sleep. Arrows go a day either way, since a square is small for a finger.
 - **Coach notes** (`src/ui/coachpage.js`) opens from Today's row: today's changes, suggestions, what
   it's watching, and recent changes (three days in sight, earlier ones behind `U.more`).
 
@@ -1140,7 +1152,9 @@ password is public: builds signed with it are for trying the app only, never for
 **Edge to edge.** The app draws behind the status and navigation bars. `MainActivity` sends the bar
 and keyboard insets to the page (`__gh.setInsets`), which pads itself with `--sat`, `--sab`, `--sal`
 and `--sar`. The page reports its theme back (`AndroidBridge.setSystemBars`) so the bar icons stay
-readable when the app's theme differs from the phone's.
+readable when the app's theme differs from the phone's, and says when a tall sheet has set the page back
+(`setStatusOverDark`): the status bar is over the dark around it then, so its icons go light in the
+light theme too.
 
 **Haptics.** `AndroidBridge.haptic(kind)` plays one of its kinds, in five groups: touch (`tap`,
 `press`, `select`, `tick`, `edge`, `toggleOn`, `toggleOff`, `detent`, `hold` for a long press that
@@ -1621,6 +1635,22 @@ Both are the same llama.cpp release (b10663). Details:
   bash scripts/build-native.sh           # the arm64 libraries (needs the NDK)
   ```
 
+## Counting a session
+
+A session is strength sets, or one of the other kinds (an interval walk, a flow, core, balance),
+whose parts aren't sets. `GH.tally` (`src/tally.js`) is the one place that counts and names them:
+`amount(session)` ("8 sets", "20 min", "12 moves"), `done(active)` (how far along one is: "3 of 8
+sets", "9 of 21 min", "move 3 of 20"), `itemText` ("5 × 3 min"), `logged(log)` for one that's saved,
+and `light(S, day)` for a light day's walk and flow by their own names. Today, Plan, the workout
+capsule, the player, the week view, posts, notifications and the widgets all ask it, so a new kind
+of session is counted in one place (`test/tally.mjs`).
+
+**Walks.** A planned steady walk starts in the activity recorder (`U.todayStart`, `U.act.startWalk`),
+which shows how far along the planned minutes it is and ticks the day off when they're walked;
+"Indoors? Use the timer" is the player's own walk. An interval walk keeps the timer, which calls
+each part, with the recorder as its other way. Keep it for later in the middle of a walk keeps where
+that part's clock was (`A.cut`), and Carry on goes on from there.
+
 ## Food
 
 Food tracking is off until someone turns it on (Settings, Tracking, or Health's Track calories:
@@ -1680,6 +1710,13 @@ Every food and scanner style is in `src/styles/food.css`; `test/ui-food.mjs` che
     conditions for Chromium's fake camera and scans them; `--measure` gives the read rates and times
     (`--vs=<dir> --vs-res=720` with another build alongside, trial by trial, so both meet the same
     load). `test/scan.mjs` checks the rules.
+- **The week.** The Food page's Day and Week: `GH.food.week(S, ws, today)` is seven days' calories and
+  protein against their targets with the averages over the days logged (today isn't in them until it's
+  over), and a day tapped opens that day. Fibre is shown where the foods say it, against 14 g for each
+  1,000 kcal (`fibreFor`).
+- **A camera that's off.** Once Android won't ask any more, the scanner and the photo camera offer Open
+  settings (`GH.platform.appSettings`, `AndroidBridge.actOpenSettings`) and try again as the person
+  comes back.
 - **Health Connect**: meals are written as `NutritionRecord`s with the entry id as the client record id
   and a version that grows with each edit, so edits replace the record; deletes delete it. Food other
   apps logged comes back as per-day totals. The nutrition permissions are only requested when calorie
@@ -2048,7 +2085,7 @@ beyond the code itself in `src/planshare.js` (the planUi part too; `test/customp
     [{ "move", "sets", "reps" | "secs", "rest"? }] }] }`.
 - **Sharing one.** The share sheet (`shareSheet` in `planbuilder.js`) opens on the plan and one main
   button, Share: Android's share sheet with a short message (`message()` in `planshare.js`: who and
-  what, "Copy this message, then tap Paste in Gradient Health, under Your plans.", and the code on a
+  what, "Share this message to Gradient Health, or copy it and tap Paste in Your plans.", and the code on a
   line of its own). The quieter two are Show QR code, for someone next to you (the QR code, with the
   code written out under it to read aloud or type), and Copy code. Show my name sets the message's
   first words and whether the QR code holds the first name. A day's menu has Share this workout, the
@@ -2235,13 +2272,17 @@ that's the back-off, with no page running. The rules (`test/notify.mjs`, in any 
 plain ids, known kinds and screens, short texts, times ahead and within two months), keeps it in the
 `notify` preferences (out of backups) and sets one alarm, for the soonest item: `setWindow`, inexact,
 so no exact-alarm permission, and while the phone dozes it waits for it to wake. It's set again after
-each item, a restart and an update. At its time an item is dropped if one went out today, it's quiet
+each item, a restart and an update. In another time zone every item moves to the same time on the clock
+there (`NotifyTime.sameClock`, on `TIMEZONE_CHANGED`, with the zone they were planned in kept beside
+them), without the app being opened. At its time an item is dropped if one went out today, it's quiet
 hours, the app is on screen, an activity records (a walk also waits for a day with none recorded), or
 Android has its kind off (a channel per kind) or it's two hours late. One notification shows at a
 time, and each goes once it's out of date. `POST_NOTIFICATIONS` (Android 13+) is asked for at the end
 of set-up and when they're turned on (`notifyRequest`, answered with `__gh.onNotifyPermission`);
 after a no, Settings opens Android's settings for them. A tap opens its screen the way a plan link
-does: `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
+does (a workout's Start opens it the way the widget's does, and In an hour, which isn't there when
+that would be after 9:30 pm, puts it off once: it comes back whatever else went out today, unless the
+workout has been started or done): `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
 opens Badges with what's still sealed coming up over it, ready to be opened (`openRoute` in
 `src/ui/core.js`). The workout's own notification, with the lock-screen controls, isn't one of
 these: it's `LiveService`'s, on a channel of its own (see While you train).
@@ -2382,7 +2423,9 @@ opened by itself at launch is put away; otherwise it's Today.
 Two things a workout can do with the phone on the floor, both off until the person turns them on
 (Settings, While you train, or the workout player's menu): a **voice coach** that says each move,
 counts reps and holds and says when to switch sides, and **lock-screen controls**, a notification
-with the move, its timer and Done and Pause. Nothing leaves the phone.
+with the move, its timer and Done and Pause. Nothing leaves the phone. They're offered once, as two
+switches on the finish screen of the first workout after they came (`seen.liveAsk`, `src/ui/lazy.js`),
+and never again, whatever the answer.
 
 **The events (the contract with the player).** The player doesn't know either exists. At each
 moment it calls `U.live(type, data)`, and it takes `U.player.command(name)`:
@@ -2488,9 +2531,11 @@ when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
   through immutable PendingIntents that name the class; a tap on the notification opens the app as
   it is. What the page sends is checked (4 KB, 80-character texts, known button words, an end at
   most two hours ahead).
-- *Staying alive.* It's a foreground service, started (`startForegroundService`, then
-  `startForeground` at once) while the app is in front, which is the only time Android 12 and newer
-  allow, and the only time a workout opens. From Android 14 a foreground service has to name a type
+- *Staying alive.* It's a foreground service, started (`startService`, then `startForeground` at once)
+  while the app is in front, which is the only time Android 12 and newer allow, and the only time a
+  workout opens. It isn't `startForegroundService` (nor is `ActivityService`): that's a promise to
+  reach `startForeground`, and a service Android refuses, or that's stopped on its way up, breaks it,
+  for which Android ends the app. Refused, the notification shows without the service. From Android 14 a foreground service has to name a type
   the app declares, and each type has its own permission and, for some, a runtime permission that
   must already be granted:
 
@@ -2627,7 +2672,7 @@ the categories it touched.
   its category's shape with a rounded rim (beaded from silver up), its enamel over a guilloché, the
   glyph and the number traced from a canvas into bevelled relief, its tier's metal (platinum with a
   pearly film), and an engraved back (tier, name, the day, the app). A locked one is the unminted
-  blank: the same shape in dark, frosted metal, its design only faintly there. Everything is made
+  blank: the same shape in grey, frosted metal, its design in a lighter one (readable at 68 px in both themes). Everything is made
   there, lit by a studio drawn into an environment map; it has a WebGL renderer of its own, which it
   hands back a few seconds after the last medal it drew.
 - **Stills everywhere else.** The shelf, the gallery, Next up, the player's card and a sheet's medal
@@ -2678,7 +2723,8 @@ the categories it touched.
   cracks of light and light leaking round it (`crack`); the third bursts it at its seam: the halves
   fly apart, light floods out, and the medal springs out with its burst (14 beads) and the `badge`
   haptic, then its name, tier, what it took, Share and Done rise in. It's opened, and saved, the
-  moment it bursts. Several page as before, each sealed, with Open all: the page showing bursts, the
+  moment it bursts. Several page as before, each sealed (and open at the second tap, not the third), with
+  Open all: the page showing bursts, the
   rest spring in as their pages show. What a sealed page says and what it will say sit in the same
   place, so the sheet keeps its height as it opens. Reduced motion: one tap, and a fade. Increased
   contrast and reduced transparency (and Flat): the glass is a solid fill.
@@ -2732,6 +2778,14 @@ at and whenever the app is left. Gallery is a file input: Android's own picker f
 (`onShowFileChooser` in `MainActivity.java`, `ACTION_GET_CONTENT`, no storage permission), brought
 down to size on a canvas, with the day it's from to change.
 
+**The lock** (Lock photos, a switch on the page, off until asked for). `PhotoLock.java` asks for the phone's own
+unlock (`BiometricPrompt` with the PIN as its other way on Android 11 and newer, the PIN screen
+before that), and until it says yes `photoRead` answers nothing, so no screen, compare or post can
+show one. While they're open the window is `FLAG_SECURE`: nothing of it in screenshots or Recents.
+They lock again as the page is left (`U.screens.photos.left`, a hook `core.js` calls for any screen
+that has one) and a minute after the app is. Without a PIN or a fingerprint on the phone there's
+nothing to lock with, and the switch says so. In a browser there's no lock.
+
 **Seeing change.** The page is one pose's timeline, newest first. A photo's sheet has the weight
 and measurements nearest its day (`GH.photos.facts`: a weigh-in within 3 days, each measurement
 within a week), Compare, Save a copy and Delete. Compare is two dates of a pose side by side or
@@ -2745,8 +2799,12 @@ more than fit, so the sheet itself never does; each re-render scrolls the picked
 each exercise with its sets and reps, a streak line), a week (workouts done of those planned, a
 mark for each day, minutes, sets, the streak), a milestone (a personal best, a level up, a
 heavier weight) and a before and after (two photos, how far apart). `defaults()` is what shows
-unless switched: the weights lifted and the date are on; body weight, measurements and the name
-are off, and a model made with one off doesn't hold that fact at all. `GH.postCard.draw` draws a
+unless switched (and a route: an activity's line, distance, time and pace, from its summary's Share):
+the weights lifted and the date are on; body weight, measurements and the name
+are off, and a model made with one off doesn't hold that fact at all. A route can show where someone
+lives, so its model holds no coordinates, only the line's shape in a box (`GH.posts.shape`), there's
+never a map, its first and last 200 m are left off and a name the person gave it (it may be a place)
+isn't used, until they switch either. `GH.postCard.draw` draws a
 model square (1080 × 1080) or as a story (1080 × 1920, its words clear of the top 250 and the
 bottom 270 px that story apps cover), light or dark, with the badge card's pieces
 (`GH.shareCard.kit`). Every word goes through one pen (`tools().line`) that fits it to the width
@@ -2795,6 +2853,10 @@ doesn't wait for a store. Play's bundle doesn't: Play updates it.
   workout or while an activity records. The Check for updates row there checks by hand any time. A new version puts a card on Today, and Not now waits for
   the next one; a newer build of the same version is offered in Settings only. What the phone chose
   is kept in localStorage (`gh.v1.update`).
+- **By itself on Wi-Fi.** With the daily check on, a new version it finds downloads by itself on a
+  network that isn't counted (`AndroidBridge.updateWifi`, `GH.update.getting`), so the card says it's
+  ready to install. Not one put away with Not now, nor within six hours of a download that stopped. It
+  makes no sound and opens nothing, and installing still takes Install and Android's own screen.
 - **Download and install.** Update reads version.json again, then downloads the APK to the cache
   (progress through `__gh.onUpdate`, Cancel, a cut-short download resumes with a Range request; 150
   MB at most). It's kept only at version.json's size and SHA-256, as this app at that versionCode,

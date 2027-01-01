@@ -306,8 +306,10 @@
         + (food ? U.sw('Save meals to Health Connect', fp.hcWrite !== false && canWriteFood, 'data-on="setFoodPref" data-k="hcWrite"', canWriteFood ? 'Other apps see what you log here' : 'Needs the Nutrition permission')
           + U.sw('Count food from other apps', fp.hcRead !== false, 'data-on="setFoodPref" data-k="hcRead"', 'Meals logged in other apps add to your day') : '') : '';
       return form('hc', U.row({ key: 'hc', title: 'Health Connect', sub: h.on ? 'Choose what it reads and writes' : h.can ? 'Steps, sleep, heart rate and more from your phone and watch' : '', detail: h.word, act: h.can ? (h.on ? 'hcManage' : 'hcConnect') : null, chevron: h.app })
+        + (h.on && h.app ? kw(syncRow(S), 'refresh sync now read again') : '')
         + (missing.length ? kw(more({ key: 'hc-new', title: 'Allow the new data types', sub: U.esc(missingText(missing)), act: 'hcConnect' }), 'permissions allow new types') : '')
         + (h.on && h.app ? kw(bgRow(), 'background closed every 15 minutes') : ''))
+        + (h.app ? foot('hc', `${hcErrors(S)}Reads sleep, steps, weight, height, body fat, heart rate, resting heart rate, HRV, active calories, distance and workouts${food ? ', and meals from other apps' : ''}. It stays on this phone. ${U.foodKit ? U.foodKit.link('openPrivacy', '', 'Privacy') : ''}`) : '')
         + (others ? head('hc-others', 'With other apps') + form('hc', others) : '');
     },
   }, {
@@ -497,6 +499,14 @@
   // Health Connect read every 15 minutes with the app closed (see GH.health.background): its switch
   // and what it's doing, or why it can't.
   const BG_TITLE = 'Sync in the background';
+  // Health Connect's last sync, and the button for one now.
+  function syncRow(S) {
+    const y = U.syncState(), last = S.health.lastSync || 0;
+    const sub = y.busy ? 'Syncing now' : y.error ? `The last one didn't finish${y.error === 'timeout' ? ' (it took too long)' : ''}` : `<span class="set-cap" data-ago="${last}">${U.esc(U.ago(last))}</span>`;
+    return `<li data-key="hc-sync"><div class="rf-list-row"><span class="rf-list-text"><span class="rf-list-title">Last synced</span><span class="rf-list-sub">${sub}</span></span><button type="button" class="rf-btn" data-size="sm" data-act="hcSync" data-sync-spin${y.busy ? ' data-spinning' : ''}>${U.icon('refresh', 'sm')}Sync now</button></div></li>`;
+  }
+  const HC_TYPES = { steps: 'steps', sleep: 'sleep', weight: 'weight', height: 'height', bodyFat: 'body fat', restingHr: 'resting heart rate', hrv: 'HRV', exercise: 'workouts', heartRate: 'heart rate', activeKcal: 'active calories', distance: 'distance', nutrition: 'food' };
+  const hcErrors = (S) => ((S.health.errors || []).length ? `Couldn't read ${U.esc(S.health.errors.map((k) => HC_TYPES[k] || k).join(', '))}. It tries again at the next sync. ` : '');
   function bgRow() {
     const bg = H().background ? H().background() : null;
     if (!bg) return '';

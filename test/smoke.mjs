@@ -346,7 +346,7 @@ await page.click('.rf-tab[data-tab="health"]');
 await page.waitForSelector('#screen[data-view="health"] .hl-tr', { timeout: 5000 }).catch(async (e) => { console.log('errors so far:', errors); await shot(page, 'fail-health'); throw e; });
 await page.waitForTimeout(300);
 const healthText = await page.locator('#screen').innerText();
-check('Health shows today\'s numbers from Health Connect', /Resting HR/.test(healthText) && /\d+ bpm/.test(healthText));
+check('Health shows today\'s numbers from Health Connect', /Resting HR/.test(healthText) && /\d+\s+bpm/.test(healthText)); // (the number and its unit are boxes of their own)
 check('trend sparklines drew', (await page.locator('#screen .hl-tr .sp-svg').count()) >= 4);
 await shot(page, '10-health');
 await page.locator('#screen .hl-tr').first().click();

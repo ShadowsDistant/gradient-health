@@ -69,6 +69,8 @@
       try { items = GH.notify.plan(S, Date.now(), { sent: st.sent, lastPosted: st.lastPosted, sleepSync: !!(bg && bg.supported && bg.granted && bg.on), photoLast: p.photo === true ? photoLast() : null }); } catch (e) { if (G.console) G.console.error(e); return; }
     }
     const sched = { on, items };
+    // (A reminder put off with In an hour still comes while today's workout is to do.)
+    if (on && S.profile.workouts !== false && !S.active && GH.planWeek) { try { const t = U.today(), w = GH.planWeek(S, t); if (w.days[t - w.ws].kind === 'today') sched.later = true; } catch (e) { /* then it doesn't */ } }
     if (why === 'open') sched.opened = true;
     try { bridge().notifySchedule(JSON.stringify(sched)); } catch (e) { /* the next one goes through */ }
   }

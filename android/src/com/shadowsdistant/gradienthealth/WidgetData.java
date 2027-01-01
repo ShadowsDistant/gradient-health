@@ -78,6 +78,7 @@ final class WidgetData {
         x.put("title", text(o.optString("title", "")));
         x.put("min", clamp(o.optInt("min", 0), 0, MAX_MINUTES));
         x.put("active", o.optBoolean("active", false) && WidgetLogic.WORKOUT.equals(kind));
+        x.put("did", o.optBoolean("did", false) && WidgetLogic.LIGHT.equals(kind));
         x.put("streak", clamp(o.optInt("streak", 0), 0, MAX_STREAK));
         String week = o.optString("week", "");
         boolean marks = week.length() == 7;
@@ -123,6 +124,7 @@ final class WidgetData {
                     d.title = text(x.optString("title", ""));
                     d.minutes = clamp(x.optInt("min", 0), 0, MAX_MINUTES);
                     d.active = x.optBoolean("active", false);
+                    d.did = x.optBoolean("did", false);
                     d.streak = clamp(x.optInt("streak", 0), 0, MAX_STREAK);
                     d.week = x.optString("week", "");
                     JSONObject next = x.optJSONObject("next");

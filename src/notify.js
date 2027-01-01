@@ -217,12 +217,10 @@
       return { title: `${wd} ${verb}?`, body: `You usually ${verb} on ${wd}s${tail}` };
     }
     // (A seated plan's light day is steady cardio in the chair, and so is what its day off could hold.)
-    if (B().seatedPlan(S.profile)) {
-      const min = B().programFor(S.profile).walkMin;
-      return { title: 'Seated cardio today?', body: kind === 'light' ? `It's a light day: ${min} minutes of seated cardio and a few minutes of mobility.` : 'Your plan has today off. A few easy minutes still feel good.' };
-    }
-    if (kind === 'light') return { title: 'A walk today?', body: `It's a light day: a ${B().programFor(S.profile).walkMin} minute walk and a few minutes of mobility.` };
-    return { title: 'A walk today?', body: 'Your plan has today off. A short walk outside still feels good.' };
+    const seated = B().seatedPlan(S.profile), title = seated ? 'Seated cardio today?' : 'A walk today?';
+    if (kind === 'light') return { title, body: fit(`It's a light day: ${(e.light ? e.light.plan : GH.tally.light(S, d)).say}.`, 100) };
+    if (seated) return { title, body: 'Your plan has today off. A few easy minutes still feel good.' };
+    return { title, body: 'Your plan has today off. A short walk outside still feels good.' };
   }
   const badgeWords = (n) => (n > 1
     ? { title: `You earned ${n} new badges`, body: 'They\'re waiting for you. Tap to open them.' }

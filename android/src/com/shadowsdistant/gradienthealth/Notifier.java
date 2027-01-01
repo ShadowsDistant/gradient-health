@@ -14,6 +14,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -51,6 +52,12 @@ import java.util.regex.Pattern;
  * judged) are left out of backups (res/xml*): they're for this phone, and the page plans again on
  * the next.
  *
+ * A workout's reminder has two buttons: Start opens today's workout as a widget's Start does (a light
+ * day has no workout reminder), and In an hour brings the same reminder back then, once more past the
+ * one a day (kept in "later" until it's posted, or until the page says the workout isn't to do any
+ * more). The times are the clock's: after a change of time zone each item moves to the same time
+ * there ({@link #zoneChanged}), with no need to open the app.
+ *
  * A notification opens the app on the item's screen (ACTION_OPEN, passed on like a plan link:
  * AndroidBridge.notifyTap() or window.__gh.onNotifyTap). Only one shows at a time: a new one takes
  * the last one's place, and each goes by itself once it's out of date.
@@ -61,6 +68,8 @@ final class Notifier {
 
     /** The alarm's broadcast (NotifyReceiver). */
     static final String ACTION_ALARM = "com.shadowsdistant.gradienthealth.NOTIFY";
+    /** A reminder's In an hour (NotifyReceiver). */
+    static final String ACTION_LATER = "com.shadowsdistant.gradienthealth.NOTIFY_LATER";
     /** A notification's tap: opens the app on its screen (MainActivity). */
     static final String ACTION_OPEN = "com.shadowsdistant.gradienthealth.OPEN_NOTIFICATION";
     static final String EXTRA_ID = "notifyId";
@@ -103,8 +112,6 @@ final class Notifier {
     private static final long MAX_WAIT_MS = 12 * HOUR_MS;
 
     // When they're posted.
-    private static final int QUIET_FROM = 21 * 60 + 30; // minutes after midnight
-    private static final int QUIET_TO = 8 * 60;
     private static final long LATE_MS = 2 * HOUR_MS;
     private static final long RETRY_MS = 20 * MINUTE_MS;
     private static final long WINDOW_MS = 15 * MINUTE_MS;
@@ -116,6 +123,7 @@ final class Notifier {
     private static final int NOTIFICATION_ID = 4501;
     private static final int ALARM_REQUEST = 4502;
     private static final int TAP_REQUEST = 4503;
+    private static final int LATER_REQUEST = 4504;
     private static final int BRAND = 0xFF3E95F9; // the logo's blue, its gradient's first colour
     private static final Object LOCK = new Object();
 
@@ -148,7 +156,12 @@ final class Notifier {
             return false;
         }
         synchronized (LOCK) {
-            SharedPreferences.Editor e = prefs(context).edit().putString("items", items.toString()).putBoolean("on", on);
+            SharedPreferences.Editor e = prefs(context).edit().putString("items", items.toString()).putBoolean("on", on)
+                    .putString("zone", ZoneId.systemDefault().getId());
+            // (later: today's workout is still to do. Done, or under way, nobody's reminded of it again.)
+            if (!on || !in.optBoolean("later", false)) {
+                e.remove("later");
+            }
             if (!on) {
                 e.remove("sleep").remove("sleepAt").remove("nights"); // kept only for the notes
             }
@@ -300,8 +313,97 @@ final class Notifier {
                 out.put(x);
             }
             p.edit().putString("items", out.toString()).apply();
+            // The reminder put off for an hour: posted on top of the day's one, if nothing's against it.
+            JSONObject again = object(p.getString("later", null));
+            if (again != null && again.optLong("at", 0L) <= now + SLACK_MS) {
+                p.edit().remove("later").apply();
+                try {
+                    boolean late = now - again.optLong("at") > LATE_MS;
+                    if (!late && !quiet(now) && MainActivity.inFront() == null && allowed(context, "workout") && !ActivityTrack.get(context).isActive()) {
+                        post(context, again, again.optString("title"), again.optString("body"), now);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
         }
         arm(context, now);
+    }
+
+    /** In an hour, tapped on a reminder: it goes, and comes back then. */
+    static void later(Context context, Intent intent, long now) {
+        long at = NotifyTime.later(now, ZoneId.systemDefault());
+        String title = intent.getStringExtra("title");
+        String body = intent.getStringExtra("body");
+        String id = intent.getStringExtra(EXTRA_ID);
+        try {
+            NotificationManager nm = context.getSystemService(NotificationManager.class);
+            if (nm != null) {
+                nm.cancel(NOTIFICATION_ID);
+            }
+            if (at > 0L && title != null && !title.isEmpty() && id != null && ID.matcher(id).matches()) {
+                JSONObject x = new JSONObject().put("id", id).put("kind", "workout").put("route", "today")
+                        .put("title", title).put("body", body == null ? "" : body).put("at", at);
+                synchronized (LOCK) {
+                    prefs(context).edit().putString("later", x.toString()).apply();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        arm(context, now);
+    }
+
+    /**
+     * The phone's time zone changed: each item moves to the same time on the clock there, with the
+     * start of a sleep question's night and its wait. One whose time has gone by there is handled as a
+     * late one always is. Nothing to do when the zone is the one the schedule was made in.
+     */
+    static void zoneChanged(Context context, long now) {
+        synchronized (LOCK) {
+            SharedPreferences p = prefs(context);
+            ZoneId to = ZoneId.systemDefault();
+            ZoneId from;
+            try {
+                from = ZoneId.of(p.getString("zone", to.getId()));
+            } catch (Throwable t) {
+                from = to;
+            }
+            if (!from.equals(to)) {
+                JSONArray items = array(p.getString("items", "[]"));
+                List<JSONObject> moved = new ArrayList<JSONObject>();
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject x = items.optJSONObject(i);
+                    if (x != null && move(x, from, to)) {
+                        moved.add(x);
+                    }
+                }
+                sort(moved);
+                JSONArray out = new JSONArray();
+                for (JSONObject x : moved) {
+                    out.put(x);
+                }
+                // (One put off for an hour is an hour from then, wherever that is.)
+                p.edit().putString("items", out.toString()).putString("zone", to.getId()).apply();
+            }
+        }
+        arm(context, now);
+    }
+
+    private static boolean move(JSONObject x, ZoneId from, ZoneId to) {
+        try {
+            for (String k : new String[] {"at", "until"}) {
+                if (x.has(k)) {
+                    x.put(k, NotifyTime.sameClock(x.getLong(k), from, to));
+                }
+            }
+            JSONObject sleep = x.optJSONObject("sleep");
+            if (sleep != null) {
+                sleep.put("from", NotifyTime.sameClock(sleep.getLong("from"), from, to));
+            }
+            JSONObject alt = x.optJSONObject("alt");
+            return alt == null || move(alt, from, to);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static int handle(Context context, SharedPreferences p, JSONObject x, long now) throws Exception {
@@ -496,6 +598,15 @@ final class Notifier {
         if (!body.isEmpty()) {
             b.setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body));
         }
+        if ("workout".equals(kind)) {
+            b.addAction(new Notification.Action.Builder(null, "Start", Widgets.open(context, Widgets.START)).build());
+            if (NotifyTime.later(now, ZoneId.systemDefault()) > 0L) {
+                Intent later = new Intent(context, NotifyReceiver.class).setAction(ACTION_LATER)
+                        .putExtra(EXTRA_ID, x.optString("id")).putExtra("title", title).putExtra("body", body);
+                b.addAction(new Notification.Action.Builder(null, "In an hour", PendingIntent.getBroadcast(context, LATER_REQUEST, later,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+            }
+        }
         nm.notify(NOTIFICATION_ID, b.build());
     }
 
@@ -575,6 +686,10 @@ final class Notifier {
                 if (x != null) {
                     next = Math.min(next, x.optLong("at", Long.MAX_VALUE));
                 }
+            }
+            JSONObject again = object(prefs(context).getString("later", null));
+            if (again != null) {
+                next = Math.min(next, again.optLong("at", Long.MAX_VALUE));
             }
             try {
                 AlarmManager am = context.getSystemService(AlarmManager.class);
@@ -698,10 +813,7 @@ final class Notifier {
 
     /** Between 9:30 pm and 8 am, local time. */
     static boolean quiet(long ms) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(ms);
-        int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        return m >= QUIET_FROM || m < QUIET_TO;
+        return NotifyTime.quiet(ms, ZoneId.systemDefault());
     }
 
     /** The local date as yyyymmdd (0 for no time). */
@@ -736,6 +848,14 @@ final class Notifier {
             }
         }
         return -1;
+    }
+
+    private static JSONObject object(String json) {
+        try {
+            return json == null ? null : new JSONObject(json);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static JSONArray array(String json) {

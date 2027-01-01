@@ -386,15 +386,18 @@ section('The bridge answers only the app\'s page');
   const GATED = /^(save\w*|load\w*|deleteSecret|hc\w+|model\w+|share\w+|openUrl|act\w+|llm\w+|foodLookup|copy|paste|pendingLink|diag\w+|trace\w+|notify\w+|update\w+|widget\w+|live\w+|hr[A-Z]\w*|photo\w+|imageSave)$/;
   // The rest: the screen, haptics and harmless facts about the phone (imageSaveSupported: whether
   // this Android can keep a picture in the gallery).
-  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|insets|claudeInstalled|appVersion|deviceMemory|rendererGone|imageSaveSupported)$/;
+  const OPEN = /^(keepAwake|vibrate\w*|haptic\w*|isDark|setSystemBars|setStatusOverDark|insets|claudeInstalled|appVersion|deviceMemory|rendererGone|imageSaveSupported)$/;
   const methods = [...BR.matchAll(/@JavascriptInterface\n(?:\s*@\w+(?:\([^)]*\))?\n)?\s*public [\w<>[\]]+ (\w+)\(([^)]*)\) \{\n([^\n]*)/g)].map((m) => ({ name: m[1], first: m[3].trim() }));
   const ungated = methods.filter((m) => GATED.test(m.name) && m.first !== 'if (!trusted()) {');
   const unknown = methods.filter((m) => !GATED.test(m.name) && !OPEN.test(m.name)).map((m) => m.name);
   check(`all ${methods.filter((m) => GATED.test(m.name)).length} bridge methods with side effects check trusted() first (secrets, save and load, hc*, model*, share*, openUrl, act*, llm*, diag*, trace*, notify*, update*, live* and hr*)`, methods.length > 40 && ungated.length === 0, ungated.map((m) => m.name));
   check('the notification methods are among them', ['notifySchedule', 'notifyState', 'notifyRequest', 'notifyOpenSettings', 'notifyTap'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^notify/.test(m.name)).map((m) => m.name));
   check('and the widget methods', ['widgetSnapshot', 'widgetState', 'widgetPin', 'widgetTap'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^widget/.test(m.name)).map((m) => m.name));
+  const LK = read(`${JAVA}PhotoLock.java`);
+  check('with the lock on, no photo is read until the phone\'s own unlock said yes', /return PhotoLock\.allows\(activity\) \? PhotoStore\.read\(activity, id, thumb\) : "";/.test(BR) && /return open \|\| !on\(context\);/.test(LK) && (LK.match(/\bopen = true;/g) || []).length === 1 && /onAuthenticationSucceeded[\s\S]{0,120}answer\(activity, true\)/.test(LK));
+  check('and while they\'re open nothing shows in screenshots or Recents', /if \(open && on\(activity\)\) \{\s*activity\.getWindow\(\)\.addFlags\(WindowManager\.LayoutParams\.FLAG_SECURE\);/.test(LK));
   check('and the progress photos\' and the gallery\'s', ['photoSave', 'photoRead', 'photoList', 'photoDelete', 'photoClear', 'imageSave'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^(photo|image)/.test(m.name)).map((m) => m.name));
-  check('and the update methods', ['updateSupport', 'updateState', 'updateCheck', 'updateDownload', 'updateCancel', 'updateInstall'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^update/.test(m.name)).map((m) => m.name));
+  check('and the update methods', ['updateSupport', 'updateState', 'updateCheck', 'updateWifi', 'updateDownload', 'updateCancel', 'updateInstall'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^update/.test(m.name)).map((m) => m.name));
   check('and the voice coach\'s and the lock-screen controls\'', ['liveState', 'liveVoice', 'liveSay', 'liveHush', 'liveCard', 'liveWake'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^live/.test(m.name)).map((m) => m.name));
   check('and live heart rate\'s', ['hrState', 'hrPaired', 'hrRequest', 'hrBluetooth', 'hrLook', 'hrChoose', 'hrRun', 'hrReadings', 'hrForget'].every((n) => methods.some((m) => m.name === n && GATED.test(n))), methods.filter((m) => /^hr/.test(m.name)).map((m) => m.name));
   check('every other bridge method is one of the harmless kinds (a new one has to be sorted into a list here)', unknown.length === 0, unknown);

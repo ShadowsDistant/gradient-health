@@ -436,7 +436,7 @@ check('Undo puts it back', await page.evaluate(() => !!window.GH.ui.S.active && 
 await page.click('#float [data-act="resumeWorkout"]');
 await page.waitForSelector('.player:not([hidden]) .pl-name');
 await settle(600);
-await page.evaluate(() => { const S = window.GH.ui.S; const a = S.active; while (a.idx < a.steps.length && a.steps[a.idx].kind !== 'set') a.idx++; a.idx++; window.GH.store.save(S); });
+await page.evaluate(() => { const S = window.GH.ui.S; const a = S.active; while (a.idx < a.steps.length && a.steps[a.idx].kind !== 'set') a.idx++; window.GH.brain.completeStep(S, {}); window.GH.store.save(S); });
 await page.evaluate(() => window.__gh.back());
 await settle(700);
 const leave = await page.evaluate(() => { const d = document.querySelector('dialog.leave-sheet[open]'); return d ? { acts: [...d.querySelectorAll('[data-act]')].map((b) => b.dataset.act), text: d.textContent } : null; });
@@ -943,18 +943,22 @@ check('"Show all" in a number\'s sheet is the accent; Close is not', sheetLink &
 check('Change is drawn as its neighbours are: a small unit, and a minus sign rather than a hyphen', sheetLink && sheetLink.unit === true && !/^-/.test(sheetLink.change || ''), sheetLink && sheetLink.change);
 await page.evaluate(() => window.GH.ui.closeSheets());
 await settle(700);
-// Health's Sources: each row has its tile, so every title starts on one edge; the note under the list
-// starts on the list's inset, as a list's footer does.
+// Health Connect's page in Settings (Health's Sources before 1.17): every title starts on one edge; the
+// note under the list starts on the list's inset, as a list's footer does.
+await page.evaluate(() => window.GH.ui.open('settings', 'hc'));
+await settle(900);
 const src = await page.evaluate(() => {
-  const l = document.querySelector('#screen .hl-src'), n = document.querySelector('#screen .hl-src-note');
+  const l = document.querySelector('#screen .set-form[data-group="hc"]'), n = document.querySelector('#screen .rf-list-footer[data-group="hc"]');
   if (!l || !n) return null;
   const rows = [...l.querySelectorAll(':scope > li > .rf-list-row')];
   const lefts = [...new Set(rows.map((r) => Math.round(r.querySelector('.rf-list-title').getBoundingClientRect().left)))];
   const range = document.createRange(); range.selectNodeContents(n);
-  return { rows: rows.length, tiles: rows.filter((r) => r.querySelector(':scope > .rf-list-icon')).length, lefts, note: Math.round(range.getBoundingClientRect().left - l.getBoundingClientRect().left) };
+  return { rows: rows.length, lefts, note: Math.round(range.getBoundingClientRect().left - l.getBoundingClientRect().left) };
 });
-check('every row of Sources has a tile, and their titles share an edge', src && src.rows >= 2 && src.tiles === src.rows && src.lefts.length === 1, JSON.stringify(src));
-check('the note under Sources starts on the list\'s inset (16 px in)', src && Math.abs(src.note - 16) <= 1, src && src.note);
+await page.evaluate(() => window.GH.ui.back());
+await settle(700);
+check('Health Connect\'s rows share an edge', src && src.rows >= 2 && src.lefts.length === 1, JSON.stringify(src));
+check('the note under them starts on the list\'s inset (16 px in)', src && Math.abs(src.note - 16) <= 1, src && src.note);
 // Progress: the heatmap's legend never leaves one item alone on a line.
 await tab('progress');
 await settle(900);

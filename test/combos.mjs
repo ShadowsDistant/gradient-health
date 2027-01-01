@@ -13,6 +13,7 @@
 //   --dump=path  with --only, each profile's starting state as JSON (to look into one closely)
 import { writeFileSync } from 'node:fs';
 import { load, check, section, done } from './lib.mjs';
+import { measure, p95, slowdown, against } from './pace.mjs';
 import { readWeek, readWhy } from './coachrules.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
@@ -261,13 +262,14 @@ const budgetOf = (S, s, o) => (s.budget != null ? s.budget : o && o.short ? 13 :
 /* ------------------------------------------------------------------ bookkeeping */
 const viol = {};
 function bad(name, detail) { const v = viol[name] || (viol[name] = { n: 0, ex: [] }); v.n++; if (v.ex.length < EXAMPLES) v.ex.push(detail); }
-const times = [], planTimes = [];
+const toBuild = [], toPlan = []; // some of the sessions and week plans made on the way, to time at the end (test/pace.mjs)
+let nBuilt = 0, nPlanned = 0;
 const fills = []; // { budget, ratio, phase }
 const weeks = { n: 0, zero: 0, zeroEff: 0, belowFloor: 0 };
 const sessionsSeen = { n: 0, empty: 0, dup: 0, over: 0, maxOver: 0, mainShort: 0 };
 
-// A session, timed apart from its week's plan (worked out once for each state of the week and
-// kept; timed here when it's new).
+// A session. Every 90th one, and every 30th week's plan (worked out once for each state of the week
+// and kept), is put aside as it was to be made again and timed, each apart from the other.
 function build(S, day, tpl, o) {
   const O = GH.optimizer;
   if (O && !(CP && CP.owns(tpl))) {
@@ -275,14 +277,11 @@ function build(S, day, tpl, o) {
     const ws = B.weekStart(day);
     const ph = cal.weeks[ws] ? cal.weeks[ws].phase : undefined;
     const n0 = O.stats.weeks;
-    const t1 = performance.now();
     O.weekPlan(S, ws, { phase: ph });
-    if (O.stats.weeks > n0) planTimes.push(performance.now() - t1);
+    if (O.stats.weeks > n0 && nPlanned++ % 30 === 0) { const was = Object.assign({}, S, { planCache: null }), kept = structuredClone(was); toPlan.push(() => { const c = structuredClone(kept); return () => O.weekPlan(c, ws, { phase: ph }); }); }
+    if (nBuilt++ % 90 === 0) { const kept = structuredClone(S), opts = Object.assign({}, o, { cal: undefined }); toBuild.push(() => { const c = structuredClone(kept), own = B.calendar(c, day), ph2 = own.weeks[ws] ? own.weeks[ws].phase : undefined; O.weekPlan(c, ws, { phase: ph2 }); return () => B.buildSession(c, day, tpl, Object.assign({}, opts, { cal: own })); }); }
   }
-  const t0 = performance.now();
-  const s = B.buildSession(S, day, tpl, o);
-  times.push(performance.now() - t0);
-  return s;
+  return B.buildSession(S, day, tpl, o);
 }
 
 /* ------------------------------------------------------------------ 1.16: the other kinds */
@@ -849,9 +848,11 @@ if (low.length) console.log(`  under 0.8, a sample: ${low.filter((f, i) => i % M
 console.log(`  over the time by more than 30 s: ${sessionsSeen.over} of ${sessionsSeen.n} sessions (worst ${sessionsSeen.maxOver.toFixed(1)} min over)`);
 console.log(`  weeks with a trainable group at 0 direct sets: ${weeks.zero} of ${weeks.n} (${pct(weeks.zero, weeks.n)}); at 0 counting indirect: ${weeks.zeroEff}; below its floor: ${weeks.belowFloor}`);
 console.log(`  sessions with a move twice: ${sessionsSeen.dup}; with no work: ${sessionsSeen.empty}; under 2 main exercises: ${sessionsSeen.mainShort}`);
-const p95 = q(times, 0.95), p50 = q(times, 0.5), wp95 = q(planTimes, 0.95);
-console.log(`  buildSession (its week planned): ${times.length} builds, median ${p50.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${Math.max(...times).toFixed(1)} ms`);
-console.log(`  week plans for a new state: ${planTimes.length}, median ${q(planTimes, 0.5).toFixed(2)} ms, p95 ${wp95.toFixed(2)} ms, max ${Math.max(0, ...planTimes).toFixed(1)} ms`);
+const inTurn = (list) => { let i = 0; return () => list[(i += 7) % list.length](); }; // (one after another, spread over all of them)
+const slow = slowdown();
+const made = measure(inTurn(toBuild)), madeTop = p95(toBuild, { turns: 5 }), plan = measure(inTurn(toPlan)), planTop = p95(toPlan, { turns: 5 });
+console.log(`  buildSession (its week planned): ${nBuilt} builds, ${toBuild.length} of them timed: ${made.ms.toFixed(2)} ms on average, p95 ${madeTop.ms.toFixed(2)} ms`);
+console.log(`  week plans for a new state: ${nPlanned}, ${toPlan.length} of them timed: ${plan.ms.toFixed(2)} ms on average, p95 ${planTop.ms.toFixed(2)} ms`);
 const OS = GH.optimizer && GH.optimizer.stats;
 if (OS) console.log(`  week plans: ${OS.weeks}, mean ${(OS.weekMs / Math.max(1, OS.weeks)).toFixed(2)} ms; splits searched: ${OS.splits}, mean ${(OS.splitMs / Math.max(1, OS.splits)).toFixed(2)} ms`);
 
@@ -884,9 +885,15 @@ check(`at least 90% of sessions with 20 min or more reach 0.8 of their time (${(
   check(`1.16: sessions of other kinds were built and checked (${kindSeen.n})`, ONLY.length > 0 || kindSeen.n > 2000);
   check(`1.16: at least 90% of them with 20 min or more reach 0.7 of their time (${(kreach * 100).toFixed(1)}%)`, ONLY.length > 0 || kreach >= 0.9, kf.filter((f) => f.ratio < 0.7).slice(0, 4).map((f) => `${f.label} ${f.tiers} ${f.ratio.toFixed(2)}`));
 }
-check(`buildSession p95 is 3 ms or less (${p95.toFixed(2)} ms)`, p95 <= 3);
-check(`a new week's plan p95 is 50 ms or less (${wp95.toFixed(2)} ms)`, wp95 <= 50);
+check(`buildSession p95 is 3 ms or less (${madeTop.ms.toFixed(2)} ms, on a machine ${slow.toFixed(1)} times slower)`, madeTop.ms <= 3 * slow, madeTop);
+check(`a new week's plan p95 is 50 ms or less (${planTop.ms.toFixed(2)} ms)`, planTop.ms <= 50 * slow, planTop);
+if (!ONLY.length && !FULL) {
+  // (0.84 and 16.5 before 1.17's sessions, as in test/optimizer.mjs.)
+  const was = [against(made, 0.97), against(plan, 20)];
+  check(`a session is no slower to build than it was: ${was[0].text}`, was[0].ok, made);
+  check(`nor a week's plan: ${was[1].text}`, was[1].ok, plan);
+}
 console.log(`\n  ran in ${((Date.now() - T0) / 1000).toFixed(1)} s`);
 if (DUMP) writeFileSync(DUMP, JSON.stringify(dumped));
-if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ profiles: all.length, rows: specs.length, sessions: sessionsSeen, weeks, hist, buckets: BUCKETS, byBudget: Object.fromEntries(Object.entries(byBudget).map(([b, r]) => [b, { n: r.length, median: q(r, 0.5), ge08: r.filter((x) => x >= 0.8).length / r.length, ge092: r.filter((x) => x >= 0.92).length / r.length }])), reach, p50, p95, wp95, viol }, null, 1));
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ profiles: all.length, rows: specs.length, sessions: sessionsSeen, weeks, hist, buckets: BUCKETS, byBudget: Object.fromEntries(Object.entries(byBudget).map(([b, r]) => [b, { n: r.length, median: q(r, 0.5), ge08: r.filter((x) => x >= 0.8).length / r.length, ge092: r.filter((x) => x >= 0.92).length / r.length }])), reach, build: made, buildTop: madeTop, plan, planTop, viol }, null, 1));
 done();

@@ -269,6 +269,7 @@ export const APP_SCRIPTS = [
   'src/access.js',
   'src/optimizer.js',
   'src/kinds.js', // 1.16's other kinds of session and the week predicted from set-up (the calendar plans with it)
+  'src/tally.js', // what a session holds and how much of it is done, in words
   'src/planweek.js',
   'src/insights.js',
   'src/body.js',
@@ -353,6 +354,8 @@ export const APP_CHUNKS = [
   // Claude's page and pickers: the model and thinking level, the spending limits and the usage, for
   // someone who added an API key.
   { name: 'claudeUi', scripts: ['src/ui/claudeset.js'] },
+  // A day from Progress's calendar: what was done on it, in a sheet.
+  { name: 'day', scripts: ['src/ui/day.js'] },
   // What notifications to send and when (GH.notify): planned as the app is left or opened, only for
   // someone who turned them on (src/ui/notify.js loads it).
   { name: 'notify', scripts: ['src/notify.js'] },

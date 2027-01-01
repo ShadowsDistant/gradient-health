@@ -13,8 +13,9 @@ export function load(...files) {
     require(join(root, f));
     // The plan engine's optimizer goes with the brain, so tests that load brain.js get both.
     // (With Why this plan's words, src/explain.js, which the app loads with set-up and the review.)
-    // (And 1.16's other kinds of session, src/kinds.js, which the page loads with the brain.)
-    if (f === 'src/brain.js') { require(join(root, 'src/optimizer.js')); require(join(root, 'src/explain.js')); require(join(root, 'src/kinds.js')); }
+    // (And 1.16's other kinds of session, src/kinds.js, and how a session is counted and named,
+    // src/tally.js, which the page loads with the brain.)
+    if (f === 'src/brain.js') { require(join(root, 'src/optimizer.js')); require(join(root, 'src/explain.js')); require(join(root, 'src/kinds.js')); require(join(root, 'src/tally.js')); }
     // And the plan code (its move numbers, then its reader and writer) with the plans: in the app
     // it's in the plan builder's part, which decode() waits for. What sharing needs beyond the link
     // (src/planshare.js) is in that part too.

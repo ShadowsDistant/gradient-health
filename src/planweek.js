@@ -38,14 +38,12 @@
   // A saved workout, as the Plan tab tells it: sets done, minutes, how it felt and each exercise.
   function logSummary(l) {
     const M = GH.moves;
-    const items = (l.items || []).filter((it) => it && it.sets && it.sets.length).map((it) => {
-      const bySet = new Map();
-      for (const x of it.sets) { const prev = bySet.get(x.set); if (prev == null || x.amount > prev) bySet.set(x.set, x.amount); }
+    const items = GH.tally.logged(l, true).map(({ it, name, amounts, text }) => {
       const loads = it.sets.map((x) => x.load).filter((x) => x != null && isFinite(x));
       const m = M && M.MOVES ? M.MOVES[it.moveId] : null;
       return {
-        moveId: it.moveId, name: m ? m.name : String(it.moveId || ''), group: it.group || (m && m.group) || null, extra: it.kind === 'extra',
-        sets: bySet.size, amounts: Array.from(bySet.values()), timed: !!it.timed, uni: !!it.uni,
+        moveId: it.moveId, name, group: it.group || (m && m.group) || null, extra: it.kind === 'extra',
+        sets: amounts.length, amounts, text, timed: !!it.timed, uni: !!it.uni,
         load: loads.length ? Math.max.apply(null, loads) : null, outcome: it.outcome || null,
       };
     });
@@ -56,9 +54,14 @@
     };
   }
 
-  function activeSummary(A) {
-    const sets = (A.steps || []).filter((x) => x.kind === 'set');
-    return { done: (A.steps || []).slice(0, A.idx).filter((x) => x.kind === 'set').length, total: sets.length, title: (A.session && A.session.title) || '' };
+  // The workout going on: how much of it is done, counted and worded as everywhere (src/tally.js).
+  const activeSummary = (A) => Object.assign(GH.tally.done(A), { title: (A.session && A.session.title) || '' });
+  // A light day's own facts: its name and its parts' (src/tally.js light), worked out when they're read.
+  function lightFacts(S, d, l) {
+    const out = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: B().lightPlan(S, d).walkMin, seated: B().seatedPlan(S.profile) };
+    out.done = out.walk && out.mobility;
+    lazy(out, 'plan', () => GH.tally.light(S, d));
+    return out;
   }
 
   // A day's name is its session's (1.17: a session is named for what's in it, which its week's plan can
@@ -118,9 +121,7 @@
       e.light = null;
       if (kind === 'light' || kind === 'rest') {
         const l = S.log.find((x) => x.type === 'light' && x.day === d);
-        // [kinds] (1.16: a week planned with the other kinds sets its light days' walk, brain.js lightPlan.)
-        e.light = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, seated: b.seatedPlan(S.profile) };
-        e.light.done = e.light.walk && e.light.mobility;
+        e.light = lightFacts(S, d, l);
       }
       e.missed = kind === 'missed' || kind === 'frozen' ? { frozen: kind === 'frozen', broken: !!(info && info.broken) } : null;
       const mv = s && kind !== 'done' ? moves.filter((m) => m.to === d && m.from !== d).pop() : null;
@@ -160,7 +161,7 @@
       e.units = t ? t.units.slice() : [];
       e.title = t ? t.title || b.templateTitle(t.units) : e.kind === 'light' ? 'Light day' : 'Rest day';
       e.active = null; e.log = null; e.missed = null; e.movedFrom = null; e.moveTo = []; e.canMove = false; e.canTrainToday = false;
-      e.light = e.kind === 'light' ? { walk: false, mobility: false, walkSrc: null, walkMin: b.lightPlan ? b.lightPlan(S, d).walkMin : prog.walkMin, seated: b.seatedPlan(S.profile), done: false } : null;
+      e.light = e.kind === 'light' ? lightFacts(S, d, null) : null;
       named(e);
       sessionFields(e, t ? () => b.buildSession(S, d, t.idx, { cal, noReadiness: true }) : null);
       nextDays.push(e);
@@ -213,7 +214,7 @@
     const hd = h.days || {};
     out.push(h.lastSync || '', js(hd[day]), js(hd[day - 1]), js((S.feel || {})[day]), js((S.sleepChip || {})[day]));
     const a = S.active;
-    out.push(a ? `${a.day}.${a.idx}.${a.steps ? a.steps.length : 0}.${a.startedAt || ''}` : '');
+    out.push(a ? `${a.day}.${a.idx}.${a.steps ? a.steps.length : 0}.${a.startedAt || ''}.${a.cut || ''}` : '');
     return out.join('\u0001');
   }
 
@@ -231,5 +232,6 @@
   }
   planWeek.clear = () => { memo = new WeakMap(); };
   planWeek.stats = stats;
+  planWeek.log = logSummary; // (a saved workout from any week, for the day Progress's calendar opens)
   GH.planWeek = planWeek;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -357,11 +357,14 @@ const sum = await page.evaluate(() => {
     splits: [...s.querySelectorAll('.sp-tbl tbody tr')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()),
     hr: t('.hr-card .ch-value'), zones: s.querySelectorAll('.hz-row').length, tiles: [...s.querySelectorAll('.as-tile')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()),
     hc: t('.as-hc'), legend: t('.am-legend'),
+    over: (() => { const c = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }, all = [...s.querySelectorAll('.am-box .rt-km > circle, .am-box .rt-start, .am-box .rt-end')].map(c), ends = s.querySelectorAll('.am-box .rt-start, .am-box .rt-end').length; let n = 0; for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (Math.min(i, j) < all.length - ends && Math.hypot(all[i][0] - all[j][0], all[i][1] - all[j][1]) < (all[i][2] + all[j][2]) * 0.75) n++; return n; })(),
   };
 });
 check('its title and when', sum.title === 'Morning run' && /^Run · Mon, Oct 19 · 8:1\d am$/.test(sum.when), [sum.title, sum.when]);
 check('distance, moving time and pace', /^\d\.\d\d ?mi Distance$/.test(sum.hero[0]) && /^2\d:\d\d Time$/.test(sum.hero[1]) && /^[78]:\d\d ?\/mi Avg pace$/.test(sum.hero[2]), sum.hero);
 check('the route, coloured by pace, with start, end and a marker per mile', sum.lines >= 1 && sum.ends === 2 && sum.marks >= 2, [sum.lines, sum.marks, sum.ends]);
+check('and no marker over the finish, the start or another', sum.over === 0, sum.over);
+check('one average: the legend\'s is the same as the one at the top', (/\d+:\d\d/.exec(sum.legend) || [])[0] === (/\d+:\d\d/.exec(sum.hero[2]) || [])[0], [sum.legend, sum.hero[2]]);
 check('a legend for the colours', /Slower/.test(sum.legend) && /Faster/.test(sum.legend) && /your average/.test(sum.legend), sum.legend);
 check('splits per mile, with what\'s left', sum.splits.length >= 3 && /^1 [78]:\d\d/.test(sum.splits[0]) && /^0\.\d\d /.test(sum.splits[sum.splits.length - 1]), sum.splits);
 f = await fake();

@@ -6,7 +6,8 @@
  * snapshot(S, now) is pure: { v, at, key, state: 'ok' | 'setup' (no plan yet) | 'off' (workouts
  * off), from (the day number of days[0]), roll (the hour a day starts), units, look, days }. days
  * holds the next 14, each as the app would show it on that day if it isn't opened before then:
- *   { kind: 'workout' | 'done' | 'light' | 'rest' | 'none', title?, min?, active?,
+ *   { kind: 'workout' | 'done' | 'light' | 'rest' | 'none', title? (a light day's too: "Walk and a
+ *     standing flow"), min?, active?, did? (a light day's walk and flow are both done),
  *     next?: { in (days until the workout after this day), title, min }, streak, week }
  * week is that day's week, Monday first: d a workout done, L a light day done, w a workout to come,
  * l a light day, r a rest day, m missed, f missed with the streak kept, - before the plan.
@@ -21,7 +22,8 @@
  * idle), when the app comes back, and at once as it's left, so the home screen is right by the time
  * it shows. Nothing is worked out or sent when nothing the widgets show has changed (key).
  * A widget's tap comes back as window.__gh.onWidgetTap, or AndroidBridge.widgetTap() for the one the
- * app was started from: Today, or straight into today's workout.
+ * app was started from: Today, or straight into what today holds (the workout, or a light day's
+ * mobility or walk: U.todayStart, as Today's own button).
  */
 (function (G) {
   'use strict';
@@ -98,6 +100,7 @@
       v.min = min(e);
       if (D === today && S.active && S.active.day === today) v.active = true;
     } else if (e.kind === 'done') v.title = text(e.title);
+    else if (e.kind === 'light' && e.light) { v.title = text(e.light.plan.title); if (e.light.done) v.did = true; }
     // The workout after this day: later this week, or in next week's plan.
     const nx = w.days.concat(w.next.days).find((x) => x.day > D && x.kind === 'workout');
     if (nx) v.next = { in: nx.day - D, title: name(nx), min: min(nx) };
@@ -274,9 +277,8 @@
     if (startIt && waiting && tries < 150) { setTimeout(() => open(startIt, tries + 1), 400); return; }
     if (U.go && !(U.route && U.route.tab === 'today' && !U.route.view)) U.go('today', true);
     if (!startIt || waiting) return;
-    const day = U.today();
-    const mine = S.active ? S.active.day === day : S.profile.workouts !== false && B().todayPlan(S, day).type === 'workout';
-    if (mine && U.act && U.act.startWorkout) U.act.startWorkout();
+    // (What Today's own button starts: the workout, or on a light day its mobility, then its walk.)
+    if (U.todayStart && (!S.active || S.active.day === U.today())) { const go = U.todayStart(S, U.today()); if (go) U.act[go.act](); }
   }
   function tap(t) {
     if (!t || !num(t.id) || t.id === lastTap) return;
