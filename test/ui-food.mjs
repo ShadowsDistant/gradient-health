@@ -306,9 +306,10 @@ await ev(() => { const b = [...document.querySelectorAll('dialog[open] button')]
 check('the scanner opens', await sheetOpen('.sc-wrap'));
 check('and online search and barcodes are on', await ev(() => window.GH.food.prefs(window.GH.ui.S).online === true));
 await settle(1500);
-await ev(() => { const a = window.GH.ui.act.scanType; if (a) a(); });
+// (Its own taps alone: on a busy machine the camera's answer can come after it.)
+const typed = await ev(() => { const n = window.__haptics.length; window.GH.ui.act.scanType(); return window.__haptics.slice(n); });
 await settle(400);
-check('Type the number plays a tap, and its field takes the button\'s place', (await lastHaptic()) === 'tap' && await ev(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d.querySelector('[data-act="scanType"]').hidden && !d.querySelector('.sc-type').hidden && !!d.querySelector('#scCode').getBoundingClientRect().height; }));
+check('Type the number plays a tap, and its field takes the button\'s place', typed.join() === 'tap' && await ev(() => { const d = document.querySelector('dialog.rf-sheet[open]'); return d.querySelector('[data-act="scanType"]').hidden && !d.querySelector('.sc-type').hidden && !!d.querySelector('#scCode').getBoundingClientRect().height; }), typed);
 await page.fill('#scCode', '3017620422004');
 await page.press('#scCode', 'Enter');
 await settle(600);
