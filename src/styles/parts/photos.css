@@ -56,6 +56,7 @@ img[data-ph]:not([src]) { visibility: hidden; }
 @keyframes ph-msg-b { 0%, 84% { opacity: 1; } 100% { opacity: 0; } }
 .ph-view:is([data-off], [data-phase="count"]) > .ph-msg { animation: none; }
 .ph-view[data-off] > .ph-msg { inset: 0; display: grid; place-content: center; background: none; }
+.ph-set { position: absolute; inset: auto auto var(--space-5) 50%; translate: -50% 0; background: rgb(255 255 255 / .22); }
 .ph-view[data-off] > :is(.ph-video, .ph-ghost, .ph-outline, .ph-top) { display: none; }
 .ph-count { position: absolute; inset: 0; display: grid; place-content: center; color: #fff; font-size: 120px; font-weight: 800; line-height: 1; text-shadow: 0 4px 24px rgb(0 0 0 / .55); pointer-events: none; }
 .ph-count[data-k="a"] { animation: ph-count-a 1s var(--ease-standard) both; }

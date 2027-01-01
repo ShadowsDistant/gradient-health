@@ -168,6 +168,26 @@
     if (o) o.then((d) => d.close(), () => {});
   }
 
+  /* ---------------------------------------------------------------- the lock */
+  // With it on, the app hands over no picture until the phone's own unlock (fingerprint, face or PIN)
+  // has been given (PhotoLock.java, which keeps it: never the saved state). In a browser there's none.
+  // state(): { can (the phone has a screen lock to ask with), on, open }, or null where there's no lock.
+  let waiting = [];
+  const lock = {
+    state() { const b = bridge(); if (!b || typeof b.photoLockState !== 'function') return null; try { const s = JSON.parse(b.photoLockState() || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } },
+    shut() { const s = lock.state(); return !!(s && s.on && !s.open); },
+    // Asks (at once true when they're open). Resolves with whether they're open now.
+    ask(title, why) {
+      if (!lock.state()) return Promise.resolve(true);
+      return new Promise((ok) => { waiting.push((r) => ok(!!r.ok)); bridge().photoLockAsk(title, why || ''); });
+    },
+    open(title, why) { return lock.shut() ? lock.ask(title, why) : Promise.resolve(true); },
+    set(on) { return new Promise((ok) => { if (!lock.state()) { ok(false); return; } waiting.push((r) => ok(!!r.ok && r.on === !!on)); bridge().photoLockSet(!!on); }); },
+    close() { const s = lock.state(); if (s && s.on && s.open) bridge().photoLockClose(); },
+  };
+  const hooks = G.__gh || (G.__gh = {});
+  hooks.onPhotoLock = (res) => { let r = res; if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = {}; } } const list = waiting; waiting = []; for (const f of list) f(r || {}); };
+
   /* ---------------------------------------------------------------- what the page reads */
   const byPose = (l, pose) => (l || []).filter((x) => x.pose === pose);
   const last = (l, pose) => { const p = pose ? byPose(l, pose) : l || []; return p.length ? p[p.length - 1] : null; };
@@ -204,5 +224,5 @@
     return { wd: (t.getDay() + 6) % 7, min };
   }
 
-  GH.photos = { POSES, SIZE, NEAR, MIN_DAY, DB, poseName, makeId, parse, metas, can, kind: () => (store() || {}).kind || null, list, now, add, blob, remove, clear, forget, byPose, last, lastDay, poses, facts, slot };
+  GH.photos = { POSES, SIZE, NEAR, MIN_DAY, DB, poseName, makeId, parse, metas, can, kind: () => (store() || {}).kind || null, list, now, add, blob, remove, clear, forget, byPose, last, lastDay, poses, facts, slot, lock };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -243,7 +243,7 @@
   // missing one have been on screen a couple of seconds and it's quiet. Until a still is drawn the SVG
   // medal stands in, and it stays where WebGL can't draw.
   // MEDAL_REV: one more whenever a medal's look changes, so phones draw their stills again.
-  const MEDAL_REV = 1, SMALL = 72, LARGE = 176; // css px: the stills lists show (scaled), a stage's
+  const MEDAL_REV = 2, SMALL = 72, LARGE = 176; // css px: the stills lists show (scaled), a stage's
   const M = U.medals = { kept: new Map(), want: new Map(), off: false, rev: MEDAL_REV, LARGE };
   const can3d = () => !M.off && !!(U.canDraw3d && U.canDraw3d());
   M.dark = () => String(GH.platform ? GH.platform.currentTheme() : '').startsWith('dark');
@@ -606,7 +606,8 @@
    * its ink worm stretches to the page picked and splats there), then Share and Done. A sealed badge
    * is a capsule, bobbing gently while it's on screen, and it opens in three taps: it wobbles, then
    * it shakes and cracks with light, then it bursts, light floods out and the medal springs out of
-   * it (with reduced motion, one tap and a fade). Several sealed ones offer Open all. An opened one
+   * it (with reduced motion, one tap and a fade). Several at once take a tap fewer each (the first
+   * cracks it), and offer Open all. An opened one
    * springs in as its page comes into view. A dot (tapped, or scrubbed along the row, or the arrow
    * keys) goes to its page. Opening the sheet counts them as seen; a badge counts as opened once it
    * has burst. ids: the badges to show (default: every one still sealed, then any opened one not
@@ -628,7 +629,7 @@
     let cur = 0;
     const done = new Set();
     // Each page: sealed or not, and how many taps it has taken. Opened ones change what's behind.
-    const state = pages.map((x) => ({ sealed: x.sealed, taps: 0, busy: false }));
+    const state = pages.map((x) => ({ sealed: x.sealed, taps: many ? 1 : 0, busy: false }));
     let opened = false, io = null, ctl = null, left = false;
     // As it starts to close: the capsules stop, and what shows the badges behind it shows the opened ones
     // as medals. (Its live medal goes once it has slid away.)
@@ -859,6 +860,13 @@
       ${U.icon('chevron-right', null, 'bdg-card-go')}
     </button>`;
   };
+  // On the same screen when a workout brought none: the one workouts bring that's closest, with how far
+  // along it is.
+  (U.finishParts = U.finishParts || []).push((res, S) => {
+    if (!res.done || !A() || A().unopened(S).length) return '';
+    const items = list(S, U.today()), x = A().summary(S, U.today(), items.filter((i) => A().CAT[i.def.cat].workouts)).next;
+    return x && x.goal > 1 && x.have > 0 ? `<div class="pl-part" data-key="bdg-close"><h2 class="t-headline">Your closest badge</h2>${nextRow(x, items)}</div>` : '';
+  });
   U.badgeSpring = (root) => {
     const stage = root && root.querySelector('.bdg-card .bdg-stage');
     const card = root && root.querySelector('.bdg-card');

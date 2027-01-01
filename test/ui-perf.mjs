@@ -24,6 +24,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { root, check, section, done, serveDist } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
+import { yardstick, together, SLOW } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -90,6 +91,9 @@ const BASE = {
 //   to 13 / 148 to 211 (its results wait out the search's 120 ms pause). The budgets are about
 //   twice the middle run's (the Food page's more, its runs vary most), so a busy machine passes and
 //   a tap that waits on a long task, or draws a page or the player inside the tap, fails.
+// What each was when last looked at, as a machine with nothing else running has it (`was:` in the
+// output prints them again): the whole of it may be 20% over this, and no more.
+const WAS = { boot: 779, again: 833, tab: 116, tapAnswered: 61, tapPage: 183, firstTap: 68, "a move's how-to, answered": 101, "a move's how-to": 155, "a Settings row's sheet, answered": 119, "a Settings row's sheet": 119, "How it works, answered": 149, "How it works": 149, "Plan's next week, answered": 55, "Plan's next week": 55, "start a workout, answered": 205, "start a workout": 205, "Done set, answered": 182, "Done set": 182, "reps left, answered": 69, "reps left": 69, "the next exercise, answered": 25, "the next exercise": 25, "the Food page, answered": 171, "the Food page": 171, "a letter in Add food's search, answered": 5, "a letter in Add food's search": 172 };
 const BUDGET = {
   bootMs: 980, // the first launch of a day
   againMs: 900, // a launch later the same day
@@ -252,6 +256,11 @@ async function timedTap(page, cdp, target, answered, shown, o = {}) {
   return page.evaluate(() => ({ answered: window.__timed.answered ?? Infinity, shown: window.__timed.shown ?? Infinity }));
 }
 
+// How slow this machine is just now, taken before and after each run: every number below is divided by
+// it (test/pace-ui.mjs), so a busy machine passes and slower code doesn't.
+const pace = await yardstick(browser, CPU);
+const by = (f) => `machine ${f.toFixed(2)}x`;
+
 // The state: five weeks of history, built by the app itself on a first run.
 let stateJson;
 {
@@ -285,7 +294,7 @@ async function launch(json = flatJson, kept = null) {
   const page = await ctx.newPage();
   watch(page);
   const cdp = await ctx.newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU * SLOW });
   await page.goto(server.url);
   await page.waitForFunction(() => window.__perf && window.__perf.firstRender > 0, null, { timeout: 60000 });
   return { ctx, page, cdp };
@@ -307,7 +316,7 @@ section(`Boot, the first launch of the day (CPU ${CPU}x slower, best of ${RUNS})
 const boots = [];
 let live = null;
 for (let i = 0; i < RUNS; i++) {
-  const run = await launch();
+  const f1 = await pace.launch(), run = await launch();
   // Ten seconds after the first frame: the health sync, What's new, the 3D figure's warm-up.
   const t = await run.page.evaluate(() => window.__perf.firstRender);
   if (!process.argv.includes('--boot-only')) await run.page.waitForFunction((t0) => performance.now() > t0 + 10000, t, { timeout: 120000, polling: 250 });
@@ -317,8 +326,10 @@ for (let i = 0; i < RUNS; i++) {
     const after = P.longtasks.filter(([s]) => s >= P.firstRender);
     return { firstRender: P.firstRender, fcp: P.fcp, dcl: nav.domContentLoadedEventEnd || 0, interactive: nav.domInteractive || 0, longest: after.reduce((m, x) => Math.max(m, x[1]), 0), long: after };
   });
-  boots.push(r);
-  console.log(`  run ${i + 1}: first render ${r1(r.firstRender)} ms (FCP ${r1(r.fcp)}, DOM interactive ${r1(r.interactive)}, DOMContentLoaded ${r1(r.dcl)}); long tasks after it: ${r.long.map(([s, d]) => `${d} ms at +${Math.round(s - r.firstRender)}`).join(', ') || 'none'}`);
+  // (The long tasks come in the ten seconds after the launch: the machine as it is at their end.)
+  const f = (f1 + await pace.launch()) / 2, f2 = Math.max(f, await pace.tap());
+  boots.push(Object.assign(r, { firstRender: r.firstRender / f, longest: r.longest / f2 }));
+  console.log(`  run ${i + 1} (${by(f)}): first render ${r1(r.firstRender)} ms (FCP ${r1(r.fcp)}, DOM interactive ${r1(r.interactive)}, DOMContentLoaded ${r1(r.dcl)}); long tasks after it: ${r.long.map(([s, d]) => `${d} ms at +${Math.round(s - r.firstRender)}`).join(', ') || 'none'}`);
   if (i < RUNS - 1) await run.ctx.close(); else live = run;
 }
 const bootMs = best(boots.map((b) => b.firstRender));
@@ -331,10 +342,12 @@ async function relaunch(label, kept) {
   section(`Boot, again the same day${label} (best of ${RUNS})`);
   const out = [];
   for (let i = 0; i < RUNS; i++) {
-    const run = await launch(left.state, kept);
+    const f1 = await pace.launch(), run = await launch(left.state, kept);
     const r = await run.page.evaluate(() => ({ firstRender: window.__perf.firstRender, fcp: window.__perf.fcp, kept: (window.GH.insights.top.stats || {}).kept || 0 }));
+    const f = (f1 + await pace.launch()) / 2;
+    r.firstRender /= f;
     out.push(r);
-    console.log(`  run ${i + 1}: first render ${r1(r.firstRender)} ms (FCP ${r1(r.fcp)}); generators whose insights were reused: ${r.kept}`);
+    console.log(`  run ${i + 1} (${by(f)}): first render ${r1(r.firstRender)} ms (FCP ${r1(r.fcp)}); generators whose insights were reused: ${r.kept}`);
     await run.ctx.close();
   }
   return out;
@@ -365,6 +378,8 @@ for (let i = 0; i < RUNS; i++) {
   const run = await launch();
   await run.page.waitForFunction(() => performance.now() > window.__perf.firstRender + 300, null, { timeout: 30000, polling: 10 });
   const r = await timedTap(run.page, run.cdp, '#tabbar .rf-tab[data-tab="plan"]', '#tabbar .rf-tab[data-tab="plan"][aria-current="page"]', '#screen[data-view="plan"]');
+  const f = await pace.tap();
+  r.answered /= f; r.shown /= f;
   firstTaps.push(r);
   console.log(`  run ${i + 1}: answered ${r1(r.answered)} ms, its page ${r1(r.shown)} ms`);
   await run.ctx.close();
@@ -378,6 +393,7 @@ await pause(1000);
 section(`Tab render (best of ${RUNS})`);
 const tabRuns = [];
 for (let i = 0; i < RUNS; i++) {
+  const f1 = await pace.tap();
   const r = await page.evaluate(async () => {
     const U = window.GH.ui;
     const tabs = U.tabList().map((t) => t[0]);
@@ -396,11 +412,12 @@ for (let i = 0; i < RUNS; i++) {
       }
     }
     return out;
-  });
+  }), f = (f1 + await pace.tap()) / 2;
+  for (const x of r) { x.js /= f; x.frame /= f; }
   tabRuns.push(r);
-  const by = {};
-  for (const x of r) (by[x.tab] = by[x.tab] || []).push(x.js);
-  console.log(`  run ${i + 1}: p95 ${r1(p95(r.map((x) => x.js)))} ms (to the next frame ${r1(p95(r.map((x) => x.frame)))} ms); ${Object.entries(by).map(([t, xs]) => `${t} ${r1(Math.min(...xs))}-${r1(Math.max(...xs))}`).join(', ')}`);
+  const byTab = {};
+  for (const x of r) (byTab[x.tab] = byTab[x.tab] || []).push(x.js);
+  console.log(`  run ${i + 1} (${by(f)}): p95 ${r1(p95(r.map((x) => x.js)))} ms (to the next frame ${r1(p95(r.map((x) => x.frame)))} ms); ${Object.entries(byTab).map(([t, xs]) => `${t} ${r1(Math.min(...xs))}-${r1(Math.max(...xs))}`).join(', ')}`);
 }
 const tabP95 = best(tabRuns.map((r) => p95(r.map((x) => x.js))));
 
@@ -414,6 +431,7 @@ section(`Tab taps (best of ${RUNS})`);
 const tapRuns = [];
 for (let i = 0; i < RUNS; i++) {
   const out = [];
+  const f0 = await pace.tap();
   await page.evaluate(() => window.GH.ui.go('today'));
   await pause(900);
   const tabs = await page.evaluate(() => window.GH.ui.tabList().map((t) => t[0]));
@@ -444,10 +462,12 @@ for (let i = 0; i < RUNS; i++) {
       await pause(300);
     }
   }
+  const f = (f0 + await pace.tap()) / 2;
+  for (const x of out) { if (x.answered != null) x.answered /= f; if (x.page != null) x.page /= f; }
   tapRuns.push(out);
-  const by = {};
-  for (const x of out) (by[x.to] = by[x.to] || []).push(x);
-  console.log(`  run ${i + 1}: answered p95 ${r1(p95(out.map((x) => x.answered ?? Infinity)))} ms, page p95 ${r1(p95(out.map((x) => x.page ?? Infinity)))} ms; ${Object.entries(by).map(([t, xs]) => `${t} ${xs.map((x) => `${Math.round(x.answered)}/${Math.round(x.page)}`).join(' ')}`).join(', ')}`);
+  const byTab = {};
+  for (const x of out) (byTab[x.to] = byTab[x.to] || []).push(x);
+  console.log(`  run ${i + 1} (${by(f)}): answered p95 ${r1(p95(out.map((x) => x.answered ?? Infinity)))} ms, page p95 ${r1(p95(out.map((x) => x.page ?? Infinity)))} ms; ${Object.entries(byTab).map(([t, xs]) => `${t} ${xs.map((x) => `${Math.round(x.answered)}/${Math.round(x.page)}`).join(' ')}`).join(', ')}`);
 }
 const tapAnswered = best(tapRuns.map((r) => p95(r.map((x) => x.answered ?? Infinity))));
 const tapPage = best(tapRuns.map((r) => p95(r.map((x) => x.page ?? Infinity))));
@@ -480,6 +500,8 @@ for (let i = 0; i < RUNS; i++) {
     return out;
   });
   if (!r) { feelRuns.push([{ handler: Infinity, render: Infinity }]); continue; }
+  const f = await pace.tap();
+  for (const x of r) { x.render /= f; x.handler /= f; }
   feelRuns.push(r);
   console.log(`  run ${i + 1}: re-render ${r.map((x) => r1(x.render)).join(', ')} ms; the tap's handler ${r.map((x) => r1(x.handler)).join(', ')} ms`);
 }
@@ -504,6 +526,8 @@ for (let i = 0; i < RUNS; i++) {
     const tasks = P.tasks.slice();
     return { call, longest: tasks.reduce((m, x) => Math.max(m, x[1]), 0), tasks: tasks.filter((x) => x[1] >= 1).map(([n, ms]) => `${n} ${Math.round(ms * 10) / 10}`), asyncSaves: window.__asyncSaves };
   });
+  const f = await pace.tap();
+  r.call /= f; r.longest /= f;
   saveRuns.push(r);
   console.log(`  run ${i + 1}: U.save() ${r1(r.call)} ms; longest task after it ${r1(r.longest)} ms (${r.tasks.join(', ') || 'none over 1 ms'}); async saves so far ${r.asyncSaves}`);
 }
@@ -523,7 +547,7 @@ const toSettings = async (id) => { await ev((p) => { const U = window.GH.ui; U.g
 const SHEET = 'dialog.gh-sheet[open]:not([data-closing])';
 const sceneKey = () => ev(() => { const m = document.querySelector('#player .pl-main'); return m ? m.getAttribute('data-key') : ''; });
 const tapRes = {};
-const tapDo = async (name, target, answered, shown, o) => { const r = await timedTap(page, live.cdp, target, answered, shown, o); (tapRes[name] = tapRes[name] || []).push(r); return r; };
+const tapDo = async (name, target, answered, shown, o) => { const r = await timedTap(page, live.cdp, target, answered, shown, o), f = await pace.tap(); if (r.answered != null) r.answered /= f; if (r.shown != null) r.shown /= f; (tapRes[name] = tapRes[name] || []).push(r); return r; };
 for (let i = 0; i < RUNS; i++) {
   await closeAll();
   await ev(() => window.GH.ui.go('today'));
@@ -742,6 +766,8 @@ if (!measureOnly) {
   const MODELS = [{ type: 'model', id: 'opus-test-2', display_name: 'Opus Test 2', created_at: '2026-07-01T00:00:00Z', capabilities: { effort: { supported: true }, structured_outputs: { supported: true }, thinking: { supported: true, types: { adaptive: { supported: true } } } } }];
   const REPORT = { headline: 'A steady week.', glance: [], wins: ['4 of 4 workouts'], watch: [], focus: ['Protein on rest days.'], focus_one: 'Protein on rest days', ask_me: ['How do I sleep more?'] };
   const TAILOR = { focus: ['legs'], muscles: [], goals: [], minutes: null, days: null, avoid_joints: [], no_jumping: null, gentle: null, note: 'More leg work each week.' };
+  // (A few sentences: an answer shows a whole one at a time, each checked first, src/claude.js ask.)
+  const ANSWER = 'Keep the same bedtime on weekends. Get up at the same time too. Keep the room cool and dark.';
   const sse = (events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('');
   const stream = (text) => sse([
     ['message_start', { type: 'message_start', message: { id: 'msg_perf', type: 'message', role: 'assistant', model: 'opus-test-2', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } }],
@@ -760,7 +786,7 @@ if (!measureOnly) {
     if (req.url().includes('/v1/models')) return route.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'application/json' }, cors), body: JSON.stringify({ data: MODELS, has_more: false, first_id: MODELS[0].id, last_id: MODELS[0].id }) });
     const body = JSON.parse(req.postData() || '{}');
     const props = (body.output_config && body.output_config.format && body.output_config.format.schema && body.output_config.format.schema.properties) || null;
-    const text = !props ? 'Keep the same bedtime on weekends.' : props.headline ? JSON.stringify(REPORT) : props.no_jumping ? JSON.stringify(TAILOR) : JSON.stringify({ days: ['Push', 'Pull'] });
+    const text = !props ? ANSWER : props.headline ? JSON.stringify(REPORT) : props.no_jumping ? JSON.stringify(TAILOR) : JSON.stringify({ days: ['Push', 'Pull'] });
     return route.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'text/event-stream' }, cors), body: stream(text) });
   });
   const before = await page.evaluate(() => ({ loaded: !!window.GH.claude, tags: [...document.scripts].filter((s) => /lazy\/claude\.js/.test(s.src)).length }));
@@ -781,7 +807,7 @@ if (!measureOnly) {
     out.saved = !!GH.ai.reportFor(S, day);
     return out;
   });
-  check('a question loads it, once, and the answer streams in', ai.ask === 'Keep the same bedtime on weekends.' && ai.streamed > 1 && ai.tags === 1, ai);
+  check('a question loads it, once, and the answer streams in', ai.ask === ANSWER && ai.streamed > 1 && ai.tags === 1, ai);
   check('Tailor my plan works through it', ai.tailor === TAILOR.note, ai.tailor);
   check('Build me a plan works through it', ai.json === 'Push,Pull', ai.json);
   check('the weekly report works through it, and is kept for the week', ai.report === REPORT.headline && ai.saved, ai);
@@ -821,8 +847,14 @@ const distBytes = statSync(arg('dist', '') ? join(resolve(arg('dist', '')), 'gra
 console.log(`\n  boot ${r1(bootMs)} ms (again the same day ${r1(againMs)} ms) · longest task after it ${longMs} ms · tab p95 ${r1(tabP95)} ms · tab tap: answered ${r1(tapAnswered)} ms, page ${r1(tapPage)} ms (p95) · feel re-render ${r1(feelMs)} ms · save ${r1(saveMs)} ms · dist ${distBytes} bytes · 3D warm-up from +${warm.start == null ? '-' : Math.round(warm.start)} ms, its longest task ${warm.longest} ms`);
 if (BASE.bootMs) console.log(`  against the baseline: boot ${r1(bootMs / BASE.bootMs * 100)}% (again ${r1(againMs / BASE.bootMs * 100)}%), tab p95 ${r1(tabP95 / BASE.tabP95Ms * 100)}%, feel ${r1(feelMs / BASE.feelMs * 100)}%, save ${r1(saveMs / BASE.saveMs * 100)}%, dist ${r1(distBytes / BASE.distBytes * 100)}%`);
 
+// Everything together, against what it was (pace-ui.mjs): each tap's two times, the launches, the tabs.
+const got = Object.assign({ boot: bootMs, again: againMs, tab: tabP95, tapAnswered, tapPage, firstTap: firstTapMs }, ...Object.entries(tapBest).map(([k, x]) => ({ [`${k}, answered`]: x.answered, [k]: x.shown })));
+console.log(`  was: ${JSON.stringify(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Math.round(v)])))}`);
+
 if (!measureOnly) {
   section('Budgets');
+  const all = together(got, WAS);
+  check(`everything here together is no slower than it was: ${all.text}`, all.ok, all.mean.toFixed(2));
   check(`boot, the first launch of a day, ≤ ${BUDGET.bootMs} ms (the baseline: ${BASE.bootMs} ms)`, bootMs <= BUDGET.bootMs, `${r1(bootMs)} ms`);
   check(`boot, again the same day, ≤ ${BUDGET.againMs} ms`, againMs <= BUDGET.againMs, `${r1(againMs)} ms`);
   check(`no long task over ${BUDGET.longTaskMs} ms after the first render`, longMs <= BUDGET.longTaskMs, `${longMs} ms`);

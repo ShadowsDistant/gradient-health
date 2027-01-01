@@ -55,7 +55,8 @@ function rules(S, day, label) {
     if (e.kind === 'today' && d !== day) bad.push(`${ds(d)} today`);
     if ((e.kind === 'light' || e.kind === 'rest') && (s || info.missed || doneLog)) bad.push(`${ds(d)} light with a workout`);
     if (e.kind === 'light' && e.light.done !== !!S.log.find((l) => l.type === 'light' && l.day === d && l.walk && l.mobility)) bad.push(`${ds(d)} light done`);
-    if (s && (e.kind === 'today' || e.kind === 'workout') && e.title !== B.templateTitle(s.units)) bad.push(`${ds(d)} title`);
+    // (1.17: a day is named by its session, for what's in it; about is the week's own name for it.)
+    if (s && (e.kind === 'today' || e.kind === 'workout') && (e.about !== B.templateTitle(s.units) || e.title !== e.session.title)) bad.push(`${ds(d)} title`);
     // Free days: exactly the days moveSession accepts.
     if ((e.kind === 'today' || e.kind === 'workout') && !e.active) {
       for (let x = ws; x < ws + 7; x++) {
@@ -108,7 +109,7 @@ section('A first week, day by day');
   // Skip Tuesday: the freeze keeps the streak and the week moves a day.
   w = rules(S, MON + 2, 'Wednesday after skipping Tuesday');
   check('Tuesday used the freeze', w.days[1].kind === 'frozen' && w.days[1].missed.frozen && w.freezeUsed);
-  check('and Tuesday\'s workout is today', w.days[2].kind === 'today' && w.days[2].title === B.templateTitle(B.calendar(S, MON + 2).weeks[MON].sessions.find((x) => x.day === MON + 2).units));
+  check('and Tuesday\'s workout is today', w.days[2].kind === 'today' && w.days[2].about === B.templateTitle(B.calendar(S, MON + 2).weeks[MON].sessions.find((x) => x.day === MON + 2).units));
   check('a notice says the plan moved', w.notices.length === 1);
 
   // Skip Wednesday too: this time the streak resets.
@@ -172,7 +173,7 @@ section('Next week');
   doWorkout(S, MON);
   let w = PW(S, MON + 1);
   const tpl = B.templateFor(S.profile, B.programFor(S.profile));
-  check('next week follows the template', w.next.ws === MON + 7 && w.next.days.every((e, i) => { const t = tpl.find((x) => x.offset === i); return t ? e.kind === 'workout' && e.title === B.templateTitle(t.units) : e.kind === 'light'; }));
+  check('next week follows the template', w.next.ws === MON + 7 && w.next.days.every((e, i) => { const t = tpl.find((x) => x.offset === i); return t ? e.kind === 'workout' && e.about === B.templateTitle(t.units) && e.title === e.session.title : e.kind === 'light'; }));
   check('4 workouts, no change of schedule', w.next.workouts === 4 && !w.next.newSchedule);
   const e = w.next.days[0];
   const built = B.buildSession(S, MON + 7, e.tpl, { cal: B.calendar(S, MON + 1), noReadiness: true });

@@ -182,7 +182,7 @@
   U.today = () => B().dayOf(Date.now(), U.rollHour());
   U.target = (it, amount) => {
     const v = amount == null ? it.target : amount;
-    return it.timed ? `${v} s` : `${v} ${v === 1 ? 'rep' : 'reps'}`;
+    return GH.tally.amount(it, v);
   };
 
   /* ---------------------------------------------------------------- small markup builders */
@@ -1080,7 +1080,7 @@
   const cleanups = [];
   U.onCleanup = (fn) => cleanups.push(fn);
   function runCleanups() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { /* ignore */ } } }
-  let lastKey = null;
+  let lastKey = null, lastScr = null;
   let nextMotion = null;
   const scrollMemo = {};
   const scrolledMemo = {}; // the bar's frosted edge as each tab was left (with its scroll)
@@ -1202,6 +1202,9 @@
     const fx = !changed && !motion && M.snap ? safe(() => M.snap(screen)) || null : null;
     runCleanups();
     const scr = U.screens[r.view || r.tab] || U.screens.today;
+    // (A page that's left can put something away: photos lock again.)
+    if (changed && lastScr && lastScr !== scr && lastScr.left) { const was = lastScr; safe(() => was.left()); }
+    lastScr = scr;
     const day = U.today();
     let html = '';
     try { html = scr.render(U.S, day, r.arg); } catch (e) { html = errorBox(e); }
@@ -1476,12 +1479,11 @@
     if (!show) { U.morph(accessory, ''); return; }
     if (act) U.morph(accessory, act);
     else {
-      const doneN = A.steps.slice(0, A.idx).filter((s) => s.kind === 'set').length;
-      const total = A.steps.filter((s) => s.kind === 'set').length;
+      const t = safe(() => GH.tally.done(A)) || { text: '', say: 'some' };
       U.morph(accessory, `<span class="rf-activity-leading" data-tone="coral" style="width:36px;height:36px">${U.icon('timer', 'sm')}</span>
-      <span class="acc-text"><b>${U.esc(A.session.title)}</b><span class="t-caption rf-secondary">${doneN} of ${total} sets</span></span>
+      <span class="acc-text"><b>${U.esc(A.session.title)}</b><span class="t-caption rf-secondary">${t.text}</span></span>
       <span class="rf-spacer"></span>
-      <button type="button" class="rf-btn" data-size="sm" data-act="resumeWorkout" aria-label="Resume the workout, ${doneN} of ${total} sets done">Resume</button>`);
+      <button type="button" class="rf-btn" data-size="sm" data-act="resumeWorkout" aria-label="Resume the workout, ${t.say} done">Resume</button>`);
     }
     // Coming in: it forms out of the tab bar (U.motion.glassIn), in the frame's read pass (it's
     // measured first). A second change before that frame still forms it once.
@@ -1917,6 +1919,8 @@
     if (type === 'start') L.last = { start: data };
     else if (type === 'step') (L.last || (L.last = {})).step = data;
     else if (type === 'done' || type === 'close') L.last = null;
+    // (Live heart rate follows them too, once its part is in: src/ui/hr.js.)
+    if (U.hrEvent) safe(() => U.hrEvent(type, data)); else if (type === 'start') U.hrWake();
     const p = U.S && U.S.profile.prefs.live;
     if (!U.liveEvent && !(p && (p.voice === true || p.lock === true))) return;
     const q = L.q || (L.q = []);
@@ -1930,9 +1934,12 @@
   function onBack() {
     // An open menu (U.menu) closes first, even over a sheet it was opened from.
     if (U.closeMenu && U.closeMenu()) return true;
+    // Then whatever is on top: sheets and dialogs each go last in the page as they open, so a question
+    // asked over a sheet comes after it and is answered (Cancel) before the sheet closes.
     const top = U.topSheet();
-    if (top) { top.close('cancel'); return true; }
-    if (doc.querySelector('dialog.rf-dialog[open]')) { const d = doc.querySelector('dialog.rf-dialog[open]'); try { if (R() && R().dialog) R().dialog.close(d, 'cancel'); else d.close('cancel'); } catch (e) { /* ignore */ } return true; }
+    const d = Array.from(doc.querySelectorAll('dialog.rf-dialog[open]')).pop();
+    if (top && !(d && top.el.compareDocumentPosition(d) & 4)) { top.close('cancel'); return true; }
+    if (d) { try { if (R() && R().dialog) R().dialog.close(d, 'cancel'); else d.close('cancel'); } catch (e) { /* ignore */ } return true; }
     if (!playerEl.hidden) return U.playerBack ? U.playerBack() : false;
     if (!onboardEl.hidden) return U.onboardBack ? U.onboardBack() : false;
     if (U.route.view) return U.back();

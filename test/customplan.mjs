@@ -478,7 +478,7 @@ section('The message Share sends, and a plan out of any text');
 {
   const ppl = C.normalize(PPL).plan, code = PPL_CODE, want = held(ppl);
   const msg = C.message(ppl, { code, from: 'Alex' });
-  check('the message is short: who and what, how to add it, and the code on a line of its own', msg === `Alex shared a workout plan with you: Push Pull Legs (3 days · 10 exercises).\nCopy this message, then tap Paste in Gradient Health, under Your plans.\n${code}` && !/https?:|\blink/i.test(msg) && msg.length - code.length < 160, msg);
+  check('the message is short: who and what, how to add it, and the code on a line of its own', msg === `Alex shared a workout plan with you: Push Pull Legs (3 days · 10 exercises).\nShare this message to Gradient Health, or copy it and tap Paste in Your plans.\n${code}` && !/https?:|\blink/i.test(msg) && msg.length - code.length < 160, msg);
   const one = C.dayPlan(ppl, 1);
   check('with no name, and for one workout', C.message(one, { code: C.toCode(one), from: '', day: true }).startsWith('Here\'s a workout for you: Pull (1 day · 3 exercises).\n') && C.message(ppl, { code, from: '' }).startsWith('Here\'s a workout plan for you: '));
   const reads = async (t) => { try { const g = await C.readShared(t); return held(g.plan) === want && g.more === 0 && g.src === code; } catch (e) { return `${e.code}${e.none ? ' none' : ''}`; } };

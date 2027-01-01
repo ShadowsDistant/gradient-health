@@ -32,7 +32,8 @@ const save = (file, url) => writeFileSync(file, Buffer.from(url.slice(url.indexO
 const ext = (url) => (url.startsWith('data:image/webp') ? 'webp' : 'png');
 const done = (dir, n) => existsSync(dir) && readdirSync(dir).length >= n;
 
-export async function render3d({ fresh = false, log = console.log } = {}) {
+// `medals: true` draws the medals' stills alone: all the store images take from here (the video needs the rest).
+export async function render3d({ fresh = false, medals = false, log = console.log } = {}) {
   if (fresh) rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   const server = await serveDist();
@@ -52,7 +53,7 @@ export async function render3d({ fresh = false, log = console.log } = {}) {
     await page.evaluate(() => window.GH.lazy('figure3d'));
 
     // The figure: one rep of each move at 30 frames a second, as the player shows it in dark mode.
-    for (const id of MOVES) {
+    for (const id of medals ? [] : MOVES) {
       const dir = join(OUT, `fig-${id}`);
       const total = await page.evaluate((id) => window.GH.pose.timeline(window.GH.moves.MOVES[id]).total, id);
       const n = Math.round((total / 1000) * FPS);
@@ -66,7 +67,7 @@ export async function render3d({ fresh = false, log = console.log } = {}) {
       }
       log(`${id}: ${n} frames in ${Math.round((Date.now() - t0) / 1000)} s`);
     }
-    for (const id of HEROES) {
+    for (const id of medals ? [] : HEROES) {
       const file = join(OUT, `hero-${id}.webp`);
       if (existsSync(file)) continue;
       // Mid-lift, where the working muscles glow.
@@ -90,7 +91,7 @@ export async function render3d({ fresh = false, log = console.log } = {}) {
     }
     const spinDir = join(OUT, 'medal-spin');
     const frames = Math.round((SPIN_MS / 1000) * FPS);
-    if (!done(spinDir, frames)) {
+    if (!medals && !done(spinDir, frames)) {
       mkdirSync(spinDir, { recursive: true });
       // The live medal, with the page's own animation loop held off: each frame is drawn on demand
       // at the clock's time, then read out of the canvas in the same task (before it's composited).

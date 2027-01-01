@@ -39,7 +39,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { root, check, section, done, serveDist } from './lib.mjs';
-import { seedBridge, seedState } from './fixtures.mjs';
+import { seedBridge, seedState, startsAt } from './fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -94,7 +94,8 @@ section('Lint: keyframes in src/ui move by transform and opacity');
   }
   check(`no layout properties in ${seen} keyframe lists`, bad.length === 0, bad.join(', '));
   check('the old height animation in guide.js is gone', !/height:\s*`\$\{h\}px`/.test(readFileSync(join(root, 'src/ui/guide.js'), 'utf8')));
-  // Refract 1.4's bursts are 8 to 14 beads: every count the app asks for is in that range.
+  // Refract 1.4's bursts are 8 to 14 beads: every count the app asks for is in that range. (Five since
+  // 1.17: the sixth was the old achievements', which nothing showed any more.)
   const counts = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     const src = readFileSync(join(dir, f), 'utf8');
@@ -104,7 +105,7 @@ section('Lint: keyframes in src/ui move by transform and opacity');
     }
   }
   const off = counts.filter((c) => !c.ns.length || c.ns.some((n) => n < 8 || n > 14));
-  check(`bursts are 8 to 14 beads, as Refract 1.4's (${counts.length} of them)`, counts.length >= 6 && off.length === 0, off);
+  check(`bursts are 8 to 14 beads, as Refract 1.4's (${counts.length} of them)`, counts.length >= 5 && off.length === 0, off);
 }
 
 /* ---------------------------------------------------------------- the page */
@@ -125,6 +126,8 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// (The same day every run: which exercises today's workout has follows the date.)
+await page.addInitScript(startsAt, '2026-10-19T08:10:00');
 await page.addInitScript(seedBridge);
 // Every animation the page starts, with the properties its keyframes touch and where (the lint's
 // runtime half). Those started inside one of Refract's motion calls (glass forming and dissolving,
@@ -907,12 +910,12 @@ section('Moments: the workout player');
   // next's picture, the rest's ring fills from nothing, and what was logged settles in.
   const at = await page.evaluate(() => {
     const U = window.GH.ui, a = U.S.active;
-    // (A move with a third straight set if there is one: the interrupted tap below does the second
-    // set and needs another of the same move after it, and 1.15's moves often have only two.)
-    const same = (s, k, n) => [...Array(n)].every((_, j) => a.steps[k + j + 1] && a.steps[k + j + 1].item === s.item && a.steps[k + j + 1].kind === 'set');
-    const first = (n) => a.steps.findIndex((s, k) => s.kind === 'set' && !s.item.timed && s.set === 0 && s.rest > 0 && same(s, k, n));
-    const i = first(2) >= 0 ? first(2) : first(1);
+    // (Both sides together, and with a third set after: the interrupted tap below does the second and
+    // needs another of the same move. Most moves of a plan have two, so it's given one.)
+    const i = a.steps.findIndex((s, k) => s.kind === 'set' && !s.item.timed && !s.side && s.set === 0 && s.rest > 0 && a.steps[k + 1] && a.steps[k + 1].item === s.item);
     if (i < 0) return null;
+    if (a.steps[i].of < 3) a.steps.splice(i + 1, 0, Object.assign({}, a.steps[i], { set: 1 }));
+    for (let k = i, n = 0; a.steps[k] && a.steps[k].item === a.steps[i].item; k++, n++) Object.assign(a.steps[k], { set: n, of: Math.max(3, a.steps[k].of) });
     a.idx = i;
     U.openPlayer();
     return { i, name: a.steps[i].item.name, of: a.steps[i].of };
@@ -1006,6 +1009,30 @@ section('Moments: the workout player');
     return out;
   });
   check('a tap while the scene is still moving takes over at once, and nothing is left behind', cut.mid > 0 && cut.step && cut.rest && Object.values(cut.left).every((n) => n === 0), cut);
+
+  // A one-sided move's second side, then the first again next set: the figure changes sides, and still
+  // travels from exactly where its card was (it faded in a little small there, so it set off 4% too big).
+  const sided = await page.evaluate(async () => {
+    const U = window.GH.ui, m = window.__m, a = U.S.active, pl = document.querySelector('.player');
+    const i = a.steps.findIndex((s, k) => s.kind === 'set' && s.side && s.rest > 0 && a.steps[k + 1] && a.steps[k + 1].item === s.item && a.steps[k + 1].side !== s.side);
+    if (i < 0) return null;
+    a.idx = i;
+    U.openPlayer();
+    await window.GH.ui.motion.settled();
+    await new Promise((res) => setTimeout(res, 500));
+    const c = pl.querySelector('.pl-fig-card').getBoundingClientRect();
+    pl.querySelector('[data-act="plDone"]').click();
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const thumb = pl.querySelector('.pl-next-row .pl-fig-sm'), list = m.pauseAll(), r = thumb.getBoundingClientRect();
+    const out = { side: a.steps[i].side, card: Math.round(c.height), at0: Math.round(r.height), dy: Math.abs(r.top + r.height / 2 - c.top - c.height / 2), seen: getComputedStyle(thumb).opacity, moves: m.anims(thumb).map((x) => m.props(x).join()) };
+    m.playAll(list);
+    await window.GH.ui.motion.settled();
+    const skip = pl.querySelector('[data-act="plSkipRest"]');
+    if (skip) skip.click();
+    await window.GH.ui.motion.settled();
+    return out;
+  });
+  check('a one-sided move\'s figure travels from its card too, at its size and in sight', sided && Math.abs(sided.at0 - sided.card) <= 2 && sided.dy <= 2 && sided.seen === '1' && sided.moves.join() === 'transform', sided);
 
   // A hold: the ring pops in where the seconds were; each of the 3-2-1 is a beat on the count.
   const hold = await page.evaluate(async () => {
@@ -1112,48 +1139,28 @@ section('Moments: a move\'s picture travels into its how-to');
   check('it hands over only once it\'s there: while both show, the copy is within 16 px of the box rising with the sheet', tr.apart && tr.apart.both > 0 && tr.apart.max <= 16, tr.apart);
 }
 
-section('Moments: a health number\'s icon travels into its sheet');
+section('Moments: a health number opens its sheet with nothing flying into it');
 {
+  // (Until 1.17 its tile's icon travelled into the sheet's. A number is a row with its line now.)
   await page.evaluate(async () => { window.GH.ui.go('health'); await window.GH.ui.motion.settled(); });
   await wait(500);
-  const tile = '#screen .hl-tile[data-act="metricOpen"]';
-  await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), tile);
+  const row = '#screen .hl-tr[data-act="metricOpen"]';
+  await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), row);
   await wait(400);
-  const from = await page.evaluate((sel) => { const t = document.querySelector(sel).querySelector('.hl-ico'); const r = t.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, bg: getComputedStyle(t).backgroundColor }; }, tile);
   const ic = await page.evaluate(async (sel) => {
     const m = window.__m, U = window.GH.ui;
     document.querySelector(sel).click();
     await Promise.resolve();
     const dlg = document.querySelector('dialog.gh-sheet[open]');
-    const copy = dlg && dlg.querySelector(':scope > .motion-copy');
-    const to = dlg && dlg.querySelector('.ms-ico');
-    const out = { sheet: !!dlg, copy: !!copy, to: !!to };
-    if (copy && to) {
-      out.inert = copy.inert && copy.getAttribute('aria-hidden') === 'true';
-      out.bg = getComputedStyle(copy).backgroundColor;
-      const list = m.pauseAll();
-      const r = copy.getBoundingClientRect();
-      out.at0 = { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
-      for (const x of list) x.currentTime = x.effect.getComputedTiming().endTime - 0.5;
-      const e = copy.getBoundingClientRect(), b = to.getBoundingClientRect();
-      out.end = { cx: e.left + e.width / 2, cy: e.top + e.height / 2, w: e.width };
-      out.box = { cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width };
-      out.apart = m.handoff(list, copy, to, to);
-      for (const x of list) x.currentTime = 0;
-      m.playAll(list);
-      out.props = m.anims(copy).flatMap(m.props).sort().join();
-    }
+    const out = { sheet: !!dlg, copy: !!(dlg && dlg.querySelector(':scope > .motion-copy')), icon: !!(dlg && dlg.querySelector('.ms-ico')) };
     await U.motion.settled();
     await new Promise((res) => setTimeout(res, 400));
     out.left = m.leftovers();
-    out.icon = to ? getComputedStyle(to).opacity : null;
     U.closeSheets();
     await new Promise((res) => setTimeout(res, 500));
     return out;
-  }, tile);
-  check('a tile opens its sheet with a copy of its icon over the sheet, inert, in the tile\'s colour', ic.sheet && ic.copy && ic.inert && ic.bg === from.bg, { ic, from });
-  check('the copy starts on the tile\'s icon and ends on the sheet\'s, at its size', ic.copy && Math.abs(ic.at0.cx - from.cx) <= 2 && Math.abs(ic.at0.cy - from.cy) <= 2 && Math.abs(ic.end.cx - ic.box.cx) <= 2 && Math.abs(ic.end.cy - ic.box.cy) <= 2 && Math.abs(ic.end.w - ic.box.w) <= 2, { from, ic });
-  check('by transform and opacity; it hands over once it\'s there (within 16 px while both show), and nothing is left', ic.props === 'opacity,transform' && ic.apart && ic.apart.both > 0 && ic.apart.max <= 16 && ic.icon === '1' && Object.values(ic.left).every((n) => n === 0), ic);
+  }, row);
+  check('the sheet is up with its own icon, no copy on the way to it and nothing left over', ic.sheet && ic.icon && !ic.copy && Object.values(ic.left).every((n) => n === 0), ic);
 }
 
 section('Moments: a chart draws in once');

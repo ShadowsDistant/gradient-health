@@ -132,6 +132,7 @@
   function setBack(app, on) {
     app.toggleAttribute('data-set-back', on);
     doc.documentElement.toggleAttribute('data-set-back', on);
+    if (GH.platform && GH.platform.statusOverDark) GH.platform.statusOverDark(on); // (the status bar's icons)
   }
   // Sets the page back to r (0 to 1), with a settle's motion. A page already heading there keeps going.
   function setPage(r, m) {

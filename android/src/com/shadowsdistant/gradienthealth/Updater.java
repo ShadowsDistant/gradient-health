@@ -1201,6 +1201,17 @@ public final class Updater {
         }
     }
 
+    /** Whether the phone is on a network that isn't counted (Wi-Fi, as a rule); false when it can't tell. */
+    boolean wifi() {
+        try {
+            Object service = context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            return service instanceof ConnectivityManager && ((ConnectivityManager) service).getActiveNetwork() != null
+                    && !((ConnectivityManager) service).isActiveNetworkMetered();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private boolean online() {
         try {
             Object service = context.getSystemService(Context.CONNECTIVITY_SERVICE);

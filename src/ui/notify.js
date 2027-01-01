@@ -69,6 +69,8 @@
       try { items = GH.notify.plan(S, Date.now(), { sent: st.sent, lastPosted: st.lastPosted, sleepSync: !!(bg && bg.supported && bg.granted && bg.on), photoLast: p.photo === true ? photoLast() : null }); } catch (e) { if (G.console) G.console.error(e); return; }
     }
     const sched = { on, items };
+    // (A reminder put off with In an hour still comes while today's workout is to do.)
+    if (on && S.profile.workouts !== false && !S.active && GH.planWeek) { try { const t = U.today(), w = GH.planWeek(S, t); if (w.days[t - w.ws].kind === 'today') sched.later = true; } catch (e) { /* then it doesn't */ } }
     if (why === 'open') sched.opened = true;
     try { bridge().notifySchedule(JSON.stringify(sched)); } catch (e) { /* the next one goes through */ }
   }
@@ -175,8 +177,8 @@
     return askPermission().then((st) => st.permission === 'granted', () => false);
   };
   // What set-up says above its last button, so the ask that follows makes sense ('' in a browser).
-  U.notifySetupHint = (workouts) => (can()
-    ? `${U.icon('bell', 'sm')}<span>${workouts ? 'A reminder on workout days, and a walk now and then.' : 'A nudge now and then.'} One a day at most, never at night.</span>`
+  U.notifySetupHint = (workouts, seated) => (can()
+    ? `${U.icon('bell', 'sm')}<span>${workouts ? `A reminder on workout days, and ${seated ? 'a light day' : 'a walk'} now and then.` : 'A nudge now and then.'} One a day at most, never at night.</span>`
     : '');
   // The new state, as set-up saves it: the setting, and the card answered either way.
   U.notifySetupDone = (S, on) => {
@@ -201,7 +203,7 @@
     if (!U.seen('tour') && day - (S.profile.startDay != null ? S.profile.startDay : day) <= 14) return '';
     return `<div class="card nf-ask" data-key="notify-ask">
       <div class="hc-invite-row"><span class="rf-list-icon" data-tone="amber">${U.icon('bell')}</span>
-        <span class="hc-invite-text"><span class="t-headline">Want a nudge on workout days?</span><span class="t-footnote rf-muted">The day's workout, and a walk now and then. One a day at most, never at night.</span></span></div>
+        <span class="hc-invite-text"><span class="t-headline">Want a nudge on workout days?</span><span class="t-footnote rf-muted">The day's workout, and ${B().seatedPlan(U.S.profile) ? 'a light day' : 'a walk'} now and then. One a day at most, never at night.</span></span></div>
       <div class="hc-invite-btns"><button type="button" class="rf-btn" data-variant="filled" data-act="notifyAskYes">Turn on</button><button type="button" class="rf-btn" data-variant="plain" data-act="notifyAskNo">Not now</button></div>
     </div>`;
   };

@@ -25,6 +25,9 @@ Original work of this repository, by the scripts beside this file:
 | Skin, face paint, eyes, fabric, metal, rubber, wood and every other material (all procedural, no image files) | `looks.py`, `equipment.py` |
 | Muscle shapes | `muscles.py` |
 | Dumbbell, kettlebell, mat, chair, wall | `equipment.py` |
+| Barbell, EZ bar, lat bar, row handle, plates, benches, racks, Smith machine, pull-up bar, dip bars, cable towers, boxes, steps, ball, door, doorway, table | `kit_gym.py`, from the shapes in `kit_parts.py` |
+| Leg press, leg curl, leg extension, chest press, shoulder press, pec deck, pulldown, seated row, rower, bike, treadmill | `kit_machines.py` |
+| Bands, towels, ropes, cables, handles, straps | `kit_soft.py` |
 | The motion | `bake.py` and `families/`, from before |
 
 ## Tools (not part of the pictures)

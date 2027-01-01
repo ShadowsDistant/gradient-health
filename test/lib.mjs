@@ -8,19 +8,37 @@ const require = createRequire(import.meta.url);
 
 export function load(...files) {
   for (const f of files) {
+    // How a request's words are read (src/coachwords.js) goes with Tailor and the coach's answers.
+    if (f === 'src/tailor.js' || f === 'src/coach.js') require(join(root, 'src/coachwords.js'));
     require(join(root, f));
     // The plan engine's optimizer goes with the brain, so tests that load brain.js get both.
     // (With Why this plan's words, src/explain.js, which the app loads with set-up and the review.)
-    // (And 1.16's other kinds of session, src/kinds.js, which the page loads with the brain.)
-    if (f === 'src/brain.js') { require(join(root, 'src/optimizer.js')); require(join(root, 'src/explain.js')); require(join(root, 'src/kinds.js')); }
+    // (And 1.16's other kinds of session, src/kinds.js, and how a session is counted and named,
+    // src/tally.js, which the page loads with the brain.)
+    if (f === 'src/brain.js') { require(join(root, 'src/optimizer.js')); require(join(root, 'src/explain.js')); require(join(root, 'src/kinds.js')); require(join(root, 'src/tally.js')); }
     // And the plan code (its move numbers, then its reader and writer) with the plans: in the app
     // it's in the plan builder's part, which decode() waits for. What sharing needs beyond the link
     // (src/planshare.js) is in that part too.
     if (f === 'src/customplan.js') { require(join(root, 'src/data/plancode-moves.js')); require(join(root, 'src/plancode.js')); require(join(root, 'src/planshare.js')); }
+    // The coach's answers, its actions and the week in words (src/coachask.js, src/coachacts.js,
+    // src/coachweek.js) go with the coach: in the app they load with the chat.
+    if (f === 'src/coach.js') for (const x of ['src/coachwords.js', 'src/tailor.js', 'src/coachweek.js', 'src/coachacts.js', 'src/coachask.js']) require(join(root, x));
+    if (f === 'src/person.js') require(join(root, 'src/coachweek.js'));
+    // What's an emergency (src/safety.js) goes with the coach, as in the page.
+    if (f === 'src/coach.js' || f === 'src/ai.js' || f === 'src/devicecoach.js') require(join(root, 'src/safety.js'));
     // 1.16's moves for the other kinds of session come with the library, as in the page.
     if (f === 'src/data/moves-access.js') require(join(root, 'src/data/moves-kinds.js'));
   }
   return globalThis.GH;
+}
+
+// A state as it was made before 1.17's sessions (S.sessionsFrom, src/brain.js from17): its ladders
+// started, and its weeks planned and moved on, as 1.16.1 had them. Until `from` (never, if not given).
+export function before17(B, profile, baseline, day, from) {
+  const S = B.newState(Object.assign({}, profile, { plan16: true }), baseline, day);
+  delete S.profile.plan16;
+  S.sessionsFrom = from != null ? from : B.weekStart(day) + 7000;
+  return S;
 }
 
 let failures = 0;

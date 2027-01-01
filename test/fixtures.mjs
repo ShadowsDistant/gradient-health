@@ -10,6 +10,17 @@ export function acceptDisclaimer() {
 
 // The Android bridge, with Health Connect granted and 40 days of believable data. (Before you start
 // is accepted, as in acceptDisclaimer() above.)
+// An init script: the page's clock starts at `start` (a local date and time) and runs on from there at
+// its real speed, for a suite that times things but whose fixture depends on the day it's run.
+export function startsAt(start) {
+  const Real = Date, off = new Real(start).getTime() - Real.now();
+  class Shifted extends Real {
+    constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); }
+    static now() { return Real.now() + off; }
+  }
+  window.Date = Shifted;
+}
+
 export function seedBridge() {
   try { if (window.__disclaimer !== 'ask') localStorage.setItem('gh.disclaimer', '1'); } catch (e) { /* no storage */ }
   const DAY = 86400000, now = Date.now(), iso = (t) => new Date(t).toISOString();
@@ -79,7 +90,7 @@ export function seedBridge() {
     saveSecret: () => true, loadSecret: () => '', deleteSecret: () => true,
     keepAwake: () => {}, vibrate: () => {}, vibratePattern: () => {}, copy: () => true, openUrl: () => {},
     isDark: () => window.matchMedia('(prefers-color-scheme: dark)').matches, appVersion: () => window.GH && window.GH.VERSION,
-    haptic: (k) => { window.__haptics.push(k); }, setSystemBars: () => {}, insets: () => JSON.stringify({ top: 30, bottom: 20, left: 0, right: 0, keyboard: false }),
+    haptic: (k) => { window.__haptics.push(k); }, setSystemBars: () => {}, setStatusOverDark: (v) => { window.__overDark = v; }, insets: () => JSON.stringify({ top: 30, bottom: 20, left: 0, right: 0, keyboard: false }),
     shareText: () => {}, claudeInstalled: () => true,
     // A badge's card: what the page sent, for the tests to look at.
     shareImage: (b64, text) => { (window.__sharedImages = window.__sharedImages || []).push({ b64, text }); return true; },

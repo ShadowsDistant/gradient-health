@@ -77,7 +77,7 @@
     const same = !!last && last.name === s.name;
     const parts = [];
     if (!same) parts.push(clean(s.name));
-    else if (s.set && last.set !== s.set) parts.push(s.of > 1 && s.set === s.of ? 'Last set' : `${s.kind === 'interval' ? 'Round' : 'Set'} ${s.set}`);
+    else if (s.set && last.set !== s.set) { const w = s.kind === 'interval' ? s.word || 'round' : 'set'; parts.push(s.of > 1 && s.set === s.of ? `Last ${w}` : `${cap(w)} ${s.set}`); }
     if (s.side) parts.push(sideOf(s.side, limb));
     const a = amount(s);
     if (a) parts.push(a);
@@ -147,6 +147,7 @@
       name: str(d.name) || 'Next move', side, reps: num(d.reps) ? Math.round(num(d.reps)) : null, secs: num(d.secs) ? Math.round(num(d.secs)) : null,
       set: num(d.set) ? Math.round(num(d.set)) : null, of: num(d.of) ? Math.round(num(d.of)) : null, load: str(d.load, 40), cue: str(d.cue, 160),
       first: d.first === true, next: str(d.next), id: str(d.id, 40), tempo: num(d.tempo),
+      word: ['round', 'part', 'move'].includes(d.word) ? d.word : null, label: str(d.label, 40), // (a timed round's block and what it counts)
     };
   }
 
@@ -357,8 +358,8 @@
       } else if (s) {
         const timed = st.phase === 'timed';
         const parts = [];
-        if (s.set && s.of > 1) parts.push(`${s.kind === 'interval' ? 'Round' : 'Set'} ${s.set} of ${s.of}`);
-        else if (s.kind !== 'set') parts.push({ warmup: 'Warm-up', cooldown: 'Cool-down', interval: 'Finisher', test: 'Left and right test' }[s.kind]);
+        if (s.set && s.of > 1) parts.push(`${s.kind === 'interval' ? cap(s.word || 'round') : 'Set'} ${s.set} of ${s.of}`);
+        else if (s.kind !== 'set') parts.push({ warmup: 'Warm-up', cooldown: 'Cool-down', interval: s.label || 'Finisher', test: 'Left and right test' }[s.kind]);
         if (!timed || st.paused) parts.push(s.secs ? short(s.secs) : s.reps ? plural(s.reps, 'rep') : '');
         if (s.side) parts.push(cap(sideOf(s.side, limb(s))));
         if (s.load) parts.push(s.load);

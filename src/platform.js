@@ -317,6 +317,14 @@
     // Status and navigation bar icons follow the page, which can differ from the phone's theme.
     try { const b = bridge(); if (b && b.setSystemBars) b.setSystemBars(dark); } catch (e) { /* ignore */ }
   }
+  // With the page set back under a tall sheet (src/ui/sheet.js), what's behind the status bar is the
+  // dark around it: its icons go light, in the light theme too, until the page is back.
+  let overDark = false;
+  function statusOverDark(on) {
+    if (overDark === !!on) return;
+    overDark = !!on;
+    try { const b = bridge(); if (b && b.setStatusOverDark) b.setStatusOverDark(overDark); } catch (e) { /* ignore */ }
+  }
   function currentTheme() {
     const r = R();
     if (r && r.theme && r.theme.get) return r.theme.get();
@@ -408,6 +416,9 @@
     } catch (e) { /* below */ }
     return copy(msg);
   }
+  // The app's page in Android's settings, for a permission Android won't ask about again (the camera).
+  const canAppSettings = () => { const b = bridge(); return !!(b && b.actOpenSettings); };
+  function appSettings() { try { bridge().actOpenSettings(); } catch (e) { /* not in the app */ } }
   function claudeInstalled() { try { const b = bridge(); return !!(b && b.claudeInstalled && b.claudeInstalled()); } catch (e) { return false; } }
   function reducedMotion() {
     const r = R();
@@ -416,5 +427,5 @@
   }
   const isApp = () => !!bridge();
 
-  GH.platform = { setPrefs, hapticsSystemEnabled, keepAwake, haptic, hapticPattern, hapticRank, hapticMs, hapticKinds: Object.keys(HAPTICS), vibrate, cue, unlockAudio, applyTheme, currentTheme, setDensity, onBack, on, emit, visible, copy, openUrl, share, shareImage, claudeInstalled, appVersion, reducedMotion, isApp };
+  GH.platform = { setPrefs, hapticsSystemEnabled, keepAwake, haptic, hapticPattern, hapticRank, hapticMs, hapticKinds: Object.keys(HAPTICS), vibrate, cue, unlockAudio, applyTheme, currentTheme, statusOverDark, setDensity, onBack, on, emit, visible, copy, openUrl, share, shareImage, claudeInstalled, canAppSettings, appSettings, appVersion, reducedMotion, isApp };
 })(typeof window !== 'undefined' ? window : globalThis);

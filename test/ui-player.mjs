@@ -11,7 +11,10 @@
 // - the rest: the time left, what's next with its picture, its amount and its instruction, Skip;
 //   a superset said in words ("Then straight into"), never as A1 and A2;
 // - the live events the voice coach and the lock-screen controls hear (U.live), in the contract's
-//   order over a whole workout driven by U.player.command, and the commands' answers.
+//   order over a whole workout driven by U.player.command, and the commands' answers;
+// - what was really done (1.16.1): a skip isn't a round, a stretch or a hold done, a pause isn't held,
+//   Finish now can be taken back, another workout starts afresh, picked reps stay picked, a swap is
+//   told, and the time is the time spent.
 // The checks carry the 1.16 research's checklist numbers (C11) where they are one.
 // Usage: node test/ui-player.mjs [--dark] [--3d] [--shots=<dir>]
 import { createRequire } from 'node:module';
@@ -122,7 +125,7 @@ const look = () => page.evaluate(() => {
     howBtn: txt('.pl-howto'), figAct: q('.pl-fig-card') ? q('.pl-fig-card').getAttribute('data-act') : null, fig: !!q('.pl-fig > *, .pl-fig-how > *'),
     next: txt('.pl-next'), nextPic: !!q('.pl-next-row .pl-fig-sm > *'), nextAct: q('.pl-next-row') ? q('.pl-next-row').getAttribute('data-act') : null, logged: txt('.pl-logged'),
     idx: A ? A.idx : -1, kind: st ? st.kind : null, stSide: st ? st.side || null : null, move: st ? st.item.moveId : null,
-    how: !!q('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-step')].map((li) => ({ beat: li.querySelector('.how-beat').textContent, words: li.querySelector('.how-text span').textContent.trim(), pic: !!li.querySelector('.how-pic > svg, .how-pic > img') })),
+    lead: !!q('.pl-side.is-lead'), how: !!q('[data-act="plGotIt"]'), beats: [...p.querySelectorAll('.how-step')].map((li) => ({ beat: li.querySelector('.how-beat').textContent, words: li.querySelector('.how-text span').textContent.trim(), pic: !!li.querySelector('.how-pic > svg, .how-pic > img') })),
     mistake: txt('.how-mistake'), paused: txt('.pl-paused'), half: txt('.pl-half'),
   };
 });
@@ -325,25 +328,35 @@ section('A one-sided warm-up: both legs, with a changeover');
   check('Skip on the first side skips both', (await look()).move !== 'wu_legswing', (await look()).move);
 }
 
-section('A one-sided set: both sides, the second never more than the first');
+section('A one-sided set: both sides, each its own reps, or the second held to a weaker first');
 {
-  await craft();
-  await at(`st.kind === 'set' && st.item.moveId === 'sq_split' && st.first === true`);
-  const a = await look();
+  // (1.16.1: these legs are equal. Until then the left counted as a weaker leg, coloured as one, and
+  // the right was held to what it did.)
+  const splits = async (leg) => {
+    await craft();
+    await page.evaluate((side) => { window.GH.ui.S.catchup.leg = { side: side || 'L', active: !!side, tests: [] }; }, leg);
+    await at(`st.kind === 'set' && st.item.moveId === 'sq_split' && st.first === true`);
+    const a = await look();
+    await shot(leg ? 'side-left-weaker' : 'side-left');
+    await page.evaluate(() => { window.__live.length = 0; window.__hx.length = 0; });
+    await tap('[data-act="plFewer"]');
+    await page.fill('#player #plReps', '8');
+    await tap('[data-act="plDone"]');
+    await page.clock.fastForward(600);
+    const b = await look(), said = await live();
+    await shot(leg ? 'side-right-held' : 'side-right');
+    return { a, b, said };
+  };
+  const { a, b, said } = await splits(null);
   check('S2: a split squat says how many and which leg, and which one that is', a.amount === '10 reps' && /^Left leg first ?the one in front$/.test(a.side), a.side);
-  await shot('side-left');
-  await page.evaluate(() => { window.__live.length = 0; window.__hx.length = 0; });
-  await tap('[data-act="plFewer"]');
-  await page.fill('#player #plReps', '8');
-  await tap('[data-act="plDone"]');
-  await page.clock.fastForward(600);
-  const b = await look();
   check('S2, S3: Done on the first leg brings Switch sides and the other leg, no rest between', /^Switch sides ?Right leg ?the one in front$/.test(b.side) && b.stSide === 'R' && !b.ring && b.tinted.join() === 'plDone:Done', b.side);
-  check('S4: the second leg is asked for what the first did, never more', b.amount === '8 reps' && /Match the first side, never more/.test(b.hint), [b.amount, b.hint]);
-  const said = await live();
-  check('told as a switch, then the step for the other side', types(said) === 'switch step' && said[0][1].side === 'R' && said[0][1].secs === 0 && said[1][1].side === 'R' && said[1][1].reps === 8, types(said));
+  check('equal legs: 8 on the left still asks the right for its own 10, and nothing calls the left weaker', b.amount === '10 reps' && !/Match the first side/.test(b.hint) && !a.lead && !b.lead, [b.amount, b.hint, a.lead, b.lead]);
+  check('told as a switch, then the step for the other side', types(said) === 'switch step' && said[0][1].side === 'R' && said[0][1].secs === 0 && said[1][1].side === 'R' && said[1][1].reps === 10, types(said));
   check('and felt', await page.evaluate(() => window.__hx.join() === 'tick,setDone,swap' || window.__hx.slice(-2).join() === 'setDone,swap'), await page.evaluate(() => window.__hx.join()));
-  await shot('side-right');
+  const w = await splits('L');
+  check('S4: with a weaker left leg, the right is asked for what the left did, never more', w.b.amount === '8 reps' && /Match the first side, never more/.test(w.b.hint) && w.said[1][1].reps === 8, [w.b.amount, w.b.hint]);
+  check('and the left is the one in the weaker side\'s colour', w.a.lead && !w.b.lead, [w.a.lead, w.b.lead]);
+  await page.evaluate(() => { window.GH.ui.S.catchup.leg = { side: 'L', active: false, tests: [] }; });
 }
 
 section('A one-sided finisher and stretch');
@@ -508,6 +521,267 @@ section('Commands');
   await page.click('#player [data-act="plSaveCheckin"]');
   await settle(700);
   check('and another part\'s block on the finish screen', await page.evaluate(() => !!document.querySelector('#player #fromElsewhere')));
+}
+
+/* ------------------------------------------------------------------ what was really done (1.16.1) */
+// Ends whatever the last section left: no workout, no sheet, no player.
+const clear = async () => {
+  await page.evaluate(() => { const U = window.GH.ui; U.closeSheets(); if (U.S.active) window.GH.brain.cancelWorkout(U.S); U.openMobility(); U.playerBack(); });
+  await settle(700);
+};
+const act = async (name, ms) => { await page.evaluate((n) => window.GH.ui.act[n](), name); await settle(ms || 450); };
+const A = (fn) => page.evaluate(`(() => { const S = window.GH.ui.S, A = S.active; return (${fn})(A, S); })()`);
+
+section('A hold paused, then stopped early');
+{
+  await clear();
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'sq_wallsit'`);
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(3.2);
+  await run(10);
+  await page.click('#player [data-act="plPause"]');
+  await run(300);
+  check('(paused for five minutes, with Stop early there)', (await look()).paused === 'Paused' && (await look()).acts.includes('plStopEarly'));
+  await tap('[data-act="plStopEarly"]');
+  const got = await A(`(a) => a.logs[1].sets.map((x) => x.amount)`);
+  check('it logs the ten seconds held, not the pause', got.length === 1 && got[0] >= 9 && got[0] <= 11, got);
+  // The clock left to itself for longer than the hold (a phone asleep): never more than the hold.
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'sq_wallsit'`);
+  const most = await page.evaluate(() => {
+    const U = window.GH.ui, real = Date.now;
+    U.act.plStartTimer();
+    try {
+      Date.now = () => real() + 4000; U.act.plGo(); // the hold begins
+      Date.now = () => real() + 604000; U.act.plStopEarly(); // ten minutes on, before a tick has run
+    } finally { Date.now = real; }
+    return U.S.active.logs[1].sets.map((x) => x.amount);
+  });
+  check('and never more than the hold\'s own 30 seconds', most.join() === '30', most);
+}
+
+section('Skip isn\'t done');
+{
+  await craft();
+  await at(`st.kind === 'interval' && st.round === 1 && st.first === false`);
+  await page.evaluate(() => { window.GH.ui.S.active.finisher.rounds = 0; });
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(3.2);
+  await run(2);
+  const b = await look();
+  check('a finisher round has Skip', b.tinted.join() === 'plStopEarly:Skip', b.tinted);
+  await tap('[data-act="plStopEarly"]');
+  const r = await A(`(a) => ({ rounds: a.finisher.rounds, kind: a.steps[a.idx].kind })`);
+  check('skipped, it isn\'t a round done', r.rounds === 0 && r.kind === 'cooldown', r);
+  check('and with none done, nobody asks how many more rounds they had left', !(await page.evaluate(() => !!document.querySelector('#player .pl-rir'))));
+  // A one-sided hold's other side, skipped from a paused changeover.
+  await craft();
+  await page.evaluate(() => {
+    const GH = window.GH, B = GH.brain, M = GH.moves.MOVES, S = GH.ui.S, A = S.active, m = Object.values(M).find((x) => x.uni && x.timed && x.family && x.group === 'abs');
+    const it = { kind: 'move', fam: m.family, moveId: m.id, name: m.name, group: m.group, sets: 2, target: 20, timed: true, uni: true, rest: 60, load: null, superset: null, uid: 'i9' };
+    Object.assign(A.session, { items: [it], warmup: [], mobility: [], finisher: null });
+    A.steps = B.steps(S, A.session); A.idx = 0; A.finisher = null; S.seen.howto[m.id] = 1;
+    A.logs = [{ fam: it.fam, moveId: m.id, kind: 'move', target: 20, sets: [], rir: null, aim: null, timed: true, group: m.group, uni: true }];
+  });
+  await at('true');
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(3.2);
+  await run(20.3);
+  await page.click('#player [data-act="plPause"]');
+  await settle(300);
+  const sw = await page.evaluate(() => { const b = document.querySelector('#player [data-act="plStopEarly"]'); return b ? b.textContent.trim() : ''; });
+  await tap('[data-act="plStopEarly"]');
+  const u = await A(`(a) => ({ sets: a.logs[0].sets.map((x) => x.amount), cur: a.session.items[0].curTarget || null })`);
+  check('the other side of a hold can be skipped before it starts, and isn\'t logged as a second held', sw === 'Skip' && u.sets.join() === '20,0' && u.cur === null, [sw, u]);
+}
+
+section('A flow skipped through');
+{
+  await clear();
+  const skipAll = async (open) => {
+    await page.evaluate(open);
+    await settle(500);
+    for (let i = 0; i < 60; i++) {
+      const s = await page.evaluate(() => { const p = document.getElementById('player'), U = window.GH.ui; if (p.querySelector('[data-act="plClose"]')) return 'end'; for (const a of ['plGotIt', 'plStartTimer', 'plGo', 'plStopEarly']) if (p.querySelector(`[data-act="${a}"]`)) { U.act[a](); return a; } return 'wait'; });
+      if (s === 'end') break;
+      await page.clock.fastForward(s === 'wait' ? 1000 : 600);
+    }
+    await settle(400);
+    return page.evaluate(() => ({ title: document.querySelector('#player .rf-large-title').textContent, text: document.querySelector('#player .pl-scroll').textContent.replace(/\s+/g, ' '), log: window.GH.ui.S.log.filter((l) => (l.type === 'light' && l.mobility) || l.type === 'snack').length }));
+  };
+  const m = await skipAll(() => { const U = window.GH.ui; U.S.log = U.S.log.filter((l) => l.type !== 'light' && l.type !== 'snack'); U.openMobility(); });
+  check('every stretch skipped: not logged, and it says so', m.log === 0 && m.title === 'Stopped early' && /isn't logged/.test(m.text), m);
+  await act('plClose', 700);
+  const s = await skipAll(() => { const U = window.GH.ui; U.openMobility({ items: [{ kind: 'mobility', moveId: 'wu_march', name: 'March', timed: true, target: 60, uni: false }], snack: { id: 'S-1', title: 'Fast march' } }); });
+  check('nor is a snack', s.log === 0 && s.title === 'Stopped early', s);
+  await act('plClose', 700);
+  // Done for real, it counts as it did.
+  await page.evaluate(() => window.GH.ui.openMobility({ items: [{ kind: 'mobility', moveId: 'mob_catcow', name: 'Cat-cow', timed: true, target: 20, uni: false }] }));
+  await settle(400);
+  for (let i = 0; i < 40; i++) {
+    const on = await page.evaluate(() => { const p = document.getElementById('player'), U = window.GH.ui; if (p.querySelector('[data-act="plClose"]')) return false; for (const a of ['plGotIt', 'plStartTimer']) if (p.querySelector(`[data-act="${a}"]`)) { U.act[a](); break; } return true; });
+    if (!on) break;
+    await page.clock.fastForward(1000);
+  }
+  await settle(600);
+  check('one held to the end is logged', await page.evaluate(() => document.querySelector('#player .rf-large-title').textContent === 'Mobility done' && window.GH.ui.S.log.some((l) => l.type === 'light' && l.mobility)));
+  await page.evaluate(() => { const S = window.GH.ui.S; S.log = S.log.filter((l) => l.type !== 'light'); });
+  await act('plClose', 700);
+}
+
+section('Finish now, and back to the workout');
+{
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'sq_wallsit'`);
+  const menu = () => page.evaluate(() => !!document.querySelector('#player .pl-top [data-act="plMenu"]'));
+  check('the menu is there during the workout', await menu());
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(3.2);
+  await run(10);
+  await page.click('#player [data-act="plMenu"]');
+  await settle(400);
+  await page.click('.gh-menu [data-act="plFinishNow"]');
+  await settle(600);
+  const ck = await page.evaluate(() => { const p = document.getElementById('player'), b = p.querySelector('[data-act="plBack"]'); return { save: !!p.querySelector('[data-act="plSaveCheckin"]'), back: b ? b.textContent.trim() : '', text: p.querySelector('.pl-scroll').textContent }; });
+  check('the check-in has Back to the workout', ck.save && ck.back === 'Back to the workout', ck);
+  check('and no menu: nothing in it applies there', !(await menu()));
+  await shot('checkin-back');
+  await run(60);
+  await tap('[data-act="plBack"]');
+  const back = await look();
+  check('it goes back to the hold, paused where it was', back.move === 'sq_wallsit' && back.paused === 'Paused' && /^0:(19|20|21)$/.test(back.count), [back.move, back.paused, back.count]);
+  await page.click('#player [data-act="plResume"]');
+  await run(22);
+  check('and it runs to its end', await A(`(a) => a.logs[1].sets.length === 1 && a.logs[1].sets[0].amount === 30`));
+  // From a rest, and with Android's Back.
+  check('(now resting)', (await look()).acts.includes('plSkipRest') || (await page.evaluate(() => !!document.querySelector('#player .pl-rir'))));
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'curl_std' && st.set === 0`);
+  await tap('[data-act="plDone"]');
+  await act('plFinishNow');
+  await page.evaluate(() => window.__gh.back());
+  await settle(600);
+  const r = await look();
+  check('Android\'s Back does the same: from a rest, on to the next set', r.move === 'curl_std' && /set 2 of 3/.test(r.eyebrow) && r.tinted.join() === 'plDone:Done', [r.eyebrow, r.tinted]);
+  // Put away at the check-in, it's still the check-in, and the way back is still there.
+  await act('plFinishNow');
+  await page.click('#player [data-act="plMin"]');
+  await settle(700);
+  const away = await page.evaluate(() => document.getElementById('player').hidden);
+  await page.evaluate(() => window.GH.ui.openPlayer());
+  await settle(500);
+  check('the check-in\'s own button puts it away, and it opens where it was with Back to the workout', away && await page.evaluate(() => !!document.querySelector('#player [data-act="plBack"]')), away);
+  // Every step done: nothing to go back to.
+  await craft();
+  await page.evaluate(() => { const U = window.GH.ui, B = window.GH.brain; while (U.S.active.idx < U.S.active.steps.length) B.completeStep(U.S, {}); U.openMobility(); U.openPlayer(); });
+  await settle(500);
+  check('a workout done to the end has nothing to go back to', await page.evaluate(() => !!document.querySelector('#player [data-act="plSaveCheckin"]') && !document.querySelector('#player [data-act="plBack"]')));
+  await page.click('#player [data-act="plSaveCheckin"]');
+  await settle(700);
+  const next = await page.evaluate(() => { const p = document.getElementById('player'); return { title: p.querySelector('.rf-large-title').textContent, menu: !!p.querySelector('[data-act="plMenu"]') }; });
+  check('Next time has no menu either (Cancel and Finish now would do nothing)', next.title === 'Next time' && !next.menu, next);
+  await act('plClose', 700);
+}
+
+section('Another workout starts afresh');
+{
+  await craft();
+  await page.evaluate(() => { const U = window.GH.ui; U.openMobility(); U.openPlayer(); U.act.plFinishNow(); U.act.plMin(); });
+  await settle(700);
+  // Discarded from Today as yesterday's, or gone with a restored backup; then today's is started.
+  await page.clock.fastForward(1000);
+  await page.evaluate(() => { const U = window.GH.ui, B = window.GH.brain; B.cancelWorkout(U.S); B.startWorkout(U.S, U.today(), { now: Date.now() }); for (const st of U.S.active.steps) U.S.seen.howto[st.item.moveId] = 1; U.openPlayer(); });
+  await settle(600);
+  check('on its first step, not on the last one\'s check-in', await page.evaluate(() => !document.querySelector('#player [data-act="plSaveCheckin"]') && !!document.querySelector('#player .pl-name')), await page.evaluate(() => document.querySelector('#player').textContent.slice(0, 80)));
+}
+
+section('Reps picked stay picked');
+{
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'curl_std' && st.set === 0`);
+  await tap('[data-act="plFewer"]');
+  for (let i = 0; i < 4; i++) await page.click('#player .pl-adjust [data-step="-1"]');
+  await settle(300);
+  const before = await page.evaluate(() => document.querySelector('#plReps').value);
+  await tap('.pl-fig-card');
+  await page.waitForSelector('dialog.rf-sheet[open]', { timeout: 5000 }).catch(() => null);
+  await settle(600);
+  await page.evaluate(() => window.__gh.back());
+  await settle(900);
+  const after = await page.evaluate(() => (document.querySelector('#plReps') || {}).value);
+  check('8 reps, a look at How to, and it\'s still 8', before === '8' && after === '8', [before, after]);
+  await tap('[data-act="plDone"]');
+  check('and Done logs them', await A(`(a) => a.logs[0].sets[0].amount === 8`), await A(`(a) => a.logs[0].sets`));
+  await tap('[data-act="plSkipRest"]');
+  await tap('[data-act="plFewer"]');
+  check('the next set starts from its own target', await page.evaluate(() => document.querySelector('#plReps').value === document.querySelector('#player .pl-big').getAttribute('data-roll')));
+}
+
+section('A swap is told');
+{
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'curl_std' && st.set === 0`);
+  await live(true);
+  const to = await page.evaluate(() => { const U = window.GH.ui, B = window.GH.brain, o = B.swapOptions(U.S, U.S.active.steps[U.S.active.idx].item, U.today())[0]; U.S.seen.howto[o.id] = 1; U.act.plSwapTo({ dataset: { arg: o.id } }); return o.name; });
+  await settle(600);
+  const ev = (await live()).filter((e) => e[0] === 'step');
+  check('the voice and the lock screen get the new move', ev.length === 1 && ev[0][1].name === to, [to, ev]);
+  // From a rest: the rest is over first.
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'curl_std' && st.set === 0`);
+  await tap('[data-act="plDone"]');
+  await live(true);
+  await page.evaluate(() => { const U = window.GH.ui, B = window.GH.brain, o = B.swapOptions(U.S, U.S.active.steps[U.S.active.idx].item, U.today())[0]; U.S.seen.howto[o.id] = 1; U.act.plSwapTo({ dataset: { arg: o.id } }); });
+  await settle(600);
+  const t = types((await live()).filter((e) => e[0] !== 'count'));
+  check('from a rest: the rest ends, then the new move', t === 'restEnd step', t);
+}
+
+/* ------------------------------------------------------------------ another weight, at home */
+section('Another weight for a set at home');
+{
+  // (1.17: the picker was the gym's only.)
+  const kit = (db) => page.evaluate((list) => { const S = window.GH.ui.S; S.profile.equipment.db = list; window.GH.ui.commit(); }, db);
+  await kit([10]);
+  await craft();
+  await at("st.kind === 'set' && st.item.moveId === 'curl_std'");
+  check('with one weight in the house there\'s nothing to pick', await page.locator('#player .pl-load').count() === 0 && /10 lb dumbbell/.test((await look()).main), (await look()).main);
+  await kit([10, 15, 20]);
+  await craft();
+  await at("st.kind === 'set' && st.item.moveId === 'curl_std'");
+  const chip = () => page.locator('#player .pl-load').innerText().catch(() => '');
+  check('with more, the weight is a button', /^10 lb dumbbells?$/.test((await chip()).trim()), await chip());
+  await tap('[data-act="plLoad"]');
+  const opts = await page.locator('.rf-sheet .load-chips .rf-chip, .rf-sheet .load-chips label, .rf-sheet .load-chips button').allInnerTexts();
+  check('with the weights they own', ['10 lb', '15 lb', '20 lb'].every((w) => opts.some((t) => t.startsWith(w))) && !opts.some((t) => /25 lb|5 lb dumb/.test(t) && !/15/.test(t)), opts);
+  await shot('home-weight');
+  await page.locator('.rf-sheet .load-chips').getByText('15 lb').first().click({ force: true });
+  await settle(700);
+  check('one tap sets it for the rest of the exercise', /^15 lb/.test((await chip()).trim()), await chip());
+  await tap('[data-act="plDone"]');
+  check('and the set is logged with it', await page.evaluate(() => { const A = window.GH.ui.S.active, l = A.logs.find((x) => x.moveId === 'curl_std'); return l.sets.length === 1 && Math.abs(l.sets[0].load * 2.20462 - 15) < 0.1; }), (await look()).logged);
+  await kit([10]);
+}
+
+section('The time a workout takes');
+{
+  await craft();
+  await at(`st.kind === 'set' && st.item.moveId === 'curl_std' && st.set === 0`);
+  for (let i = 0; i < 2; i++) { await run(40); await tap('[data-act="plDone"]'); await run(10); await tap('[data-act="plSkipRest"]'); }
+  await page.evaluate(() => { const U = window.GH.ui; U.playerBack(); U.act.plKeep(); });
+  await settle(700);
+  await page.clock.fastForward(20 * 3600000 - 5 * 60000); // (early the next morning)
+  await page.evaluate(() => { const U = window.GH.ui; U.openCheckin(); });
+  await settle(500);
+  await live(true);
+  await page.click('#player [data-act="plSaveCheckin"]');
+  await settle(700);
+  const e = await page.evaluate(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1]; return { span: Math.round((l.endedAt - l.startedAt) / 60000), min: window.GH.brain.minutesOf ? window.GH.brain.minutesOf(l) : null }; });
+  const said = (await live()).find((x) => x[0] === 'done');
+  check('kept for later and checked in 20 hours on: the couple of minutes it took', e.span > 1000 && e.min >= 1 && e.min <= 8, e);
+  check('the voice says those minutes too', said && said[1].minutes === e.min, said);
+  await act('plClose', 800);
 }
 
 section('Console');

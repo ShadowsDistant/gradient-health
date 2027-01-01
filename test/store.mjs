@@ -121,7 +121,9 @@ function lived() {
   R.health.days[D0 - 1] = { steps: 8123, sleepMin: 415, rhr: 57, hrv: 52, exercise: [{ start: t0, end: t0 + 1800000, minutes: 30, typeName: 'walking' }] };
   // Chat history (src/chats.js): a conversation, open in the chat.
   delete R.ai.chat;
-  R.ai.chats = [{ id: 'c1x', title: 'How is my sleep?', started: D0 * B.DAY_MS, used: D0 * B.DAY_MS + 60000, msgs: [{ role: 'user', text: 'How is my sleep?', engine: 'device' }, { role: 'assistant', text: 'About **6 h 55** a night.\n\n- Steady.', engine: 'device', model: 'q35-08', facts: ['What the app worked out: 6 h 55'], embeds: ['sleep:7d'] }] }];
+  R.ai.chats = [{ id: 'c1x', title: 'How is my sleep?', started: D0 * B.DAY_MS, used: D0 * B.DAY_MS + 60000, msgs: [{ role: 'user', text: 'How is my sleep?', engine: 'device' }, { role: 'assistant', text: 'About **6 h 55** a night.\n\n- Steady.', engine: 'device', model: 'q35-08', facts: ['What the app worked out: 6 h 55'], embeds: ['sleep:7d'] },
+    { role: 'user', text: 'make today 12 minutes', engine: 'app', day: D0 }, { role: 'assistant', text: 'I can cut today to about **12 minutes**.', engine: 'app', day: D0, ctx: { topic: null, span: null, about: { move: [], muscle: null, day: null } }, acts: [{ kind: 'shorter', args: { minutes: 12 }, ok: true, title: 'Shorten today\'s workout', yes: 'Shorten it', say: 'x', lines: [{ icon: 'clock', text: 'About 12 min instead of 25', sub: '', tone: 'accent' }], day: D0, state: 'done', done: 'Today is about 12 minutes now.', undo: { at: 1, key: 'minutes' } }] }] }];
+  R.events.push({ type: 'today', day: D0, at: 1, minutes: 12 });
   R.ai.chatId = 'c1x';
   R.feel[D0] = { energy: 'good', sore: 'some' };
   R.achievements = { earned: { firstWorkout: { at: D0 } } };

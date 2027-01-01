@@ -151,16 +151,16 @@ section('Settings: While you train');
   await settle(900);
   await page.waitForSelector('#screen .set-page[data-page="train"] ul.rf-list');
   await settle(300);
-  check('the page: Voice coach with a way to hear it, Lock-screen controls, and the timers\' beeps and buzzes', (await rows(ev)).join('|') === 'Voice coach|Hear it|Lock-screen controls|Timer beeps and buzzes', await rows(ev));
+  check('the page: Voice coach with a way to hear it, Lock-screen controls, the timers\' beeps and buzzes, and live heart rate (test/ui-hr.mjs)', (await rows(ev)).join('|') === 'Voice coach|Hear it|Lock-screen controls|Timer beeps and buzzes|Live heart rate', await rows(ev));
   check('both switches off to begin with', await ev(() => [...document.querySelectorAll('#screen .set-page[data-page="train"] input[role="switch"]')].every((i) => !i.checked)));
   const kinds = await ev(() => [...document.querySelectorAll('#screen .set-page[data-page="train"] > ul.rf-list')].map((ul) => ({ form: ul.classList.contains('set-form'), menu: ul.classList.contains('set-menu'), icons: ul.querySelectorAll('.rf-list-icon').length, rows: ul.children.length, keyed: [...ul.children].every((li) => li.dataset.key || li.querySelector('[data-key]')) })));
-  check('its lists are Settings\' two kinds: controls without icons, places to go with one', kinds.length === 3 && kinds.every((k) => (k.form && !k.icons) || (k.menu && k.icons === k.rows)) && kinds.every((k) => k.keyed), kinds);
+  check('its lists are Settings\' two kinds: controls without icons, places to go with one', kinds.length === 4 && kinds.every((k) => (k.form && !k.icons) || (k.menu && k.icons === k.rows)) && kinds.every((k) => k.keyed), kinds);
 
   // The voice on: what it says shows, nothing is asked of Android's permissions.
   await flip(page, settle, 'voice');
   let lv = await live(ev);
   check('Voice coach on: saved, nothing started with no workout open, and no permission asked', await ev(() => window.GH.ui.S.profile.prefs.live.voice === true) && lv.voice.length === 0 && lv.said.length === 0 && await ev(() => window.__notify.asked) === 0, lv.voice);
-  check('what it says shows, each on: Moves and rests, Counts, Cues', (await rows(ev)).join('|') === 'Voice coach|Hear it|Moves and rests|Counts|Cues|Lock-screen controls|Timer beeps and buzzes' && await ev(() => ['moves', 'counts', 'cues'].every((k) => document.querySelector(`#screen input[data-k="${k}"]`).checked)), await rows(ev));
+  check('what it says shows, each on: Moves and rests, Counts, Cues', (await rows(ev)).join('|') === 'Voice coach|Hear it|Moves and rests|Counts|Cues|Lock-screen controls|Timer beeps and buzzes|Live heart rate' && await ev(() => ['moves', 'counts', 'cues'].every((k) => document.querySelector(`#screen input[data-k="${k}"]`).checked)), await rows(ev));
   await flip(page, settle, 'cues');
   check('Cues off is kept', await ev(() => window.GH.ui.S.profile.prefs.live.cues === false && !document.querySelector('#screen input[data-k="cues"]').checked));
   await page.click('#screen [data-act="liveTest"]');
@@ -321,6 +321,37 @@ section('Turned on in the middle of a workout');
   check('Turn voice coach on: it says so, and doesn\'t start counting a set already under way', lv.said.length === 1 && lv.said[0].text === 'Voice coach on.' && lv.voice.includes(true), lv.said);
   await settle(6000);
   check('(nothing more until the next move)', (await live(ev)).said.length === 1);
+  await ctx.close();
+}
+
+section('Offered once, after the first workout finished');
+{
+  const { ctx, page, settle, ev } = await open();
+  await today(page);
+  // Today's workout done up to its check-in, then saved there.
+  // (best: more on everything than the last time, so it brings new bests whatever the plan holds.)
+  const finish = async (day, best) => {
+    await ev(([d, more]) => { const B = window.GH.brain, U = window.GH.ui, S = U.S; B.startWorkout(S, U.today(), { now: Date.now() - 26 * 60000 - d }); if (more) for (const it of S.active.session.items) { const p = S.prog[it.fam]; if (p) (p.best = p.best || {})[it.moveId] = 1; } for (let g = 0; S.active && S.active.idx < S.active.steps.length && g < 400; g++) { const st = S.active.steps[S.active.idx]; B.completeStep(S, st.kind === 'test' ? { value: 12 } : more && st.kind === 'set' ? { [st.item.timed ? 'secs' : 'reps']: st.item.target + 5 } : {}); if (st.askRir) B.setRir(S, st.item, '2'); } U.save(true); U.openPlayer(); }, [day, best]);
+    await until(ev, () => !!document.querySelector('#player [data-act="plSaveCheckin"]'));
+    await settle(600);
+    await page.click('#player [data-act="plSaveCheckin"]');
+    await settle(1500);
+  };
+  const card = () => ev(() => { const c = document.querySelector('#player .live-ask'); return c && { text: c.innerText.replace(/\s+/g, ' '), on: [...c.querySelectorAll('input')].map((i) => `${i.dataset.k}:${i.checked}`).join() }; });
+  await finish(0, true);
+  const bests = await ev(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1], n = l.celebrate.filter((x) => x.kind === 'pr').length, c = [...document.querySelectorAll('#player .celebrate')].filter((x) => /new best/i.test(x.textContent)); return { n, cards: c.length, rows: c[0] ? c[0].querySelectorAll('li').length : 0, text: c[0] && c[0].innerText.slice(0, 80) }; });
+  check('three new bests or more share one card, a line each', bests.n > 2 && bests.cards === 1 && bests.rows === bests.n && bests.text.startsWith(`${bests.n} new bests`), bests);
+  const c = await card();
+  check('the finish screen has one quiet card with both, off', c && /Hands-free next time\?/.test(c.text) && c.on === 'voice:false,lock:false' && /Settings, While you train/.test(c.text), c);
+  await page.click('#player .live-ask input[data-k="voice"]', { force: true });
+  await until(ev, () => (window.GH.ui.S.profile.prefs.live || {}).voice === true);
+  check('its switch turns the voice coach on for the next workout, and leaves the other off', await ev(() => { const p = window.GH.ui.S.profile.prefs.live; return p.voice === true && p.lock !== true; }), await ev(() => window.GH.ui.S.profile.prefs.live));
+  await page.click('#player [data-act="plClose"]');
+  await settle(1200);
+  // Another one, and another with both never touched: not asked again.
+  await ev(() => { const S = window.GH.ui.S; S.log = S.log.filter((l) => l.day !== window.GH.ui.today()); delete S.profile.prefs.live; });
+  await finish(3600000);
+  check('never again after that, whatever the answer was', (await card()) === null && await ev(() => !!document.querySelector('#player [data-act="plClose"]')), await card());
   await ctx.close();
 }
 

@@ -113,13 +113,16 @@
           else if (i.planned === 'none') { k = 'none'; label = 'before you started'; }
           else { k = 'rest'; label = 'light day not done'; }
         }
-        cells.push(`<i class="hm-cell hm-${k}${d === day ? ' hm-today' : ''}" title="${U.esc(U.fmtDay(d))}: ${label}" aria-label="${U.esc(U.fmtDay(d))}: ${label}"></i>`);
+        // (A day there's something to open for: one since the plan began, up to today. One stop for the
+        // keyboard; a screen reader and a finger get them all.)
+        const at = `class="hm-cell hm-${k}${d === day ? ' hm-today' : ''}" aria-label="${U.esc(U.fmtDay(d))}: ${label}"`;
+        cells.push(i && d <= day && i.planned !== 'none' ? `<button type="button" ${at} data-act="dayOpen" data-arg="${d}" tabindex="${d === day ? 0 : -1}"></button>` : `<i ${at}></i>`);
       }
       cols.push(`<div class="hm-col">${cells.join('')}</div>`);
     }
     return `<div class="card" data-key="heatmap">
       <div class="row-between"><span class="t-headline">Last 12 weeks</span><span class="t-footnote rf-muted">${U.esc(U.fmtDay(first, false))} to ${U.esc(U.fmtDay(last + 6, false))}</span></div>
-      <div class="hm" role="img" aria-label="Calendar of the last 12 weeks"><div class="hm-days t-caption rf-muted">${WD.map((d) => `<span>${d}</span>`).join('')}</div><div class="hm-grid">${cols.join('')}</div></div>
+      <div class="hm" role="group" aria-label="Calendar of the last 12 weeks. Tap a day to open it."><div class="hm-days t-caption rf-muted">${WD.map((d) => `<span>${d}</span>`).join('')}</div><div class="hm-grid">${cols.join('')}</div></div>
       <div class="hm-legend t-caption">${[['work', 'Workout'], ['light', 'Light day'], ['freeze', 'Freeze'], ['miss', 'Missed'], ['plan', 'Planned']].map(([k, t]) => `<span><i class="hm-cell hm-${k}"></i>${t}</span>`).join('')}</div>
     </div>`;
   }
@@ -127,13 +130,15 @@
   function leftRight(S, day) {
     const c = S.catchup.arm;
     const tests = c.tests || [];
-    const side = c.side || 'L';
-    const other = side === 'L' ? 'R' : 'L';
+    // (The weaker side first and marked, where there is one; left then right where they're even.)
+    const weak = B().weakSide(S, 'arm');
+    const side = weak || 'L';
+    const other = B().otherSide(side);
     const last = tests[tests.length - 1];
     const lastDay = last ? last.day : S.profile.startDay;
     const due = Math.max(0, 14 - (day - lastDay));
     if (!tests.length && !c.active) return '';
-    const status = c.active ? `Extra ${U.side(side).toLowerCase()} set: on, until the gap is under 10%.` : `Extra ${U.side(side).toLowerCase()} set: off unless the gap reaches 15%.`;
+    const status = weak ? `Extra ${U.side(side).toLowerCase()} set: on, until the gap is under 10%.` : 'No extra set for either arm unless the gap reaches 15%.';
     let chart = '';
     if (tests.length >= 2) {
       const pts = tests.map((t) => ({ day: t.day, value: t.gap * 100 }));
@@ -146,7 +151,7 @@
     const conv = (v) => (u === 'cm' ? v : v / 2.54).toFixed(1);
     return `<h2 class="sec-title t-title-3">Left vs right</h2>
       <div class="section"><div class="card lr" data-key="lr">
-      ${last ? `<div class="lr-row"><span class="lr-side is-lead"><span class="t-caption">${U.side(side)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.left : last.right}</span></span>
+      ${last ? `<div class="lr-row"><span class="lr-side${weak ? ' is-lead' : ''}"><span class="t-caption${weak ? '' : ' rf-muted'}">${U.side(side)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.left : last.right}</span></span>
         <span class="lr-side"><span class="t-caption rf-muted">${U.side(other)}</span><span class="t-title-2 rf-num">${side === 'L' ? last.right : last.left}</span></span>
         <span class="lr-gap"><span class="t-caption rf-muted">Gap</span><span class="t-title-2 rf-num">${Math.round(last.gap * 100)}%</span></span></div>
         <p class="t-footnote rf-muted">Max curls on ${U.esc(U.fmtDay(last.day, false))}.</p>` : ''}
@@ -226,7 +231,7 @@
   function streakCard(st) {
     const foot = st.current || st.best
       ? `${st.weekly ? `${U.plural(st.weekly, 'full week')} in a row · ` : ''}${st.freezeThisWeek ? 'Freeze used this week' : '1&nbsp;freeze left this week'}${st.best > st.current ? ` · best ${st.best}` : ''}. A freeze covers one missed workout a week.`
-      : 'It starts with your first workout. A light day\'s walk and mobility count too.';
+      : `It starts with your first workout. A light day's ${B().seatedPlan(U.S.profile) ? 'seated cardio' : 'walk'} and mobility count too.`;
     return `<div class="card streak" data-key="streak">
       <div class="streak-main"><span class="streak-n">${U.roll(st.current, 't-large-title')}<span class="t-callout rf-muted">day streak</span></span>${st.current ? `<span class="streak-tally">${tallies(st.current)}</span>` : ''}</div>
       <p class="t-footnote rf-muted">${foot}</p></div>`;

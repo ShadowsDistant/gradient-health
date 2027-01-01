@@ -211,3 +211,26 @@ html[data-sheet-moving] .bubble.coach.is-typing, html[data-sheet-moving] .caret 
 .tailor-none { background: var(--fill-3); }
 .tailor-none svg { color: var(--label-secondary); margin-top: 2px; }
 .tailor-btns .rf-btn { flex: 1 1 0; }
+
+/* ---------------------------------------------------------------- what the coach offers (src/ui/chatacts.js) */
+/* A change as a card under its message: what it is, a line for each thing that changes, and the two
+   buttons side by side, one above the other once big text needs the width. Answered, it closes to one line. */
+.act-card { justify-self: stretch; display: grid; gap: var(--space-3); margin: 4px 0 2px; padding: var(--space-4); }
+.act-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.act-head > p { margin: 0; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.act-head .rf-list-icon { flex: none; }
+.act-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.act-lines > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-size: .9375rem; line-height: 1.35; }
+.act-lines > li > svg { margin-top: .1em; color: var(--accent); }
+.act-lines > li[data-tone="positive"] > svg { color: var(--positive); }
+.act-lines > li[data-tone="caution"] > svg { color: var(--caution); }
+.act-lines > li[data-tone="neutral"] > svg { color: var(--label-secondary); }
+.act-line { display: block; overflow-wrap: anywhere; text-wrap: pretty; }
+.act-sub { display: block; margin-top: 1px; color: var(--label-secondary); font-size: .8125rem; }
+.act-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.act-btns .rf-btn { flex: 1 1 8.5rem; min-height: 44px; }
+.act-card.is-closed { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.act-said { flex: 1; display: grid; gap: 1px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.act-said > b { font-weight: 600; }
+.act-said > span { color: var(--label-secondary); font-size: .875rem; }
+.act-tick { flex: none; display: inline-flex; color: var(--positive); }

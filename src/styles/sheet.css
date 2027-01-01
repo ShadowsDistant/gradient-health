@@ -210,8 +210,8 @@ dialog.gh-sheet[data-closing] { pointer-events: none; }
      "Change it" and "Use" read as bold labels, while "Why this plan" beside them was a link. An icon
      alone (Close, the chat's tools) keeps the label's ink, and a tone its own colour. */
   .gh-sheet-panel .rf-btn:not(.rf-glass, [data-shape="circle"], [data-tone], :disabled, [aria-disabled="true"]):is(:not([data-variant]), [data-variant="plain"]) { color: var(--accent); }
-  .gh-sheet .rf-segmented { --thumb: var(--fill-selected); }
-  .gh-sheet .rf-segmented .rf-segmented-thumb { box-shadow: none; }
+  /* (A segmented control keeps the page's raised thumb: a sheet at rest is as good as solid, and the
+     thumb Refract gives one on clear glass, a 8% tint, was all but the track's own grey there.) */
   .gh-sheet .rf-segment { color: inherit; }
   .gh-sheet .rf-field-control { background-color: var(--fill-3); box-shadow: none; color: var(--glass-label-secondary); }
   .gh-sheet .rf-field-control:focus-within { box-shadow: inset 0 0 0 2px var(--focus-ring); }
