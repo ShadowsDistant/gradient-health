@@ -269,6 +269,7 @@ export const APP_SCRIPTS = [
   'src/access.js',
   'src/optimizer.js',
   'src/kinds.js', // 1.16's other kinds of session and the week predicted from set-up (the calendar plans with it)
+  'src/tally.js', // what a session holds and how much of it is done, in words
   'src/planweek.js',
   'src/insights.js',
   'src/body.js',

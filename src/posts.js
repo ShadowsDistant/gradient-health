@@ -16,7 +16,6 @@
   'use strict';
   const GH = G.GH || (G.GH = {});
   const B = () => GH.brain;
-  const M = () => GH.moves;
 
   const LAYOUTS = [['workout', 'Workout'], ['week', 'My week'], ['milestone', 'Milestone'], ['photos', 'Before and after']];
   const SHAPES = { square: { w: 1080, h: 1080, name: 'Square' }, story: { w: 1080, h: 1920, name: 'Story' } };
@@ -106,27 +105,18 @@
   // The saved workouts with sets in them, newest last.
   const workouts = (S) => ((S && S.log) || []).filter((l) => l && l.type === 'workout' && num(l.day) && (l.doneSets || 0) > 0);
   const lastWorkout = (S, day) => { const w = workouts(S).filter((l) => day == null || l.day <= day); return w.length ? w[w.length - 1] : null; };
-  const minutesOf = (l) => B().minutesOf(l);
+  // (A session of another kind, a walk or intervals, by its own minutes: a walk tracked with GPS has no
+  // other time.)
+  const minutesOf = (l) => (l.kind && num(l.min) ? l.min : B().minutesOf(l));
   // Each exercise of a saved workout as a row: its name, what was done ("3 x 12", "12, 10, 8", "3 x
   // 40 s", "each side"), and the weight when weights show.
   function exerciseRows(S, l, showWeights) {
-    const out = [];
-    for (const it of (l && l.items) || []) {
-      if (!it || !Array.isArray(it.sets) || !it.sets.length) continue;
-      const m = M() && M().MOVES ? M().MOVES[it.moveId] : null;
-      const bySet = new Map();
-      for (const x of it.sets) { if (!x || !num(x.amount)) continue; const prev = bySet.get(x.set); if (prev == null || x.amount > prev) bySet.set(x.set, x.amount); }
-      const amounts = [...bySet.values()];
-      if (!amounts.length) continue;
-      const same = amounts.every((a) => a === amounts[0]);
-      const s = it.timed ? ' s' : '';
-      let detail = same ? `${amounts.length} × ${amounts[0]}${s}` : `${amounts.slice(0, 5).join(', ')}${amounts.length > 5 ? '…' : ''}${s || (amounts.length ? ' reps' : '')}`;
-      if (it.uni) detail += ' each side';
+    // (Of another kind of session, not its walking: a walk's minutes are on the post already, and its
+    // one row would only say them again.)
+    return GH.tally.logged(l).filter((x) => !(l.kind && x.moveId === 'walk')).map(({ it, name, text }) => {
       const loads = it.sets.map((x) => x && x.load).filter((x) => num(x) && x > 0);
-      if (showWeights && loads.length) detail += ` · ${load(S, Math.max(...loads))}`;
-      out.push({ name: m ? m.name : String(it.moveId || 'Exercise'), detail });
-    }
-    return out;
+      return { name, detail: `${text}${it.uni ? ' each side' : ''}${showWeights && loads.length ? ` · ${load(S, Math.max(...loads))}` : ''}` };
+    });
   }
   function workout(S, entry, o) {
     const x = opts(o);
@@ -137,13 +127,16 @@
     const rows = exerciseRows(S, l, x.weights);
     const stats = [];
     if (min != null) stats.push(Object.assign(time(min), { label: 'Time' }));
-    stats.push({ value: big(l.doneSets || 0), unit: (l.doneSets || 0) === 1 ? 'set' : 'sets', label: 'Done' });
-    stats.push(streak >= 2 ? { value: big(streak), unit: 'days', label: 'Streak' } : { value: big(rows.length), unit: rows.length === 1 ? 'move' : 'moves', label: 'Exercises' });
+    // (Sets are strength training's: another kind of session has its time and its moves.)
+    if (!l.kind) stats.push({ value: big(l.doneSets || 0), unit: (l.doneSets || 0) === 1 ? 'set' : 'sets', label: 'Done' });
+    const moves = { value: big(rows.length), unit: rows.length === 1 ? 'move' : 'moves', label: l.kind ? 'Done' : 'Exercises' };
+    if (l.kind && rows.length) stats.push(moves);
+    if (streak >= 2) stats.push({ value: big(streak), unit: 'days', label: 'Streak' }); else if (!l.kind) stats.push(moves);
     const kg = x.bodyWeight ? weightNear(S, l.day, 3) : null;
     return {
       layout: 'workout', eyebrow: 'Workout done', date: x.date ? dayWords(l.day) : '', title: l.title || 'Workout',
       stats, rows, streak: streakLine(streak), body: kg != null ? `Weight ${body(S, kg)}` : '', line: x.line, by: by(S, x),
-      alt: `Workout recap: ${l.title || 'Workout'}${min != null ? `, ${min} minutes` : ''}, ${plural(rows.length, 'exercise')}.`,
+      alt: `Workout recap: ${l.title || 'Workout'}${min != null ? `, ${min} minutes` : ''}${rows.length ? `, ${plural(rows.length, l.kind ? 'move' : 'exercise')}` : ''}.`,
       text: `I finished ${l.title ? `${l.title}` : 'a workout'} with Gradient Health.`,
     };
   }
@@ -169,10 +162,11 @@
       days.push({ letter: WD[d - ws], state, today: d === day });
     }
     const minutes = counted.reduce((a, l) => a + (minutesOf(l) || 0), 0);
-    const sets = counted.reduce((a, l) => a + (l.doneSets || 0), 0);
+    const sets = counted.reduce((a, l) => a + (l.kind ? 0 : l.doneSets || 0), 0);
     const streak = streakOf(S, day);
     const n = counted.length;
-    const stats = [Object.assign(time(minutes), { label: 'Trained' }), { value: big(sets), unit: sets === 1 ? 'set' : 'sets', label: 'Done' }];
+    const stats = [Object.assign(time(minutes), { label: 'Trained' })];
+    if (sets) stats.push({ value: big(sets), unit: sets === 1 ? 'set' : 'sets', label: 'Done' });
     if (streak >= 2) stats.push({ value: big(streak), unit: 'days', label: 'Streak' });
     const rows = counted.map((l) => ({ name: `${B().fmtDay(l.day).split(',')[0]} · ${l.title || 'Workout'}`, detail: minutesOf(l) != null ? `${minutesOf(l)} min` : plural(l.doneSets || 0, 'set') }));
     const kg = x.bodyWeight ? weightNear(S, Math.min(day, ws + 6), 7) : null;

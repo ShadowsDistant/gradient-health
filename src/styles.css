@@ -358,7 +358,7 @@ button.ex-name::before { content: ''; position: absolute; inset: -2px 0 0; }
 .session-meta { display: flex; align-items: flex-start; gap: 6px; }
 .session-meta > svg { flex: none; margin-top: 3px; }
 .session.done .done-eyebrow { display: inline-flex; gap: 6px; align-items: center; color: var(--positive); }
-.td-opts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.td-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 /* An unfinished workout's count, with Cancel at the row's end (its words on the card's inset). */
 .td-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); }
 .td-active > .rf-btn { margin-inline-end: calc(-1 * var(--space-3)); }

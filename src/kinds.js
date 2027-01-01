@@ -1149,7 +1149,7 @@
       const lead = B().leadSide(S, it);
       const sd = side ? (side === 'L' ? lead : B().otherSide(lead)) : null;
       if (it.play === 'set') out.push(Object.assign({ kind: 'set', item: it, set, of: it.sets, rest }, sd ? { side: sd, first: side === 'L' } : null));
-      else out.push({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set });
+      else out.push(Object.assign({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set }, side && s.order.some((o) => o[0] === i && o[1] === set && o[2] && o[2] !== side) ? { first: side === 'L' } : null));
     }
     // The reps-left tap after each ladder move's last set; one effort tap after an interval block.
     const last = new Map();

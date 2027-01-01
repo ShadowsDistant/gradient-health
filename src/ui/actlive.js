@@ -105,9 +105,21 @@
         : sup.locationOn === false ? 'off' : null;
     if (!need) { asking = null; if (sheet) sheet.close('ok'); if (again) U.haptic('success'); begin(type, false); return; }
     asking = need === 'nogps' ? null : type;
-    if (sheet) sheet.update(need === 'nogps' ? noGpsBody(type) : need === 'off' ? offBody(type) : permBody(type, perm, sup, again));
-    else begin(type, need === 'nogps');
+    const body = need === 'nogps' ? noGpsBody(type) : need === 'off' ? offBody(type) : permBody(type, perm, sup, again);
+    // (Started straight from Today, with no sheet up yet: what's missing opens it.)
+    if (sheet) sheet.update(body); else U.sheet({ title: `Record a ${A().typeOf(type).noun}`, size: 'fit', cls: 'at-sheet', body });
   }
+  // Today's walk (the plan's, or a light day's), straight into the recorder: no choice of activity.
+  // Saved, it ticks the walk off (A.countLight). A phone with no GPS goes by the plan's own timer.
+  U.act.startWalk = async () => {
+    if (live()) { openLive(); return; }
+    if (picking) return;
+    const S = U.S, plan = GH.brain.todayPlan(S, U.today());
+    if (!NEW().support().gps && plan.type === 'workout') { U.act.startWorkout(); return; }
+    picking = 'walk';
+    U.haptic('start');
+    try { await check('walk', false); } finally { picking = null; }
+  };
   function permRow(icon, tone, title, text, state) {
     return `<li class="at-perm-row"><span class="rf-list-icon" data-tone="${tone}">${U.icon(icon)}</span><span class="at-perm-text"><span class="t-subhead">${U.esc(title)}${state === 'granted' ? ` <span class="at-ok" role="img" aria-label="allowed">${U.icon('check', 'sm')}</span>` : ''}</span><span class="t-footnote rf-muted">${U.esc(text)}</span></span></li>`;
   }
@@ -173,6 +185,18 @@
   // Back from Android's settings (or the quick settings) with the permission step still showing: look again.
   plat().on('resume', () => { if (asking && pickSheet() && !picking) { picking = asking; check(asking, true).finally(() => { picking = null; }); } });
 
+  // The minutes today's plan asks of a walk still to do, for the live screen to count toward; null for
+  // none.
+  function walkGoal(S, type) {
+    if (type !== 'walk' || S.active || S.profile.workouts === false) return null;
+    const day = U.today(), plan = GH.brain.todayPlan(S, day);
+    if (plan.type === 'light') return plan.light && plan.light.walk ? null : GH.brain.lightPlan(S, day).walkMin;
+    if (plan.type !== 'workout') return null;
+    const s = GH.brain.buildSession(S, day, plan.tpl, {});
+    return s.kind === 'walk' ? s.estimateMin : null;
+  }
+  // "Of 25 min planned", then that it's reached.
+  const goalText = (a, ms) => (!a.goalMin ? '' : ms < a.goalMin * 60000 ? `of ${a.goalMin} min planned` : 'Today\'s walk done');
   function begin(type, noGps) {
     const S = U.S;
     if (live()) { openLive(); return; }
@@ -191,6 +215,8 @@
     // The clock waits while GPS finds you and through the 3-2-1.
     R().pause();
     S.actLive = { id, type, title, startedAt: now, goAt: null, pauses: [], splits: 0, noGps: !!noGps };
+    const goal = walkGoal(S, type);
+    if (goal) S.actLive.goalMin = goal;
     U.save(true);
     L = fresh(noGps ? 'countdown' : 'search');
     if (noGps) { L.goAt = now + 3000; plat().unlockAudio(); }
@@ -463,6 +489,8 @@
     const steps = L.st && L.st.steps != null ? L.st.steps : null;
     return { ms, dist, avg, cur, k, splitMs, prevSplit, splitFrac: (dist - k * unit) / unit, steps, tp };
   }
+  // The words under the clock: it's paused, or how far through the walk today's plan asks for.
+  const capText = (ms) => (autoPaused() ? 'Auto-paused' : paused() ? 'Paused' : goalText(U.S.actLive, ms) || 'Time');
   function liveBody(now) {
     const a = U.S.actLive;
     const n = numbers(now);
@@ -473,7 +501,7 @@
     const hr = U.hrTile ? U.hrTile() : ''; // (with a watch or strap connected: src/ui/hr.js)
     const clock = `<div class="al-clock${a.noGps ? ' al-clock-solo' : ''}">
         <span class="al-time" data-live="time">${U.esc(U.actClock(n.ms / 1000))}</span>
-        <span class="al-cap" data-live="cap">${autoPaused() ? 'Auto-paused' : paused() ? 'Paused' : 'Time'}</span>
+        <span class="al-cap" data-live="cap">${capText(n.ms)}</span>
       </div>`;
     // Without GPS there's no distance, pace or split to show: the time, the phone's steps if it
     // counts them, and what comes later from a watch.
@@ -771,7 +799,7 @@
     const movingMs = clockMs != null && clockMs > 0 ? Math.min(clockMs, endAt - a.goAt) : Math.max(0, endAt - a.goAt - closedPauses(endAt).reduce((s, [x, y]) => s + Math.max(0, y - x), 0));
     const act = A().build(S, { id: a.id, type: a.type, title: a.title, start: a.goAt, end: endAt, points, pauses: a.pauses, pausedMs: Math.max(0, endAt - a.goAt - movingMs), movingMs, steps: st && st.steps, distanceM: st && st.distanceM });
     A().add(S, act);
-    A().countLight(S, act);
+    const counted = A().countLight(S, act);
     U.hrAct(act, a);
     S.actLive = null;
     U.save(true);
@@ -787,6 +815,9 @@
       // A record beaten: the record's feel; else the finish's own.
       U.haptic(act.records.length ? 'pr' : 'actFinish');
     } else U.render();
+    // (It was today's walk: the day says so, or why not when it was short of ten minutes.)
+    if (counted) U.toast('Today\'s walk is done', 'positive');
+    else if (a.goalMin && movingMs < 600000 && act.day === U.today()) U.toast('Saved', 'neutral', 'Ten minutes or more ticks off today\'s walk.');
     if (U.checklistCheck) U.checklistCheck();
     if (U.actAfterFinish) U.actAfterFinish(act);
     if (U.badgeCheck) U.badgeCheck('activity'); // a first run, a 5K, a record: a toast with the medal

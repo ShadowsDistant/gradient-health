@@ -101,7 +101,7 @@
     if (timer) { clearInterval(timer); timer = null; }
     plat().keepAwake(false);
     sayClose();
-    const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); };
+    const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); if (U.renderAccessory) U.renderAccessory(); }; // (the way back, on any tab: the page drew while the player still showed)
     const cancel = how === 'cancel';
     if (el.hidden || !el.animate || (U.reduced() && !cancel)) { done(); return Promise.resolve(); }
     // Fading out: the page shows through again, so its bars come back now (src/styles/perf.css).
@@ -140,20 +140,18 @@
   };
   // (The check-in's own button puts it away; Android's Back goes back to the workout from there.)
   U.act.plMin = () => { if (P && P.phase === 'checkin') { U.haptic('dismiss'); minimize(); } else U.playerBack(); };
-  const setsDone = (a) => a.steps.slice(0, a.idx).filter((s) => s.kind === 'set' && !s.skipped).length;
-  // How much is done, in words: sets, or the minutes of a session of another kind (a walk, intervals).
-  const doneWords = (a, d) => (a.session.kind ? `${d.min} of ${U.plural(d.of, 'minute')} done.` : `${d.doneSets} of ${d.planned} sets done.`);
+  // How much is done, in words: sets, or the minutes of a session of another kind (src/tally.js, which
+  // Today, Plan and the capsule say it by too).
+  const doneWords = (a) => `${GH.tally.done(a, cutSecs()).say} done.`;
   function leaveSheet() {
     const a = A();
     const top = U.topSheet();
     if (!a || (top && top.el.classList.contains('leave-sheet'))) return;
-    const sets = setsDone(a), d = B().doneOf(a, cutSecs());
-    const done = a.session.kind ? d.pct > 0 : sets > 0;
-    const total = a.steps.filter((s) => s.kind === 'set').length;
+    const t = GH.tally.done(a, cutSecs()), done = t.pct > 0;
     U.sheet({
       title: 'Leave the workout?', size: 'fit', cls: 'leave-sheet',
       body: `<div class="sheet-pad leave">
-        <p class="t-callout rf-muted">${a.session.kind ? doneWords(a, d) : done ? `${sets} of ${total} sets done.` : 'No sets done yet.'}</p>
+        <p class="t-callout rf-muted">${done || t.unit !== 'set' ? doneWords(a) : 'No sets done yet.'}</p>
         <div class="leave-actions">
           <button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="plKeep">${U.icon('pause')}Keep it for later</button>
           ${done ? `<button type="button" class="rf-btn" data-variant="soft" data-size="lg" data-act="plFinishNow">${U.icon('flag')}Finish now and check in</button>` : ''}
@@ -188,9 +186,9 @@
   async function cancelWorkout() {
     const a = A();
     if (!a) return false;
-    const sets = setsDone(a), done = sets || (a.session.kind && B().doneOf(a, cutSecs()).pct > 0);
+    const t = GH.tally.done(a, cutSecs()), done = t.pct > 0;
     // The question's Cancel workout plays the cancel haptic as it's tapped (core.js, dialogHaptic).
-    if (done && !(await U.cancelDialog('Cancel this workout?', `${sets ? `The ${U.plural(sets, 'set')} you did` : 'What you did'} won't be saved or count for your streak.`, 'Cancel workout', 'close'))) return false;
+    if (done && !(await U.cancelDialog('Cancel this workout?', `${t.unit === 'set' ? `The ${U.plural(t.done, 'set')} you did` : 'What you did'} won't be saved or count for your streak.`, 'Cancel workout', 'close'))) return false;
     if (A() !== a) return false;
     if (!done) U.haptic('cancel');
     const S = U.S;
@@ -692,12 +690,12 @@
     const w = st.kind === 'set' ? weightOf(it) : null;
     const load = w ? w.label : it.load && it.load.label && st.kind !== 'test' ? it.load.label : '';
     const nx = stepsLeft()[0];
-    const counted = st.kind === 'set' || st.kind === 'interval';
+    const at = st.kind === 'set' ? { n: st.set + 1, of: st.of } : st.kind === 'interval' ? placeOf(st) : null;
     return {
       i, kind: st.kind, name: it.name, side: st.side || null,
       reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st, U.S) : Number(st.target || it.target) || null,
-      secs: timed ? durationOf(st) : null,
-      set: st.kind === 'set' ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: counted ? st.of : null,
+      secs: timed ? durationOf(st) - walked(st) : null,
+      set: at ? at.n : null, of: at ? at.of : null, word: (at && at.word) || null, label: (at && at.label) || null,
       load: load ? (/^[\d.]+ \S+/.exec(load) || [load])[0] : null,
       cue: screenCue(st), first: !met(it.moveId), next: nx ? nx.item.name : null,
     };
@@ -723,8 +721,9 @@
   // A one-sided step's side in words: { label: "Left leg", note: "the one in front" } (src/data/moves.js).
   const sideOf = (st) => M().sideWords(M().MOVES[st.item.moveId], st.side, B().sideKind(st.item));
   // Whether `next` is the same move's other side, straight after `st`.
+  // (In a flow, a core or a balance session each side is a round of its own, src/kinds.js steps.)
   const otherSideNext = (st, next) => !!(st && next && st.side && next.side && st.side !== next.side && st.first === true && next.first === false
-    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round));
+    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round || st.item.kind === 'kind'));
   // In a superset, the step that follows this one with only a breath between: its partner's set of
   // the same round. (Said in words: "Then straight into …". The plan's A1 and A2 stay off the screen.)
   const pairOf = (a, b) => !!(a && b && a.kind === 'set' && b.kind === 'set' && a.item !== b.item && a.item.superset && b.item.superset && a.item.superset[0] === b.item.superset[0] && a.set === b.set);
@@ -733,13 +732,17 @@
     const nx = otherSideNext(st, list[0]) ? list[1] : list[0];
     return pairOf(st, nx) ? nx : null;
   }
+  // A timed round's place in its block: "round 2 of 15", "part 2 of 3" of a walk, "move 4 of 10" of a
+  // flow (src/tally.js).
+  const placeOf = (st) => GH.tally.place(A().steps, st);
+  const placeText = (st) => { const p = placeOf(st); return p.of > 1 ? `${p.word} ${p.n} of ${p.of}` : ''; };
   // Where this step is in the workout.
   function eyebrow(st) {
     const it = st.item;
     if (st.kind === 'warmup') return 'Warm-up';
     if (st.kind === 'test') return 'Left vs right test';
     // [kinds] (A session of another kind names its block: "Intervals · round 2 of 8".)
-    if (st.kind === 'interval') return `${st.item.kind === 'kind' ? st.label || 'Round' : 'Finisher'} · round ${st.round + 1} of ${st.of}`;
+    if (st.kind === 'interval') return [placeOf(st).label, placeText(st)].filter(Boolean).join(' · ');
     if (st.kind === 'cooldown') return P.mode === 'mobility' ? `Mobility · ${P.mob.idx + 1} of ${P.mob.steps.length}` : it.cardio ? 'Easy cardio' : 'Cool-down';
     if (st.leadOnly) return `Extra ${U.side(st.side).toLowerCase()} set`;
     return `${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
@@ -808,7 +811,7 @@
     const w = st.kind === 'set' ? weightOf(it) : null;
     const amount = st.kind === 'test' ? 'max reps' : isTimed(st) ? amountText(durationOf(st), true) : amountText(st.kind === 'set' ? B().currentTarget(A(), st, U.S) : st.target || it.target, false);
     const side = st.side ? sideOf(st).label.toLowerCase() : M().countWords(M().MOVES[it.moveId]);
-    const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? `round ${st.round + 1} of ${st.of}` : eyebrow(st).toLowerCase();
+    const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? placeText(st) : eyebrow(st).toLowerCase();
     const cue = cueOf(st);
     return `<div class="pl-next"><span class="t-caption rf-muted">${into ? 'Then straight into' : 'Up next'}</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb([amount + (w ? ` at ${w.label}` : ''), side, where].filter(Boolean).join(' · '))}</span>${cue ? `<span class="t-footnote pl-next-cue">${U.esc(cue)}</span>` : ''}</div>`;
   }
@@ -973,8 +976,9 @@
       target = `<div class="pl-target"><span class="pl-unit">Max reps</span></div><div class="pl-adjust">${U.stepper('plTest', def, 0, 200, 'Reps done')}</div>`;
       actions = mainBtn('plSaveTest', 'Save');
     } else if (timed) {
-      target = amountHtml(durationOf(st), true);
-      actions = mainBtn('plStartTimer', 'Start', 'play');
+      const had = walked(st);
+      target = had ? `${amountHtml(durationOf(st) - had, true)}<p class="pl-left t-footnote rf-muted">left of ${amountText(durationOf(st), true)}</p>` : amountHtml(durationOf(st), true);
+      actions = mainBtn('plStartTimer', had ? 'Carry on' : 'Start', 'play');
     } else if (st.kind === 'set') {
       const t = B().currentTarget(A(), st, U.S), key = `${A().idx}:${it.moveId}:${t}`;
       if (P.repsFor !== key) { P.repsFor = key; P.reps = t; } // (reps picked stay picked through a redraw)
@@ -1099,7 +1103,7 @@
       // (A changeover's first seconds are quiet: its last three are the 3-2-1.)
       if (s > 0 && s !== P.lastCue) { if (s <= 3) plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); if (s <= 3) beat(); }
       if (P.switching) sayCount(s, P.cd, false);
-      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now; P.endAt = now + P.dur * 1000; P.lastCue = null; P.told = null; draw(); return; }
+      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now - (P.had || 0) * 1000; P.endAt = P.startAt + P.dur * 1000; P.lastCue = null; P.told = null; draw(); return; }
       setCount(String(Math.max(1, s)));
       setRing(1);
     } else if (P.phase === 'running') {
@@ -1143,6 +1147,7 @@
     if (!sw && needHow(st)) { P.phase = 'howto'; P.thenStart = true; draw(); return; }
     const m = M().MOVES[st.item.moveId] || {};
     P.dur = durationOf(st);
+    P.had = walked(st);
     P.phase = 'countdown';
     P.switching = !!sw;
     P.cd = sw ? B().switchSecs(st.item) : 3;
@@ -1173,8 +1178,13 @@
   // Kept with the workout as it's finished or put away, so a check-in done tomorrow still has the
   // minutes of a walk left today.
   const keepCut = () => { const secs = cutSecs(); if (secs) A().cut = secs; U.save(); };
+  // (The app left with a clock running: Android may close it before it's back.)
+  if (GH.platform && GH.platform.on) GH.platform.on('pause', () => { if (cutSecs()) keepCut(); });
   // A part of a walk (an easy, brisk or fast one).
   const walkPart = (st) => !!(st && st.kind === 'interval' && st.item.cardio);
+  // Seconds already walked of the part on screen, when the workout was kept for later in the middle of
+  // it (or the phone closed the app): it goes on from there. (A round of a few seconds starts again.)
+  const walked = (st) => { const c = P && P.mode === 'workout' && walkPart(st) ? Number(A().cut) || 0 : 0; return c > 0 && c < durationOf(st) - 2 ? Math.floor(c) : 0; };
   // byTimer: the timer ran out, and its cue already buzzed (so nothing more here to cut it short);
   // also a skip, whose haptic comes after (Skip, below). skipped: passed over after `secs` of it, so
   // it isn't a round done.
@@ -1521,7 +1531,7 @@
     return `${top('Check-in')}
       <div class="pl-scroll">
         <h1 class="rf-large-title">Check-in</h1>
-        <p class="t-callout rf-muted pl-pad">${flare ? (d.pct ? 'A gentle day done. It counts for your streak.' : 'Not enough of it done to count for your streak.') : `${doneWords(A(), d)}${d.pct < 0.5 ? ' Under half, so it\'s saved but won\'t count for your streak.' : ''}`}</p>
+        <p class="t-callout rf-muted pl-pad">${flare ? (d.pct ? 'A gentle day done. It counts for your streak.' : 'Not enough of it done to count for your streak.') : `${doneWords(A())}${d.pct < 0.5 ? ' Under half, so it\'s saved but won\'t count for your streak.' : ''}`}</p>
         ${flare ? '' : `<div class="ob-group"><h3 class="rf-list-header">How was it?</h3><div class="ob-pad">${U.seg('ckRating', [['easy', 'Too easy'], ['right', 'About right'], ['hard', 'Too hard']], ck.rating, 'How was it', ' data-on="ckRating"')}</div></div>
         <div class="ob-group"><h3 class="rf-list-header">Too complicated?</h3><div class="ob-pad">${U.seg('ckComplicated', [['false', 'No'], ['true', 'Yes, simpler please']], String(ck.complicated), 'Too complicated', ' data-on="ckComplicated"')}</div></div>`}
         <div class="ob-group"><h3 class="rf-list-header">Anything hurt?</h3><div class="ob-chips">${JOINTS.map(([id, t]) => U.chip(t, ck.pain.includes(id), `data-on="ckPain" data-v="${id}"`)).join('')}</div><p class="rf-list-footer">Moves that load it get swapped out for two weeks.</p></div>

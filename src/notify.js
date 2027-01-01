@@ -216,7 +216,7 @@
       const tail = kind === 'light' ? ', and it\'s a light day.' : kind === 'rest' ? ', and your plan has today off.' : '.';
       return { title: `${wd} ${verb}?`, body: `You usually ${verb} on ${wd}s${tail}` };
     }
-    if (kind === 'light') return { title: 'A walk today?', body: `It's a light day: a ${B().programFor(S.profile).walkMin} minute walk and a few minutes of mobility.` };
+    if (kind === 'light') return { title: 'A walk today?', body: fit(`It's a light day: ${e.light ? e.light.plan.say : `a ${B().programFor(S.profile).walkMin} minute walk and a few minutes of mobility`}.`, 100) };
     return { title: 'A walk today?', body: 'Your plan has today off. A short walk outside still feels good.' };
   }
   const badgeWords = (n) => (n > 1

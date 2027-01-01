@@ -132,7 +132,7 @@
     const extra = (x) => exRow({ key: `x-${x.uid || x.moveId}`, move: x.moveId, name: x.name, meta: `Extra set, ${U.esc(U.side(x.leadOnly || lead).toLowerCase())} side only · ${U.esc(U.target(x))}`, cls: 'is-lead' });
     for (const it of s.items) {
       const load = it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : '';
-      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: U.pairLabel(s, it), meta: `${it.sets} × ${U.esc(U.target(it))}${it.uni ? ' each side' : ''}${load}${it.swappedFrom ? ' · swapped' : ''}` }));
+      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: U.pairLabel(s, it), meta: `${U.esc(GH.tally.itemText(s, it))}${it.uni ? ' each side' : ''}${load}${it.swappedFrom ? ' · swapped' : ''}` }));
       for (const x of s.extras || []) if (x.fam === it.fam) rows.push(extra(x));
     }
     for (const x of s.extras || []) if (!s.items.some((it) => it.fam === x.fam)) rows.push(extra(x));
@@ -146,10 +146,7 @@
   // A saved workout's exercises, with what was done.
   function logList(l) {
     const rows = l.items.map((x, i) => {
-      const unit = x.timed ? 's' : 'reps';
-      const same = x.amounts.every((a) => a === x.amounts[0]);
-      const amt = same ? `${x.sets} × ${x.amounts[0]} ${unit}` : `${x.amounts.join(', ')} ${unit}`;
-      const meta = `${x.extra ? 'Extra set · ' : ''}${amt}${x.uni ? ' each side' : ''}${x.load != null ? ` · ${fmtLoad(x.load)}` : ''}`;
+      const meta = `${x.extra ? 'Extra set · ' : ''}${x.text}${x.uni ? ' each side' : ''}${x.load != null ? ` · ${fmtLoad(x.load)}` : ''}`;
       const badge = x.outcome === 'up' ? `<span class="pw-up" role="img" aria-label="Goes up next time">${U.icon('arrow-up-right')}</span>` : '';
       return exRow({ key: `l${i}-${x.moveId}`, move: x.moveId, name: x.name, meta: U.esc(meta), badge, cls: x.extra ? 'is-lead' : '' });
     });
@@ -157,19 +154,21 @@
     return rows.length ? `<ul class="pw-ex-list">${rows.join('')}</ul>${up ? `<p class="t-footnote rf-muted pw-note pw-up-note"><span class="pw-up" aria-hidden="true">${U.icon('arrow-up-right')}</span>Goes up next time: more reps, more weight or a harder version.</p>` : ''}` : '';
   }
 
-  function actions(w, e) {
+  function actions(S, w, e) {
     const out = [];
+    const go = e.kind === 'today' && !e.active && U.todayStart ? U.todayStart(S, e.day, { plan: { type: 'workout', tpl: e.tpl }, session: e.session }) : null;
     if (e.kind === 'today') {
       out.push(e.active
         ? `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="resumeWorkout">${U.icon('play')}Resume</button>`
-        : `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="planStart">${U.icon('play')}Start workout</button>`);
+        : `<button type="button" class="rf-btn pw-go" data-variant="filled" data-size="lg" data-act="planStart">${U.icon('play')}${go ? go.label : 'Start workout'}</button>`);
     }
     if (e.canMove) {
       const open = view.moving === e.day;
       out.push(`<button type="button" class="rf-btn pw-mv" data-variant="${e.kind === 'today' ? 'gray' : 'soft'}" data-size="lg" data-act="planMoveOpen" data-arg="${e.day}" aria-expanded="${open}">${U.icon(open ? 'close' : 'calendar')}${open ? 'Cancel' : e.kind === 'today' ? 'Move' : 'Move to another day'}</button>`);
     }
     const train = e.canTrainToday && w.trainToday ? `<button type="button" class="rf-btn pw-train" data-variant="plain" data-act="planTrainToday">${U.icon('bolt')}Train today instead</button>` : '';
-    return (out.length ? `<div class="pw-actions">${out.join('')}</div>` : '') + train;
+    const other = go && e.session && U.walkOther ? U.walkOther(e.session) : '';
+    return (out.length ? `<div class="pw-actions">${out.join('')}</div>` : '') + (other ? `<div class="pw-other">${other}</div>` : '') + train;
   }
   function movePanel(e, day) {
     if (view.moving !== e.day || !e.canMove) return '';
@@ -190,9 +189,9 @@
     return `${head}
       <h2 class="t-title-2 pw-title">${U.esc(e.title)}</h2>
       ${tags(e.groups)}
-      ${a ? `<div class="pw-prog">${U.progress(a.done / Math.max(1, a.total), 'Workout progress')}<span class="t-footnote rf-muted rf-num">${a.done} of ${a.total} sets</span></div>` : ''}
+      ${a ? `<div class="pw-prog">${U.progress(a.pct, 'Workout progress')}<span class="t-footnote rf-muted rf-num">${a.text}</span></div>` : ''}
       ${moved}
-      ${e.preview ? '<p class="t-footnote rf-muted pw-note">A preview. Sets and exercises adjust to how this week goes.</p>' : actions(w, e) + movePanel(e, day)}
+      ${e.preview ? `<p class="t-footnote rf-muted pw-note">A preview. ${s && s.kind ? 'It adjusts' : 'Sets and exercises adjust'} to how this week goes.</p>` : actions(S, w, e) + movePanel(e, day)}
       ${s ? sessionList(S, s) : ''}
       ${s && s.custom && U.customSwapNote ? U.customSwapNote(s) : ''}`;
   }
@@ -217,13 +216,12 @@
       ${l && !l.counted ? `<p class="t-footnote rf-muted">You logged ${l.kind ? U.plural(l.minutes || 0, 'minute') : `${l.doneSets} of ${l.planned} sets`}. A workout counts once half of it is done.</p>` : ''}`;
   }
   function lightBody(S, w, e, day) {
-    const L = e.light || { walk: false, mobility: false, walkMin: 12 };
+    const L = e.light, P = L.plan; // (P: what the day holds, by name, src/tally.js light)
     const today = e.isToday;
     const h = today ? (S.health && S.health.days && S.health.days[day]) || {} : {};
     const walkSub = L.walk ? (L.walkSrc === 'health-steps' ? 'Ticked from your steps' : L.walkSrc === 'health-walk' ? 'Ticked from Health Connect' : 'Done')
       : today && h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
-    const flow = B().mobilityFlow ? B().mobilityFlow(S) : [];
-    const mins = Math.max(1, Math.round(flow.reduce((a, m) => a + (m.target || 30) * (m.uni ? 2 : 1), 0) / 60));
+    const flow = P.flow;
     const check = (done, icon, title, sub, btn, extra, key) => `<li class="pw-check${done ? ' is-done' : ''}" data-key="${key}">
         <span class="pw-check-mark" data-key="${key}-${done ? 'y' : 'n'}"${done ? ' role="img" aria-label="Done"' : ' aria-hidden="true"'}>${U.icon(done ? 'check' : icon)}</span>
         <span class="pw-check-text"><span class="t-subhead">${U.esc(title)}</span><span class="t-footnote rf-muted">${U.esc(sub)}</span></span>
@@ -232,11 +230,11 @@
     const label = today ? 'Today · Light day' : `Light day · ${when(e, day)}`;
     const lead = e.preview || !e.isPast || L.done ? 'Do both and the day counts toward your streak.' : 'Light days only add to your streak, so nothing is lost.';
     return `${top(L.done ? 'check-circle' : 'leaf', e.preview ? `Light day · ${e.date}` : label, L.done ? 'positive' : 'teal')}
-      <h2 class="t-title-2 pw-title">Walk and mobility</h2>
+      <h2 class="t-title-2 pw-title">${U.esc(P.title)}</h2>
       <p class="t-callout rf-muted">${U.esc(lead)}</p>
       <ul class="pw-checks">
-        ${check(L.walk, 'navigate', `Walk ${L.walkMin}+ min`, walkSub, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>' : '', '', 'walk')}
-        ${check(L.mobility, 'leaf', 'Mobility flow', `${U.plural(flow.length || 5, 'move')}, about ${mins} min`, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>' : '', mob, 'mob')}
+        ${check(L.walk, 'navigate', P.walkTitle, walkSub, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>' : '', '', 'walk')}
+        ${check(L.mobility, 'leaf', P.flowTitle, `${U.plural(P.moves, 'move')}, about ${P.mins} min`, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>' : '', mob, 'mob')}
       </ul>
       ${today && w.trainToday ? `<button type="button" class="rf-btn pw-train" data-variant="plain" data-act="planTrainToday">${U.icon('bolt')}Train today instead: ${U.esc(w.trainToday.title.toLowerCase())}</button>` : ''}`;
   }
@@ -790,7 +788,7 @@
     if (isFinite(from) && isFinite(to)) { U.haptic('drop'); moveTo(from, to); }
   };
   // Quietly to Today: starting has its own haptic.
-  U.act.planStart = () => { U.go('today', true); U.act.startWorkout(); };
+  U.act.planStart = () => { U.go('today', true); const go = U.todayStart(U.S, U.today()); U.act[go ? go.act : 'startWorkout'](); };
   // The next workout, today: the same flow as Today's "Train today instead" (cancelling it puts the
   // week back as it was).
   U.act.planTrainToday = async () => {

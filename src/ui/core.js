@@ -182,7 +182,7 @@
   U.today = () => B().dayOf(Date.now(), U.rollHour());
   U.target = (it, amount) => {
     const v = amount == null ? it.target : amount;
-    return it.timed ? `${v} s` : `${v} ${v === 1 ? 'rep' : 'reps'}`;
+    return GH.tally.amount(it, v);
   };
 
   /* ---------------------------------------------------------------- small markup builders */
@@ -1476,12 +1476,11 @@
     if (!show) { U.morph(accessory, ''); return; }
     if (act) U.morph(accessory, act);
     else {
-      const doneN = A.steps.slice(0, A.idx).filter((s) => s.kind === 'set').length;
-      const total = A.steps.filter((s) => s.kind === 'set').length;
+      const t = GH.tally.done(A);
       U.morph(accessory, `<span class="rf-activity-leading" data-tone="coral" style="width:36px;height:36px">${U.icon('timer', 'sm')}</span>
-      <span class="acc-text"><b>${U.esc(A.session.title)}</b><span class="t-caption rf-secondary">${doneN} of ${total} sets</span></span>
+      <span class="acc-text"><b>${U.esc(A.session.title)}</b><span class="t-caption rf-secondary">${t.text}</span></span>
       <span class="rf-spacer"></span>
-      <button type="button" class="rf-btn" data-size="sm" data-act="resumeWorkout" aria-label="Resume the workout, ${doneN} of ${total} sets done">Resume</button>`);
+      <button type="button" class="rf-btn" data-size="sm" data-act="resumeWorkout" aria-label="Resume the workout, ${t.say} done">Resume</button>`);
     }
     // Coming in: it forms out of the tab bar (U.motion.glassIn), in the frame's read pass (it's
     // measured first). A second change before that frame still forms it once.
