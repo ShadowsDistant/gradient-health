@@ -46,6 +46,38 @@ def blur(x, r):
     return (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) / (k * k)
 
 
+def soften(x, s=0.62):
+    """A very small Gaussian: coverage from a dozen samples, as an even edge."""
+    k = np.exp(-0.5 * (np.arange(-2, 3) / s) ** 2)
+    k /= k.sum()
+    p = np.pad(x, 2, mode='edge')
+    p = sum(k[i] * p[i:p.shape[0] - 4 + i, :] for i in range(5))
+    return sum(k[i] * p[:, i:p.shape[1] - 4 + i] for i in range(5))
+
+
+def inside(x, solid, grow=4):
+    """What's drawn (x, already times its coverage) as the surface's own value, carried a few pixels out
+    past the outline. The renderer's denoiser sharpens color right at the edge, where it then disagrees
+    with the coverage and looks like teeth; taken from just inside, the outline alone makes the edge."""
+    x = x if x.ndim == 3 else x[..., None]
+    full = (solid > 0.985).astype(np.float32)
+    # A surface point with some unsure neighbors still counts less: its color may be sharpened too.
+    sure = full * (0.02 + 0.98 * (blur(full, 1) > 0.995))
+    val = x * sure[..., None]
+    wgt = sure.copy()
+    part = solid > 0.02
+    for _ in range(grow):
+        bv = np.stack([soften(val[..., i], 1.0) for i in range(val.shape[-1])], -1)
+        bw = soften(wgt, 1.0)
+        new = (wgt < 0.5) & (bw > 1e-4)
+        val[new] = bv[new] / bw[new][:, None]
+        wgt[new] = 1.0
+    # Things thinner than that (a lace, a strand of hair): their own color over their own coverage.
+    thin = part & (wgt < 0.5)
+    val[thin] = x[thin] / np.maximum(solid[thin], 0.05)[:, None]
+    return val
+
+
 def half(x):
     return (x[0::2, 0::2] + x[1::2, 0::2] + x[0::2, 1::2] + x[1::2, 1::2]) / 4
 
@@ -55,7 +87,7 @@ def edge_fade(h, w, reach):
     x = (np.arange(w) + 0.5) / w
     y = 1 - (np.arange(h) + 0.5) / h
     s = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
-    fx = s((x - reach[0]) / 0.09) * s((reach[2] - x) / 0.09)
+    fx = s((x - reach[0]) / 0.15) * s((reach[2] - x) / 0.15)
     fy = s((y - reach[1]) / 0.06)
     return fy[:, None] * fx[None, :]
 
@@ -69,15 +101,19 @@ def frame(path, scene):
     solid = np.clip(c['solid.X'], 0, 1) if 'solid.X' in c else np.clip((a - 0.5) * 2, 0, 1)
     # Where there's only shadow: lighter overall, and gone by the region's edge.
     shadow = np.clip((a - solid) / np.maximum(1 - solid, 1e-3), 0, 1)
-    shadow = np.clip(shadow - 0.02, 0, 1) * 0.92 * edge_fade(h, w, scene['reach'])
-    rgb = rgb * np.where(solid > 0.01, 1, 0)[..., None]
-    a2 = solid + (1 - solid) * shadow
+    # The room's own dimness under him fades to nothing with no rim to see; the contact stays dark.
+    shadow = 0.95 * shadow * shadow / (shadow + 0.085) * edge_fade(h, w, scene['reach'])
+    own = inside(rgb, solid)
+    edge = soften(solid)
+    rgb = own * edge[..., None]
+    a2 = edge + (1 - edge) * soften(shadow, 1.0)
     shine = (c['Glossy Color'] * (c['Glossy Direct'] + c['Glossy Indirect'])).mean(-1)
-    shine = np.minimum(blur(np.minimum(shine, 2.0), 1), rgb.mean(-1)) * solid
+    shine = np.minimum(blur(np.minimum(shine, 2.0), 1), rgb.mean(-1)) * edge
+    marks = inside(np.stack([c['skin.X'], c['shirt.X'], c['glow.X']], -1), solid)
     out = np.zeros((h * 3 // 2, w * 2, 3), np.float32)
     out[:h, :w] = to_srgb(rgb * HEADROOM)
     out[:h, w:] = a2[..., None]
-    for i, t in enumerate((c['skin.X'], c['shirt.X'], c['glow.X'], to_srgb(shine * HEADROOM))):
+    for i, t in enumerate((marks[..., 0], marks[..., 1], marks[..., 2], to_srgb(shine * HEADROOM))):
         out[h:, i * w // 2:(i + 1) * w // 2] = half(np.clip(t, 0, 1))[..., None]
     return (out * 255 + 0.5).astype(np.uint8)
 

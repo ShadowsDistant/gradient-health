@@ -1,7 +1,7 @@
 """Renders the exercise figure's pictures.
 
   python render.py <figure.blend> <entry.json> <out dir> [--frames=a-b] [--size=960x720] [--samples=48]
-                   [--threads=0] [--view=az,el] [--pick=i,j,…] [--drape=<drape.npz>]
+                   [--threads=0] [--view=az,el] [--pick=i,j,…] [--drape=<drape.npz>] [--quick]
                    [--focus=head:0.30]   (a close-up: a bone of posing.bones and how much to see, metres)
 
 entry.json comes from frames.mjs. Writes one EXR per distinct picture, <out>/<index>.exr, with every
@@ -85,7 +85,7 @@ class Stage:
                 flat = 'hd' + s in u['held']
                 q = u['j']['q']['hd' + s]
                 curl = min(1, max(0, u['j']['curl'][s]))
-                h[s] = {'flat': 1.0} if flat else {'loose': 0.7 + 0.3 * curl, 'open': 0.3 * (1 - curl)}
+                h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
             out.append(h)
         return out
 
@@ -106,7 +106,7 @@ class Stage:
             for u in d['unique']:
                 j = u['j']
                 lo += [j[k] for k in ('head', 'hip', 'anN', 'anF', 'knN', 'knF', 'wrN', 'wrF') if j[k][1] < 30]
-                if j['head'][1] < 30:
+                if j['head'][1] < 17:
                     lo += [[j['head'][0] + s * 25, 0, j['head'][2]] for s in (1, -1)]  # his head is higher up than the bakes' figure's
                 # Fingertips and toes, past the wrists and ankles.
                 for k, q, n in (('wrN', 'hdN', 19), ('wrF', 'hdF', 19), ('anN', 'ftN', 20), ('anF', 'ftF', 20), ('anN', 'ftN', -8), ('anF', 'ftF', -8)):
@@ -117,7 +117,7 @@ class Stage:
             z0, z1 = min(p[2] for p in lo), max(p[2] for p in lo)
             cz = (z0 + z1) / 2
             half = max(30.0, (z1 - z0) / 2 + 4)
-            pad = 5
+            pad = 3
             equipment.floor_mat(x0 - pad, x1 + pad, cz - half, cz + half)
             self.floor_z = -0.8 * CM
 
@@ -142,7 +142,12 @@ class Stage:
             low = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}
             mine = {k: v for k, v in which.items() if (k in low) == (ob is self.shorts)}
             for k, v in zip(('glow', 'fibre', 'along'), muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), mine)):
-                character.attribute(ob.data, k, m.smooth(v, 5) if k == 'glow' else v)
+                if k == 'glow':
+                    # Gone before a seam or an edge: what shows is light through cloth, not paint on it.
+                    edge = np.min([character.read(ob.data, e) for e in ('from_hem', 'from_neck', 'from_waist') if e in ob.data.attributes], axis=0)
+                    t = np.clip((edge - 0.004) / 0.030, 0, 1)
+                    v = m.smooth(v, 10) * t * t * (3 - 2 * t)
+                character.attribute(ob.data, k, v)
 
     @staticmethod
     def _raw_at(me, raw, loc, faces):
@@ -200,12 +205,18 @@ class Stage:
         character.pose_rig(self.rig, S)
         bpy.context.view_layer.update()
         if drape:
-            c = self.cloth.get(i) or self.drape(i, S)
+            c = self.cloth.get(i)
+            if c is None:
+                if self.wardrobe:
+                    self.wardrobe.was = {}
+                c = self.drape(i, S)
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
             self.tuck(c)
         for o in self.rides:
             m = S[o['rides']]
+            if o.get('eye'):
+                m = m @ self.B.gaze(S, Vector(o['eye']))
             o.location, o.rotation_quaternion = m.to_translation(), m.to_quaternion()
         eq = self.d['unique'][i]['j'].get('eq') or []
         for k, ob in self.kit:
@@ -264,43 +275,49 @@ class Stage:
             m = np.array(ob.matrix_world)
             co = character.verts(ob.data)
             out.append((np.c_[co, np.ones(len(co))] @ m.T)[:, :3])
-        for n in ('chair', 'mat'):
-            ob = bpy.data.objects.get(n)
-            if ob:
-                out.append(character.verts(ob.data))
         return np.concatenate(out)
 
-    def fit(self, az, el, aspect, every=6, pad=0.045):
-        """A camera at (az, el) that holds the whole rep: (target, distance)."""
+    FILL = 0.885  # how much of the frame's height or width he takes at his largest
+    def fit(self, az, el, aspect, every=6):
+        """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
+        fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
         idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
-        pts = []
+        him, rest = [], []
         for i in idx:
             self.pose(i, drape=False)
             bpy.context.view_layer.update()
-            pts.append(self.points(i))
-        P = np.concatenate(pts)
+            him.append(self.points(i))
+        for n in ('chair', 'mat'):
+            if n in bpy.data.objects:
+                rest.append(character.verts(bpy.data.objects[n].data))
+        P = np.concatenate(him)
         a, e = math.radians(az), math.radians(el)
         # Room for the shadow under whatever is near the floor.
-        low = P[P[:, 2] < 0.32] * (1, 1, 0) + (0.11 * math.sin(a), -0.11 * math.cos(a), self.floor_z)
-        P = np.concatenate([P, low])
+        rest.append(P[P[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), self.floor_z))
+        Q = np.concatenate([P] + rest)
         back = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
         right = np.array([math.cos(a), math.sin(a), 0.0])
         up = np.cross(back, right)
         tx = 18.0 / LENS
         ty = tx / aspect
-        t = (P.min(0) + P.max(0)) / 2
-        D = 5.0
-        for _ in range(12):
-            q = P - t
+
+        def seen(X, t, D):
+            q = X - t
             z = D - q @ back
             x, y = (q @ right) / (z * tx), (q @ up) / (z * ty)
-            t = t + right * (x.min() + x.max()) / 2 * D * tx + up * (y.min() + y.max()) / 2 * D * ty
-            D *= max((x.max() - x.min()) / 2, (y.max() - y.min()) / 2) / (1 - pad)
-        q = P - t
-        z = D - q @ back
-        x, y = (q @ right) / (z * tx), (q @ up) / (z * ty)
-        # What of the frame the figure and its shadow can reach (0..1, from the bottom left).
-        self.reach = [max(0.0, (x.min() + 1) / 2 - 0.10), max(0.0, (y.min() + 1) / 2 - 0.07), min(1.0, (x.max() + 1) / 2 + 0.10), min(1.0, (y.max() + 1) / 2 + 0.03)]
+            return x.min(), x.max(), y.min(), y.max()
+        t, D = (Q.min(0) + Q.max(0)) / 2, 5.0
+        for _ in range(24):
+            x0, x1, y0, y1 = seen(Q, t, D)
+            t = t + right * (x0 + x1) / 2 * D * tx + up * (y0 + y1) / 2 * D * ty
+            h0, h1, v0, v1 = seen(P, t, D)
+            all_in = max((x1 - x0) / 2, (y1 - y0) / 2) / 0.985
+            D *= max(max((h1 - h0) / 2, (v1 - v0) / 2) / self.FILL, all_in)
+        h0, h1, v0, v1 = seen(P, t, D)
+        x0, x1, y0, y1 = seen(Q, t, D)
+        self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
+        # What of the frame he and his shadow can reach (0..1, from the bottom left).
+        self.reach = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
         return Vector(t), D
 
 
@@ -430,10 +447,13 @@ def main(argv):
     st = Stage(blend, d)
     az, el = (float(v) for v in opt['view'].split(',')) if 'view' in opt else default_view(d)
     target, dist = st.fit(az, el, w / h)
-    td = drape_all(st, out, opt.get('drape'))
+    # --quick drapes only what's asked for, each from scratch: for a look at one picture.
+    td = 0.0 if 'quick' in opt else drape_all(st, out, opt.get('drape'))
     looks.engine(int(opt.get('samples', 48)), int(opt.get('threads', 0)))
     looks.camera(az, el, target, dist, LENS)
     looks.studio(az, el, target, 1.0, st.floor_z)
+    wide = float(opt['focus'].split(':')[1]) if 'focus' in opt else dist * 36.0 / LENS
+    looks.fabric_detail(w / (wide * 100))
     r = bpy.context.scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
     if 'focus' in opt:
@@ -445,7 +465,7 @@ def main(argv):
     r.use_border, r.use_crop_to_border = True, False
     r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = st.reach
     with open(os.path.join(out, 'scene.json'), 'w') as f:
-        json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'samples': int(opt.get('samples', 48))}, f)
+        json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'fills': [float(v) for v in st.fills], 'samples': int(opt.get('samples', 48))}, f)
     print(f'{d["name"]}: {len(todo)} pictures to render, set up in {time.time() - t0:.0f} s (clothes {td:.0f} s)', flush=True)
     for i in todo:
         t, c = time.time(), resource.getrusage(resource.RUSAGE_SELF)

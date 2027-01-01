@@ -17,9 +17,9 @@ BELLIES = {
     'frontDelts': [([(15.2, -2.8, 138.0), (19.0, -3.4, 134.4), (22.4, -2.6, 129.6), (24.6, -1.0, 124.8)], [1.5, 2.9, 2.6, 1.1])],
     'sideDelts': [([(18.2, 1.0, 140.0), (22.4, 1.0, 135.0), (24.4, 0.8, 130.0), (25.6, 0.6, 124.6)], [1.6, 3.2, 3.0, 1.1])],
     'rearDelts': [([(14.6, 6.4, 137.5), (18.8, 6.0, 134.2), (22.4, 4.4, 129.6), (24.8, 2.4, 124.8)], [1.5, 3.0, 2.7, 1.1])],
-    'quads': [([(9.6, -7.6, 86.0), (10.6, -8.4, 75.0), (11.9, -7.2, 63.0), (13.2, -4.6, 51.5)], [2.0, 4.0, 3.9, 1.7]),
-              ([(14.4, -3.2, 82.0), (15.9, -3.9, 71.0), (16.2, -3.6, 60.0), (15.6, -2.6, 51.0)], [2.0, 4.3, 4.0, 1.9]),
-              ([(8.6, -5.8, 70.0), (9.6, -5.6, 61.0), (10.3, -4.2, 54.0), (11.3, -2.8, 48.6)], [1.5, 3.2, 3.6, 1.9])],
+    'quads': [([(9.6, -7.4, 85.0), (10.4, -8.4, 76.0), (11.5, -7.8, 66.5), (12.6, -5.8, 56.0)], [1.8, 3.9, 3.8, 1.6]),
+              ([(14.4, -3.2, 82.0), (15.8, -3.9, 73.0), (16.3, -3.8, 64.0), (15.9, -3.0, 54.5)], [1.8, 4.1, 3.8, 1.6]),
+              ([(8.9, -5.8, 67.0), (9.7, -5.5, 60.0), (10.5, -4.2, 54.0), (11.3, -3.2, 50.5)], [1.3, 2.9, 3.0, 1.4])],
     'hamstrings': [([(9.2, 7.0, 76.5), (11.4, 8.0, 67.0), (14.2, 7.4, 57.0), (16.2, 5.6, 47.5)], [1.8, 3.7, 3.5, 1.5]),
                    ([(6.4, 6.0, 75.0), (8.2, 7.6, 66.0), (9.9, 7.2, 56.0), (10.9, 5.2, 47.0)], [1.8, 3.6, 3.3, 1.4])],
     'calves': [([(12.2, 7.0, 43.5), (12.6, 8.6, 37.5), (13.8, 8.6, 31.0), (15.6, 7.0, 24.5)], [1.5, 3.5, 3.5, 1.5]),
@@ -65,10 +65,12 @@ def _belly(P, pts, rad):
         fib[m] = (np.arctan2(q[m] @ u, q[m] @ w) * 3.4)
         along[m] = L + t[m] * n
         L += n
-    # Full over the middle of the belly, wherever exactly the skin is above it, and easing off around.
+    # Brightest over the middle of the belly, easing off all round it and to nothing at its tendons.
     top = min(1.0, np.partition(d, 8)[8])
-    s = np.clip((1.34 - d) / (1.34 - top), 0, 1)
-    return s * s * (3 - 2 * s), fib * 1.5, along * 0.16
+    s = np.clip((1.42 - d) / (1.42 - top), 0, 1)
+    t = along / L
+    ends = np.clip(t / 0.34, 0, 1) * np.clip((1 - t) / 0.34, 0, 1)
+    return s ** 1.6 * (0.25 + 0.75 * ends * (2 - ends)), fib * 1.5, along * 0.16
 
 
 def _sheet(P, N, facing, poly, soft, fib):
@@ -83,7 +85,9 @@ def _sheet(P, N, facing, poly, soft, fib):
         t = np.clip(((x - ax) * e[0] + (z - az) * e[1]) / (e @ e), 0, 1)
         d = np.minimum(d, np.hypot(x - ax - t * e[0], z - az - t * e[1]))
     sd = np.where(inside, d, -d)
-    s = np.clip((sd + soft * 0.5) / (soft * 2.6), 0, 1)
+    # From nothing at the outline to full well inside it: as deep as the sheet allows.
+    deep = min(soft * 3.4, max(np.percentile(sd[inside], 92), 0.5)) if inside.any() else soft
+    s = np.clip((sd + 0.25 * soft) / (deep + 0.25 * soft), 0, 1)
     f = np.array(facing, float)
     g = np.clip((N @ (f / np.linalg.norm(f)) - 0.02) / 0.25, 0, 1)
     if fib[0] == 'fan':

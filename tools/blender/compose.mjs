@@ -36,25 +36,22 @@ export function shade(L, c0, c1, c2, a, sk, sh, gl, sp, level, out) {
   const rest = Math.max(0, 1 - sk - sh);
   const lum = 0.2126 * c0 + 0.7152 * c1 + 0.0722 * c2;
   const s = Math.min(sp, lum), keep = s * (1 - 0.35 * sh);
-  // The glow, like warmth under the surface: deep orange where it starts, lighter over the middle of
-  // the muscle, and his own shading still there in it. Cloth takes it a little stronger than skin.
-  const m0 = Math.min(1, gl * (1 + 0.22 * (sh + rest)));
-  const g = m0 * m0 * (3 - 2 * m0) * (0.40 + 0.60 * level), core = Math.max(0, m0 - 0.45) * 1.8 * level;
-  // The shirt is half as bright as the skin under the same light, the shorts darker still: each one's
-  // light is measured against its own color.
-  const light = Math.min(1.25, lum * (1 + 1.9 * sh + 8 * rest)), body = 0.16 + 1.25 * light;
-  const G0 = L.glow[0] * (body + 0.16 * core), G1 = L.glow[1] * (0.72 + 0.42 * core) * (body + 0.20 * core), G2 = L.glow[2] * (0.60 + 0.9 * core) * (body + 0.20 * core);
+  // The glow: warm light from the muscle under the surface. It adds to what's there, so his form, the
+  // folds and the cloth's own color stay; it's brightest over the muscle's belly, and weaker through
+  // cloth than through skin.
+  const cloth = Math.min(1, sh + rest), g = gl * (0.42 + 0.58 * level), k = g * (0.82 - 0.17 * cloth);
+  // How lit this spot is, against its own color (the shirt is darker than the skin, the shorts darker still).
+  const light = Math.min(1.2, lum * (1 + 1.9 * sh + 8 * rest)), lamp = k * (0.24 + 0.14 * cloth + 1.06 * light);
   let r = Math.max(0, c0 - s) * (sk * L.skin[0] + sh * L.shirt[0] + rest) + keep;
   let gr = Math.max(0, c1 - s) * (sk * L.skin[1] + sh * L.shirt[1] + rest) + keep;
   let b = Math.max(0, c2 - s) * (sk * L.skin[2] + sh * L.shirt[2] + rest) + keep;
-  // Blue goes first where the glow starts, or its edge over a blue shirt turns pink.
-  const k = 0.86 * g, edge = 4 * k * (1 - k);
-  r = r * (1 - k) + G0 * k;
-  gr = gr * (1 - k) + G1 * k;
-  b = b * (1 - k) * (1 - 0.45 * edge * (sh + 0.3 * sk)) + G2 * k;
+  // Warm light takes the blue out of what it passes through; without that, orange over a blue shirt is pink.
+  r = r * (1 - 0.45 * k) + L.glow[0] * lamp;
+  gr = gr * (1 - 0.45 * k) + L.glow[1] * (0.74 + 0.36 * g) * lamp;
+  b = b * (1 - Math.min(1, (1.25 + 1.15 * sh) * k)) * (1 - 0.35 * k) + L.glow[2] * (0.5 + 0.6 * g) * lamp;
   // A soft shoulder on brightness, colors easing toward white as they get there.
   const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b, t = (y * (1 + y * 0.2066)) / (1 + y * 0.45);
-  const m = y > 1e-5 ? t / y : 1, sat = 0.90 - 0.25 * Math.max(0, Math.min(1, t - 0.45));
+  const m = y > 1e-5 ? t / y : 1, sat = 0.86 - 0.25 * Math.max(0, Math.min(1, t - 0.45));
   out[0] = t + (r * m - t) * sat + L.bg[0] * (1 - a);
   out[1] = t + (gr * m - t) * sat + L.bg[1] * (1 - a);
   out[2] = t + (b * m - t) * sat + L.bg[2] * (1 - a);
@@ -80,7 +77,8 @@ export function compose(src, W, H, L, level, flip, dst = Buffer.allocUnsafe(W * 
   const bg = L.bg.map((v) => SRGB[Math.round(Math.min(1, v) * 4096)]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const o = (y * W + (flip ? W - 1 - x : x)) * 3, p = y * S + x * 3;
-    const a = clean(grey(W + x, y) / 255);
+    // (What the video's noise leaves in the empty part is taken off, not cut: a cut shows as a rim.)
+    const a = Math.min(1, Math.max(0, (grey(W + x, y) / 255 - 0.01) / 0.98));
     if (a === 0) { dst[o] = bg[0]; dst[o + 1] = bg[1]; dst[o + 2] = bg[2]; continue; }
     const k = 1 / BASE.headroom, sk = skinAt(tile(0, x, y), LIN[src[p]], LIN[src[p + 2]]);
     shade(L, LIN[src[p]] * k, LIN[src[p + 1]] * k, LIN[src[p + 2]] * k, a, sk, crisp(tile(1, x, y)) * (1 - sk), clean(tile(2, x, y)), LIN[Math.round(tile(3, x, y) * 255)] * k, level, out);
@@ -119,7 +117,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, src, second, out] = pos;
   if (mode === 'still') {
     const d = JSON.parse(readFileSync(second, 'utf8')), { W, H, frames } = framesOf(src), L = lookOf(opt);
-    const i = Number(opt.at || 0), at = frames.length === 1 ? 0 : i;
+    const i = Number(opt.at || 0), at = Math.min(i, frames.length - 1);
     png(compose(frames[at], W, H, L, opt.level != null ? Number(opt.level) : d.loop[i].g, !!opt.flip), W, H, out);
   } else if (mode === 'clip') {
     const d = JSON.parse(readFileSync(second, 'utf8')), { W, H, frames } = framesOf(src), L = lookOf(opt);

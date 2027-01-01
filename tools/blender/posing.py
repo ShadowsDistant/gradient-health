@@ -39,6 +39,7 @@ JOINTS = {
 # neck's base, mid-neck, the base of the skull, the crown.
 SPINE = [(2.2, 92.0), (1.2, 101.0), (2.0, 109.5), (3.6, 118.5), (3.6, 128.5), (1.8, 138.6), (-0.4, 146.0), (-2.4, 152.5), (-4.0, 168.0)]
 PALM_DIP = 8.0  # degrees: a flat palm's knuckles sit this much lower than its wrist
+HIP_HAND = (22.6, 12.0, -5.5)  # cm from between his hips, out, up and forward: the wrist of a hand on a hip
 PALM_UP = 0.9  # cm: a flat palm carries its wrist this much higher than the bakes' thin hand
 GRIP = (7.9, 2.95)  # cm from the wrist along the hand and out of the palm: a held handle's middle
 HEAD_C = (-4.3, 157.0)  # the head's middle (y, z): what the bakes call the head's centre
@@ -64,6 +65,11 @@ def at(rot, p):
 
 def mirror(v):
     return Vector((-v[0], v[1], v[2]))
+
+
+def smoothstep(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
 def about(p, rot):
@@ -345,6 +351,10 @@ class Body:
         sp = spine_at(spine, pose or {})
         rad = math.radians
         q = j['q']
+        low = sp.get('drop', 0)
+        if low:
+            # He goes this much lower (cm) than the bake, on the same feet.
+            j = dict(j, **{k: [j[k][0], j[k][1] - low, j[k][2]] for k in ('hip', 'neck', 'head', 'shN', 'shF', 'elN', 'elF', 'wrN', 'wrF', 'hpN', 'hpF')})
         hip = _pb(j['hip'])
         Rp, Rc = _rb(q['pelvis']), _rb(q['chest'])
         sh = {s: _pb(j['sh' + side[s]]) for s in SIDES}
@@ -414,13 +424,39 @@ class Body:
                 p_wr = p_el + sw @ (fl @ (p_wr - mid))
                 Rua, Rhd = sw @ Rua, sw @ fl @ Rhd
             hold = (spine or {}).get('hold', {}).get(n)
-            if hold:
+            if hold and hold.get('on') == 'hips':
+                # A hand on his hip, where the pelvis takes it; the elbow out to the side and back.
+                Q = SP @ F['pelvis']
+                side3 = lambda v: Q.to_3x3() @ Vector((v[0] * sg, v[1], v[2]))
+                p_wr = Q @ (Vector((HIP_HAND[0] * sg, HIP_HAND[1], HIP_HAND[2])) * CM)
+                Rhd = frame(side3((-0.24, -0.36, 0.90)), side3((-0.93, -0.20, -0.32)))
+                e2 = self._mid(p_sh, p_sh + side3((0.55, -0.55, -0.42)), p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
+                Rua = frame(e2 - p_sh, (p_wr - e2) - (e2 - p_sh) * ((p_wr - e2).dot(e2 - p_sh) / (e2 - p_sh).length_squared))
+                p_el = e2
+            elif hold:
                 # This hand rests on something that stays put (a chair's back): wrist, fingers, palm.
                 p_wr = _pb(hold['at'])
                 Rhd = C3 @ frame(hold['fingers'], hold['palm'])
                 e2 = self._mid(p_sh, p_el, p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
                 Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
                 p_el = e2
+            mix = (hands or {}).get(n, {})
+            if not hold and mix.get('loose', 0) > 0:
+                # An arm just hanging isn't straight: the elbow gives a little and the hand comes forward.
+                down = smoothstep(0.90, 0.985, -(p_el - p_sh).normalized().z)
+                flex = math.degrees(Rua.col[1].angle((p_wr - p_el).normalized()))
+                w_r = down * smoothstep(30, 14, flex)
+                if w_r > 0:
+                    back = Matrix.Rotation(rad(-5 * w_r), 3, Rua.col[0])
+                    out3 = Matrix.Rotation(rad(3.5 * w_r) * sg, 3, Rc2.col[2])
+                    give = out3 @ back
+                    p_wr = p_sh + give @ (p_wr - p_sh)
+                    p_el2 = p_sh + give @ (p_el - p_sh)
+                    Rua, Rhd = give @ Rua, give @ Rhd
+                    bend = Matrix.Rotation(rad(15 * w_r), 3, Rua.col[0])
+                    p_wr = p_el2 + bend @ (p_wr - p_el2)
+                    Rhd = bend @ Rhd
+                    p_el = p_el2
             # The shoulder blade: aimed at the shoulder from the breastbone's joint, tipped up as the
             # arm rises past 30 degrees (a third of the way the arm goes).
             sc = SC @ R.J['sc' + d]
@@ -466,7 +502,7 @@ class Body:
             Rth, Rsn, Rft = _rb(q['th' + n]), _rb(q['sh' + n]), _rb(q['ft' + n])
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
             Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor)
-            if (p_an2 - p_an).length > 1e-5:
+            if low or (p_an2 - p_an).length > 1e-5:
                 p_kn2 = self._knee(p_hp, p_kn, p_an2)
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
@@ -505,6 +541,29 @@ class Body:
             m.translation = a - r @ F0.translation
             S[f'{name}{i + 1}{d}'] = m
 
+    # ------------------------------------------------------------------ eyes
+    def gaze(self, S, c):
+        """An eye's turn about its middle c (at rest): he looks ahead, at the floor in front of him when
+        he faces down, at the ceiling on his back. Eyes only go so far from where the head points."""
+        H = S['head'].to_3x3()
+        f = H @ Vector((0, -1, 0))
+        eye = S['head'] @ c
+        if f.z < -0.35:
+            flat = Vector((f.x, f.y, 0))
+            crown = H @ Vector((0, 0, 1))
+            flat = flat if flat.length > 0.3 else Vector((crown.x, crown.y, 0))
+            want = Vector((eye.x, eye.y, 0)) + flat.normalized() * 0.42 - eye
+        elif f.z > 0.6:
+            want = f
+        else:
+            want = Vector((f.x, f.y, 0)).normalized() + Vector((0, 0, -0.07))
+        turn = f.rotation_difference(want.normalized())
+        ang = turn.angle
+        if ang > math.radians(16):
+            turn = Quaternion(turn.axis, math.radians(16))
+        R = H.transposed() @ turn.to_matrix() @ H
+        return about(c, R)
+
     # ------------------------------------------------------------------ toes
     BALL, TIP, SOLE = 11.3 * CM, 18.4 * CM, 7.9 * CM
     GIVE = 3.6 * CM  # how far an ankle may settle so its toes lie down
@@ -530,6 +589,8 @@ class Body:
             flat = Vector((-z.x, -z.y, 0)) if z.z < 0 else Vector((z.x, z.y, 0))
         flat.normalize()
         L = self.TIP - self.BALL
+        # `tip` runs through the middle of the sole's front: it lies half a sole above the floor.
+        tip = Vector((tip.x, tip.y, max(tip.z, floor + 0.0125)))
         arm = Vector((0, self.BALL, -self.SOLE + 0.012))  # ankle -> ball, foot axes
 
         def lay(g):
@@ -592,7 +653,9 @@ class Body:
         # Held out straight. (Flat on the floor or a wall is 'flat': solved from the palm, below.)
         'open': {'thumb': (4, -8, -6, -10, 0), 'index': (-6, -10, -5, 0), 'middle': (-10, -12, -6, 0), 'ring': (-12, -12, -6, 0), 'pinky': (-8, -8, -5, 2)},
         # Hanging loose.
-        'loose': {'thumb': (6, 6, 6, 10, 0), 'index': (16, 12, 6, -3), 'middle': (18, 16, 8, 0), 'ring': (21, 18, 8, -2), 'pinky': (24, 20, 8, -5)},
+        'loose': {'thumb': (14, 8, 8, 14, 0), 'index': (20, 22, 10, -4), 'middle': (25, 28, 14, 0), 'ring': (30, 32, 15, -3), 'pinky': (34, 30, 14, -6)},
+        # On his own hips: fingers together along the front, the thumb behind.
+        'hips': {'thumb': (-14, -10, 4, 8, 0), 'index': (4, 10, 4, -4), 'middle': (8, 14, 6, 0), 'ring': (11, 16, 8, -4), 'pinky': (14, 18, 8, -8)},
         # 'grip', 'hook' (a kettlebell's handle) and 'fist' are solved: _grip.
     }
 

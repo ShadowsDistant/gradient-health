@@ -257,12 +257,12 @@ def skin_details(body):
     for k, r in (('elbow', 5.0), ('knee', 7.0)):
         c = np.array(posing.JOINTS[k]) + (0, 4.0 if k == 'elbow' else -5.0, 0)
         for sg in (1, -1):
-            warm = np.maximum(warm, 0.55 * np.exp(-(np.linalg.norm(raw - c * (sg, 1, 1), axis=1) / r) ** 2))
+            warm = np.maximum(warm, 0.80 * np.exp(-(np.linalg.norm(raw - c * (sg, 1, 1), axis=1) / r) ** 2))
     for f in posing.FINGERS:
         for i, p in enumerate(posing.JOINTS[f]):
             for sg in (1, -1):
                 d = np.linalg.norm(raw - np.array(p) * (sg, 1, 1), axis=1)
-                warm = np.maximum(warm, (0.55 if i in (0, 1) else 0.75 if i == 3 else 0.35) * np.exp(-(d / 1.3) ** 2))
+                warm = np.maximum(warm, (0.95 if i == 0 else 0.75 if i == 1 else 0.85 if i == 3 else 0.5) * np.exp(-(d / 1.3) ** 2))
     ids = np.zeros(len(me.polygons), int)
     me.attributes['.sculpt_face_set'].data.foreach_get('value', ids)
     nail = np.zeros(len(raw))
@@ -287,7 +287,7 @@ def dress(body, eyes, rig, R):
     write_weights(shirt, names, w)
     shorts, w2 = garments.make_shorts(P, F, W, names, R)
     write_weights(shorts, names, w2)
-    for ob, mat in ((shirt, looks.cloth('shirt', (looks.SHIRT,) * 3, aov='shirt', collar=True, sheen=0.14)), (shorts, looks.cloth('shorts', (0.040, 0.043, 0.050), hem=0.018))):
+    for ob, mat in ((shirt, looks.cloth('shirt', (looks.SHIRT,) * 3, aov='shirt', collar=True, sheen=0.22)), (shorts, looks.cloth('shorts', (0.040, 0.043, 0.050), hem=0.018))):
         attribute(ob.data, 'cut', verts(ob.data))
         for k in ('glow', 'fibre', 'along'):
             attribute(ob.data, k, np.zeros(len(ob.data.vertices)))
@@ -335,6 +335,11 @@ def dress(body, eyes, rig, R):
         q = e.modifiers.new('fine', 'SUBSURF')
         q.levels, q.render_levels = 0, 2
         sides.append((1 if c[0] > 0 else -1, (c, r)))
+        # The eyes turn in the head (render.py), so they ride it rather than being skinned to it.
+        for m in [m for m in e.modifiers if m.type == 'ARMATURE']:
+            e.modifiers.remove(m)
+        e['eye'] = [float(v) for v in c]
+        parts.append(e)
     parts.append(hair.lashes(R, hit, sides, hm))
     for o in parts:
         o.rotation_mode = 'QUATERNION'
@@ -398,6 +403,12 @@ def build(bundle):
         q += k * np.array([sg * 0.14, 0.10, 0.27])
         d = np.linalg.norm((raw - (sg * 4.1, -12.6, 153.6)) / (1.7, 3.0, 1.5), axis=1)
         q += np.exp(-d ** 2)[:, None] * np.array([sg * 0.05, -0.10, 0.12])
+    # Calm and focused: the brows a little lower and closer, the lids relaxed over the eyes.
+    for sg in (1, -1):
+        for at, size, move in (((1.7, -13.9, 158.9), (1.5, 2.5, 1.0), (-0.07, 0.03, -0.17)), ((3.9, -13.0, 159.5), (1.7, 2.5, 0.9), (0, 0.02, -0.07)),
+                               ((3.35, -13.1, 158.05), (1.7, 1.6, 0.42), (0, -0.01, -0.085)), ((3.3, -13.0, 156.75), (1.6, 1.6, 0.42), (0, -0.01, 0.055))):
+            d = np.linalg.norm((raw - np.array(at) * (sg, 1, 1)) / size, axis=1)
+            q += np.exp(-d ** 2)[:, None] * np.array(move) * (sg, 1, 1)
     set_verts(body.data, q * (posing.SIZE * posing.CM))
     # Under the shorts he's smooth, as if in a liner.
     g = np.clip(1.25 - np.linalg.norm((raw - (0, -7.5, 78.5)) / (7.5, 8.5, 8.0), axis=1), 0, 1)

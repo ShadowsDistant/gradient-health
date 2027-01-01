@@ -1,5 +1,5 @@
 {
-  "$about": "As floor.json. hold: a hand that rests on something still, its wrist's place and which way its fingers and palm face (app axes, cm). kit: what stands beside him for it.",
+  "$about": "As floor.json. hold: a hand that rests on something still, its wrist's place and which way its fingers and palm face (app axes, cm), or on: 'hips', on his own. kit: what stands beside him for it. drop: cm lower than the bake at that pose, on the same feet.",
   "legSwing": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic stretches (forward leg swing): the pelvis gives a little with the leg, the chest stays tall",
     "poses": {
@@ -48,5 +48,28 @@
       }
     ],
     "notes": "The move's first cue is to hold a wall or chair: his still hand rests on a chair's back (app axes, cm)."
+  },
+  "split": {
+    "source": "ACE Exercise Library: Split squat (bodyweight: hands on the hips, so the trunk stays tall and nothing swings)",
+    "poses": {
+      "b": {
+        "drop": 4.5
+      }
+    },
+    "hold": {
+      "N": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      },
+      "F": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      }
+    },
+    "notes": "The bake's arms hang; hands on hips is how the unloaded move is taught, and they show the hips staying level. He also sinks until the back knee is about 3 cm off the floor (drop)."
   }
 }

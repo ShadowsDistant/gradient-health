@@ -34,7 +34,7 @@ sum(`every motion's loop is whole, keeps its tempo and closes (${all.length})`);
 check('the way back shares the way there\'s pictures', unique < loop * 0.6, `${unique} distinct of ${loop}`);
 
 section('How the back bends');
-const LIMIT = { pelvis: 40, ribs: 40, side: 35, nod: 30, chin: 6, arms: 90, elbows: 60, lift: 10 };
+const LIMIT = { pelvis: 40, ribs: 40, side: 35, nod: 30, chin: 6, arms: 90, elbows: 60, lift: 10, drop: 8 };
 for (const [form, s] of Object.entries(sp)) {
   const e = forms.get(form);
   ok(e, `spine/${form}: no such family`);

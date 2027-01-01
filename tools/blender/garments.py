@@ -209,7 +209,7 @@ class Cloth:
     """One garment's drape. P0: its rest shape; goal: how strongly each point keeps to its skinned
     place (0..1 a pass); slack: how much longer its threads are than the shape (folds)."""
 
-    def __init__(self, faces, P0, goal, slack=1.02, bend=0.12, gap=0.0035, gravity=0.00004, stiff=0.10):
+    def __init__(self, faces, P0, goal, slack=1.02, long=0.0, bend=0.12, gap=0.0035, gravity=0.00004, stiff=0.10):
         self.m = Mesh(faces, len(P0))
         E = self.m.edges
         # Shear threads across every quad, and bending threads two points apart.
@@ -233,7 +233,11 @@ class Cloth:
                     far.add((min(a, bc), max(a, bc)))
         L = lambda e: np.linalg.norm(P0[e[:, 0]] - P0[e[:, 1]], axis=1)
         sl = slack if np.ndim(slack) else np.full(len(P0), slack)
-        K = lambda e: (sl[e[:, 0]] + sl[e[:, 1]]) / 2
+        # long: extra length down the garment only (up and down threads), which gathers into folds
+        # across it when he bends; slack is the same both ways.
+        lg = long if np.ndim(long) else np.full(len(P0), long)
+        dirn = lambda e: (lambda v: v[:, 2] ** 2 / np.maximum((v * v).sum(1), 1e-12))(P0[e[:, 0]] - P0[e[:, 1]])
+        K = lambda e: (sl[e[:, 0]] + sl[e[:, 1]]) / 2 + (lg[e[:, 0]] + lg[e[:, 1]]) / 2 * dirn(e)
         sh, far = np.array(sorted(sh)), np.array(sorted(far))
         self.sets = []
         for e, k, stretch in ((E, 1.0, True), (sh, 0.45, True), (far, bend, False)):
@@ -381,7 +385,7 @@ def make_shirt(body, faces, W, names, R):
     N = m.smooth(m.normals(X), 10)
     z = (X[:, 2] - hem) / (R.sh_mid.z - hem)
     belly = np.clip((0.80 - z) / 0.35, 0, 1)
-    room = 0.0115 * belly * belly * (3 - 2 * belly) * (1 - arm)
+    room = 0.0060 * belly * belly * (3 - 2 * belly) * (1 - arm)
     for s in 'LR':
         a, b = R.J['shoulder.' + s], R.J['elbow.' + s]
         d = np.array((b - a).normalized())
@@ -501,12 +505,19 @@ class Wardrobe:
             slack = np.full(n, 1.0)
             if kind == 'shirt':
                 a = get('arm')
-                slack = 1.010 + 0.013 * np.clip((get('from_neck') - 0.10) / 0.2, 0, 1)
+                down = get('from_neck')
+                slack = 1.008 + 0.009 * np.clip((down - 0.10) / 0.2, 0, 1)
+                hump = lambda x, at, w: np.exp(-((x - at) / w) ** 2)
+                side = np.clip((np.abs(P[:, 0]) - 0.07) / 0.06, 0, 1)
+                # To spare at the waist, over the hips, and where a sleeve meets the side.
+                # Less of it in front, where it would hang like a belly.
+                front = np.clip((-P[:, 1] - 0.02) / 0.08, 0, 1) * np.clip(1.4 - np.abs(P[:, 0]) / 0.10, 0, 1)
+                long = (0.040 * hump(get('from_hem'), 0.13, 0.07) + 0.025 * hump(get('from_hem'), 0.03, 0.05)) * (a < 0.3) * (1 - 0.8 * np.minimum(1, front)) + 0.045 * hump(down, 0.20, 0.07) * side
                 masks = [('trunk', a <= 0.5), ('armL', (a > 0.5) & (P[:, 0] > 0)), ('armR', (a > 0.5) & (P[:, 0] < 0))]
-                c = Cloth(polys(me), P, get('pin'), slack, bend=0.14, stiff=0.15)
+                c = Cloth(polys(me), P, get('pin'), slack, long, bend=0.12, stiff=0.11)
             else:
                 masks = [('legL', P[:, 0] >= 0), ('legR', P[:, 0] < 0)]
-                c = Cloth(polys(me), P, get('pin'), 1.015, bend=0.16)
+                c = Cloth(polys(me), P, get('pin'), 1.018, 0.02, bend=0.16)
             w = np.zeros((n, len(names)))
             for v in me.vertices:
                 for g in v.groups:

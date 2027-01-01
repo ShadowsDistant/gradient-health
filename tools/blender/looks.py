@@ -153,11 +153,11 @@ def skin():
     n.put(rgb.inputs[0], im.outputs[0])
     lips, warm, beard = (n.mul(o, front) for o in rgb.outputs[:3])
     shade = n.mul(im.outputs[1], front)
-    blotch = n.noise(raw, 0.22, 3.0, 0.55)
+    blotch = n.noise(raw, 0.16, 3.0, 0.6)
     fine = n.noise(raw, 2.2, 3.0, 0.6)
-    col = n.mix(n.ramp(blotch, 0.35, 0.68), tuple(c * 0.93 for c in SKIN), tuple(c * k for c, k in zip(SKIN, (1.05, 1.06, 1.07))))
+    col = n.mix(n.ramp(blotch, 0.35, 0.68), tuple(c * k for c, k in zip(SKIN, (0.94, 0.86, 0.82))), tuple(c * k for c, k in zip(SKIN, (1.05, 1.08, 1.10))))
     warmth = n.math('MAXIMUM', n.attr('warm'), warm)
-    col = n.mix(n.mul(warmth, 0.50), col, n.mix(1.0, col, (1.02, 0.74, 0.66), 'MULTIPLY'))
+    col = n.mix(n.mul(warmth, 0.62), col, n.mix(1.0, col, (1.03, 0.68, 0.60), 'MULTIPLY'))
     stub = n.mul(beard, n.ramp(n.noise(raw, 9.0, 1.0), 0.30, 0.75, 0.22, 0.46))
     col = n.mix(stub, col, n.mix(1.0, col, (0.40, 0.42, 0.46), 'MULTIPLY'))
     col = n.mix(n.mul(shade, 0.42), col, n.mix(1.0, col, (0.30, 0.25, 0.22), 'MULTIPLY'))
@@ -166,7 +166,7 @@ def skin():
     col = n.mix(n.mul(n.attr('nail'), 0.6), col, tuple(c * k for c, k in zip(SKIN, (1.12, 1.08, 1.12))))
     rough = n.add(n.ramp(fine, 0.2, 0.8, 0.43, 0.56), n.add(n.mul(lips, -0.10), n.mul(n.attr('nail'), -0.14)))
     h = n.add(n.mul(n.noise(raw, 14.0, 2.0, 0.6), 0.5), n.mul(fine, 0.5))
-    n.principled(Base_Color=col, Roughness=rough, Specular_IOR_Level=0.42, Subsurface_Weight=0.16, Subsurface_Radius=(1.0, 0.32, 0.16), Subsurface_Scale=0.009,
+    n.principled(Base_Color=col, Roughness=rough, Specular_IOR_Level=0.42, Subsurface_Weight=0.30, Subsurface_Radius=(1.0, 0.32, 0.16), Subsurface_Scale=0.010,
                  Coat_Weight=0.05, Coat_Roughness=0.35, Normal=n.bump(h, 0.0004, 0.35))
     n.aov('skin', n.sub(1.0, n.mul(n.attr('scalp'), 0.75)))
     glow(n)
@@ -195,12 +195,19 @@ def cloth(name, colour, aov=None, hem=0.016, collar=False, sheen=0.35):
     m = material(name)
     n = N(m)
     co = n.node('TexCoord').outputs['Generated'] if False else n.attr('cut', True)
-    weave = n.noise(co, 900.0, 1.0)
-    soft = n.noise(co, 40.0, 3.0)
+    # A melange knit: yarns a little lighter and darker, loops you can just about see, and a soft
+    # unevenness that keeps big areas from looking like plastic.
+    yarn = n.noise(co, 420.0, 2.0, 0.7)
+    yarn.node.name = 'yarn'
+    soft = n.noise(co, 38.0, 3.0)
+    x, y, z = n.sep(co)
+    loops = n.mul(n.math('SINE', n.mul(z, 1900.0)), n.math('SINE', n.mul(n.add(x, n.mul(y, 0.8)), 1500.0)))
     edge = n.attr('from_hem')
     line = lambda d, at, w: n.sub(1.0, n.ramp(n.math('ABSOLUTE', n.sub(d, at)), 0.0, w))
     seam = line(edge, hem, 0.0016)
-    h = n.add(n.mul(weave, 0.10), n.mul(soft, 0.35))
+    loops = n.mul(loops, 0.16)
+    loops.node.name = 'loops'
+    h = n.add(n.add(loops, n.mul(yarn, 0.55)), n.mul(soft, 0.5))
     h = n.sub(h, n.mul(seam, 1.0))
     if collar:
         neck = n.attr('from_neck')
@@ -209,8 +216,12 @@ def cloth(name, colour, aov=None, hem=0.016, collar=False, sheen=0.35):
         h = n.add(n.sub(h, n.mul(seam2, 1.6)), n.mul(rib, 1.3))
         seam = n.math('MAXIMUM', seam, seam2)
     col = n.mix(n.mul(seam, 0.28), colour, tuple(c * 0.45 for c in colour))
-    col = n.mix(n.ramp(soft, 0.3, 0.7, 0.0, 0.10), col, tuple(min(1, c * 1.2) for c in colour))
-    n.principled(Base_Color=col, Roughness=0.86, Specular_IOR_Level=0.22, Sheen_Weight=sheen, Sheen_Roughness=0.45, Sheen_Tint=(1, 1, 1), Normal=n.bump(h, 0.0008, 0.55))
+    tone = n.add(n.ramp(yarn, 0.28, 0.72, 0.80, 1.20), n.ramp(soft, 0.3, 0.7, -0.05, 0.05))
+    grey = n.node('CombineColor')
+    for i in range(3):
+        n.put(grey.inputs[i], tone)
+    col = n.mix(1.0, col, grey.outputs[0], 'MULTIPLY')
+    n.principled(Base_Color=col, Roughness=0.95, Specular_IOR_Level=0.10, Sheen_Weight=sheen, Sheen_Roughness=0.55, Sheen_Tint=(1, 1, 1), Normal=n.bump(h, 0.0009, 0.6))
     if aov:
         n.aov(aov, 1.0)
     glow(n)
@@ -289,13 +300,24 @@ def eye():
     n.put(v.inputs[0], n.mul(ang, 3.0))
     n.put(v.inputs[1], n.mul(r, 1.2))
     streak = n.noise(v.outputs[0], 2.6, 3.0)
-    iris = n.mix(n.ramp(streak, 0.3, 0.7), (0.045, 0.022, 0.010), (0.19, 0.095, 0.040))
+    iris = n.mix(n.ramp(streak, 0.3, 0.7), (0.040, 0.019, 0.008), (0.150, 0.072, 0.028))
     iris = n.mix(n.ramp(r, 0.34, 0.45), iris, (0.012, 0.007, 0.005))
     iris = n.mix(n.ramp(r, 0.175, 0.155), iris, (0.001, 0.001, 0.001))
     white = n.mix(n.ramp(r, 0.55, 1.0), (0.66, 0.62, 0.58), (0.50, 0.33, 0.28))
     col = n.mix(n.ramp(r, 0.440, 0.475), iris, white)
-    n.principled(Base_Color=col, Roughness=0.35, Specular_IOR_Level=0.5, Coat_Weight=1.0, Coat_Roughness=0.03, Coat_IOR=1.38)
+    # The catchlight, where a soft key from up and to one side would sit on the cornea.
+    spot = n.math('SQRT', n.add(n.math('POWER', n.add(x, 0.13), 2.0), n.math('POWER', n.sub(z, 0.17), 2.0)))
+    n.principled(Base_Color=col, Roughness=0.4, Specular_IOR_Level=0.35, Coat_Weight=0.8, Coat_Roughness=0.03, Coat_IOR=1.36, Emission_Color=(1, 1, 1), Emission_Strength=n.ramp(spot, 0.070, 0.035, 0.0, 0.8))
     return m
+
+
+def fabric_detail(px_per_cm):
+    """The knit as fine as the picture can hold: close up its loops, from across the room only the
+    yarns' unevenness. Anything finer than two pixels would crawl as he moves."""
+    for k in ('shirt', 'shorts'):
+        t = bpy.data.materials[k].node_tree.nodes
+        t['yarn'].inputs['Scale'].default_value = min(420.0, max(120.0, 40.0 * px_per_cm))
+        t['loops'].inputs[1].default_value = 0.16 if px_per_cm > 12 else 0.0
 
 
 # ---------------------------------------------------------------------------- studio
@@ -323,7 +345,7 @@ def studio(az, el, target, size, floor=0.0):
         return o
     area('key', -50, 44, 2.6, 1.3, 1.3, 92, (1.0, 0.955, 0.90))
     area('fill', 48, 14, 3.0, 2.2, 2.0, 9, (0.90, 0.95, 1.0))
-    area('rim', 152, 34, 2.6, 0.7, 1.7, 36, (0.93, 0.96, 1.0))
+    area('rim', 152, 34, 2.6, 0.7, 1.7, 28, (0.93, 0.96, 1.0))
     area('rim2', -150, 30, 2.8, 0.7, 1.6, 26, (1.0, 0.97, 0.93))
     w = sc.world or bpy.data.worlds.new('world')
     sc.world = w
