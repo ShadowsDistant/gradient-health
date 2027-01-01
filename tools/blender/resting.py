@@ -45,8 +45,12 @@ def points():
 
 def heights(d, B, j, i, hands, feet):
     """How high (cm) each joint's lowest skin is."""
+    return lowest(d, B.solve(j, d['nRight'], d.get('spine'), d['unique'][i]['pose'], hands, 0.0, feet))
+
+
+def lowest(d, S):
+    """The same of him as he's posed."""
     _, P, W, names, joint, side = points()
-    S = B.solve(j, d['nRight'], d.get('spine'), d['unique'][i]['pose'], hands, 0.0, feet)
     M = np.array([S[b][2] for b in names])
     z = np.einsum('ij,ij->i', W @ M, P) * 100
     near = {'L': 'N', 'R': 'F'} if not d['nRight'] else {'R': 'N', 'L': 'F'}
@@ -72,19 +76,16 @@ def raised(j, L, held):
         sh, el, wr = p('sh' + s), p('el' + s), p('wr' + s)
         lift('sh' + s, neck + L.get('sh' + s, 0))
         if 'hd' + s in held:
-            by = j['sh' + s][1] - sh.y
-            if by:
-                j['el' + s] = list(posing.Body._mid(p('sh' + s), el, wr, posing.LEN['ua'], posing.LEN['fa'], near=0))
+            j['el' + s] = list(posing.Body.follows(sh, el, wr, p('sh' + s), wr, posing.LEN['ua'], posing.LEN['fa']))
             lift('el' + s, L.get('el' + s, 0))
         else:
             # An arm that lies on the floor stays there as his chest comes up.
             lift('el' + s, neck * up(4, 9, el.y) + L.get('el' + s, 0))
             lift('wr' + s, neck * up(3, 7, wr.y) + L.get('wr' + s, 0))
-        kn = p('kn' + s)
+        hp, kn, an = p('hp' + s), p('kn' + s), p('an' + s)
         lift('hp' + s, hip)
         lift('an' + s, L.get('an' + s, 0))
-        if hip or L.get('an' + s, 0):
-            j['kn' + s] = list(posing.Body._mid(p('hp' + s), kn, p('an' + s), posing.LEN['th'], posing.LEN['sn'], near=0))
+        j['kn' + s] = list(posing.Body.follows(hp, kn, an, p('hp' + s), p('an' + s), posing.LEN['th'], posing.LEN['sn']))
         lift('kn' + s, L.get('kn' + s, 0))
     return j
 
@@ -170,6 +171,16 @@ def settle(d, spread):
             by = [u['j']['wr' + s][1] - was['wr' + s][1] for s in (e['part'] if e.get('part') in ('N', 'F') else 'NF' if e.get('hands') == 'both' else e.get('hands') or '')]
             if by:
                 e['p'] = [e['p'][0], e['p'][1] + sum(by) / len(by), e['p'][2]]
+
+
+DEEP = 1.5  # cm of him that may be under the floor: what settle leaves, which a mat gives
+PART = {'hip': 'hips', 'neck': 'chest', 'head': 'head', 'sh': 'shoulder', 'el': 'elbow', 'wr': 'hand', 'kn': 'knee', 'an': 'foot'}
+
+
+def sunk(g):
+    """What of him is in the floor, with his kit (g: its gear), or None."""
+    worst = min((z, k, i) for i in range(len(g.d['unique'])) for k, z in lowest(g.d, g.pose(i)).items())
+    return f"his {PART[worst[1].rstrip('NF')]} is {-worst[0]:.1f} cm in the floor at picture {worst[2]}" if worst[0] < -DEEP else None
 
 
 class _Of:

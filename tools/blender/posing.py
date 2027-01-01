@@ -447,9 +447,10 @@ class Body:
         hc = SC @ self.c7 + Rc2 @ (nod @ rest_off) * reach
         hc += Rc2 @ Vector((0, 0, sp.get('chin', 0) * CM))
         # On his back with his head down in the bake, it rests on the floor (it sits further forward on
-        # his neck than the bakes' figure's, which would leave it hanging over the mat).
-        rest_w = smoothstep(17.5, 12.8, j['head'][1]) * smoothstep(0.45, 0.8, Rh.col[2].z)
-        hc.z += (floor + 0.101 - hc.z) * rest_w
+        # his neck than the bakes' figure's, which would leave it hanging over the mat). It gets there over
+        # the last of its way down, and leaves it as slowly.
+        over = j['head'][1] - 12.8
+        hc.z += (floor + 0.101 - hc.z + max(0.0, over) * CM) * smoothstep(18, 0, over) * smoothstep(0.45, 0.8, Rh.col[2].z)
         SH = at(Rh, hc) @ inv['head']
         S['head'] = SH
         S['neck1'] = self._between(SC, SH, 0.30, (R.spine[5] + R.spine[6]) / 2)
@@ -552,11 +553,12 @@ class Body:
             # Legs.
             Rth, Rsn, Rft = _rb(q['th' + n]), _rb(q['sh' + n]), _rb(q['ft' + n])
             p_hp, p_kn, p_an = _pb(j['hp' + n]), _pb(j['kn' + n]), _pb(j['an' + n])
+            Rth = Rth.col[1].rotation_difference(p_kn - p_hp).to_matrix() @ Rth
+            Rsn = Rsn.col[1].rotation_difference(p_an - p_kn).to_matrix() @ Rsn
             Rft, toe, p_an2 = self._toes(Rft, p_an, p_hp, floor, *((1.0, True) if feet is None else feet[n]))
             moved = (p_an2 - p_an).length
             if low or moved > 1e-5:
-                # (Straight legs give at the knee as their feet do, not all at once.)
-                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2], 1.0 if low else smoothstep(0, 0.012, moved))
+                p_kn2 = self._knee(p_hp, p_kn, p_an2, Rth.col[2]) if low else self.follows(p_hp, p_kn, p_an, p_hp, p_an2, LEN['th'] * CM, LEN['sn'] * CM)
                 Rth = (p_kn - p_hp).rotation_difference(p_kn2 - p_hp).to_matrix() @ Rth
                 Rsn = (p_an - p_kn).rotation_difference(p_an2 - p_kn2).to_matrix() @ Rsn
                 p_kn, p_an = p_kn2, p_an2
@@ -711,9 +713,17 @@ class Body:
         return Rft @ Matrix.Rotation(max(turn, -0.5), 3, 'X')
 
     @staticmethod
-    def _knee(hp, kn, an, front, give):
+    def _knee(hp, kn, an, front):
         """The knee on the side it was, with the ankle moved."""
-        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front, 0.016 * give * give)
+        return Body._mid(hp, kn, an, LEN['th'] * CM, LEN['sn'] * CM, front)
+
+    @staticmethod
+    def follows(a, b, c, a2, c2, up, low):
+        """Where a limb's knee or elbow (b) goes when its ends move from a and c to a2 and c2: where the
+        bones put it; or, in a limb as good as straight, which has no bend to find, half as far as both
+        ends (the limb stretches the millimetres that leaves)."""
+        straight = smoothstep(0.915, 0.975, max((c2 - a2).length, (c - a).length) / (up + low))
+        return Body._mid(a2, b + (a2 - a + c2 - c) / 2, c2, up, low, near=0).lerp(b + (a2 - a + c2 - c) / 2, straight)
 
     @staticmethod
     def _mid(hp, kn, an, a, b, front=None, near=0.016):
