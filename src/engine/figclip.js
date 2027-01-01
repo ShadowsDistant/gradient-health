@@ -2,17 +2,17 @@
  * same controls as the live 3D figure (figure3d.js) and the flat one (pose.js), so the player puts
  * either in its box (figure() in src/ui/player.js).
  *
- * How a clip plays. Each distinct picture of the rep is decoded once and kept on the GPU (figlook.js),
- * and the move's own clock picks which one shows, so each phase takes exactly as long as the move says:
- * push_slow plays push_up's clip at its own tempo, a half rep plays part of a step and back. No video is
- * ever seeked, sped up or looped. Once every picture is in, the decoder closes. A rep too long to keep
- * whole keeps the next few pictures instead, and its decoder runs on ahead of the clock.
+ * How a clip plays. A clip holds each distinct picture of the rep once. Every one is decoded once and
+ * kept on the GPU (figlook.js), and the move's own clock picks which one shows, so each phase takes
+ * exactly as long as the move says: push_slow plays push_std's clip at its own tempo, a half rep plays
+ * part of a step and back. No video is ever seeked, sped up or looped, and once every picture is in,
+ * within the first rep, the decoder closes.
  *
  * Dragging on it mounts the live 3D figure on top at the same moment of the rep and hands it the finger;
  * left alone for a few seconds, or tapped twice, it gives way to the clip again.
  *
  * Everything about the files (sizes, codec, steps, cameras) is in media/figure/manifest.json
- * (scripts/figure-manifest.mjs).
+ * (scripts/figure-media.mjs).
  */
 import { demux } from './mp4.js';
 import { supported as gpu, use, done, keep, drop, draw, alive, lookOf, _look } from './figlook.js';
@@ -33,7 +33,8 @@ function load() {
   if (!loading) {
     loading = fetch(`${DIR}manifest.json`).then((r) => (r.ok ? r.json() : null)).then((m) => {
       if (!m || m.v !== 1) return null;
-      for (const c of Object.values(m.clips)) c.f = c.f.match(/../g).map((x) => parseInt(x, 36));
+      for (const c of Object.values(m.clips)) { c.f = c.f.match(/../g).map((x) => parseInt(x, 36)); c.count = Math.max(...c.f) + 1; }
+      gpu(); // (its shaders start compiling, ahead of the first clip)
       return (man = m);
     }).catch(() => null);
     loading.then((m) => { if (!m) setTimeout(() => { loading = null; }, 5000); });
@@ -72,8 +73,7 @@ function along(pose, a, b) {
 }
 // How a move's rep runs through its clip's pictures: for each of its steps, the clip's step that goes
 // the same way, or part of it, or one that goes the other way, backwards. null: the clip can't show it.
-// at(t): which of the clip's pictures shows t ms in (one past its last is its first). straight: they come
-// in the clip's own order.
+// at(t): which place of the rep shows t ms in, and so which picture (c.f).
 function planOf(move, c) {
   const tl = move.$tl || GH.pose.timeline(move), rep = move.rep, n = tl.steps.length;
   const starts = [], all = c.steps.reduce((a, s) => { starts.push(a); return a + s[1] + s[2]; }, 0);
@@ -86,7 +86,7 @@ function planOf(move, c) {
       const A = from(c.steps, j)[0], p = along(a, A, s[0]), q = A === s[0] && p === 0 && a === b ? 1 : along(b, A, s[0]);
       if (p == null || q == null) return;
       const score = (j === i ? 4 : 0) + (q > p ? 2 : 0) + Math.abs(q - p);
-      if (!best || score > best.score) best = { score, p, q, at: starts[j], nf: s[1], nh: s[2], same: j === i && p === 0 && q === 1 };
+      if (!best || score > best.score) best = { score, p, q, at: starts[j], nf: s[1] };
     });
     if (!best) return null;
     steps.push(best);
@@ -95,15 +95,14 @@ function planOf(move, c) {
     let r = ((t % tl.total) + tl.total) % tl.total;
     for (let i = 0; i < n; i++) {
       const s = tl.steps[i], k = steps[i];
-      if (r < s.ms) { const u = r / s.ms; return k.at + Math.round((k.p === 0 && k.q === 1 ? u : uneased(k.p + (k.q - k.p) * ease(u))) * k.nf); }
+      if (r < s.ms) { const u = r / s.ms; return (k.at + Math.round((k.p === 0 && k.q === 1 ? u : uneased(k.p + (k.q - k.p) * ease(u))) * k.nf)) % all; }
       r -= s.ms;
-      // (A hold's pictures are all one: they only count so what comes after it is ready in time.)
-      if (r < s.hold) return k.at + Math.round(uneased(k.q) * k.nf) + (k.same ? Math.min(Math.max(0, k.nh - 1), Math.floor((r * man.fps) / 1000)) : 0);
+      if (r < s.hold) return (k.at + Math.round(uneased(k.q) * k.nf)) % all;
       r -= s.hold;
     }
     return 0;
   };
-  return { at, total: tl.total, n: all, straight: n === c.steps.length && steps.every((s) => s.same) };
+  return { at, n: all };
 }
 
 /* ---------------------------------------------------------------- decoding */
@@ -113,28 +112,25 @@ function whenFree(fn) { if (open.size < 2) fn(); else waiting.push(fn); }
 function closed(d) { open.delete(d); while (open.size < 2 && waiting.length) waiting.shift()(); }
 const noCodecs = new Set(); // codecs WebCodecs turned down here
 
-// A clip's pictures with WebCodecs, in the order they're shown, round and round for as long as it's
-// asked to. frame(at, picture): at counts on from lap to lap. upTo(at): go on until then.
+// A clip's pictures with WebCodecs: frame(i, picture) for each, then end().
 function byCodec(info, bytes, { frame, end, fail }) {
-  const n = info.n, us = 1e6 / man.fps;
-  let dec = null, fed = 0, got = 0, want = 0, shut = false;
-  const me = { kind: 'codec', upTo(at) { want = at; pump(); }, close() { if (shut) return; shut = true; if (dec && dec.state !== 'closed') dec.close(); closed(me); } };
+  const us = 1e6 / man.fps;
+  let dec = null, fed = 0, got = 0, shut = false;
+  const me = { kind: 'codec', close() { if (shut) return; shut = true; if (dec && dec.state !== 'closed') dec.close(); closed(me); } };
   const quit = (e) => { if (!shut) { me.close(); fail(e); } };
   function pump() {
-    if (shut || !dec) return;
-    while (fed < want && fed - got < 16 && dec.decodeQueueSize < 8) {
-      const s = info.samples[fed % n], lap = Math.floor(fed / n);
-      fed++;
-      dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round((lap * n + s.i) * us), data: bytes.subarray(s.at, s.at + s.size) }));
+    while (!shut && fed < info.n && fed - got < 16 && dec.decodeQueueSize < 8) {
+      const s = info.samples[fed++];
+      dec.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(s.i * us), data: bytes.subarray(s.at, s.at + s.size) }));
+      if (fed === info.n) dec.flush().then(() => { if (!shut) { me.close(); end(); } }, quit);
     }
-    if (end && fed === n && want === n) { want = -1; dec.flush().then(() => { if (!shut) { me.close(); end(); } }, quit); }
   }
   whenFree(() => {
     if (shut) return;
     open.add(me);
     try {
       dec = new VideoDecoder({ output: (f) => { got++; try { if (!shut) frame(Math.round(f.timestamp / us), f); } catch (e) { quit(e); } finally { f.close(); } pump(); }, error: quit });
-      if ('ondequeue' in dec) dec.ondequeue = pump;
+      dec.ondequeue = pump;
       dec.configure({ codec: info.codec, codedWidth: info.w, codedHeight: info.h, ...(info.desc && { description: info.desc }) });
       pump();
     } catch (e) { quit(e); }
@@ -143,61 +139,65 @@ function byCodec(info, bytes, { frame, end, fail }) {
 }
 // The same with a <video>, where WebCodecs can't: it's played through out of sight and each picture
 // taken as it comes up. One it skipped is caught on the next time round (three at most).
-function byVideo(info, bytes, { frame, end, fail, whole }) {
-  const v = document.createElement('video'), url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
-  let shut = false, rounds = 0, got = 0;
-  const me = { kind: 'video', upTo() {}, close() { if (shut) return; shut = true; v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); closed(me); } };
+function byVideo(info, bytes, { frame, end, fail }) {
+  const v = document.createElement('video'), url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), got = new Set();
+  let shut = false, rounds = 0;
+  const me = { kind: 'video', close() { if (shut) return; shut = true; v.onerror = v.onended = null; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); closed(me); } };
   const quit = (e) => { if (!shut) { me.close(); fail(e); } };
-  if (!v.requestVideoFrameCallback) { Promise.resolve().then(() => quit(new Error('no video frames here'))); return me; }
   const each = (t, meta) => {
     if (shut) return;
-    got++;
-    try { frame(Math.round(meta.mediaTime * man.fps), v); } catch (e) { quit(e); return; }
-    v.requestVideoFrameCallback(each);
+    const i = Math.round(meta.mediaTime * man.fps);
+    got.add(i);
+    try { frame(i, v); } catch (e) { quit(e); return; }
+    if (!shut) v.requestVideoFrameCallback(each);
   };
   v.muted = true; v.playsInline = true; v.preload = 'auto';
   v.onerror = () => quit(v.error || new Error('video'));
   v.onended = () => {
-    if (!got) quit(new Error('no pictures'));
-    else if (whole() || ++rounds >= 3) { me.close(); end(); } else { v.currentTime = 0; v.play().catch(quit); }
+    if (!got.size) quit(new Error('no pictures'));
+    else if (got.size >= info.n || ++rounds >= 3) { me.close(); end(); } else { v.currentTime = 0; v.play().catch(quit); }
   };
-  whenFree(() => { if (shut) return; open.add(me); v.src = url; v.requestVideoFrameCallback(each); v.play().catch(quit); });
+  whenFree(() => {
+    if (shut) return;
+    open.add(me);
+    if (!v.requestVideoFrameCallback) { quit(new Error('no video frames here')); return; }
+    v.src = url; v.requestVideoFrameCallback(each); v.play().catch(quit);
+  });
   return me;
 }
 
 /* ---------------------------------------------------------------- the pictures of one clip */
-const ROOM = (navigator.deviceMemory && navigator.deviceMemory < 4 ? 40 : 80) * 1e6; // bytes on the GPU
-const AHEAD = 16; // pictures kept when they can't all be
-// scale: how big the pictures are kept, of their own size. get(at): the picture at that place, or the
-// one before it that's here. Closes its decoder by itself.
+// Bytes on the GPU for one clip, at most: the longest reps are kept a little smaller to fit. (A usual
+// one takes 50 MB in the player's box.)
+const ROOM = (navigator.deviceMemory && navigator.deviceMemory < 4 ? 40 : 110) * 1e6;
+// scale: how big the pictures are kept, of their own size.
 class Pictures {
-  constructor(c, scale, straight, small, onFail) {
-    this.c = c; this.wanted = scale; this.small = small; this.onFail = onFail; this.have = new Map(); this.feed = null; this.state = 'idle'; this.dead = false; this.at = 0; this.behind = 0; this.lap = 0;
-    this.count = new Set(c.f).size;
-    const px = c.box[2] * man.w * c.box[3] * man.h * 3.5;
-    const fits = Math.sqrt(ROOM / (px * scale * scale * this.count));
-    this.ring = fits < 0.8 && straight;
-    this.scale = this.ring ? scale : scale * Math.min(1, fits);
-    this.size = [Math.max(2, Math.round(c.box[2] * man.w * this.scale)), Math.max(2, Math.round(c.box[3] * man.h * this.scale))];
+  constructor(c, scale, small, onFail) {
+    this.c = c; this.wanted = scale; this.small = small; this.onFail = onFail;
+    this.have = new Map(); this.feed = null; this.state = 'idle'; this.dead = false; this.behind = 0;
+    const w = c.box[2] * man.w, h = c.box[3] * man.h;
+    this.scale = scale * Math.min(1, Math.sqrt(ROOM / (w * h * 3.5 * scale * scale * c.count)));
+    this.size = [Math.max(2, Math.round(w * this.scale)), Math.max(2, Math.round(h * this.scale))];
   }
 
-  take(src) { const p = keep(src, this.c.box, this.size[0], this.size[1], man.w * 2, man.h * 1.5, this.small); if (!p) throw new Error('no GPU'); return p; }
+  put(i, src) {
+    if (this.dead || this.have.has(i)) return;
+    const p = keep(src, this.c.box, this.size[0], this.size[1], man.w * 2, man.h * 1.5, this.small);
+    if (!p) throw new Error('no GPU');
+    this.have.set(i, p);
+  }
 
-  // The rest pose's still is the first picture, so there's one before any decoder starts.
-  first(bitmap) { if (!this.have.has(this.c.f[0])) this.have.set(this.c.f[0], { p: this.take(bitmap), last: 0 }); }
-
-  start(at = 0) {
+  // Decodes the rest of them, once.
+  start() {
     if (this.state !== 'idle' || this.dead) return;
     this.state = 'loading';
-    this.at = at;
     fileOf(this.c.c).then((buf) => { if (!this.dead && this.state === 'loading' && !this.feed) this.open(new Uint8Array(buf)); }).catch((e) => this.fail(e));
   }
 
   open(bytes) {
-    const info = (this.c.info = this.c.info || demux(bytes)), n = info.n;
-    const o = {
-      frame: (at, src) => this.put(at, src),
-      end: this.ring ? null : () => { this.feed = null; this.state = 'whole'; }, // (all it has)
+    const info = (this.c.info = this.c.info || demux(bytes)), o = {
+      frame: (i, src) => this.put(i, src),
+      end: () => { this.feed = null; this.state = 'whole'; },
       fail: (e) => {
         const was = this.feed;
         this.feed = null;
@@ -205,54 +205,29 @@ class Pictures {
         // (A phone can take a decoder back while the app's in the background: it's opened again after.)
         if (document.hidden) { this.state = 'idle'; return; }
         if (was && was.kind === 'video') { this.fail(e); return; }
-        report(e); noCodecs.add(info.codec); this.ring = false;
+        report(e); noCodecs.add(info.codec);
         this.open(bytes);
       },
-      whole: () => this.have.size >= this.count,
     };
-    // (A ring begins at the lap it's in, from the clip's one key picture, and catches up.)
-    this.lap = Math.floor(this.at / n);
     this.feed = typeof VideoDecoder === 'function' && !noCodecs.has(info.codec) ? byCodec(info, bytes, o) : byVideo(info, bytes, o);
-    this.go();
   }
 
-  go() { if (this.feed) this.feed.upTo(this.ring ? this.at - this.lap * this.c.f.length + AHEAD + 8 : this.c.f.length); }
-
-  put(i, src) {
-    if (this.dead) return;
-    const at = i + (this.ring ? this.lap * this.c.f.length : 0), f = this.c.f[i % this.c.f.length], was = this.have.get(f);
-    if (was) { was.last = Math.max(was.last, at); return; }
-    if (this.ring && at < this.at - 1) return; // catching up
-    this.have.set(f, { p: this.take(src), last: at });
-    if (!this.ring && this.have.size >= this.count) { this.state = 'whole'; this.feed.close(); this.feed = null; } // every one's in
-    if (this.ring && this.have.size > AHEAD + 2) {
-      let old = null;
-      for (const [k, v] of this.have) if (v.last < this.at - 1 && (!old || v.last < old[1].last)) old = [k, v];
-      if (old) { this.have.delete(old[0]); drop(old[1].p); }
-    }
-  }
-
-  // The picture for a place (counting on from lap to lap), moving the decoder along.
+  // The picture for a place of the rep, or until it's in, the one before it that is.
   get(at) {
-    const n = this.c.f.length;
-    this.at = at;
-    if (this.ring) this.go();
-    for (let k = 0; k < n; k++) {
-      const x = this.have.get(this.c.f[(((at - k) % n) + n) % n]);
-      if (x) { this.behind = k; return x.p; }
-    }
+    const { f } = this.c, n = f.length;
+    for (let k = 0; k < n; k++) { const p = this.have.get(f[(at - k + n) % n]); if (p) { this.behind = k; return p; } }
     return null;
   }
 
-  // Stops decoding for now: a ring's while nothing plays, or (all) whatever's still coming.
-  halt(all) { if ((all || this.ring) && this.state === 'loading') { if (this.feed) this.feed.close(); this.feed = null; this.state = 'idle'; } }
+  // Stops decoding for now, if it still is.
+  halt() { if (this.state === 'loading') { if (this.feed) this.feed.close(); this.feed = null; this.state = 'idle'; } }
 
   fail(e) { if (this.dead) return; report(e); this.onFail(e); }
 
   destroy() {
     this.dead = true;
     if (this.feed) { this.feed.close(); this.feed = null; }
-    for (const x of this.have.values()) drop(x.p);
+    for (const p of this.have.values()) drop(p);
     this.have.clear();
   }
 }
@@ -316,7 +291,7 @@ function mount(host, move, opts) {
   const ctx = canvas.getContext('2d');
   let c = null, plan = null, pics = null, next = null, key = null, look = null, view = null; // next: pictures of another size, on their way
   let dead = false, ready = false, playing = false, still = !!o.reducedMotion, visible = true, raf = 0, W = 0, H = 0;
-  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, slow = 0, level = null, shown = null, lastPh = null, markSince = 0, rest = 0;
+  let clock = still ? keyTime(move, tl) : 0, last = 0, drawn = 0, begun = 0, level = null, shown = null, lastPh = null, markSince = 0, rest = 0;
 
   const fail = (reason) => {
     if (dead) return;
@@ -327,7 +302,7 @@ function mount(host, move, opts) {
   const lost = () => fail('decode');
   const self = {
     lost: () => fail('lost'), kick,
-    stats: () => Object.assign({ name: c && c.n, clock, at: plan && place(), picture: plan && c.f[place() % plan.n], level, still, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: pics.count, ring: pics.ring, scale: pics.scale, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
+    stats: () => Object.assign({ name: c && c.n, clock, at: plan && plan.at(clock), picture: plan && c.f[plan.at(clock)], level, still, live: !!(turned && turned.on) }, pics && { have: pics.have.size, of: c.count, scale: pics.scale, state: pics.state, feed: pics.feed ? pics.feed.kind : null, behind: pics.behind }),
   };
   function teardown() {
     dead = true;
@@ -347,10 +322,10 @@ function mount(host, move, opts) {
   function gather() {
     const need = clamp(H / (view[3] * man.h), 0.25, 1), s = Math.max(0.5, need); // (a small box draws from bigger ones)
     if (pics && pics.wanted >= s * 0.87 && pics.wanted <= s * 1.8) return;
-    const p = new Pictures(c, s, plan.straight, need < 0.45, lost);
-    if (!pics) pics = p; else { if (next) next.destroy(); next = p; pics.halt(true); }
+    const p = new Pictures(c, s, need < 0.45, lost);
+    if (!pics) pics = p; else { if (next) next.destroy(); next = p; pics.halt(); }
     // The rest pose's still is its first picture, so there's one before any decoder starts.
-    bitmapOf(c.r).then((b) => { if (!p.dead) { p.first(b); kick(true); } b.close(); }).catch(() => p.start(place()));
+    bitmapOf(c.r).then((b) => { if (!p.dead) { p.put(0, b); kick(true); } b.close(); }).catch(() => p.start());
   }
   function resize() {
     const d = Math.min(G.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(el.clientWidth * d)), h = Math.max(1, Math.round(el.clientHeight * d));
@@ -366,13 +341,11 @@ function mount(host, move, opts) {
   const ro = new ResizeObserver(resize), io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; if (visible) kick(); });
   ro.observe(el); io.observe(el);
 
-  // Where the clock is in the clip, counting on from rep to rep (a ring of pictures needs to know).
-  const place = () => Math.floor(clock / plan.total) * plan.n + plan.at(clock);
   function render() {
     if (dead || !view || W < 8 || H < 8) return false;
     let p = still ? key : null;
     if (!p) {
-      const at = place();
+      const at = plan.at(clock);
       // (Pictures of another size take over once they have this one.)
       if (next && next.get(at) && (next.behind === 0 || !pics.get(at))) { pics.destroy(); pics = next; next = null; }
       p = pics.get(at);
@@ -409,17 +382,13 @@ function mount(host, move, opts) {
     let fresh = !shown;
     if (moving) {
       if (!begun) { begun = t; warm3d(); }
-      const p0 = next || pics;
-      p0.start(place());
+      (next || pics).start();
       // The first rep starts once a few pictures are ahead of it, or it's waited long enough.
-      if (ready && (clock || pics.have.size > 3 || pics.have.size >= pics.count || t - begun > 500)) clock += dt;
-      const ph = phaseAt(move, clock), g = glowFor(ph, t), at = place(), is = pics.have.get(c.f[at % plan.n]);
+      if (ready && (clock || pics.have.size > 3 || pics.have.size >= c.count || t - begun > 500)) clock += dt;
+      const ph = phaseAt(move, clock), g = glowFor(ph, t), is = pics.have.get(c.f[plan.at(clock)]);
       level = level == null ? g : level + (g - level) * clamp(dt / 140, 0, 1);
       phase(ph);
-      fresh = fresh || !is || is.p !== shown || t - drawn >= 32;
-      // A decoder that can't keep up with a rep too long to keep: every picture once instead, smaller.
-      slow = p0.ring && p0.behind > 8 ? slow + dt : 0;
-      if (slow > 1500) { slow = 0; if (next) next.destroy(); pics.halt(true); next = new Pictures(c, pics.wanted, false, pics.small, lost); }
+      fresh = fresh || is !== shown || t - drawn >= 32;
     }
     if (fresh) render();
     if (moving) kick();
@@ -436,13 +405,14 @@ function mount(host, move, opts) {
     asking = { pin };
     if (turned) { if (turned.on) { clearTimeout(backTimer); turned.pin = !!pin; if (pin) turned.fig.setView(pin); } return; }
     GH.lazy('figure3d').catch(() => null).then((f) => {
-      if (dead || turned || !asking || !f || !f.supported()) return;
+      if (dead || turned || !c || !asking || !f || !f.supported()) return;
       const me = (turned = { fig: null, on: false, pin: !!pin });
-      me.fig = f.mount(el, move, Object.assign({}, o, { cam: c && c.cam, sway: false, onReady: () => over(me), onFallback: () => { if (turned === me) { turned = null; canvas.style.opacity = ''; delete el.dataset.live; if (me.on) kick(true); } } }));
+      me.fig = f.mount(el, move, Object.assign({}, o, { cam: pin || !c.cam ? null : camera(), onReady: () => over(me), onFallback: () => { if (turned === me) { turned = null; canvas.style.opacity = ''; delete el.dataset.live; if (me.on) kick(true); } } }));
       me.fig.el.style.cssText += ';position:absolute;inset:0;opacity:0';
       me.fig.onPhase = (p) => { if (me.on) phase(p); };
     });
   }
+  const camera = () => { const [az, pitch, x, y, z, D] = c.cam; return { az, el: pitch, at: [x, y, z], D, fov: man.fov, aspect: man.w / man.h, view: () => view }; };
   function over(me) {
     if (dead || turned !== me || !asking) return;
     const { fig } = me, { pin } = asking, p = press;
@@ -463,14 +433,13 @@ function mount(host, move, opts) {
     fade(fig.el, 0, 1, 120);
     fade(canvas, 1, 0, 180).then(() => { if (me.on && turned === me) canvas.style.opacity = '0'; });
   }
-  function soon(ms) { clearTimeout(backTimer); backTimer = setTimeout(back, ms, 0); }
-  function back(tries) {
+  function soon(ms) { clearTimeout(backTimer); backTimer = setTimeout(back, ms); }
+  function back() {
     const me = turned;
     asking = null;
+    clearTimeout(backTimer);
     if (dead || !me || !me.on) return;
     clock = me.fig.time(); level = null; last = 0;
-    // (Pictures that come as they're needed are caught up with first.)
-    if (playing && !still && pics) { pics.start(place()); pics.get(place()); if (pics.behind > 1 && tries < 30) { backTimer = setTimeout(back, 60, tries + 1); return; } }
     me.on = false;
     delete el.dataset.live;
     canvas.style.opacity = '';
@@ -505,7 +474,7 @@ function mount(host, move, opts) {
     lastTap = moved || twice ? 0 : t;
     clearTimeout(tapTimer);
     if (turned.pin) return;
-    if (twice) { back(0); return; }
+    if (twice) { back(); return; }
     soon(BACK);
     if (!moved && e.type === 'pointerup') tapTimer = setTimeout(() => { if (el.parentElement) el.parentElement.click(); }, 330); // just the one tap: it's the card's
   };
@@ -564,7 +533,7 @@ function still(move, o) {
   const c = clipOf(move), plan = c && planOf(move, c);
   if (!plan) return null;
   let peak = true;
-  if (o.t != null) { const f = c.f[plan.at(o.t) % plan.n]; if (f !== c.f[c.pi]) { const d = (i) => Math.min(Math.abs(plan.at(o.t) - i), plan.n - Math.abs(plan.at(o.t) - i)); peak = f !== c.f[0] && d(c.pi) < d(0); } }
+  if (o.t != null) { const f = c.f[plan.at(o.t)]; if (f !== c.f[c.pi]) { const d = (i) => Math.min(Math.abs(plan.at(o.t) - i), plan.n - Math.abs(plan.at(o.t) - i)); peak = f !== c.f[0] && d(c.pi) < d(0); } }
   const box = peak ? c.pb : c.rb, W = o.crop || o.width, H = o.crop || o.height, token = { lost() { this.gone = true; } };
   const side = Math.max(box[2] * man.w, box[3] * man.h) * 1.1;
   const view = o.crop ? [box[0] + box[2] / 2 - side / man.w / 2, box[1] + box[3] / 2 - side / man.h / 2, side / man.w, side / man.h] : viewOf(c.box, W, H);

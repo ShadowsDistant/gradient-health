@@ -218,8 +218,8 @@
   /* ---------------------------------------------------------------- figures */
   // The rendered clip of the move (the figclip chunk, where the build has clips: GH.CLIPS) when the phone
   // has WebGL and the 3D figure is picked in Settings; for a move without one, or if it can't be
-  // played, the live 3D figure (a lazy three.js chunk); else the flat one. Callers hold a controller that swaps its figure underneath. Once 3D is warm a new
-  // figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
+  // played, the live 3D figure (a lazy three.js chunk); else the flat one. Callers hold a controller
+  // that swaps its figure underneath. Once 3D is warm a new figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
   // frame if one was drawn before (kept across launches for the day's moves), else the flat figure;
   // the 3D one mounts out of sight on top once the chunk is loaded and the GPU is warmed up, and
   // takes over when its first frame is drawn, so the box is never empty. If 3D hasn't drawn within
@@ -438,8 +438,8 @@
   }
   // Tests: draw the stills now (again after a slow one, too).
   U.figureStills = (again) => { if (again) { stillsSlow = false; stillsDrawn = 0; } stillsForToday(); };
-  // (url '': nothing yet.) A still standing in for a figure: the figure's first frame (the live figure takes over from the
-  // start of the rep, so the two line up).
+  // A still standing in for a figure: the figure's first frame (the live figure takes over from the
+  // start of the rep, so the two line up). No url: nothing there yet.
   function stillFig(at, m, url, o) {
     const el = document.createElement('div');
     el.className = 'fig3d fig-still';

@@ -102,15 +102,14 @@ void main() {
 }`;
 
 /* ---------------------------------------------------------------- the one context */
-let R = null, can = null, linger = 8000, timer = 0, losses = 0;
+let R = null, can = null, linger = 60000, timer = 0, losses = 0;
 const users = new Set(); // clips on screen ({ lost() }), and stills being drawn
 const now = () => performance.now();
 
 function program(gl, frag) {
   const p = gl.createProgram();
   for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`figlook: ${gl.getProgramInfoLog(p)}`);
+  gl.linkProgram(p); // (asked how it went only on first use: asking waits for the phone to finish it)
   const at = new Map();
   return { p, u: (k) => { if (!at.has(k)) at.set(k, gl.getUniformLocation(p, k)); return at.get(k); } };
 }
@@ -124,13 +123,23 @@ function texture(gl, format, w, h, levels = 1) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
+// Whether its shaders came out, asked once.
+function sound(r) {
+  if (r.ok == null) {
+    const { gl } = r, bad = [r.split, r.shade].find((x) => !gl.getProgramParameter(x.p, gl.LINK_STATUS));
+    if (gl.isContextLost()) return false;
+    r.ok = !bad;
+    if (bad) { if (typeof console !== 'undefined') console.error(`figlook: ${gl.getProgramInfoLog(bad.p)}`); can = false; }
+  }
+  return r.ok;
+}
 export function context() {
   if (R || can === false) return R;
   const canvas = doc.createElement('canvas');
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
   if (!gl) { can = false; return null; }
   const me = { canvas, gl, w: 0, h: 0, gone: false };
-  try { me.split = program(gl, SPLIT); me.shade = program(gl, SHADE); } catch (e) { if (typeof console !== 'undefined') console.error(e); can = false; return null; }
+  me.split = program(gl, SPLIT); me.shade = program(gl, SHADE);
   me.src = texture(gl, 0);
   me.fbo = gl.createFramebuffer();
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -161,13 +170,14 @@ function letGo() {
 // Holds the context for as long as something's drawn with it; a little after the last one goes, so does it.
 export function use(u) { users.add(u); if (timer) { clearTimeout(timer); timer = 0; } return context(); }
 export function done(u) { users.delete(u); if (!users.size && R && !timer) timer = setTimeout(letGo, linger); }
+if (doc) doc.addEventListener('visibilitychange', () => { if (doc.hidden && timer) { clearTimeout(timer); timer = setTimeout(letGo, Math.min(linger, 3000)); } });
 
 /* ---------------------------------------------------------------- pictures */
 // crop: [x, y, w, h] of the picture (0..1) that's kept, wide x high pixels of it. Gone with drop().
 // small: it'll be drawn at a fraction of its size (a still in a list), so smaller copies are made too.
 export function keep(frame, crop, wide, high, srcW, srcH, small) {
   const r = context();
-  if (!r) return null;
+  if (!r || !sound(r)) return null;
   const { gl } = r, w2 = Math.max(1, Math.round(wide / 2)), h2 = Math.max(1, Math.round(high / 2));
   const levels = (w, h) => (small ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1);
   gl.activeTexture(gl.TEXTURE0);

@@ -2998,8 +2998,7 @@ class View {
     if (A.view === 'side' && A.props.some((p) => (p.type === 'wall' || p.type === 'door') && p.x > A.keyPts.hip[0] + 8)) this.base.az = -32 * D2R;
     // A baked move can say where its camera stands (the angle that shows the movement best).
     if (A.bake && A.bake.cam) this.base = { az: A.bake.cam[0] * D2R, el: A.bake.cam[1] * D2R };
-    // Standing in for a rendered clip (figclip.js), it's seen from where the clip was.
-    if (o.cam) this.base = { az: o.cam[0] * D2R, el: o.cam[1] * D2R };
+    if (o.cam) this.base = { az: o.cam.az * D2R, el: o.cam.el * D2R };
     if (o.mirrored) this.base.az = -this.base.az;
     this.base0 = Object.assign({}, this.base);
     this.bounds();
@@ -3104,6 +3103,7 @@ class View {
   // the direction itself stays exact, so the camera still moves smoothly.
   frame(az, el, aspect) {
     const cam = this.camera;
+    if (this.o.cam) { this.frameAs(this.o.cam, az, el); return; }
     cam.aspect = aspect;
     const f = this.fitFor(az, el, aspect);
     const ce = Math.cos(el);
@@ -3113,6 +3113,20 @@ class View {
     cam.near = f.near;
     cam.far = f.far;
     cam.updateProjectionMatrix();
+    this.fig.camPos = cam.position;
+  }
+
+  // Standing in for a rendered clip (figclip.js): from exactly where its camera stood, so he's the same
+  // size in the same place. at, D: what it looks at and from how far (cm); fov: its height in degrees;
+  // view(): the part of its picture the box shows, [x, y, w, h] in 0..1; aspect: the picture's.
+  frameAs(c, az, el) {
+    const cam = this.camera, m = this.o.mirrored ? -1 : 1, ce = Math.cos(el), v = c.view(), x = m * c.at[0];
+    cam.fov = c.fov; cam.aspect = c.aspect;
+    cam.position.set(x + Math.sin(az) * ce * c.D, c.at[1] + Math.sin(el) * c.D, c.at[2] + Math.cos(az) * ce * c.D);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(x, c.at[1], c.at[2]);
+    cam.near = Math.max(10, c.D - 300); cam.far = c.D + 400;
+    cam.setViewOffset(c.aspect, 1, (m < 0 ? 1 - v[0] - v[2] : v[0]) * c.aspect, v[1], v[2] * c.aspect, v[3]);
     this.fig.camPos = cam.position;
   }
 
@@ -3373,7 +3387,7 @@ function optsOf(o) {
     reducedMotion: !!o.reducedMotion, static: !!o.static, mirrored: !!o.mirrored, lead: !!o.lead,
     dark: !!o.dark, skin: o.skin || 'sand', shirt: o.shirt || DEFAULT_SHIRT, glow: o.glow || '#ff9f43',
     onFallback: typeof o.onFallback === 'function' ? o.onFallback : null, onReady: typeof o.onReady === 'function' ? o.onReady : null,
-    fps: o.fps || 30, label: o.label, focus: o.focus, cam: o.cam || null, sway: o.sway !== false,
+    fps: o.fps || 30, label: o.label, focus: o.focus, cam: o.cam || null, // (figclip.js's camera: frameAs)
   };
 }
 
@@ -3516,7 +3530,7 @@ function mount(host, move, opts) {
     }
     // Camera: idle orbit while playing, drag, easing back, animated view changes.
     // (From where it started playing, so its first frame matches a still of the same moment.)
-    if (playing && !o.reducedMotion && o.sway) {
+    if (playing && !o.reducedMotion && !o.cam) {
       if (!orbit0) orbit0 = now;
       cam.orbit = Math.sin(((now - orbit0) / 9000) * Math.PI * 2) * 7 * D2R;
       busy = true;
