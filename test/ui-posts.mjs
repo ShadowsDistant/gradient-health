@@ -441,6 +441,14 @@ section('Deleting');
   await S(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); [...d.querySelectorAll('button')].find((b) => /^Cancel$/.test(b.textContent.trim())).click(); });
   await settle(500);
   check('Cancel keeps it', (await S(() => window.__photoFiles.size)) === 20 && (await S(() => !!document.querySelector('dialog.ph-sheet[open]'))));
+  // Android's Back answers the question on top; the photo under it stays. Then Back closes the photo.
+  await page.click('dialog.ph-sheet [data-act="phDelete"]');
+  await until(() => !!document.querySelector('dialog.rf-dialog[open]'));
+  await settle(300);
+  await S(() => window.__gh.back());
+  await settle(700);
+  const left = await S(() => ({ ask: !!document.querySelector('dialog.rf-dialog[open]'), photo: !!document.querySelector('dialog.ph-sheet[open]'), files: window.__photoFiles.size }));
+  check('Back closes the question, not the photo under it', !left.ask && left.photo && left.files === 20, left);
   await page.click('dialog.ph-sheet [data-act="phDelete"]');
   await settle(400);
   await S(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); [...d.querySelectorAll('button')].find((b) => /^Delete$/.test(b.textContent.trim())).click(); });

@@ -940,7 +940,8 @@ node tools/blender/sheets.mjs <family,…> --views=default,side,front,three-quar
 makes the session, the brain its steps). A step is a `warmup`, a `test`, a `set`, an `interval` (a
 finisher round) or a `cooldown`; the light day's mobility flow is `cooldown` steps too
 (`brain.mobilitySteps`). The player's own state (`P`: the phase, the clock) isn't saved; the workout
-is, after every step, so a closed app opens where it stopped.
+is, after every step, so a closed app opens where it stopped. `P` is one workout's (`P.at`, its
+`startedAt`): another one, after a discard or a restored backup, starts afresh.
 
 **A step's screen** says where it is in the workout, the move's name, its figure, how many or how
 long, one instruction, and has one main button (`mainBtn`; a quiet one may sit above it, `quietBtn`).
@@ -950,7 +951,8 @@ long, one instruction, and has one main button (`mainBtn`; a quiet one may sit a
   asked for simpler workouts). How hard to go (`effortLine`) is the quiet line under it, and is in
   the How to sheet in full.
 - The reps done are asked only after Did fewer? (`plFewer` puts the stepper in its place), or
-  changed on the rest screen (Change).
+  changed on the rest screen (Change). Reps picked (`P.reps`) stay through a redraw, a look at How to
+  say, until the set or its target changes (`P.repsFor`).
 - A superset is said in words: the first move of a pair says "Then straight into …" (`straightInto`),
   the short break between them is "Change over" with "Then straight into" over what's next. The
   plan's A1 and A2 never show.
@@ -963,6 +965,35 @@ long, one instruction, and has one main button (`mainBtn`; a quiet one may sit a
   one kettlebell (a goblet squat, a weighted crunch) has `cuesBy: { db: [...] }`, and
   `GH.moves.cuesFor(move, loadKey)` gives the cues for the kit it's done with (the step's cue, Up
   next, the How to's beats through `GH.howto.of(move, loadKey)` and its `HOW_BY` rows).
+
+**What's logged is what was done** (`complete` hands it to `brain.completeStep`; `test/done.mjs`).
+- A round, a warm-up or a stretch left with Skip is passed on as `{ skipped: true, secs }`. Its step is
+  marked `skipped`; a skipped round isn't a set or a finisher round done, and the seconds it ran are
+  kept beside the sets (`log.part`), where they count only as time. With every round skipped nobody
+  asks how many more they had left, and a finisher moves on only with all its rounds done.
+- Stop early keeps what was done: a hold's seconds (`ran()`: to where it's paused, never past its
+  length), a walk's minutes (`{ secs }`). A walk stopped is over, its other parts with it (Next part
+  goes on to the next one instead, and so does the lock screen's Next). With nothing after it, Stop
+  early is Finish now.
+- Finish now (`plFinishNow`) opens the check-in with a running clock held where it is; Back to the
+  workout (`plBack`, or Android's Back) goes back to it (`P.from`: the phase it came from). The seconds
+  a round or a walk had run are saved as `S.active.cut` (also as the player is put away), so a check-in
+  done the next day has them. The
+  check-in and the finish have no ⋯ menu: nothing in it applies there.
+- `brain.doneOf(A)` says how much of a workout is done, for the check-in, the leave sheet and
+  `finishWorkout`. One rule decides whether it counts for the streak, cut short or not: at least half
+  (`isDone`). Strength training goes by its sets; a session of another kind by its own time
+  (`kinds.doneOf`: a walk stopped at 8 of 25 minutes is 8 minutes and doesn't count, at 15 it's 15 and
+  does); a flare day by its moves, more done than skipped. A light day's flow and a snack are logged
+  when at least half of their seconds were done (`finishMobility`), else the screen says they aren't.
+
+**How long a workout took** is `brain.minutesOf(log)`, and everything that tells it reads that: Today,
+Plan, Health, the totals, posts, the badges, the coach, the facts for a model, Health Connect.
+`S.active.activeMs` adds up as steps are done (`brain.clock`, with the `now` the player passes): each
+gap counts for 5 minutes at most on top of the step's own clock, so a workout kept for later or checked
+in the next day doesn't count the wait. `endedAt` is when it was checked in, nothing more. A log from
+before 1.16.1 has only those two times: when they're far apart for the sets in it, it's told by its
+sets (or a kind's own minutes).
 
 **One-sided moves** (`uni` on the move) are done on both sides wherever they come up, the weaker
 side first:
@@ -1027,10 +1058,11 @@ step `step`, `count`…, (`switch`, `count`…), (`rest`, `count`…, `restEnd`)
 | `rest` | a rest begins (`sayRest`) | `{ secs, next, nextSide }`: `secs` is 0 when only the reps-left question shows |
 | `restEnd` | its time is up, it's skipped, or Continue is tapped (`sayRestEnd`) | `{ skipped }` |
 | `pause`, `resume` | a clock is held, or goes on | `{}` |
-| `done` | the check-in is saved (a mobility flow: its last stretch) | `{ title, minutes }` |
+| `done` | the check-in is saved (a mobility flow: its last stretch) | `{ title, minutes }`: the time spent |
 | `close` | the player goes without finishing (`hide`) | `{}` |
 
-A changeover's own seconds are counted before the second side's `step` (which is told as that side
+A swap ends a rest it was made in and tells the new move as a `step`; Finish now tells a running clock
+as `pause`. A changeover's own seconds are counted before the second side's `step` (which is told as that side
 starts); a second side that's counted gets `switch` and then its `step` at once.
 `U.player.command(name)` takes `next` (what the main button does now: done with the set, start,
 start now, skip the rest, got it; a paused clock resumes), `pause` and `resume`, and answers false
@@ -1114,7 +1146,8 @@ Android buzzes a countdown's end itself, the page being asleep (`LiveService`, s
 height, body fat, resting heart rate, HRV and exercise, and since 1.2 heart rate (30-minute averages,
 for an estimated resting heart rate), active calories, distance and, with calorie tracking on,
 nutrition. It can write exercise sessions for the workouts finished in the app (keyed by day, so a
-re-save updates instead of duplicating) and nutrition records for logged meals. It syncs
+re-save updates instead of duplicating; each as what it was, `hcType` in `src/health.js`: strength
+training, a walk, intervals, stretches, yoga; as long as it took, `brain.minutesOf`) and nutrition records for logged meals. It syncs
 when the app opens or comes back (at most once a minute), every 15 minutes while open, after a
 workout and on pull-to-refresh. The first read covers 90 days; later reads cover the gap since the
 last one plus two days. With the app closed, the background sync below reads every 15 minutes.
@@ -1621,7 +1654,8 @@ alone; `brain.weekInputs` gives the engine only the strength days, with the minu
 `brain.estimate` hand a kind's session to `kinds.steps` and `kinds.minutes`). A strength day's block
 of another kind (`slot.addon`: hips and back, a walk, balance first from 65, the lite format of P8) is
 added by `kinds.addOn` after the fit; `s.setBudget` is what the sets had. Finishing one logs `kind`,
-`tier`, `min`, `aerobic` and `hard` minutes and moves its ladder (`S.kindProg`); `kinds.aerobic(S, day)`
+`tier`, `min`, `aerobic` and `hard` minutes (each by what was done of that part, `kinds.doneOf`) and
+moves its ladder (`S.kindProg`; the intervals' by the interval rounds: one skipped is cut short); `kinds.aerobic(S, day)`
 counts the week's aerobic minutes toward 150 (R4, hard minutes double, the longer of the app's and
 Health Connect's or a tracked walk's). Light days in such a week take their walk and flow from the week
 (`brain.lightPlan`, `kinds.lightFlow`: a balance session, a standing flow); snacks show on Today

@@ -572,9 +572,9 @@
       break;
     }
     // 2. Workouts keep running longer (or shorter) than the time you picked.
-    const recent = S.log.filter((l) => l.type === 'workout' && l.checkedIn && l.day > day - 21 && l.startedAt && l.endedAt && !l.short);
+    const recent = S.log.filter((l) => l.type === 'workout' && l.checkedIn && l.day > day - 21 && b.minutesOf(l) && !l.short);
     if (recent.length >= 3) {
-      const avg = recent.reduce((a, l) => a + (l.endedAt - l.startedAt) / 60000, 0) / recent.length;
+      const avg = recent.reduce((a, l) => a + b.minutesOf(l), 0) / recent.length;
       const want = Math.max(10, Math.min(60, Math.round(avg / 5) * 5));
       if (avg > p.minutes + 8 && want !== p.minutes) out.push({ id: `min-${want}`, icon: 'clock', title: `Plan for ${want} minutes?`, body: `Your workouts have been taking about ${Math.round(avg)} minutes, not ${p.minutes}.`, action: { kind: 'minutes', value: want, label: `Set ${want} min` } });
     }

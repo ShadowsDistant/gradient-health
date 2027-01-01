@@ -106,7 +106,7 @@
   // The saved workouts with sets in them, newest last.
   const workouts = (S) => ((S && S.log) || []).filter((l) => l && l.type === 'workout' && num(l.day) && (l.doneSets || 0) > 0);
   const lastWorkout = (S, day) => { const w = workouts(S).filter((l) => day == null || l.day <= day); return w.length ? w[w.length - 1] : null; };
-  const minutesOf = (l) => (l.startedAt && l.endedAt && l.endedAt > l.startedAt ? Math.max(1, Math.round(Math.min(180 * 60000, l.endedAt - l.startedAt) / 60000)) : null);
+  const minutesOf = (l) => B().minutesOf(l);
   // Each exercise of a saved workout as a row: its name, what was done ("3 x 12", "12, 10, 8", "3 x
   // 40 s", "each side"), and the weight when weights show.
   function exerciseRows(S, l, showWeights) {
