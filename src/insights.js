@@ -124,7 +124,8 @@
     const perWeek = slope(pts) * 7;
     const avg = mean(pts.map((p) => p.y));
     const rel = perWeek / avg;
-    const goal = S.profile.weightGoal || 'maintain';
+    // (Under 18, or lean for their height, "lose" isn't a goal the app coaches toward: GH.health.aimOf.)
+    const goal = H().aimOf(S, day), plain = goal !== (S.profile.weightGoal || 'maintain');
     const amount = `${fmtW(S, Math.abs(perWeek))} a week`;
     const base = { cat: 'goal', metric: 'weight', icon: 'chart', n: pts.length, full: 12, evidence: `${plural(pts.length, 'weigh-in')} over 4 weeks` };
     const flat = Math.abs(rel) < 0.0025;
@@ -136,7 +137,7 @@
       if (rel >= 0.001) out.push(Object.assign(base, { id: 'goal:weight:on-track', tone: 'good', effect: 1.2, title: `Weight trending up ${amount}`, body: 'On track. Keep protein and training steady.' }));
       else out.push(Object.assign(base, { id: 'goal:weight:flat', tone: 'watch', effect: 1, title: 'Weight isn\'t moving up', body: 'To gain, add an easy extra: a shake, a bigger portion of something you already like.' }));
     } else if (flat) out.push(Object.assign(base, { id: 'goal:weight:steady', tone: 'good', effect: 0.7, title: 'Weight steady', body: `Within ${fmtW(S, Math.abs(perWeek))} a week, which is what maintaining looks like.` }));
-    else out.push(Object.assign(base, { id: `goal:weight:${rel > 0 ? 'up' : 'down'}`, tone: 'info', effect: 0.8, title: `Weight trending ${rel > 0 ? 'up' : 'down'} ${amount}`, body: 'Your goal is to hold steady. Small drifts like this are normal week to week.' }));
+    else out.push(Object.assign(base, { id: `goal:weight:${rel > 0 ? 'up' : 'down'}`, tone: 'info', effect: 0.8, title: `Weight trending ${rel > 0 ? 'up' : 'down'} ${amount}`, body: plain ? (rel < 0 ? 'Eat enough to hold it steady.' : 'Small drifts like this are normal week to week.') : 'Your goal is to hold steady. Small drifts like this are normal week to week.' }));
   }
 
   /* ---------------------------------------------------------------- 2. anomalies */
@@ -271,7 +272,7 @@
     }
     if (weeks.length >= MIN_PAIRS) {
       const rho = spearman(weeks.map((w) => w.steps), weeks.map((w) => w.dw));
-      if (rho <= -0.3) out.push({ id: 'rel:steps-weight', cat: 'relationship', metric: 'steps-weight', icon: 'navigate', tone: 'info', n: weeks.length, full: 12, effect: Math.abs(rho) / 0.3,
+      if (rho <= -0.3 && !H().noLoss(S, day)) out.push({ id: 'rel:steps-weight', cat: 'relationship', metric: 'steps-weight', icon: 'navigate', tone: 'info', n: weeks.length, full: 12, effect: Math.abs(rho) / 0.3,
         title: 'More steps, lower weight trend', body: `Your weight has tended to drop in weeks with more steps, over ${weeks.length} weeks so far.`, evidence: `${weeks.length} weeks with both` });
     }
   }
@@ -284,7 +285,8 @@
     const before = (k) => { if (!latest) return null; for (let i = ms.length - 2; i >= 0; i--) if (ms[i][k] != null && latest.day - ms[i].day >= 21) return ms[i]; return null; };
     const cmUnit = S.profile.units === 'kg' ? 'cm' : 'in';
     const fmtCm = (cm) => (cmUnit === 'cm' ? `${cm.toFixed(1)} cm` : `${(cm / 2.54).toFixed(1)} in`);
-    if (latest && latest.waist != null) {
+    // (A waist going down is no win to tell someone under 18 or lean for their height.)
+    if (latest && latest.waist != null && !H().noLoss(S, day)) {
       const b = before('waist');
       if (b) {
         const d = latest.waist - b.waist;
@@ -352,7 +354,7 @@
     const w = B().weightStats(S, day);
     const older = B().weightStats(S, day - 7);
     if (w.rate != null && w.rate < -0.01 && older.rate != null && older.rate < -0.01) out.push({ id: `safety:weight-loss:${B().weekStart(day)}`, cat: 'safety', metric: 'weight', icon: 'alert', tone: 'alert', n: 14, full: 14, effect: 1.5,
-      title: 'Losing weight fast', body: `More than 1% a week for two weeks. Eat more. If you aren't trying to lose, it's worth checking with a doctor.`, evidence: 'two weeks of weigh-ins' });
+      title: 'Losing weight fast', body: H().noLoss(S, day) ? 'More than 1% a week for two weeks. Eat more, and check with a doctor.' : 'More than 1% a week for two weeks. Eat more. If you aren\'t trying to lose, it\'s worth checking with a doctor.', evidence: 'two weeks of weigh-ins' });
     const r3 = H().stats(S, 'rhr', day - 2, day);
     if (r3.n >= 2 && r3.avg >= 100) out.push({ id: `safety:rhr-high:${day}`, cat: 'safety', metric: 'rhr', icon: 'alert', tone: 'alert', n: r3.n, full: 3, effect: 2,
       title: 'Resting heart rate over 100', body: `${Math.round(r3.avg)} bpm over the last few days. That's high at rest; it's worth checking with a doctor.`, evidence: `${plural(r3.n, 'day')}` });

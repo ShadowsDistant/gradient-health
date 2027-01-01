@@ -2288,7 +2288,9 @@
       const bmi = adult && p.weightKg > 0 && p.heightCm > 0 ? p.weightKg / Math.pow(p.heightCm / 100, 2) : null;
       const how = `The plan trains your abs like any other muscle, with ${joinList(abs)} taken close to your limit.`;
       const helps = ['your daily steps'].concat((p.goals || []).includes('fat') ? 'the conditioning in your sessions' : [], GH.food && GH.food.full && GH.food.full(S) ? 'your food log' : []);
-      if (bmi != null && bmi < 18.5) add('abs', ['goals', 'heightCm', 'weightKg'], `Your weight is low for your height, so eating enough comes first. ${how}`);
+      // (Under 18: how the plan trains them, and nothing about body fat.)
+      if (!adult) add('abs', ['goals'], how);
+      else if (bmi != null && bmi < 18.5) add('abs', ['goals', 'heightCm', 'weightKg'], `Your weight is low for your height, so eating enough comes first. ${how}`);
       else if (bmi != null && bmi < 21) add('abs', ['goals', 'heightCm', 'weightKg'], `You're lean for your height, so the aim is to build the ab muscle and keep your weight steady, not to lose any. ${how}`);
       else if (bmi != null && bmi >= 25) add('abs', ['goals', 'heightCm', 'weightKg'], `${how} Abs show as body fat comes down, and that comes off the whole body over months, not from the belly first. ${joinList(helps)[0].toUpperCase()}${joinList(helps).slice(1)} help with that.`);
       else add('abs', ['goals'], `${how} Ab exercises build the muscle. They don't take fat off the belly: that comes off the whole body.`);

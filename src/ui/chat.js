@@ -90,7 +90,9 @@
   // Answers' Markdown (src/ui/md.js) and their embeds (src/ui/embeds.js) are a part that loads when
   // the chat is about to open (a finger on the coach button, or the chat itself); until it's in, an
   // answer is its words as they are, and it's drawn again as soon as it is.
-  const part = () => (GH.md && GH.embeds ? Promise.resolve(true) : GH.lazy('cards').catch(() => false));
+  // (What a question is read for before any model, src/safety.js, comes with it.)
+  const part = () => { if (!GH.safety) GH.lazy('safety').catch(() => {}); return cards(); };
+  const cards = () => (GH.md && GH.embeds ? Promise.resolve(true) : GH.lazy('cards').catch(() => false));
   document.addEventListener('pointerdown', (e) => { if (!GH.embeds && e.target && e.target.closest && e.target.closest('.coach-btn, [data-act="askPreset"]')) part(); }, { capture: true, passive: true });
   // Each embed drawn once per drawing of the chat (and kept while an answer streams in, so its card
   // isn't worked out again every frame).
@@ -113,6 +115,18 @@
     }
     return html + (embeds || []).map(embedHtml).join('');
   }
+
+  // What someone typed for a model to read anywhere but the chat (Tailor my plan, Build me a plan,
+  // Improve, the Claude app): an emergency, self-harm or signs of an eating disorder get the app's own
+  // words (src/safety.js) in a sheet, and nothing goes on. True when it did.
+  U.safetyFirst = async (text) => {
+    const said = await GH.coach.urgent(text).catch(() => null); // (nor does a model's part load then)
+    if (!said) return false;
+    const body = () => `<div class="sheet-pad"><div class="answer">${answerHtml(said)}</div></div>`;
+    const ctl = U.sheet({ title: 'Before anything else', size: 'auto', body: body() });
+    part().then(() => { if (!ctl.closed) ctl.update(body()); });
+    return true;
+  };
 
   const AVATAR = `<span class="msg-av" aria-hidden="true">${U.icon('sparkle', 'sm')}</span>`;
   const tool = (act, i, icon, label) => `<button type="button" class="msg-tool" data-act="${act}" data-arg="${i}">${U.icon(icon, 'sm')}${label}</button>`;
@@ -670,8 +684,9 @@
       if (open) pre.textContent = GH.coach.claudePrompt(U.S, U.today(), (ctl.el.querySelector('#handQ') || {}).value);
     };
     U.act.handOff = async () => {
-      await who();
       const q = (ctl.el.querySelector('#handQ') || {}).value || '';
+      if (await U.safetyFirst(q)) return;
+      await who();
       const ok = GH.platform.share(GH.coach.claudePrompt(U.S, U.today(), q), 'claude');
       if (!ok) { U.toast('Couldn\'t open another app', 'caution'); return; }
       U.haptic('send');

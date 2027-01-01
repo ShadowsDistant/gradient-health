@@ -8,8 +8,8 @@
  * what the coach uses (shown), so the two can't drift apart. Only facts with data behind them.
  *
  * o.to says who reads it. 'device' (the on-device model, and the app's own list) gets everything.
- * 'claude' never gets the exact age, the height, health conditions, floor work or a gentle start,
- * and gets the facts added in 1.15 (how they eat, their build, what their weights mean, what they
+ * 'claude' never gets the exact age, the height, health conditions, floor work or a gentle start, nor
+ * anything those put in the plan that would give them away (hidden and tells, below), and gets the facts added in 1.15 (how they eat, their build, what their weights mean, what they
  * do and choose) only with o.wide: the person's OK to the list as it is now (GH.ai.wide).
  * o.have: the parts of Claude's summary that go with it (src/ai.js PARTS), whose lines aren't
  * repeated. o.ids: only these facts, and o.short: said briefly (the short form for a small model).
@@ -27,6 +27,30 @@
   const lower = (s) => String(s || '').replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase()).replace(/\.$/, '');
   const moveName = (id) => { const m = M().MOVES[id]; return m ? m.name.toLowerCase() : null; };
 
+  /* ---------------------------------------------------------------- what would give a condition away */
+  // Some moves are only in a plan because of someone's body: the ladders that stand in for the usual
+  // ones (seated, supported, gentle) and the practice ones (balance, impact for bones, getting up off
+  // the floor). Claude is never told one is there (src/planreview.js and src/planbuild.js say what it
+  // gets instead).
+  const hidden = (id) => !!(M().LADDERS[(M().MOVES[id] || {}).family] || {}).alt;
+  // Whether a line of the app's own words names a health condition, one of those moves or its ladder
+  // (a level-up in "Impact for bones", 50 minutes of "Wheelchair" from the watch): left out of what
+  // Claude is sent. What the person types to Claude themselves goes as they wrote it.
+  const CONDITION = /\b(arthrit\w*|rheumat\w*|osteo\w*|bone (density|health)|your bones|back pain|blood (pressure|sugar)|hypertens\w*|diabet\w*|retinopath\w*|eye disease|insulin|wheelchairs?|seated|cardiac|heart (conditions?|disease|problems?|failure)|(hand|wrist) pain|balance|flar(e|es|ing)|chronic|disab\w*|parkinson\w*|stroke|pregnan\w*|planned around|health conditions?)\b/i;
+  let tellRe = null;
+  function tells(text) {
+    const t = String(text || '');
+    if (CONDITION.test(t)) return true;
+    if (!tellRe) {
+      const names = [];
+      for (const l of Object.values(M().LADDERS)) if (l.alt) names.push(l.name, ...l.rungs.map((id) => (M().MOVES[id] || {}).name));
+      tellRe = new RegExp(`\\b(${[...new Set(names.filter(Boolean))].map((n) => n.replace(/[^\w ,]/g, '.')).join('|')})\\b`, 'i');
+    }
+    return tellRe.test(t);
+  }
+  // A text less the sentences that tell.
+  const untold = (text) => String(text || '').split(/(?<=[.!?])\s+/).filter((s) => s && !tells(s)).join(' ');
+
   function ageRange(age) {
     if (!(age > 0)) return null;
     const bands = [[13, 17], [18, 24], [25, 34], [35, 44], [45, 54], [55, 64]];
@@ -38,11 +62,8 @@
   // lean changes what a model is told: no talk of losing weight, and abs and arms are about
   // building muscle (research_notes: low_protein_diet, section 8). null when either is missing.
   function build(S, day) {
-    const p = S.profile;
-    const h = Number(p.heightCm) / 100, kg = Number((day != null && B().weightStats(S, day).current) || p.weightKg);
-    if (!(h > 1) || !(kg > 25)) return null;
-    const bmi = kg / (h * h);
-    return bmi < 21 ? 'lean' : bmi < 27 ? 'mid' : 'higher';
+    const bmi = GH.health.bmi(S, day);
+    return bmi == null ? null : bmi < 21 ? 'lean' : bmi < 27 ? 'mid' : 'higher';
   }
   // How they eat, as the plan engine reads it (brain.eatsOf: profile.eats, set-up's optional answer,
   // or what their food log shows): { protein, produce }, each 'low', 'some' or 'most' or null, and
@@ -58,9 +79,10 @@
 
   // Weight loss is off the table for someone under 18 or lean (research_notes: ai_made_plans 6,
   // low_protein_diet 8): the app holds a model's words to that either way (strict, for
-  // GH.coach.keepSafe), and tells the model so (guard: a line for its rules; Claude only learns
-  // they're lean with the newer OK).
-  const strict = (S, day) => minor(S.profile) || build(S, day) === 'lean';
+  // GH.coach.keepSafe), holds its own words to it too, and tells the model so (guard: a line for its
+  // rules; Claude only learns they're lean with the newer OK). The rule itself is in the page, where
+  // the insights and the coach read it without this part: GH.health.noLoss.
+  const strict = (S, day) => GH.health.noLoss(S, day);
   function guard(S, day, o) {
     const claude = o && o.to === 'claude';
     const why = minor(S.profile) ? 'they are under 18' : (!claude || (o && o.wide)) && build(S, day) === 'lean' ? 'they are lean for their height' : '';
@@ -106,8 +128,8 @@
   // The last four weeks, from the calendar and the workout logs: { span (weeks counted), planned,
   // done, perWeek, mins (how long a full session really takes), cut (stopped early or done in the
   // short mode), n (sessions), felt, left (the reps-left answers against each exercise's aim: zero,
-  // on, over), up and stuck (ladders moving up, and not, by name) }.
-  function lately(S, day) {
+  // on, over), up and stuck (ladders moving up, and not, by name; claude: less the hidden ones) }.
+  function lately(S, day, claude) {
     const b = B(), p = S.profile;
     const logs = (S.log || []).filter((l) => l.type === 'workout' && l.checkedIn && l.day > day - 28 && l.day <= day);
     const from = Math.max(day - 28, p.startDay || 0);
@@ -124,7 +146,7 @@
     // A ladder is moving up when one of its last three sessions moved it on; stuck when it has had
     // three or more and none did.
     const runs = {};
-    for (const l of logs) for (const it of l.items || []) { const fam = it.fam || (M().MOVES[it.moveId] || {}).family; if (fam && it.outcome && M().LADDERS[fam]) (runs[fam] = runs[fam] || []).push(it.outcome); }
+    for (const l of logs) for (const it of l.items || []) { const fam = it.fam || (M().MOVES[it.moveId] || {}).family; if (fam && it.outcome && M().LADDERS[fam] && !(claude && M().LADDERS[fam].alt)) (runs[fam] = runs[fam] || []).push(it.outcome); }
     const name = (fam) => M().LADDERS[fam].name.toLowerCase();
     const up = [], stuck = [];
     for (const [fam, r] of Object.entries(runs)) { if (r.slice(-3).includes('up')) up.push(name(fam)); else if (r.length >= 3) stuck.push(name(fam)); }
@@ -136,24 +158,28 @@
   }
   // What they've told the app they like or don't, each in a few words: moves they picked
   // themselves mid-workout, hid or pinned, what they asked Tailor for, and the coach's ideas they
-  // took or turned down. (claude: without Tailor's gentler plan, which stays on the phone.)
+  // took or turned down. (claude: without Tailor's gentler plan, and the moves that would give a
+  // condition away, which stay on the phone.)
   const TURNED = { min: 'a different workout length', wd: 'moving a workout day', deload: 'a lighter week', vol: 'more sets' };
   function choices(S, day, claude) {
     const out = [];
-    const names = (ids) => [...new Set(ids.map(moveName).filter(Boolean))].slice(0, 3);
+    const shows = (id) => !!moveName(id) && !(claude && hidden(id));
+    const names = (ids) => [...new Set(ids.filter(shows).map(moveName))].slice(0, 3);
     const picks = {};
-    for (const l of S.log || []) if (l.type === 'workout' && l.day > day - 56) for (const it of l.items || []) if (it.swapped && moveName(it.moveId)) picks[it.moveId] = (picks[it.moveId] || 0) + 1;
+    for (const l of S.log || []) if (l.type === 'workout' && l.day > day - 56) for (const it of l.items || []) if (it.swapped && shows(it.moveId)) picks[it.moveId] = (picks[it.moveId] || 0) + 1;
     const top = Object.keys(picks).sort((x, y) => picks[y] - picks[x]).filter((id) => picks[id] >= 2);
     if (top.length) out.push(`picked ${list(names(top))} themselves in a workout`);
-    if ((S.excluded || []).length) out.push(`hid ${list(names(S.excluded))}`);
+    const hid = names(S.excluded || []);
+    if (hid.length) out.push(`hid ${list(hid)}`);
     const pins = names(Object.values((B().tweaksOf ? B().tweaksOf(S) : {}).swaps || {}));
     if (pins.length) out.push(`pinned ${list(pins)}`);
     const ev = (type) => (S.events || []).filter((e) => e && e.type === type && !e.undone && e.day > day - 84);
-    const asked = [].concat(...ev('tailor').slice(-2).map((e) => e.lines || [])).filter((x) => !(claude && /gentl|full plan/i.test(x))).slice(-3).map(lower);
+    const asked = [].concat(...ev('tailor').slice(-2).map((e) => e.lines || [])).filter((x) => !(claude && (/gentl|full plan/i.test(x) || tells(x)))).slice(-3).map(lower);
     if (asked.length) out.push(`asked for: ${asked.join(', ')}`);
-    const took = [].concat(...ev('review').slice(-2).map((e) => e.lines || [])).slice(-3).map(lower);
+    const told = (x) => !(claude && tells(x));
+    const took = [].concat(...ev('review').slice(-2).map((e) => e.lines || [])).filter(told).slice(-3).map(lower);
     if (took.length) out.push(`took the coach's ideas: ${took.join(', ')}`);
-    const no = [].concat(...ev('review').slice(-2).map((e) => e.declined || [])).map(lower)
+    const no = [].concat(...ev('review').slice(-2).map((e) => e.declined || [])).filter(told).map(lower)
       .concat(Object.keys(S.coachDismissed || {}).filter((id) => S.coachDismissed[id] > day - 28).map((id) => TURNED[id.split('-')[0]]).filter(Boolean));
     if (no.length) out.push(`turned down: ${[...new Set(no)].slice(0, 3).join(', ')}`);
     return out;
@@ -177,7 +203,10 @@
       add('body', 'Age', `${p.age > 0 ? p.age : 'not given'}${sex}${p.heightCm > 0 ? `; ${Math.round(p.heightCm)} cm` : ''}${kg ? `; ${kg}` : ''}`, { only: 'device' });
     }
     if (wide && build(S, day) === 'lean') add('build', 'Build', 'lean, from height and weight');
-    add('goal', 'Goals, most important first', (p.goals || []).map((g) => GOAL[g] || g).join(', ') || 'not set', { tag: 'Goals' });
+    // Nothing about losing weight for someone under 18 or lean (research_notes: ai_made_plans 6), not
+    // even as their goal. (Claude isn't told why unless it may know: guard.)
+    const noLoss = strict(S, day);
+    add('goal', 'Goals, most important first', (p.goals || []).map((g) => (g === 'fat' && noLoss ? 'getting fitter' : GOAL[g] || g)).join(', ') || 'not set', { tag: 'Goals' });
     const focus = b.focusOf(p).map((m) => String((GH.body && GH.body.NAME && GH.body.NAME[m]) || m).toLowerCase());
     if (wide && focus.length) add('focus', 'Muscles to lean toward', focus.join(', '));
     const weeks = p.startDay != null ? Math.floor((day - p.startDay) / 7) : 0;
@@ -194,8 +223,6 @@
     if ((p.careful || []).length) add('joints', 'Careful with', p.careful.join(', '));
     const pain = Object.entries(S.pain || {}).filter(([, until]) => until >= day).map(([j]) => j);
     if (pain.length && !have('training')) add('pain', 'Joints on a break', `${pain.join(', ')} (moves that load them are swapped out)`);
-    // Nothing about losing weight for someone under 18 or lean (research_notes: ai_made_plans 6).
-    const noLoss = minor(p) || (wide && build(S, day) === 'lean');
     const arm = S.catchup && S.catchup.arm.active ? `weaker ${S.catchup.arm.side === 'R' ? 'right' : 'left'} arm gets an extra set` : '';
     add('wgoal', 'Weight goal', [noLoss && p.weightGoal === 'lose' ? '' : p.weightGoal || 'maintain', arm].filter(Boolean).join('; '));
     // Only the on-device model, on the phone, sees these (never Claude).
@@ -232,7 +259,7 @@
       if (logged >= 3) add('protein', 'Protein logged', `goal ${goal} g a day, hit on ${hit} of ${logged} logged days (last 2 weeks)`);
     }
     if (p.workouts !== false && (wide || !have('training'))) {
-      const L = lately(S, day);
+      const L = lately(S, day, claude);
       const bits = [];
       if (L.perWeek != null && L.planned) bits.push(`about ${L.perWeek} ${L.perWeek === 1 ? 'workout' : 'workouts'} a week against ${p.days} planned (${L.done} of ${L.planned} done)`);
       if (L.mins != null) bits.push(`sessions take about ${L.mins} min against ${p.minutes} set`);
@@ -264,37 +291,40 @@
     const a = f ? f(S, { group: (B().GROUPS || []).find((g) => B().programFor(S.profile).tiers[g] === 1) || 'chest' }, null, day) : null;
     return a ? { lo: a.lo, hi: a.hi, why: a.why } : { lo: 1, hi: 2, why: 'usual' };
   }
-  // (The aims a health condition sets, which Claude isn't told even as an effort.)
-  const CONDITION_AIM = ['heart', 'bp', 'eyes'];
   // What the research says a plan should do about some of these facts, as lines for a model's
   // rules: light weights (research_notes: light_loads_bodyweight 2 to 4: up to about 30 reps near
   // the last one, then a harder version, a slower tempo, one side at a time), little protein
   // (low_protein_diet 3: a normal dose with the goal muscles first, not more sets), workouts missed
   // or running long (adherence 2), a beginner (adherence 4 and 7). Only the ones that apply, and for
-  // Claude only with the newer OK (they name the facts). Effort follows the engine (effort above).
+  // Claude only with the newer OK (they name the facts). Effort follows the engine (effort above); for
+  // Claude it's left to the app's plan, in the same words for everyone, since a health condition can set
+  // it.
   function advice(S, day, o) {
     const p = S.profile, out = [];
-    if (o && o.to === 'claude' && !o.wide) return out;
-    const e = effort(S, day), far = e.lo >= 2;
-    const end = far && o && o.to === 'claude' && CONDITION_AIM.includes(e.why) ? 'close to the last one they could do, as the app sets it' : far ? '2 to 3 reps short of the last one they could do, never to failure' : 'within 2 reps of the last one they could do';
+    const claude = !!o && o.to === 'claude';
+    if (claude && !o.wide) return out;
+    const far = effort(S, day).lo >= 2;
+    const end = claude ? 'close to the last one they could do, as the app sets it' : far ? '2 to 3 reps short of the last one they could do, never to failure' : 'within 2 reps of the last one they could do';
     const fits = Object.keys(RATIO).map((f) => loadFeel(S, f)).filter(Boolean);
     const light = fits.some((f) => f.feel === 'light'), long = fits.some((f) => f.feel === 'right' && f.high);
     if (light || long) out.push(`Their weights are ${light ? 'light' : 'on the light side'} for them. Light weights build muscle about as well as heavy ones in sets of up to about 30 reps that end ${end}. Past 30, a harder version, then a slower tempo (3 s down, 3 s up), then one side at a time, not more sets.`);
-    if (eats(p).protein === 'low' && !(o && o.to === 'claude' && eats(p).from === 'log')) out.push('They eat little protein. Training can\'t make up for food, so don\'t add sets to compensate: keep a normal dose for their level and give their goal muscles priority within it. Strength comes at about the usual pace, size more slowly.');
+    if (eats(p).protein === 'low' && !(claude && eats(p).from === 'log')) out.push('They eat little protein. Training can\'t make up for food, so don\'t add sets to compensate: keep a normal dose for their level and give their goal muscles priority within it. Strength comes at about the usual pace, size more slowly.');
     if (p.workouts === false) return out;
     const L = lately(S, day);
     if (L.perWeek != null && L.planned >= 4 && L.perWeek <= p.days - 1) out.push(`They do about ${L.perWeek} of the ${p.days} workouts planned each week. Fewer or shorter workouts they keep are worth more than a bigger plan.`);
     if (L.mins != null && L.mins > p.minutes + 5) out.push(`Their sessions run about ${L.mins} minutes against ${p.minutes} set. Trim before adding.`);
-    if ((p.experience === 'never' || p.experience === 'onoff') && day - (p.startDay || day) < 84) out.push(`They are new to training: few exercises, the same ones from week to week, and most sets stopped ${far && !(o && o.to === 'claude' && CONDITION_AIM.includes(e.why)) ? '2 to 3' : '1 to 3'} reps short.`);
+    if ((p.experience === 'never' || p.experience === 'onoff') && day - (p.startDay || day) < 84) out.push(`They are new to training: few exercises, the same ones from week to week, and most sets stopped ${claude ? 'a few reps short, as the app sets it' : `${far ? '2 to 3' : '1 to 3'} reps short`}.`);
     return out;
   }
   // Whether one of the plan engine's own facts (GH.optimizer.personalFacts: { id, fields, text },
   // in its reasons) may go to this reader, by the profile fields it read: anything to the on-device
-  // model; to Claude, a line that reads their weight or how they eat only with the newer OK, and one
-  // that reads their height only when it says no more than that they're lean (with the newer OK).
+  // model; to Claude, never one that reads their health conditions or their age, a line that reads
+  // their weight or how they eat only with the newer OK, and one that reads their height only when it
+  // says no more than that they're lean (with the newer OK).
   function engineFactOk(S, day, f, o) {
     if (!o || o.to !== 'claude') return true;
     const fl = (f && Array.isArray(f.fields)) ? f.fields : [];
+    if (fl.includes('conditions') || fl.includes('age') || tells(f && f.text)) return false;
     if (fl.includes('heightCm')) return !!o.wide && build(S, day) === 'lean';
     if (fl.includes('weightKg') || fl.includes('eats')) return !!o.wide;
     // (1.16: a line that reads how they like to train, src/kindswhy.js, with the OK since 1.16.)
@@ -306,5 +336,5 @@
   // And as the sheet shows it: [label, value, 'device' when it stays on the phone].
   const shown = (S, day, o) => facts(S, day, o).map((f) => [f.tag || f.label, f.value, f.only || null]);
 
-  GH.person = { facts, lines, shown, advice, effort, engineFactOk, ageRange, build, eats, strict, guard, loadFeel, loadLine, lately, minor, GOAL, EXP };
+  GH.person = { facts, lines, shown, advice, effort, engineFactOk, hidden, tells, untold, ageRange, build, eats, strict, guard, loadFeel, loadLine, lately, minor, GOAL, EXP };
 })(typeof window !== 'undefined' ? window : globalThis);

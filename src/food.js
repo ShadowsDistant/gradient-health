@@ -428,7 +428,7 @@
     const out = [];
     const ws = B().weightStats(S, day);
     const goal = S.profile.weightGoal;
-    if (goal === 'lose' && ws.rate != null && ws.rate < -0.01) out.push({ id: `food-fast-${B().weekStart(day)}`, icon: 'flame', title: 'Eat a little more', body: `You're losing ${Math.round(-ws.rate * 1000) / 10}% a week. Under 1% keeps more muscle. About 150 kcal more a day slows it.` });
+    if (goal === 'lose' && ws.rate != null && ws.rate < -0.01) out.push({ id: `food-fast-${B().weekStart(day)}`, icon: 'flame', title: 'Eat a little more', body: GH.health && GH.health.noLoss(S, day) ? 'Your weight is dropping fast. Have a bit more at each meal, and talk to a doctor if it keeps going.' : `You're losing ${Math.round(-ws.rate * 1000) / 10}% a week. Under 1% keeps more muscle. About 150 kcal more a day slows it.` });
     const t = targets(S, day);
     if (t) {
       let low = 0, n = 0;

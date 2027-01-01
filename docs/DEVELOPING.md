@@ -51,6 +51,8 @@ src/actmap.js            the map behind a route: MapLibre on OpenFreeMap's tiles
 src/ui/activity.js       an activity's summary, the history and records, the maps (U.actMap) and an
                          activity leaving (U.actFoldAway); src/ui/actlive.js records one
 src/insights.js          on-device insights
+src/safety.js            what isn't a coaching question (GH.safety, a lazy part): an emergency, self-harm,
+                         signs of an eating disorder, and the app's own answers to them
 src/coach.js             the built-in coach: report, answers, today's decisions, suggestions, and the
                          checks every AI answer goes through: its numbers (keepToGiven, grounded) and
                          what a model may not say (keepSafe)
@@ -1325,7 +1327,7 @@ or turned down. Only facts with data behind them. `advice` adds what the researc
 light weights, little protein, workouts missed or running long and a beginner, and `guard` the line
 that rules out weight loss for someone under 18 or lean. `o.to` says who reads it: the on-device
 model gets everything; Claude never gets the exact age, the height, health conditions, floor work or
-a gentle start. It's the summary's PERSON part, so chat, the report, suggestions, checks, plans and
+a gentle start (No health condition reaches Claude, below). It's the summary's PERSON part, so chat, the report, suggestions, checks, plans and
 Tailor all get it. The part loads before a request is written or the summary is shown (`GH.ai.who`),
 and warms after launch.
 
@@ -1337,13 +1339,52 @@ new version, a line in the consent sheet (`src/ui/settings.js`) and the privacy 
 (`src/data/privacy.js`), and `wide`-gating it in `person.js`. `test/person.mjs` checks both lists
 and that no request holds what never goes.
 
+**No health condition reaches Claude**, and nothing that gives one away. The consent screen promises it,
+and `test/private.mjs` holds it: 1.16's weeks for a person with each condition the app knows, every
+kind of request against a stand-in API, and the full text of each read for the condition, its other
+names and what only it puts in a plan. Lines the same person without it gets too don't count. The
+rules, each for whoever it applies to or for everyone alike, so that a gap tells nothing either:
+
+- A line of the plan's reasons (`personalFacts`, `src/kindswhy.js`) says which profile fields it read.
+  One that read `conditions` or `age` never goes (`GH.person.engineFactOk`). Give a new line every
+  field it reads.
+- `GH.person.hidden(move)`: a move from a ladder marked `alt`, there only because of someone's body
+  (seated, supported, balance, impact for bones). The plan check says such a move by its muscle and
+  leaves practice out; a session of another kind (`src/kinds.js`) is only named, in the same words
+  whatever it holds. Build me a plan (`claudeView` in `src/planbuild.js`) takes the practice out and puts
+  it back into the answer, and sends the stand-ins under a number and without "seated".
+- `GH.person.tells(text)`: the app's own words name a condition or one of those moves (a level-up, a
+  session the watch calls "Wheelchair", a Tailor line). `summary()` leaves those sentences out.
+- The reps-left aim, which a condition can set, isn't sent, and how near the last rep to go is "as the
+  app sets it" for everyone. Levels are counted on the ladder the kit gives, not what a condition
+  leaves of it.
+- A follow-up takes along only what Claude itself answered: not what was asked of the on-device coach
+  in the same chat, nor an answer the app's own stood in for (`own` on the message).
+- One sentence, the same for everybody, tells Claude (and the Claude app) that the plan may rest on
+  health settings it isn't told, so how hard to train is the plan's to say.
+
+What someone types to Claude goes as they typed it, and the exercises in a plan still go to have it
+checked, so what kind of plan it is can be read from them.
+
+**What isn't a coaching question** (`src/safety.js`, `GH.safety`, the `safety` part). Before either coach
+asks a model, or is even set up, `GH.coach.urgent(text)` reads what was typed: a possible emergency,
+self-harm or signs of an eating disorder get the app's own words, kept in the chat marked `safety`
+(never sent later, no card under it). If the part can't load, nothing is asked. It matches whole words
+and pairs, a part of the body with a symptom either way round, never pieces of words, and when it
+can't tell it warns; but everyday training talk mustn't set it off. `test/safetyfixture.mjs` has what
+must and mustn't, over 700 phrases: add to it first. Tailor my plan, Build me a plan, Improve and Ask in
+the Claude app read their text the same way (`U.safetyFirst`). One line in each model's rules covers
+what the patterns miss.
+
 **What a model may not say.** After the number check, `GH.coach.keepSafe` leaves out any sentence
 with a diet, a calorie deficit or surplus, a weight or body-fat target, a diagnosis, medicine or
 supplements, a food rule past a small, optional idea (cutting out a kind of food, when to eat,
 set meals), and, for someone under 18 or lean (`GH.person.strict`), anything about losing weight
-or eating less. Chat answers (Claude's and the on-device model's, through `grounded`, with a note),
-the plan review's words and a built plan's reasons all go through it. The system text says the same,
-and a red-flag question still never reaches a model.
+or eating less. That last rule is `GH.health.noLoss`, in the page, because the app's own words keep it
+too: the coach's answers and the one that stands in for a model's, the insights, the report, the
+week's reasons, Tailor's goals and what both models are told (`GH.health.aimOf` is the weight goal the
+words go by). `test/safety.mjs` reads all of them for a lean 15-year-old who picked Lose weight. Chat answers (Claude's and the on-device model's, through `grounded`, with a note),
+the plan review's words and a built plan's reasons all go through it. The system text says the same.
 
 **Plans.** Build me a plan and Check my plan go through Claude with the person's model and limits
 (`GH.ai.json(..., { feature })`), and Improve (`GH.customPlan.improve`) reworks a plan of the person's
@@ -1395,7 +1436,8 @@ Both are the same llama.cpp release (b10663). Details:
 - **Grounding.** `src/devicecoach.js` doesn't make a small model reason from raw numbers. Each question
   goes in with FACTS: what the built-in coach (`src/coach.js`) works out for its topic, the How it works
   rule behind it (`src/data/science.js`) and, for today, what the plan changed and why. The chat shows
-  them under each answer ("What it used"). Emergencies get the built-in safety answer instead.
+  them under each answer ("What it used"). Emergencies, self-harm and signs of an eating disorder get
+  the app's own answer instead (see Claude, What isn't a coaching question).
 - **Who this is.** The brief also holds the short form of `GH.person`'s facts (what their weights
   mean for them, how they eat, what they do and choose), and the plan review and Build me a plan
   give the on-device model the same facts as Claude, plus the ones that never leave the phone.

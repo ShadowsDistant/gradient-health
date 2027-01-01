@@ -60,16 +60,18 @@
 
   // lines(wk, p): the week's choices with the answer behind each, as { id, fields, text }: fields
   // name the answers (src/person.js keeps a model to the ones it may use).
-  function lines(wk, p) {
-    if (!wk) return [];
+  // (Under 18, or lean for their height, nothing about losing weight, GH.health.noLoss: a Lose fat goal
+  // is "your goal".)
+  function lines(wk0, p) {
+    if (!wk0) return [];
+    const wk = wk0.row === 'fat' && GH.health && GH.health.noLoss({ profile: p || {} }) ? Object.assign({}, wk0, { row: 'yours' }) : wk0;
     const r = new Set(wk.rules || []);
     const q = K().answers(p || {});
     const out = [];
     const add = (id, fields, text) => out.push({ id: `kinds-${id}`, fields, text });
-    const goal = GOAL[wk.row] || 'your goal';
     const ks = wk.slots.filter((s) => s.kind !== 'S');
-    // The goal's mix (B5 step 3).
-    if (ks.length) add('mix', ['goals', 'days'], `Your week: ${mixWords(wk)}, because you chose ${goal}.`);
+    // The goal's mix (B5 step 3). (A balance session is there for their age or a condition.)
+    if (ks.length) add('mix', ['goals', 'days'].concat(ks.some((s) => s.kind === 'B') ? ['age', 'conditions'] : []), `Your week: ${mixWords(wk)}, ${GOAL[wk.row] ? `because you chose ${GOAL[wk.row]}` : 'for your goal'}.`);
     // R2, P8: the strength floor.
     if (r.has('P8')) {
       const lite = wk.slots.some((s) => s.addon && s.addon.lite);
