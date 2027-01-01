@@ -7,7 +7,7 @@ For a few pictures of each rep it takes the kit as render.py would draw it (kit_
 and his skin and shoes posed the same way, and measures, in cm:
   hand   from the palm of each holding hand to the nearest of the kit      (HAND at most)
   foot   from each planted foot to the floor or the kit under it           (FOOT at most)
-  deep   how far any of the kit is inside him, his hands aside             (DEEP at most)
+  deep   how far any of the kit is inside him, or he in it, his hands aside   (DEEP at most)
 """
 import glob
 import json
@@ -35,11 +35,15 @@ STEP = 2.2  # cm between the points looked at on a surface
 PICTURES = 7
 
 
+def fans(faces):
+    return np.array([(q[0], q[a], q[a + 1]) for q in faces for a in range(1, len(q) - 1)])
+
+
 def spread(part):
     """Points all over a part's surface, STEP apart at most."""
     v, f, _ = part
     v = np.asarray(v, float)
-    t = np.array([(q[0], q[a], q[a + 1]) for q in f for a in range(1, len(q) - 1)])
+    t = fans(f)
     A, B, C = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
     # Each triangle from its longest side to the corner across from it.
     L = np.stack([np.linalg.norm(B - C, axis=1), np.linalg.norm(C - A, axis=1), np.linalg.norm(A - B, axis=1)], 1)
@@ -70,7 +74,7 @@ def inside(X, P, tri):
         la, lb, lc = (np.linalg.norm(v, axis=2) for v in (A, B, C))
         det = (A * np.cross(B, C)).sum(2)
         out[a:a + 16] = 2 * np.arctan2(det, la * lb * lc + (A * B).sum(2) * lc + (B * C).sum(2) * la + (C * A).sum(2) * lb).sum(1)
-    return out / (4 * np.pi) > 0.5
+    return np.abs(out) / (4 * np.pi) > 0.5
 
 
 def parts_of(ob):
@@ -184,6 +188,18 @@ class Checker:
                     k[far[~inside(x[far], P, self.skin.tri)]] = -9
                 j = int(k.argmax())
                 note('deep', k[j] - SOFT.get(m, 0), f'{name} ({m}) in his {self.skin.part[self.skin.tri[f[j]][0]]} at ' + ', '.join(f'{v:.0f}' for v in x[j]), i)
+            # And what of him is inside the kit: a foot can be whole in a box whose sides are clear of it.
+            body = P[~self.skin.hand]
+            for name, parts, pts, place in rigid:
+                R, t = place(i) if place else (np.eye(3), np.zeros(3))
+                X = (body - t) @ np.asarray(R)
+                for (v, f, m), x in zip(parts, pts):
+                    lo, hi = np.min(v, 0), np.max(v, 0)
+                    near = X[((X > lo) & (X < hi)).all(1)] if (hi - lo).min() > 2 * DEEP else X[:0]
+                    if len(near):
+                        k = cKDTree(x).query(near)[0] - SOFT.get(m, 0)
+                        k[~inside(near, np.asarray(v, float), fans(f))] = -9
+                        note('deep', k.max(), f'he is in the {name} ({m}) at ' + ', '.join(f'{c:.0f}' for c in np.asarray(R) @ near[k.argmax()] + t), i)
         bad = {}
         if worst['hand'][0] > HAND:
             bad['hand'] = f'hand {worst["hand"][1]} is {worst["hand"][0]:.1f} cm off what it holds at picture {worst["hand"][2]}'
