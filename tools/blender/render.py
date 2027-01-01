@@ -1,16 +1,19 @@
 """Renders the exercise figure's pictures.
 
   python render.py <figure.blend> <entry.json> <out dir> [--frames=a-b] [--size=960x720] [--samples=48]
-                   [--threads=0] [--view=az,el] [--stills]
+                   [--threads=0] [--view=az,el] [--pick=i,j,…] [--drape=<drape.npz>]
+                   [--focus=head:0.30]   (a close-up: a bone of posing.bones and how much to see, metres)
 
 entry.json comes from frames.mjs. Writes one EXR per distinct picture, <out>/<index>.exr, with every
 layer compose.mjs and pack-figure.mjs need, and skips the ones already there, so a run can stop and go
 on, and many machines can share an entry by frame range. The clothes are draped for every picture
 first (drape.npz in <out>), always in the same order, so each machine gets the same folds.
 """
+import hashlib
 import json
 import math
 import os
+import resource
 import sys
 import time
 
@@ -75,10 +78,14 @@ class Stage:
                 if s in held:
                     h[s] = {held[s]: 1.0}
                     continue
+                hold = (self.d.get('spine') or {}).get('hold', {}).get(s)
+                if hold:
+                    h[s] = hold['hand']
+                    continue
                 flat = 'hd' + s in u['held']
                 q = u['j']['q']['hd' + s]
                 curl = min(1, max(0, u['j']['curl'][s]))
-                h[s] = {'flat': 1.0} if flat else {'loose': 0.35 + 0.65 * curl, 'open': 0.65 * (1 - curl)}
+                h[s] = {'flat': 1.0} if flat else {'loose': 0.7 + 0.3 * curl, 'open': 0.3 * (1 - curl)}
             out.append(h)
         return out
 
@@ -89,7 +96,7 @@ class Stage:
             make = equipment.MAKERS.get(e['type'])
             if make:
                 self.kit.append((i, make()))
-        for p in d['props']:
+        for p in d['props'] + (d.get('spine') or {}).get('kit', []):
             if p['type'] == 'chair':
                 equipment.chair(p)
             elif p['type'] == 'wall':
@@ -131,7 +138,10 @@ class Stage:
             loc, nor, f = garments.nearest(bvh, P)
             q = self._raw_at(me, raw, loc, f)
             m = garments.Mesh(garments.polys(ob.data), len(P))
-            for k, v in zip(('glow', 'fibre', 'along'), muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), which)):
+            # The top lights for the trunk, shoulders and arms, the shorts for the hips and legs.
+            low = {'glutes', 'quads', 'hamstrings', 'hipFlexors'}
+            mine = {k: v for k, v in which.items() if (k in low) == (ob is self.shorts)}
+            for k, v in zip(('glow', 'fibre', 'along'), muscles.masks(m.smooth(q, 4), m.smooth(nor, 4), mine)):
                 character.attribute(ob.data, k, m.smooth(v, 5) if k == 'glow' else v)
 
     @staticmethod
@@ -219,7 +229,7 @@ class Stage:
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
             # Only what faces the same way as the top there: a thigh folded against the belly is over it.
-            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.026) & (h > -0.005) & ((nor * N).sum(1) > 0.35), h + 0.006, 0)
+            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.026) & (h > -0.007) & ((nor * N).sum(1) > 0.25), h + 0.009, 0)
         m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
         P = c['shorts'].copy()
         loc, nor, k = above(P, m.normals(P), character.read(self.shorts.data, 'from_waist') < 0.135)
@@ -270,6 +280,9 @@ class Stage:
             pts.append(self.points(i))
         P = np.concatenate(pts)
         a, e = math.radians(az), math.radians(el)
+        # Room for the shadow under whatever is near the floor.
+        low = P[P[:, 2] < 0.32] * (1, 1, 0) + (0.11 * math.sin(a), -0.11 * math.cos(a), self.floor_z)
+        P = np.concatenate([P, low])
         back = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
         right = np.array([math.cos(a), math.sin(a), 0.0])
         up = np.cross(back, right)
@@ -300,22 +313,71 @@ def default_view(d):
     return VIEWS.get(d['view'], VIEWS['side'])
 
 
-def drape_all(st, out):
+def drape_order(d):
+    """The pictures in the order the body passes through them: from one pose to the other where a rep
+    has two (so the way there and the way back are one way), else once round the loop, which closes."""
+    U = d['unique']
+    names = sorted({k for u in U for k in u['pose']})
+    if len(names) <= 2:
+        return sorted(range(len(U)), key=lambda i: U[i]['pose'].get(names[-1], 0.0)), False
+    seq = []
+    for p in d['loop']:
+        if not seq or seq[-1] != p['f']:
+            seq.append(p['f'])
+    return (seq[:-1] if seq[0] == seq[-1] else seq), True
+
+
+def drape_all(st, out, f=None):
     """The clothes at every picture, settled in order, kept beside the pictures."""
-    f = os.path.join(out, 'drape.npz')
+    f = f or os.path.join(out, 'drape.npz')
     n = len(st.d['unique'])
+    # Only for this motion on this figure (a rebuilt one has other clothes), with this spine.
+    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine')], sort_keys=True).encode())
+    for ob in (st.body, st.shirt, st.shorts):
+        key.update(character.verts(ob.data).astype(np.float32).tobytes())
+    key = key.hexdigest()
     if os.path.exists(f):
         z = np.load(f)
-        if z['shirt'].shape[0] == n and str(z['hash']) == st.d['hash']:
+        if str(z['key']) == key:
             st.cloth = {i: {'shirt': z['shirt'][i].astype(float), 'shorts': z['shorts'][i].astype(float)} for i in range(n)}
             return 0.0
     t = time.time()
-    for i in range(n):
-        S = st.solve(i)
-        character.pose_rig(st.rig, S)
-        bpy.context.view_layer.update()
-        st.drape(i, S)
-    np.savez_compressed(f + '.tmp.npz', hash=st.d['hash'], **{k: np.stack([st.cloth[i][k] for i in range(n)]).astype(np.float32) for k in ('shirt', 'shorts')})
+    order, ring = drape_order(st.d)
+    got = [[] for _ in range(n)]
+    for lap in range(2 if ring else 1):
+        for i in order:
+            S = st.solve(i)
+            character.pose_rig(st.rig, S)
+            bpy.context.view_layer.update()
+            c = st.drape(i, S)
+            if lap == (1 if ring else 0):
+                got[i].append({k: c[k] - st.wardrobe.was[k][1] for k in c})
+                skin = st.skinned_at = getattr(st, 'skinned_at', {})
+                skin[i] = {k: st.wardrobe.was[k][1] for k in c}
+    # How the cloth lies off its skinned place, eased along the way the body moves: folds grow and go
+    # smoothly, and a picture looks the same whichever way the rep passes it.
+    for k in ('shirt', 'shorts'):
+        off = np.stack([np.mean([g[k] for g in got[i]], 0) for i in range(n)])
+        seq = off[order]
+        r = 4
+        w = np.exp(-0.5 * (np.arange(-r, r + 1) / 1.7) ** 2)
+        m = len(order)
+        out_seq = np.zeros_like(seq)
+        tot = np.zeros(m)
+        for j, wj in zip(range(-r, r + 1), w):
+            q = np.arange(m) + j
+            ok = np.ones(m, bool) if ring else (q >= 0) & (q < m)
+            out_seq[ok] += wj * seq[q[ok] % m]
+            tot[ok] += wj
+        out_seq /= tot[:, None, None]
+        new = np.zeros_like(off)
+        count = np.zeros(n)
+        for at, i in enumerate(order):
+            new[i] += out_seq[at]
+            count[i] += 1
+        for i in range(n):
+            st.cloth[i][k] = st.skinned_at[i][k] + new[i] / count[i]
+    np.savez_compressed(f + '.tmp.npz', key=key, **{k: np.stack([st.cloth[i][k] for i in range(n)]).astype(np.float32) for k in ('shirt', 'shorts')})
     os.replace(f + '.tmp.npz', f)
     return time.time() - t
 
@@ -340,7 +402,8 @@ def main(argv):
     w, h = (int(v) for v in opt.get('size', '960x720').split('x'))
     n = len(d['unique'])
     a, b = (int(v) for v in opt['frames'].split('-')) if 'frames' in opt else (0, n - 1)
-    todo = [i for i in range(a, min(b, n - 1) + 1) if not os.path.exists(os.path.join(out, f'{i:03d}.exr'))]
+    want = [int(v) for v in opt['pick'].split(',')] if 'pick' in opt else range(a, min(b, n - 1) + 1)
+    todo = [i for i in want if not os.path.exists(os.path.join(out, f'{i:03d}.exr'))]
     if not todo:
         print('nothing to do')
         return
@@ -348,24 +411,32 @@ def main(argv):
     st = Stage(blend, d)
     az, el = (float(v) for v in opt['view'].split(',')) if 'view' in opt else default_view(d)
     target, dist = st.fit(az, el, w / h)
-    td = drape_all(st, out)
+    td = drape_all(st, out, opt.get('drape'))
     looks.engine(int(opt.get('samples', 48)), int(opt.get('threads', 0)))
     looks.camera(az, el, target, dist, LENS)
     looks.studio(az, el, target, 1.0, st.floor_z)
     r = bpy.context.scene.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100
+    if 'focus' in opt:
+        bone, wide = opt['focus'].split(':')
+        st.pose(todo[0])
+        at = st.S[bone] @ (st.B.R.head_c if bone == 'head' else posing.bones(st.B.R)[bone][0] if not bone.startswith('hand') else st.B.R.F[bone] @ Vector((0, 0.085, 0.02)))
+        looks.camera(az, el, at, float(wide) * LENS / 36.0, LENS)
+        st.reach = [0.0, 0.0, 1.0, 1.0]
     r.use_border, r.use_crop_to_border = True, False
     r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = st.reach
     with open(os.path.join(out, 'scene.json'), 'w') as f:
         json.dump({'name': d['name'], 'hash': d['hash'], 'size': [w, h], 'view': [az, el], 'target': list(target), 'distance': dist, 'lens': LENS, 'reach': st.reach, 'samples': int(opt.get('samples', 48))}, f)
     print(f'{d["name"]}: {len(todo)} pictures to render, set up in {time.time() - t0:.0f} s (clothes {td:.0f} s)', flush=True)
     for i in todo:
-        t = time.time()
+        t, c = time.time(), resource.getrusage(resource.RUSAGE_SELF)
         st.pose(i)
         tmp = os.path.join(out, f'tmp-{os.getpid()}.exr')
         write_exr(tmp)
         os.replace(tmp, os.path.join(out, f'{i:03d}.exr'))
-        print(f'picture {i} {time.time() - t:.1f} s', flush=True)
+        c2 = resource.getrusage(resource.RUSAGE_SELF)
+        # Processor seconds too: they don't depend on what else the machine is doing.
+        print(f'picture {i} {time.time() - t:.1f} s, processor {c2.ru_utime + c2.ru_stime - c.ru_utime - c.ru_stime:.1f} s', flush=True)
 
 
 if __name__ == '__main__':

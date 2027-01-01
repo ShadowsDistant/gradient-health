@@ -292,7 +292,7 @@ class Body:
         F = self.R.F['hand.L'].to_3x3()
         wr = self.R.J['wrist.L']
         cy, cz = GRIP
-        out = {'thumb': (30, 30, 34, 44, 0)}
+        out = {'thumb': (46, 42, 30, 45, 1)}
         for f in FINGERS[1:]:
             p = [F.transposed() @ (q - wr) * 100 for q in self.R.J[f + '.L']]
             n = [math.hypot(b.y - a.y, b.z - a.z) for a, b in zip(p, p[1:])]
@@ -413,6 +413,14 @@ class Body:
                 p_el, mid = p_sh + sw @ (p_el - p_sh), p_el
                 p_wr = p_el + sw @ (fl @ (p_wr - mid))
                 Rua, Rhd = sw @ Rua, sw @ fl @ Rhd
+            hold = (spine or {}).get('hold', {}).get(n)
+            if hold:
+                # This hand rests on something that stays put (a chair's back): wrist, fingers, palm.
+                p_wr = _pb(hold['at'])
+                Rhd = C3 @ frame(hold['fingers'], hold['palm'])
+                e2 = self._mid(p_sh, p_el, p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
+                Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
+                p_el = e2
             # The shoulder blade: aimed at the shoulder from the breastbone's joint, tipped up as the
             # arm rises past 30 degrees (a third of the way the arm goes).
             sc = SC @ R.J['sc' + d]
@@ -569,7 +577,8 @@ class Body:
 
     # ------------------------------------------------------------------ fingers
     # Bends in degrees: each finger's three joints, its spread (+ away from the middle finger); the
-    # thumb's root across the palm and toward it, then its two joints. From the mesh's own rest.
+    # thumb's root across the palm and toward it, its two joints, and whether those fold it over a handle
+    # (1) or toward the palm (0). From the mesh's own rest.
     HANDS = {
         'rest': {f: (0, 0, 0, 0) for f in FINGERS},
         # Held out straight. (Flat on the floor or a wall is 'flat': solved from the palm, below.)
@@ -584,7 +593,6 @@ class Body:
         F = R.F['hand' + d].to_3x3()
         sg = 1 if s == 'L' else -1
         palm, along = F.col[2], F.col[1]
-        across = along.cross(palm) * 1.0  # +X of the hand
         for f in FINGERS:
             n = 5 if f == 'thumb' else 4
             a = [0.0] * n
@@ -606,7 +614,7 @@ class Body:
                 m = m @ about(p[0], root)
                 S[f'{f}1{d}'] = m
                 for i in (1, 2):
-                    m = m @ about(p[i], Matrix.Rotation(rad(a[i + 1]), 3, self._thumb_axis(p, i, palm, across, sg)))
+                    m = m @ about(p[i], Matrix.Rotation(rad(a[i + 1]), 3, self._thumb_axis(p, i, palm, along, a[4])))
                     S[f'{f}{i + 1}{d}'] = m
                 continue
             dirn = (p[1] - p[0]).normalized()
@@ -624,9 +632,8 @@ class Body:
         return d.cross(palm).normalized()
 
     @staticmethod
-    def _thumb_axis(p, i, palm, across, sg):
-        # The thumb's own joints fold it toward the index finger's side of the palm.
+    def _thumb_axis(p, i, palm, along, over):
+        """Which way the thumb's own joints bend it: toward the palm, or (over = 1) over what the hand
+        holds, toward the fingers."""
         d = (p[i + 1] - p[i]).normalized()
-        toward = (palm * 0.55 - across * sg * 0.0 + Vector((0, 0, 0)))
-        ax = d.cross(toward)
-        return ax.normalized()
+        return d.cross(palm * (1 - over) + along * over).normalized()

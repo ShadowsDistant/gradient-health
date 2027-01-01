@@ -58,9 +58,9 @@ def wood():
     o = n.node('TexCoord').outputs['Object']
     s = n.node('Mapping')
     n.put(s.inputs[0], o)
-    s.inputs['Scale'].default_value = (4, 22, 22)
-    g = n.noise(s.outputs[0], 3.0, 4.0, 0.6)
-    n.principled(Base_Color=n.mix(n.ramp(g, 0.3, 0.7), (0.42, 0.27, 0.15), (0.58, 0.40, 0.24)), Roughness=0.45, Coat_Weight=0.25, Coat_Roughness=0.3)
+    s.inputs['Scale'].default_value = (1.2, 7, 7)
+    g = n.noise(s.outputs[0], 3.0, 2.0, 0.5)
+    n.principled(Base_Color=n.mix(n.ramp(g, 0.3, 0.7), (0.46, 0.31, 0.18), (0.56, 0.39, 0.24)), Roughness=0.45, Coat_Weight=0.25, Coat_Roughness=0.3)
     return m
 
 
@@ -176,17 +176,17 @@ def leg(x0, y0, z0, x1, y1, z1, r0=1.7, r1=1.25):
 
 def chair(p):
     h, d, w = p.get('h', 45), 44, p['w']
-    x = p['x']
-    parts = [(*rbox(w, 4.5, d, 1.9, (x + w / 2, h - 2.25, 0)), 'wood')]
+    x, zc, tall = p['x'], p.get('z', 0), p.get('tall', 45)
+    parts = [(*rbox(w, 4.5, d, 1.9, (x + w / 2, h - 2.25, zc)), 'wood')]
     for lx, lz in ((3.5, 1), (w - 3.5, 1), (3.5, -1), (w - 3.5, -1)):
         out = -1.2 if lx < w / 2 else 1.2
-        parts.append((*leg(x + lx, h - 4, lz * (d / 2 - 4), x + lx + out, 0, lz * (d / 2 - 2.6)), 'wood'))
+        parts.append((*leg(x + lx, h - 4, zc + lz * (d / 2 - 4), x + lx + out, 0, zc + lz * (d / 2 - 2.6)), 'wood'))
     if p.get('back'):
         s = 1 if p['back'] > 0 else -1
         bx = x + w - 2.4 if s > 0 else x + 2.4
         for lz in (1, -1):
-            parts.append((*leg(bx, h - 2, lz * (d / 2 - 3.4), bx + s * 4.5, h + 45, lz * (d / 2 - 3.4), 1.6, 1.3), 'wood'))
-        v, f = rbox(2.6, 15, d - 3, 1.2, (bx + s * 3.3, h + 34.5, 0))
+            parts.append((*leg(bx, h - 2, zc + lz * (d / 2 - 3.4), bx + s * 4.5, h + tall, zc + lz * (d / 2 - 3.4), 1.6, 1.3), 'wood'))
+        v, f = rbox(2.6, 13, d - 3, 1.2, (bx + s * 3.6, h + tall - 7.5, zc))
         parts.append((v, f, 'wood'))
     return piece('chair', parts)
 

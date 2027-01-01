@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector
 import posing
 
 SKIN = (0.694, 0.397, 0.223)  # #d9a982 in linear light: the tone the render is made in
-SHIRT = 0.50                  # the top's neutral grey in linear light
+SHIRT = 0.20                  # the top's neutral grey in linear light (dark: nothing pale shows at a mask's edge)
 HAIR = (0.020, 0.0125, 0.0085)
 
 
@@ -20,6 +20,7 @@ class N:
     """A material's nodes, written as expressions."""
 
     def __init__(self, mat):
+        self.mark = not mat.name.startswith('studio')
         self.t = mat.node_tree
         self.t.nodes.clear()
         self.out = self.t.nodes.new('ShaderNodeOutputMaterial')
@@ -93,6 +94,8 @@ class N:
         for k, v in kw.items():
             self.put(n.inputs[k.replace('_', ' ')], v)
         self.t.links.new(n.outputs[0], self.out.inputs['Surface'])
+        if self.mark:
+            self.aov('solid', 1.0)  # the figure and its kit: everything but the floor's shadow
         return n
 
     def aov(self, name, v):
@@ -403,7 +406,7 @@ def engine(samples=48, threads=0):
     v.look = 'None'
     v.exposure, v.gamma = 0.0, 1.0
     vl = bpy.context.view_layer
-    for a in ('skin', 'shirt', 'glow'):
+    for a in ('skin', 'shirt', 'glow', 'solid'):
         if a not in [x.name for x in vl.aovs]:
             x = vl.aovs.add()
             x.name = a

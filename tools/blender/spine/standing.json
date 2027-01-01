@@ -1,6 +1,52 @@
 {
+  "$about": "As floor.json. hold: a hand that rests on something still, its wrist's place and which way its fingers and palm face (app axes, cm). kit: what stands beside him for it.",
   "legSwing": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic stretches (forward leg swing): the pelvis gives a little with the leg, the chest stays tall",
-    "poses": { "b": { "pelvis": -9, "ribs": 0 }, "m": {}, "f": { "pelvis": 9, "ribs": 3 } }
+    "poses": {
+      "b": {
+        "pelvis": -9,
+        "ribs": 0
+      },
+      "m": {},
+      "f": {
+        "pelvis": 9,
+        "ribs": 3
+      }
+    },
+    "hold": {
+      "F": {
+        "at": [
+          7,
+          98,
+          -33
+        ],
+        "fingers": [
+          0.93,
+          -0.36,
+          -0.06
+        ],
+        "palm": [
+          -0.36,
+          -0.93,
+          0
+        ],
+        "hand": {
+          "loose": 0.75,
+          "grip": 0.25
+        }
+      }
+    },
+    "kit": [
+      {
+        "type": "chair",
+        "x": 14,
+        "w": 43,
+        "z": -51,
+        "back": -1,
+        "tall": 51,
+        "h": 45
+      }
+    ],
+    "notes": "The move's first cue is to hold a wall or chair: his still hand rests on a chair's back (app axes, cm)."
   }
 }

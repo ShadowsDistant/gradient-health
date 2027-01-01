@@ -331,10 +331,11 @@ def ease_off(m, P, bvh, rounds, gap, keep=None):
         if keep is not None:
             Y[keep] = X[keep]
         X = Y
-        L, N, _ = nearest(bvh, X)
-        h = ((X - L) * N).sum(1)
-        low = h < gap
-        X[low] += (gap - h[low])[:, None] * N[low]
+        if r % 4 == 3 or r == rounds - 1:
+            L, N, _ = nearest(bvh, X)
+            h = ((X - L) * N).sum(1)
+            low = h < gap
+            X[low] += (gap - h[low])[:, None] * N[low]
     return X
 
 
@@ -365,7 +366,7 @@ def make_shirt(body, faces, W, names, R):
     m = Mesh(fs, len(P))
     bvh = BVHTree.FromPolygons([tuple(p) for p in body], faces)
     above = -((P - np.array(front)) @ np.array(up)) + NECK_BOW * np.minimum(np.abs(P[:, 0]), 0.13) ** 2 * up.z
-    X = ease_off(m, P + m.normals(P) * 0.004, bvh, 90, 0.0045, keep=np.abs(above) < 0.012)
+    X = ease_off(m, P + m.normals(P) * 0.004, bvh, 360, 0.0045, keep=np.abs(above) < 0.004)
     w = weights_from(P, body, W, 14, m)
     ix = {n: i for i, n in enumerate(names)}
     # Its hem hangs from the hips: it doesn't swing with a thigh.
@@ -425,7 +426,7 @@ def make_shorts(body, faces, W, names, R, length=0.53):
     fs = polys(me)
     m = Mesh(fs, len(P))
     bvh = BVHTree.FromPolygons([tuple(p) for p in body], faces)
-    X = ease_off(m, P + m.normals(P) * 0.004, bvh, 90, 0.005)
+    X = ease_off(m, P + m.normals(P) * 0.004, bvh, 200, 0.005)
     w = weights_from(P, body, W, 16, m)
     N = m.smooth(m.normals(X), 14)
     room = np.zeros(len(X))

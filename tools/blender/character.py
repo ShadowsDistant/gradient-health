@@ -287,7 +287,7 @@ def dress(body, eyes, rig, R):
     write_weights(shirt, names, w)
     shorts, w2 = garments.make_shorts(P, F, W, names, R)
     write_weights(shorts, names, w2)
-    for ob, mat in ((shirt, looks.cloth('shirt', (looks.SHIRT,) * 3, aov='shirt', collar=True)), (shorts, looks.cloth('shorts', (0.040, 0.043, 0.050), hem=0.018))):
+    for ob, mat in ((shirt, looks.cloth('shirt', (looks.SHIRT,) * 3, aov='shirt', collar=True, sheen=0.14)), (shorts, looks.cloth('shorts', (0.040, 0.043, 0.050), hem=0.018))):
         attribute(ob.data, 'cut', verts(ob.data))
         for k in ('glow', 'fibre', 'along'):
             attribute(ob.data, k, np.zeros(len(ob.data.vertices)))

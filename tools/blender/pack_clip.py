@@ -1,6 +1,6 @@
 """Packs an entry's rendered pictures into the clip the app plays: the neutral color beside its masks.
 
-  python pack_clip.py <pictures dir> <entry.json> <out.mp4> [--crf=27] [--codec=h264|vp9|av1] [--still=<index>:<out.png>]
+  python pack_clip.py <pictures dir> <entry.json> <out.mp4> [--crf=27] [--codec=h264|vp9|av1] [--still=<picture>]
 
 Each video frame holds six tiles of a W x H picture (960 x 720 makes an ordinary 1920 x 1080 frame):
 
@@ -95,6 +95,12 @@ def main(argv):
     src, entry, out = pos
     d = json.load(open(entry))
     scene = json.load(open(os.path.join(src, 'scene.json')))
+    if 'still' in opt:
+        # One picture, packed the same way, as a PNG.
+        i = int(opt['still'])
+        f = frame(os.path.join(src, f'{i:03d}.exr'), scene)
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{f.shape[1]}x{f.shape[0]}', '-i', '-', '-frames:v', '1', '-update', '1', out], input=f.tobytes(), check=True)
+        return
     cache = {}
     for i in sorted({p['f'] for p in d['loop']}):
         cache[i] = frame(os.path.join(src, f'{i:03d}.exr'), scene)
