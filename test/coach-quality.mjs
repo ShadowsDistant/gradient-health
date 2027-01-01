@@ -5,12 +5,12 @@
 //   node test/coach-quality.mjs            the score, held to the floor below
 //   node test/coach-quality.mjs --all      every answer, as the chat shows it
 //   COACH_ROOT=<dir> node test/coach-quality.mjs --score   the same questions to another version
-// 1.16.0 scored 49 of 389 (13%) on the questions and 6 of 16 on Tailor my plan.
+// 1.16.0 scored 49 of 392 (13%) on the questions and 6 of 16 on Tailor my plan.
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { people, QUESTIONS, TAILOR } from './coachfixture.mjs';
 
-const FLOOR = { questions: 389, tailor: 16 };
+const FLOOR = { questions: 392, tailor: 16 };
 
 const other = process.env.COACH_ROOT;
 const { load, check, section, done } = await import(other ? pathToFileURL(join(other, 'test/lib.mjs')).href : './lib.mjs');

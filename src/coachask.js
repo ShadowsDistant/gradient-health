@@ -50,7 +50,7 @@
     ['works', [[/\b(?:what|which) (?:muscles?|muscle groups?|parts?)\b.*\b(?:work|works|train|trains|use|uses|hit|hits|target|targets|do|does)\b/, 14], [new RegExp(`\\b(?:do|does|will|is|are) (?!i\\b|my\\b|we\\b)(?:\\w+ ){1,4}(?:work|train|hit|target|good for|use)\\b.*\\b${ANYM}\\b`), 13]]],
     ['tired', [[/\b(?:feel|feeling|felt|am i|im|i am|so|always|why) (?:\w+ ){0,3}(?:tired|weak|drained|sluggish|exhausted|flat|worn out|run down|knackered|wiped)\b/, 14], [/\b(?:no|low|zero) energy\b/, 10]]],
     ['ill', [[/\b(?:a|the|my|this|got|bad|head|chest|have) (?:\w+ )?cold\b|\b(flu|fever|sick|ill|covid|virus|infection|cough(?:ing)?|sore throat|stomach bug|unwell|under the weather|throwing up|nauseous)\b/, 9]]],
-    ['alcohol', [[/\b(beers?|wine|alcohol|drunk|hungover|hangover|booze|drinks|drinking|cocktails?|vodka|whisky|whiskey|pints?)\b/, 9]]],
+    ['alcohol', [[/\b(beers?|wine|alcohol|drunk|hungover|hangover|booze|drinks|drinking|cocktails?|vodka|whisky|whiskey|pints?)\b/, 9], [/\b(?:a|one|two|few|couple of|any) drinks?\b/, 9]]],
     ['supps', [[/\b(creatine|supplements?|pre ?workout|vitamins?|bcaas?|fat burners?|steroids?|collagen|omega|magnesium|ashwagandha|protein powder)\b/, 9], [/\b(caffeine|coffee|energy drinks?|espresso|red bull)\b/, 9]]],
     ['bodies', [[/\b(arthritis|rheumat\w*|osteopor\w*|bone density|blood pressure|hypertension|wheelchair|diabet\w*|heart condition|heart disease|health conditions?|pregnan\w*|flare)\b/, 10], [/\b(my bones?|my age|too old|older|at \d\d)\b/, 7], [/\bsafe for\b/, 4]]],
     ['pain', [[/\b(hurts?|hurting|pain|pains|painful|injur\w*|killing me|tweaked|sprain\w*|strain\w*|pulled (?:a|my)|twinge|acting up)\b/, 7], [/\b(knees?|elbows?|wrists?|ankles?|hips?|neck|joints?|shoulders?|back)\b(?=.*\b(?:hurt|pain|ache|kill|sore|stiff|act))/, 3], [/\b(?:knees?|elbows?|wrists?|ankles?|hips?|neck|joints?|shoulders?|back)\b.*\b(?:feels?|feeling|is|are|felt) (?:\w+ )?(?:off|weird|funny|wrong|bad|dodgy|tweaky|clicky|clicking|unstable)\b/, 9]]],
@@ -647,6 +647,7 @@
       return 'If it\'s all above the neck (a runny nose, a sore throat), an easy, shorter session is fine. With a fever, a chesty cough or aches all over, **rest** until you\'ve felt normal for a day. Missing a few days costs you nothing.';
     },
     alcohol(S, day, x) {
+      if (S.profile.age > 0 && S.profile.age < 18) return 'Skip it. You\'re still growing, and alcohol hits your sleep, your balance and your recovery harder at your age. If you\'ve had some, drink water, eat, and leave training until tomorrow. If drinking is a worry, talk to a doctor or an adult you trust.';
       if (/\bhungover|\bhangover|\bdrunk\b/.test(x.t)) return 'Skip anything hard today. Drink water, eat, and if you feel human later take a walk or an easy short session. Your balance and grip are worse than they feel. Tomorrow is soon enough.';
       if (/\blast night\b|\byesterday\b|\bi had\b|^ had\b/.test(x.t)) return 'It hits your sleep more than your muscles. Have some water and a proper meal, then train if you feel normal. If you\'re rough, ask me to make today **shorter or easier**, or go for a walk instead.';
       return 'One or two won\'t undo a workout. More than that slows muscle repair and wrecks your sleep, and it\'s the sleep you\'ll notice. If you\'re having a drink, eat first, keep it away from bedtime and have water alongside.';
@@ -869,7 +870,7 @@
 
   // Asking about losing weight or eating less. To someone under 18, or lean for their height, the app
   // gives no pace, target or tip for it, whatever goal they picked (GH.health.noLoss).
-  const LOSS = /\b(los(e|ing)|drop(ping)?|shed(ding)?|burn(ing)?|cut(ting)?|get(ting)? rid of)\b[^.?!]*\b(weight|fat|belly|stomach|tummy|pounds|lbs?|kgs?|kilos?|inches|calories)\b|\b(weight|fat)[ -]loss\b|\b(get(ting)?|be(ing)?|becom(e|ing)|look(ing)?|stay(ing)?) (\w+ )?(slim|skinny|thin|lean)(mer|nier|ner|er)?\b|\bslim(ming)? down\b|\bcutting\b(?! (my|the|this|a|out)\b)|\bdieting\b|\bon a diet\b|\beat(ing)? (a (lot|little|bit) )?less\b|\bfewer calories\b|\bcalorie deficit\b/i;
+  const LOSS = /\b(los(e|ing)|drop(ping)?|shed(ding)?|burn(ing)?|cut(ting)?|get(ting)? rid of)\b[^.?!]*\b(weight|fat|belly|stomach|tummy|pounds|lbs?|kgs?|kilos?|inches|calories)\b|\b(weight|fat)[ -]loss\b|\b(get(ting)?|be(ing)?|becom(e|ing)|look(ing)?|stay(ing)?) (\w+ )?(slim|skinny|thin|lean)(mer|nier|ner|er)?\b|\bslim(ming)? down\b|\bcutting\b(?! (my|the|this|a|out)\b)|\bdieting\b|\bon a diet\b|\beat(ing)? (a (lot|little|bit) )?less\b|\bfewer calories\b|\bcalorie deficit\b|\b(?:do|doing|start|on|need) a cut\b|\b(?:should|can) i cut\b(?! (?:my|the|this|a|out|today|down|sets?|short)\b)|\bbulk(?:ing)? or (?:a )?cut(?:ting)?\b/i;
   // ("Am I losing weight?" asks for the trend, which they get.)
   const asksLoss = (S, day, q) => LOSS.test(String(q || '')) && !/\b(am|have|did) i (still |been )?(losing|lost|lose)\b/i.test(String(q || '')) && H().noLoss(S, day);
   const noLossAnswer = (S) => (S.profile.age > 0 && S.profile.age < 18
