@@ -217,6 +217,26 @@ def standing_kit():
     return {**STANDING, **getattr(equipment, 'PROPS', {})}
 
 
+def mat_size(d):
+    """The mat he needs (x0, x1, z0, z1; cm, the app's axes): under all of him that's down there over the
+    rep, and under what he holds just off it: legs lifted from the floor have their mat under them."""
+    lo = []
+    for u in d['unique']:
+        j = u['j']
+        lo += [j[k] for k in ('head', 'hip', 'anN', 'anF', 'knN', 'knF', 'wrN', 'wrF') if j[k][1] < (30 if k[0] == 'w' else 75)]
+        if j['head'][1] < 17:
+            lo += [[j['head'][0] + s * 25, 0, j['head'][2]] for s in (1, -1)]  # his head is higher up than the bakes' figure's
+        # Fingertips and toes, past the wrists and ankles.
+        for k, q, n in (('wrN', 'hdN', 19), ('wrF', 'hdF', 19), ('anN', 'ftN', 20), ('anF', 'ftF', 20), ('anN', 'ftN', -8), ('anF', 'ftF', -8)):
+            if j[k][1] < 20:
+                v = Quaternion((j['q'][q][3], *j['q'][q][:3])) @ Vector((0, n, 0))
+                lo.append([j[k][0] + v.x, 0, j[k][2] + v.z])
+    x0, x1 = min(p[0] for p in lo), max(p[0] for p in lo)
+    z0, z1 = min(p[2] for p in lo), max(p[2] for p in lo)
+    cz, half, pad = (z0 + z1) / 2, max(30.0, (z1 - z0) / 2 + 4), 3
+    return x0 - pad, x1 + pad, cz - half, cz + half
+
+
 def kit_missing(d):
     """The types of kit a move uses that nobody has modelled yet."""
     moving = getattr(equipment, 'MOVING', {})
@@ -306,23 +326,7 @@ class Stage:
         moving = getattr(equipment, 'MOVING', {})
         self.moving = [moving[e['type']](e, d, self) for e in d['equip'] + props if e['type'] in moving]
         if self.lying or any(p['type'] == 'mat' for p in d['props']):
-            lo = []
-            for u in d['unique']:
-                j = u['j']
-                lo += [j[k] for k in ('head', 'hip', 'anN', 'anF', 'knN', 'knF', 'wrN', 'wrF') if j[k][1] < 30]
-                if j['head'][1] < 17:
-                    lo += [[j['head'][0] + s * 25, 0, j['head'][2]] for s in (1, -1)]  # his head is higher up than the bakes' figure's
-                # Fingertips and toes, past the wrists and ankles.
-                for k, q, n in (('wrN', 'hdN', 19), ('wrF', 'hdF', 19), ('anN', 'ftN', 20), ('anF', 'ftF', 20), ('anN', 'ftN', -8), ('anF', 'ftF', -8)):
-                    if j[k][1] < 20:
-                        v = Quaternion((j['q'][q][3], *j['q'][q][:3])) @ Vector((0, n, 0))
-                        lo.append([j[k][0] + v.x, 0, j[k][2] + v.z])
-            x0, x1 = min(p[0] for p in lo), max(p[0] for p in lo)
-            z0, z1 = min(p[2] for p in lo), max(p[2] for p in lo)
-            cz = (z0 + z1) / 2
-            half = max(30.0, (z1 - z0) / 2 + 4)
-            pad = 3
-            equipment.floor_mat(x0 - pad, x1 + pad, cz - half, cz + half)
+            equipment.floor_mat(*mat_size(d))
             self.floor_z = -0.8 * CM
 
     def _glow(self):
@@ -503,7 +507,7 @@ class Stage:
     def points(self, i):
         """Points that bound the picture: the posed body's surface and the kit."""
         P, _, _ = self.body_now() if self.wardrobe else (self.body_now()[0], None, None)
-        out = [P[::7]]
+        out = [P[::7], crown() @ np.array(self.S['head'])[:3, :3].T + np.array(self.S['head'])[:3, 3]]
         for _, ob in self.kit:
             m = np.array(ob.matrix_world)
             co = character.verts(ob.data)
@@ -512,18 +516,8 @@ class Stage:
             out.append(self.gear.points(i, 'him'))
         return np.concatenate(out)
 
-    FILL = 0.885  # how much of the frame's height or width he takes at his largest
-    # Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
-    # he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
-    STAND, HEAD_Y = 5.42, 0.76
-
-    def standing(self, i=0):
-        u = self.d['unique'][i]['j']
-        return not self.lying and u['hip'][1] > 72 and u['head'][1] - u['hip'][1] > 45 and not any(p['type'] in ('bench', 'machine') for p in self.d['props'])
-
     def fit(self, az, el, aspect, every=6):
-        """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
-        fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
+        """A camera at (az, el) that holds the whole rep: (target, distance)."""
         U = self.d['unique']
         ends = {max(range(len(U)), key=lambda i: U[i]['pose'].get(k, 0)) for u in U for k in u['pose']}  # where he's furthest
         idx = sorted(set(range(0, len(U), every)) | {len(U) - 1} | ends)
@@ -539,53 +533,98 @@ class Stage:
         for n in ('chair', 'mat'):
             if n in bpy.data.objects:
                 rest.append(character.verts(bpy.data.objects[n].data))
-        P = np.concatenate(him)
-        a, e = math.radians(az), math.radians(el)
-        # Room for the shadow under whatever is near the floor.
-        rest.append(P[P[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), self.floor_z))
-        Q = np.concatenate([P] + rest)
-        back = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
-        right = np.array([math.cos(a), math.sin(a), 0.0])
-        up = np.cross(back, right)
-        tx = 18.0 / LENS
-        ty = tx / aspect
+        him, rest = np.concatenate(him), np.concatenate(rest) if rest else np.empty((0, 3))
+        got = framed(az, el, aspect, him, rest, np.concatenate(cut) if cut else None, np.array(heads), stands(self.d), self.floor_z)
+        if got['own']:
+            print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
+        self.fills, self.frame, self.reach = got['fills'], got['frame'], got['reach']
+        return Vector(got['target']), got['dist']
 
-        def seen(X, t, D):
-            q = X - t
-            z = D - q @ back
-            x, y = (q @ right) / (z * tx), (q @ up) / (z * ty)
-            return x.min(), x.max(), y.min(), y.max()
-        t, D = (Q.min(0) + Q.max(0)) / 2, 5.0
-        for _ in range(24):
-            x0, x1, y0, y1 = seen(Q, t, D)
-            t = t + right * (x0 + x1) / 2 * D * tx + up * (y0 + y1) / 2 * D * ty
-            h0, h1, v0, v1 = seen(P, t, D)
-            all_in = max((x1 - x0) / 2, (y1 - y0) / 2) / 0.985
-            D *= max(max((h1 - h0) / 2, (v1 - v0) / 2) / self.FILL, all_in)
-        if self.standing() and D < self.STAND * 1.12:
-            # (Arms or a bar overhead need more room than that: those keep their own fit.)
-            top, own = heads[int(np.argmax([h[2] for h in heads]))], (t, D)
-            D = self.STAND
-            for _ in range(12):
-                x0, x1, _, _ = seen(Q, t, D)
-                h = seen(top[None], t, D)[2]
-                t = t + right * (x0 + x1) / 2 * D * tx + up * (h - self.HEAD_Y) * D * ty
-            if max(abs(v) for v in seen(P, t, D)) > 0.98 or self.gear and max(abs(v) for v in seen(Q, t, D)) > 0.995:
-                # Never cut off.
-                print(f'{self.d["name"]}: too big for the shared standing frame, so it has its own')
-                t, D = own
-        h0, h1, v0, v1 = seen(P, t, D)
+
+def crown():
+    """A few hundred points of the hair of the figure in the open file, as it is at rest: it rides on his
+    head, and stands higher than his skin."""
+    out = []
+    for o in bpy.data.objects:
+        if o.get('rides') == 'head' and not o.get('eye') and o.type == 'CURVES':
+            P = np.empty(len(o.data.points) * 3)
+            o.data.attributes['position'].data.foreach_get('vector', P)
+            out.append(P.reshape(-1, 3))
+    P = np.concatenate(out)
+    return P[::max(1, len(P) // 400)]
+
+
+FILL = 0.885  # how much of the frame's height or width he takes at his largest
+TOP, EDGE = 0.94, 0.985  # how far up he may come (3% of the height stays clear), and all else any way (-1..1)
+# Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
+# he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
+STAND, HEAD_Y = 5.42, 0.76
+
+
+def stands(d):
+    """Whether he starts a move on his feet, upright, with nothing to lie or sit on."""
+    u = d['unique'][0]['j']
+    return u['hip'][1] > 72 and u['head'][1] - u['hip'][1] > 45 and not any(p['type'] in ('bench', 'machine') for p in d['props'])
+
+
+def lens(az, el, aspect):
+    """What a camera at this angle sees: seen(points, target, distance) gives left, right, bottom and top
+    in the frame (-1..1), and the frame's right and up with how wide and high it is a metre away."""
+    a, e = math.radians(az), math.radians(el)
+    back = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+    right = np.array([math.cos(a), math.sin(a), 0.0])
+    up = np.cross(back, right)
+    tx = 18.0 / LENS
+    ty = tx / aspect
+
+    def seen(X, t, D):
+        q = X - t
+        z = D - q @ back
+        x, y = (q @ right) / (z * tx), (q @ up) / (z * ty)
+        return x.min(), x.max(), y.min(), y.max()
+    return seen, right * tx, up * ty
+
+
+def framed(az, el, aspect, him, rest, cut, heads, standing, floor_z):
+    """The camera that holds a whole rep. He (`him`: all the points of him and what he holds, over the
+    rep) fills FILL of the frame one way and is in the middle of it, as far as his mat, his chair, his
+    shadow and what he's on (`rest`) leave room. cut: kit that may run out of the frame."""
+    seen, right, up = lens(az, el, aspect)
+    a = math.radians(az)
+    shade = lambda X: X[X[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), floor_z)
+    P = him
+    Q = np.concatenate([P, rest, shade(P)])  # (room for the shadow under whatever is near the floor)
+    t, D = (Q.min(0) + Q.max(0)) / 2, 5.0
+    for _ in range(40):
         x0, x1, y0, y1 = seen(Q, t, D)
-        self.fills = [(h1 - h0) / 2, (v1 - v0) / 2]
-        self.frame = [float(v) for v in (x0, x1, y0, y1, h0, h1, v0, v1)]
-        if self.gear:
-            # Kit that runs out of the frame, and the shadow of what stands on the floor.
-            Q = np.concatenate([Q, *cut])
-            Q = np.concatenate([Q, Q[Q[:, 2] < 0.32] * (1, 1, 0) + (0.09 * math.sin(a), -0.09 * math.cos(a), self.floor_z)])
-            x0, x1, y0, y1 = seen(Q, t, D)
-        # What of the frame he and his shadow can reach (0..1, from the bottom left).
-        self.reach = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
-        return Vector(t), D
+        h0, h1, v0, v1 = seen(P, t, D)
+        k = max((h1 - h0) / 2 / FILL, (v1 - v0) / 2 / FILL, (x1 - x0) / 2 / EDGE, (y1 - y0) / 2 / EDGE, (v1 - y0) / (TOP + EDGE))
+        x = min(max((h0 + h1) / 2, x1 - EDGE * k), x0 + EDGE * k)
+        y = min(max((v0 + v1) / 2, y1 - EDGE * k, v1 - TOP * k), y0 + EDGE * k)
+        t = t + right * x * D + up * y * D
+        D *= k
+    own = False
+    if standing and D < STAND * 1.12:
+        # (Arms or a bar overhead need more room than that: those keep their own fit.)
+        top, mine = heads[int(np.argmax(heads[:, 2]))], (t, D)
+        D = STAND
+        for _ in range(12):
+            x0, x1, _, _ = seen(Q, t, D)
+            h = seen(top[None], t, D)[2]
+            t = t + right * (x0 + x1) / 2 * D + up * (h - HEAD_Y) * D
+        h0, h1, v0, v1 = seen(P, t, D)
+        if max(-h0, h1, -v0) > 0.98 or v1 > TOP or cut is not None and max(abs(v) for v in seen(Q, t, D)) > 0.995:
+            own, (t, D) = True, mine  # never cut off
+    h0, h1, v0, v1 = seen(P, t, D)
+    x0, x1, y0, y1 = seen(Q, t, D)
+    out = {'target': t, 'dist': D, 'own': own, 'fills': [(h1 - h0) / 2, (v1 - v0) / 2], 'frame': [float(v) for v in (x0, x1, y0, y1, h0, h1, v0, v1)]}
+    if cut is not None:
+        # Kit that runs out of the frame, and the shadow of what stands on the floor.
+        Q = np.concatenate([Q, cut])
+        x0, x1, y0, y1 = seen(np.concatenate([Q, shade(Q)]), t, D)
+    # What of the frame he and his shadow can reach (0..1, from the bottom left).
+    out['reach'] = [float(max(0.0, (x0 + 1) / 2 - 0.13)), float(max(0.0, (y0 + 1) / 2 - 0.05)), float(min(1.0, (x1 + 1) / 2 + 0.13)), float(min(1.0, (y1 + 1) / 2 + 0.03))]
+    return out
 
 
 def default_view(d):
