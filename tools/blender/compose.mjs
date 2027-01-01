@@ -36,18 +36,22 @@ export function shade(L, c0, c1, c2, a, sk, sh, gl, sp, level, out) {
   const rest = Math.max(0, 1 - sk - sh);
   const lum = 0.2126 * c0 + 0.7152 * c1 + 0.0722 * c2;
   const s = Math.min(sp, lum), keep = s * (1 - 0.35 * sh);
-  // The glow: eased in, mostly replacing the color under it (a blend with a blue shirt turns grey),
-  // brightest over the middle of the muscle.
-  let g = Math.min(1, gl * (0.55 + 0.5 * level)); g = g * g * (3 - 2 * g) * (0.45 + 0.55 * level);
-  // The shorts are dark: their light is measured against their own color, as the skin's and shirt's.
-  const body = 0.30 + 0.95 * Math.min(1.1, lum * (1 + 1.9 * sh + 8 * rest)), hot = 0.24 * g * g;
+  // The glow, like warmth under the surface: deep orange where it starts, lighter over the middle of
+  // the muscle, and his own shading still there in it. Cloth takes it a little stronger than skin.
+  const m0 = Math.min(1, gl * (1 + 0.22 * (sh + rest)));
+  const g = m0 * m0 * (3 - 2 * m0) * (0.40 + 0.60 * level), core = Math.max(0, m0 - 0.45) * 1.8 * level;
+  // The shirt is half as bright as the skin under the same light, the shorts darker still: each one's
+  // light is measured against its own color.
+  const light = Math.min(1.25, lum * (1 + 1.9 * sh + 8 * rest)), body = 0.16 + 1.25 * light;
+  const G0 = L.glow[0] * (body + 0.16 * core), G1 = L.glow[1] * (0.72 + 0.42 * core) * (body + 0.20 * core), G2 = L.glow[2] * (0.60 + 0.9 * core) * (body + 0.20 * core);
   let r = Math.max(0, c0 - s) * (sk * L.skin[0] + sh * L.shirt[0] + rest) + keep;
   let gr = Math.max(0, c1 - s) * (sk * L.skin[1] + sh * L.shirt[1] + rest) + keep;
   let b = Math.max(0, c2 - s) * (sk * L.skin[2] + sh * L.shirt[2] + rest) + keep;
-  const k = 0.90 * g;
-  r = r * (1 - k) + L.glow[0] * (body * k + hot);
-  gr = gr * (1 - k) + L.glow[1] * (body * k + hot);
-  b = b * (1 - k) + L.glow[2] * (body * k + hot);
+  // Blue goes first where the glow starts, or its edge over a blue shirt turns pink.
+  const k = 0.86 * g, edge = 4 * k * (1 - k);
+  r = r * (1 - k) + G0 * k;
+  gr = gr * (1 - k) + G1 * k;
+  b = b * (1 - k) * (1 - 0.45 * edge * (sh + 0.3 * sk)) + G2 * k;
   // A soft shoulder on brightness, colors easing toward white as they get there.
   const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b, t = (y * (1 + y * 0.2066)) / (1 + y * 0.45);
   const m = y > 1e-5 ? t / y : 1, sat = 0.90 - 0.25 * Math.max(0, Math.min(1, t - 0.45));
@@ -69,13 +73,17 @@ export function compose(src, W, H, L, level, flip, dst = Buffer.allocUnsafe(W * 
   const clean = (v) => (v < 0.02 ? 0 : v > 0.98 ? 1 : v);
   // The skin's and the shirt's edges, back to about the color's own sharpness.
   const crisp = (v) => { const t = Math.min(1, Math.max(0, (v - 0.22) / 0.56)); return t * t * (3 - 2 * t); };
+  // Right at the skin's edge its half-size mask falls short, and a pale line would stay on dark skin.
+  // There the color itself says what's skin: nothing else he touches is that orange.
+  const near = (v) => { const t = Math.min(1, Math.max(0, (v - 0.02) / 0.2)); return t * t * (3 - 2 * t); };
+  const skinAt = (v, r, b) => (v > 0.95 ? 1 : v < 0.02 ? 0 : Math.max(crisp(v), near(v) * Math.min(1, Math.max(0, ((r - b) / (r + 1e-4) - 0.18) / 0.3))));
   const bg = L.bg.map((v) => SRGB[Math.round(Math.min(1, v) * 4096)]);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const o = (y * W + (flip ? W - 1 - x : x)) * 3, p = y * S + x * 3;
     const a = clean(grey(W + x, y) / 255);
     if (a === 0) { dst[o] = bg[0]; dst[o + 1] = bg[1]; dst[o + 2] = bg[2]; continue; }
-    const k = 1 / BASE.headroom;
-    shade(L, LIN[src[p]] * k, LIN[src[p + 1]] * k, LIN[src[p + 2]] * k, a, crisp(tile(0, x, y)), crisp(tile(1, x, y)), clean(tile(2, x, y)), LIN[Math.round(tile(3, x, y) * 255)] * k, level, out);
+    const k = 1 / BASE.headroom, sk = skinAt(tile(0, x, y), LIN[src[p]], LIN[src[p + 2]]);
+    shade(L, LIN[src[p]] * k, LIN[src[p + 1]] * k, LIN[src[p + 2]] * k, a, sk, crisp(tile(1, x, y)) * (1 - sk), clean(tile(2, x, y)), LIN[Math.round(tile(3, x, y) * 255)] * k, level, out);
     for (let i = 0; i < 3; i++) dst[o + i] = SRGB[Math.round(Math.min(1, Math.max(0, out[i])) * 4096)];
   }
   return dst;
