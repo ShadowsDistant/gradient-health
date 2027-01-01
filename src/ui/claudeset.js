@@ -20,7 +20,7 @@
   const LIMITS_URL = 'https://platform.claude.com/settings/limits';
 
   /* ---------------------------------------------------------------- words and numbers */
-  const TONE = { 'claude-fable-5-1': 'indigo', 'claude-opus-5-5': 'violet', 'claude-sonnet-5-5': 'sky', 'claude-haiku-5-5': 'teal' };
+  const TONE = { 'claude-fable-5-2': 'indigo', 'claude-opus-5-6': 'violet', 'claude-sonnet-5-6': 'sky', 'claude-haiku-5-5': 'teal' };
   const ONE = { chat: 'Question', report: 'Weekly report', review: 'Plan check', build: 'Plan built', suggest: 'Suggestions', tailor: 'Tailor request' };
   const dollars = (x) => (x < 1 ? x.toFixed(2) : String(x));
   const price = (m) => `$${dollars(m.in)} in, $${dollars(m.out)} out per million tokens`;
@@ -51,7 +51,8 @@
   /* ---------------------------------------------------------------- the model and thinking */
   function modelRow(S, m) {
     const on = m.id === SP().model(S).id;
-    const note = m.note || 'An older model, still available';
+    // (What it keeps is said before it's picked, and needs the newer OK: pickModel.)
+    const note = `${m.note || 'An older model, still available'}${m.keeps ? `. Anthropic keeps what it gets for ${m.keeps} days` : ''}`;
     return `<li data-key="m-${m.id}"><button type="button" class="rf-list-row cl-pick" role="radio" aria-checked="${on}" data-act="claudePickModel" data-arg="${m.id}">
       <span class="rf-list-icon" data-tone="${TONE[m.id] || 'neutral'}">${U.icon('sparkle')}</span>
       <span class="rf-list-text"><span class="rf-list-title">${U.esc(m.name)}${m.id === SP().DEFAULT_MODEL ? ` ${U.badge('Recommended', 'accent')}` : ''}</span><span class="rf-list-sub">${U.esc(note)}</span><span class="rf-list-sub cl-price rf-num">${U.esc(`${price(m)} · ${about(withChoice(S, { model: m.id }), 'chat')} a question`)}</span></span>
@@ -78,21 +79,25 @@
       <p class="rf-list-footer">Thinking is billed as output, so more of it costs more. Amounts are for a typical question with your data: estimates at first, then your own average.${m.off ? '' : ` ${U.esc(m.short)} always thinks a little, so it has no Off.`}</p>
     </div>`;
   }
+  // Picks a model. One that keeps what it's sent needs the OK that says so: someone who allowed an older
+  // list sees the new one first, and keeps the model they had if they say no. (With nothing allowed yet,
+  // nothing is sent before they've seen it.) then(): draws the picker again.
+  async function pickModel(S, id, then) {
+    const m = SP().byId(id);
+    if (!m) return;
+    if (S.ai.consentAt && !SP().may(S, m) && !(await U.claudeConsent(true))) { then(); return; }
+    S.ai.claude.model = m.id;
+    if (S.ai.claude.think === 'off' && !m.off) S.ai.claude.think = 'low';
+    U.save(true);
+    U.haptic('select');
+    then();
+  }
   U.act.claudeModel = () => {
     const S = U.S;
     SP().ensure(S);
     const ctl = U.sheet({ title: 'Model and thinking', size: 'auto', cls: 'cl-sheet', body: modelBody(S) });
     const draw = () => { if (!ctl.closed) ctl.update(modelBody(S)); };
-    U.act.claudePickModel = (el) => {
-      const m = SP().byId(el.dataset.arg);
-      if (!m) return;
-      S.ai.claude.model = m.id;
-      if (S.ai.claude.think === 'off' && !m.off) S.ai.claude.think = 'low';
-      U.save(true);
-      U.haptic('select');
-      draw();
-      refresh();
-    };
+    U.act.claudePickModel = (el) => pickModel(S, el.dataset.arg, () => { draw(); refresh(); });
     U.act.claudePickLevel = (el) => {
       if (!SP().LEVEL_NAMES[el.dataset.arg]) return;
       S.ai.claude.think = el.dataset.arg;
@@ -290,15 +295,7 @@
     };
     const ctl = U.sheet({ title: 'Set up Claude', size: 'full', cls: 'cl-sheet', body: body(), action: { label: 'Done', act: 'claudeSetupDone' }, onClose: () => resolve() });
     const draw = () => { if (!ctl.closed) ctl.update(body()); };
-    U.act.claudePickModel = (el) => {
-      const m = SP().byId(el.dataset.arg);
-      if (!m) return;
-      S.ai.claude.model = m.id;
-      if (S.ai.claude.think === 'off' && !m.off) S.ai.claude.think = 'low';
-      U.save(true);
-      U.haptic('select');
-      draw();
-    };
+    U.act.claudePickModel = (el) => pickModel(S, el.dataset.arg, draw);
     U.on.claudeSetupThink = (x, ev, v) => {
       if (!SP().LEVEL_NAMES[v]) return;
       S.ai.claude.think = v;

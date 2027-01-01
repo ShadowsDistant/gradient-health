@@ -20,26 +20,39 @@
   const B = () => GH.brain;
 
   /* ------------------------------------------------------------------ the models */
-  // Dollars per million tokens: input, output, cache reads and 5-minute cache writes (1.25x input).
+  // Dollars per million tokens: input, output, cache reads and 5-minute cache writes (1.25x input),
+  // checked against the API's price list for this version.
   // off: how the model's thinking turns off ('disabled', or 'between_tools' on Sonnet 5.5), null where
-  // it can't. backup: the prices of the model a server-side fallback runs after a refusal, on the
-  // models the app asks for one (Haiku 5.5 has none; the older Sonnet and Opus 4.8 aren't asked).
+  // it can't. backup: the dearest prices a server-side fallback may run at after a refusal, on the
+  // models the app asks for one (Haiku 5.5 has none; Sonnet 5 and Opus 4.8 aren't asked).
   // long: Haiku 5.5's rate card for a prompt over 100K tokens.
+  // keeps: how many days Anthropic must keep what's sent to this model and what it writes. Such a model
+  // can only be used once the person has allowed the list that says so (GH.ai CONSENT 4: may()).
   const OPUS_BACKUP = { in: 5, out: 25, write: 6.25 };
+  const SONNET_BACKUP = { in: 2, out: 10, write: 2.5 };
+  const KEEPS_FROM = 4;
   const MODELS = [
-    { id: 'claude-fable-5-1', name: 'Claude Fable 5.1', short: 'Fable 5.1', note: 'The most capable, and the priciest', in: 10, out: 50, read: 0.25, write: 12.5, off: null, backup: OPUS_BACKUP },
-    { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', short: 'Opus 5.5', note: 'Very capable, right for most people', in: 4, out: 20, read: 0.2, write: 5, off: null, backup: OPUS_BACKUP },
-    { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', short: 'Sonnet 5.5', note: 'Quick and capable, half the price of Opus', in: 2, out: 10, read: 0.2, write: 2.5, off: 'between_tools', backup: { in: 2, out: 10, write: 2.5 } },
+    { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', short: 'Fable 5.2', note: 'The most capable, and the priciest', in: 8, out: 40, read: 0.2, write: 10, off: null, backup: OPUS_BACKUP, keeps: 30 },
+    { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', short: 'Opus 5.6', note: 'Very capable, right for most people', in: 4, out: 20, read: 0.2, write: 5, off: null, backup: OPUS_BACKUP, keeps: 30 },
+    { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', short: 'Sonnet 5.6', note: 'Quick and capable, half the price of Opus', in: 2, out: 10, read: 0.1, write: 2.5, off: null, backup: SONNET_BACKUP },
     { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', short: 'Haiku 5.5', note: 'The quickest, for a fraction of the price', in: 0.1, out: 0.5, read: 0.01, write: 0.125, off: 'disabled', backup: null, long: { over: 100000, in: 0.5, out: 2.5, read: 0.05, write: 0.625 } },
+    { id: 'claude-fable-5-1', name: 'Claude Fable 5.1', short: 'Fable 5.1', older: true, in: 10, out: 50, read: 0.25, write: 12.5, off: null, backup: OPUS_BACKUP, keeps: 30 },
+    { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', short: 'Opus 5.5', older: true, in: 4, out: 20, read: 0.2, write: 5, off: null, backup: OPUS_BACKUP },
+    { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', short: 'Sonnet 5.5', older: true, in: 2, out: 10, read: 0.1, write: 2.5, off: 'between_tools', backup: SONNET_BACKUP },
     { id: 'claude-opus-5', name: 'Claude Opus 5', short: 'Opus 5', older: true, in: 5, out: 25, read: 0.5, write: 6.25, off: 'disabled', backup: OPUS_BACKUP },
     { id: 'claude-sonnet-5', name: 'Claude Sonnet 5', short: 'Sonnet 5', older: true, in: 2, out: 10, read: 0.2, write: 2.5, off: 'disabled', backup: null },
     { id: 'claude-opus-4-8', name: 'Claude Opus 4.8', short: 'Opus 4.8', older: true, in: 5, out: 25, read: 0.5, write: 6.25, off: 'disabled', backup: null },
   ];
-  const DEFAULT_MODEL = 'claude-opus-5-5';
+  // What someone starts on, and what answers instead while a model that keeps what it's sent hasn't
+  // been allowed (the one everyone started on before 1.17).
+  const DEFAULT_MODEL = 'claude-opus-5-6', UNTIL_OK = 'claude-opus-5-5';
   const byId = (id) => MODELS.find((m) => m.id === id) || null;
-  // A model the table doesn't know (a fallback the API picked that came out after this version) is
-  // priced as the dearest one, so what's counted is never less than what's billed.
-  const DEAREST = MODELS[0];
+  // A model the table doesn't know (a fallback the API picked that came out after this version), or
+  // one with a price missing, is priced at the dearest there is, so what's counted is never less than what's
+  // billed.
+  const DEAREST = ['in', 'out', 'read', 'write'].reduce((o, k) => Object.assign(o, { [k]: Math.max(...MODELS.map((m) => m[k])) }), {});
+  const priced = (m) => { const p = Object.assign({}, DEAREST); for (const k of Object.keys(DEAREST)) if (m && typeof m[k] === 'number' && m[k] >= 0) p[k] = m[k]; return p; };
+  const cardOf = (m, input) => priced(m && m.long && input > m.long.over ? m.long : m);
 
   /* ------------------------------------------------------------------ thinking */
   // The levels, as the API's effort (off: the model's own way of not thinking). Auto lets each feature
@@ -69,8 +82,11 @@
   // Thinking needs room of its own before the answer.
   const THINK_ROOM = 1000;
 
-  // The person's model and level, sound whatever was saved.
-  function model(S) { const c = S && S.ai && S.ai.claude; return byId(c && c.model) || byId(DEFAULT_MODEL); }
+  // The person's model and level, sound whatever was saved. picked: the one they chose; model: the one
+  // that answers, which is Opus 5.5 while their choice keeps what it's sent and they haven't allowed that.
+  const may = (S, m) => !m.keeps || !!(S && S.ai && S.ai.consentAt && (S.ai.consentV || 1) >= KEEPS_FROM);
+  function picked(S) { const c = S && S.ai && S.ai.claude; return byId(c && c.model) || byId(DEFAULT_MODEL); }
+  function model(S) { const m = picked(S); return may(S, m) || !(S && S.ai && S.ai.consentAt) ? m : byId(UNTIL_OK); }
   function level(S) { const c = S && S.ai && S.ai.claude; const v = c && c.think; return v === 'auto' || LEVELS.includes(v) ? v : 'auto'; }
   // The levels a model offers: Off only where its thinking can turn off.
   function levelsFor(m) { return ['auto'].concat(m.off ? LEVELS : LEVELS.slice(1)); }
@@ -105,10 +121,9 @@
   }
   // What one attempt cost, at its model's prices (the long-prompt card when it applies).
   function attemptCost(u, id) {
-    const m = byId(id) || DEAREST;
     const n = (k) => Math.max(0, Number(u && u[k]) || 0);
     const input = n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens');
-    const p = m.long && input > m.long.over ? m.long : m;
+    const p = cardOf(byId(id), input);
     return Math.round(n('input_tokens') * p.in + n('cache_read_input_tokens') * p.read + n('cache_creation_input_tokens') * p.write + n('output_tokens') * p.out);
   }
   // What a response cost. When a backup model stepped in, usage.iterations has every attempt, each at
@@ -127,7 +142,7 @@
   // The most a request could cost: every input token written to the cache, every output token used,
   // and (backup) a fallback model's whole answer after a refusal that used them all.
   function worst(m, inTok, outTok, backup) {
-    const p = m.long && inTok > m.long.over ? m.long : m;
+    const p = cardOf(m, inTok);
     let c = inTok * Math.max(p.in, p.write) + outTok * p.out;
     if (backup && m.backup) c += inTok * Math.max(m.backup.in, m.backup.write) + outTok * m.backup.out;
     return Math.ceil(c);
@@ -241,7 +256,7 @@
     let backup = !!m.backup;
     if (worst(m, inTok, maxTokens, backup) > room) backup = false;
     if (worst(m, inTok, maxTokens, false) > room) {
-      const p = m.long && inTok > m.long.over ? m.long : m;
+      const p = cardOf(m, inTok);
       maxTokens = Math.floor((room - inTok * Math.max(p.in, p.write)) / p.out);
     }
     const least = f.need + (sh.thinking.type === 'adaptive' ? THINK_ROOM : 0);
@@ -283,6 +298,8 @@
     // the model when it's one the person can now pick; anything else starts on the default.
     const was = ai.model && typeof ai.model === 'object' ? ai.model.id : null;
     if (!byId(ai.claude.model)) ai.claude.model = byId(was) ? was : DEFAULT_MODEL;
+    // (1.17, once: someone who never turned Claude on had the old default saved, not picked.)
+    if (!ai.claude.v) { if (ai.claude.model === UNTIL_OK && !ai.consentAt && !was && !(ai.spend && (ai.spend.log || []).length)) ai.claude.model = DEFAULT_MODEL; ai.claude.v = 2; }
     delete ai.model;
     if (ai.claude.think !== 'auto' && !LEVELS.includes(ai.claude.think)) ai.claude.think = 'auto';
     if (!ai.budget || typeof ai.budget !== 'object') ai.budget = Object.assign({}, DEFAULT_BUDGET);
@@ -294,7 +311,7 @@
 
   GH.spend = {
     MODELS, DEFAULT_MODEL, LEVELS, LEVEL_NAMES, LEVEL_NOTES, FEATURES, DEFAULT_BUDGET,
-    byId, model, level, levelsFor, shape, costOf, worst, tokensFor, money, usd, micro,
+    byId, model, picked, may, level, levelsFor, shape, costOf, worst, tokensFor, money, usd, micro,
     data, record, budget, limits, allow, release, typical, todayLine, monthDays, monthOf, ensure,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
