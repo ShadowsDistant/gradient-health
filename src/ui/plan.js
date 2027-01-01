@@ -198,7 +198,7 @@
   }
   function doneBody(e, day) {
     const l = e.log;
-    const bits = [`${l.doneSets} of ${l.planned} sets`];
+    const bits = [l.kind ? '' : `${l.doneSets} of ${l.planned} sets`]; // (another kind of session: its minutes, above)
     if (l.rating) bits.push(RATING[l.rating] || '');
     return `${top('check-circle', `Done · ${when(e, day)}`, 'positive', l.minutes ? minutes(l.minutes, `${l.minutes} minutes`) : '')}
       <h2 class="t-title-2 pw-title">${U.esc(e.title)}</h2>
@@ -213,7 +213,7 @@
     return `${top(frozen ? 'pause' : 'x-circle', `${frozen ? 'Freeze used' : 'Missed'} · ${when(e, day)}`, frozen ? 'sky' : 'critical')}
       <h2 class="t-title-2 pw-title">${frozen ? 'Missed, streak kept' : 'Missed workout'}</h2>
       <p class="t-callout">${frozen ? 'A freeze covered it.' : 'Your streak restarted.'} ${U.esc(moved)}</p>
-      ${l && !l.counted ? `<p class="t-footnote rf-muted">You logged ${l.doneSets} of ${l.planned} sets. A workout counts once half of it is done.</p>` : ''}`;
+      ${l && !l.counted ? `<p class="t-footnote rf-muted">You logged ${l.kind ? U.plural(l.minutes || 0, 'minute') : `${l.doneSets} of ${l.planned} sets`}. A workout counts once half of it is done.</p>` : ''}`;
   }
   function lightBody(S, w, e, day) {
     const L = e.light || { walk: false, mobility: false, walkMin: 12 };

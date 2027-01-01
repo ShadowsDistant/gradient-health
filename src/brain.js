@@ -730,6 +730,30 @@
   }
   function workoutLogs(S) { return S.log.filter((l) => l.type === 'workout'); }
   function isDone(l) { return l.type === 'workout' && l.checkedIn && (l.pct || 0) >= 0.5; }
+  // How long a saved workout took, in whole minutes, or null when it doesn't say: the time spent on
+  // it (activeMs, clock below). A log from before 1.16.1 has only its start and when it was checked
+  // in, which can be the next day: one that's far longer than its sets take is told by the sets (3 s
+  // a rep or a hold's seconds, 75 s of rest each, 5 minutes around them). Three hours at most.
+  function minutesOf(l) {
+    const ok = (x) => typeof x === 'number' && isFinite(x);
+    if (!l || !ok(l.startedAt) || !l.startedAt) return null;
+    let min = ok(l.activeMs) && l.activeMs > 0 ? l.activeMs / 60000 : null;
+    if (min == null) {
+      if (!ok(l.endedAt) || l.endedAt <= l.startedAt) return null;
+      min = (l.endedAt - l.startedAt) / 60000;
+      if (min > 90) {
+        let sec = 300;
+        for (const it of l.items || []) {
+          const sets = (it && it.sets) || [];
+          for (const x of sets) sec += it.timed ? x.amount || 0 : 3 * (x.amount || 0) + 8;
+          sec += 75 * new Set(sets.map((x) => x.set)).size;
+        }
+        const likely = ok(l.min) && l.min > 0 ? l.min : sec / 60;
+        if (min > 2.5 * likely) min = likely;
+      }
+    }
+    return Math.max(1, Math.min(180, Math.round(min)));
+  }
 
   /* ---------------------------------------------------------------- caches */
   // Answers worked out from the state (the calendar, the week's plan, sessions) are kept until
@@ -2351,7 +2375,7 @@
       logs: session.items.concat(session.extras).map((it) => ({ fam: it.fam, moveId: it.moveId, kind: it.kind, target: it.target, sets: [], rir: null, aim: it.effort ? it.effort.key : null, timed: it.timed, group: it.group, uni: it.uni })),
       // [kinds] (A session of another kind counts its timed rounds here too.)
       finisher: session.finisher ? { moveId: session.finisher.moveId, rounds: 0, rir: null } : session.kind && st.some((x) => x.kind === 'interval') ? { moveId: st.find((x) => x.kind === 'interval').item.moveId, rounds: 0, rir: null } : null,
-      tests: {}, warmupDone: 0,
+      tests: {}, warmupDone: 0, activeMs: 0, markAt: o.now || Date.now(),
     };
     if (pulled) S.active.pulled = Object.assign({}, pulled);
     return { session, steps: st };
@@ -2391,25 +2415,61 @@
     return all.indexOf(item);
   }
 
-  // Record one step. result: { reps } | { secs } | { value } (tests)
+  // The time spent on the workout (A.activeMs) adds up as its steps are done: what's passed since the
+  // last one (A.markAt), 5 minutes at most on top of the step's own clock, so a workout put down for
+  // an hour, or left till the next day, doesn't count the wait. (One begun before 1.16.1 has no mark
+  // yet: as much for each step it has behind it.)
+  const GAP = 5 * 60000;
+  function clock(A, now) {
+    if (!A || !(now > 0)) return;
+    const st = A.steps[A.idx];
+    const own = !st ? 0 : st.kind === 'interval' ? st.work : st.timed || st.item.timed ? st.target || st.item.target || 0 : 0;
+    const gap = now - (A.markAt || A.startedAt), most = GAP * (A.markAt ? 1 : A.idx + 1) + own * 1000;
+    A.activeMs = (A.activeMs || 0) + Math.max(0, Math.min(gap, most));
+    A.markAt = now;
+  }
+
+  // What's been done so far: { planned, doneSets, pct (the share of it, which decides whether it
+  // counts: isDone) }; of a session of another kind, min and of too (minutes done and planned), and
+  // pct goes by its time. cut: seconds run on the step that's on screen, of a round or a walk (A.cut:
+  // as Finish now left it).
+  function doneOf(A, cut) {
+    const planned = A.session.items.reduce((a, it) => a + it.sets, 0) + A.session.extras.length;
+    const doneSets = A.logs.reduce((a, l) => a + new Set(l.sets.map((x) => x.set + (l.kind === 'extra' ? 'x' : ''))).size, 0);
+    // A session with no sets counts only when gentle range of motion was the point (a flare day);
+    // an empty workout (a light day in its place, see lightInstead) isn't a workout done.
+    // (And of a flare day's moves, when more were done than skipped.)
+    const past = A.steps.slice(0, A.idx), did = past.filter((st) => !st.skipped).length;
+    const pct = planned ? Math.min(1, doneSets / planned) : A.session.flare && did && did * 2 >= past.length ? 1 : 0;
+    const out = { planned, doneSets, pct };
+    return A.session.kind && GH.kinds ? Object.assign(out, GH.kinds.doneOf(A, cut == null ? A.cut : cut)) : out;
+  }
+
+  // Record one step. result: { reps } | { secs } | { value } (tests). A round or a walk takes the
+  // seconds really done ({ secs }); skipped: it was passed over ({ skipped: true, secs }), so it isn't
+  // a round done, and its seconds only count as time. now: the time it was done, for the clock above.
   function completeStep(S, result) {
     const A = S.active;
     if (!A) return null;
     const st = A.steps[A.idx];
     if (!st) return null;
     const r = result || {};
+    clock(A, r.now);
+    if (r.skipped) st.skipped = true;
+    delete A.cut;
     if (st.kind === 'set') {
       const i = itemIndex(A, st.item);
       const log = A.logs[i];
       const target = currentTarget(A, st);
-      const amount = st.item.timed ? (r.secs != null ? r.secs : target) : (r.reps != null ? r.reps : target);
+      // (A second side skipped in the changeover: none done on it, and nothing learned from that.)
+      const amount = r.skipped ? 0 : st.item.timed ? (r.secs != null ? r.secs : target) : (r.reps != null ? r.reps : target);
       // The weight used, when the move is loaded: what the person picked, else the planned load.
       if (r.load != null) st.item.curLoad = r.load;
       const L = st.item.load;
       const load = st.item.curLoad != null ? st.item.curLoad : L && L.kg != null && L.key !== 'band' && L.key !== 'ball' ? L.kg : null;
       log.sets.push(load != null ? { set: st.set, side: st.side || null, amount, target, load } : { set: st.set, side: st.side || null, amount, target });
       // Fewer reps than asked lowers what follows; the second side never does more than the first.
-      if (amount < target) st.item.curTarget = Math.min(st.item.curTarget || target, amount + (st.item.timed ? 5 : 1));
+      if (amount < target && !r.skipped) st.item.curTarget = Math.min(st.item.curTarget || target, amount + (st.item.timed ? 5 : 1));
     } else if (st.kind === 'test') {
       A.tests[st.item.test] = A.tests[st.item.test] || {};
       A.tests[st.item.test][st.side] = r.value || 0;
@@ -2428,12 +2488,15 @@
       }
     } else if (st.kind === 'interval') {
       // (A one-sided round is done once its second side is.)
-      if (A.finisher && !(st.side && st.first)) A.finisher.rounds++;
+      if (A.finisher && !r.skipped && !(st.side && st.first)) A.finisher.rounds++;
       // [kinds] In a session of another kind each timed round or hold is logged against its move,
-      // as a set is, so what's done counts the same way (both sides of a hold as one).
+      // as a set is, so what's done counts the same way (both sides of a hold as one). A skipped one
+      // isn't; the seconds it ran are kept beside the sets (part).
       const i = A.session.kind ? itemIndex(A, st.item) : -1;
-      if (i >= 0) A.logs[i].sets.push({ set: st.set || 0, side: st.side || null, amount: st.work, target: st.work });
-    } else if (st.kind === 'warmup') A.warmupDone++;
+      const secs = r.secs != null ? clampInt(r.secs, 0, st.work) : r.skipped ? 0 : st.work;
+      if (i >= 0 && !r.skipped) A.logs[i].sets.push({ set: st.set || 0, side: st.side || null, amount: secs, target: st.work });
+      else if (i >= 0 && secs) A.logs[i].part = (A.logs[i].part || 0) + secs;
+    } else if (st.kind === 'warmup' && !r.skipped) A.warmupDone++;
     A.idx++;
     return A.steps[A.idx] || null;
   }
@@ -2544,6 +2607,9 @@
     const A = S.active;
     if (!A) return null;
     const c = Object.assign({}, checkin || {});
+    // Finished part-way through a round or a walk (A.cut): the seconds of it done.
+    const last = A.steps[A.idx];
+    if (A.cut > 0 && last && last.kind === 'interval') completeStep(S, last.item.cardio ? { secs: A.cut } : { secs: A.cut, skipped: true });
     // A flare day's gentle range of motion (src/access.js) says nothing about training volume.
     if (A.session && A.session.flare) { c.rating = null; c.complicated = null; }
     // [kinds] Nor does a session of another kind (a walk, a flow, intervals): its rating moves its
@@ -2555,11 +2621,7 @@
     const deload = !!(week && week.phase.deload);
     const lines = [];
     const celebrate = [];
-    const planned = A.session.items.reduce((a, it) => a + it.sets, 0) + A.session.extras.length;
-    const doneSets = A.logs.reduce((a, l) => a + new Set(l.sets.map((x) => x.set + (l.kind === 'extra' ? 'x' : ''))).size, 0);
-    // A session with no sets counts only when gentle range of motion was the point (a flare day);
-    // an empty workout (a light day in its place, see lightInstead) isn't a workout done.
-    const pct = planned ? Math.min(1, doneSets / planned) : A.session.flare ? 1 : 0;
+    const { planned, doneSets, pct } = doneOf(A);
     // 1. Reps and rungs from the per-exercise answers.
     for (let i = 0; i < A.logs.length; i++) {
       const log = A.logs[i];
@@ -2577,7 +2639,9 @@
       const ff = (A.session.finisher && A.session.finisher.fam) || 'finisher';
       const st = S.prog[ff] || (S.prog[ff] = { rung: A.finisher.moveId, reps: 0, best: {} });
       // 3 left (or, before 1.13, 3 or more) moves the intervals on a step; 4 or more, two.
-      const up = A.finisher.rir === '4' ? 2 : A.finisher.rir === '3' ? 1 : 0;
+      // (With every round done: one that was skipped says nothing about the next step.)
+      const all = !A.session.finisher || A.finisher.rounds >= A.session.finisher.rounds;
+      const up = !all ? 0 : A.finisher.rir === '4' ? 2 : A.finisher.rir === '3' ? 1 : 0;
       if (up && !deload && (st.fmt || 0) < 4) {
         st.fmt = Math.min(4, (st.fmt || 0) + up);
         lines.push({ text: 'Finisher: longer work intervals', why: 'you had plenty left' });
@@ -2648,6 +2712,8 @@
     // 7. Save the log.
     const entry = {
       type: 'workout', day: A.day, tpl: A.tpl, startedAt: A.startedAt, endedAt: c.now || Date.now(), short: A.short,
+      // (endedAt is when it was checked in; activeMs the time spent on it: minutesOf.)
+      activeMs: Math.round(A.activeMs || 0),
       title: A.session.title, items: A.logs, finisher: A.finisher, pct, planned, doneSets, checkedIn: true,
       checkin: { rating: c.rating || c.kindRating || null, complicated: c.complicated == null ? null : c.complicated, pain: c.pain || [] },
       readiness: { badSleep: !!r.badSleep, low: !!r.low, minus: r.minus || 0 }, phase: A.session.phase, lines, celebrate,
@@ -3166,11 +3232,11 @@
     if (part === 'walk' && typeof value === 'string') l.walkSrc = value;
     return l;
   }
-  // Steps or a walking session from Health Connect can tick the walk.
+  // Steps or a walking session from Health Connect can tick the walk (not one this app saved there).
   function autoWalk(S, day) {
     const h = S.health && S.health.days && S.health.days[day];
     if (!h) return false;
-    const walked = (h.exercise || []).some((e) => /walk/i.test(e.typeName || '') && e.minutes >= 10);
+    const walked = (h.exercise || []).some((e) => /walk/i.test(e.typeName || '') && e.minutes >= 10 && !e.fromApp);
     let avg7 = 0, n = 0;
     for (let d = day - 7; d < day; d++) { const x = S.health.days[d]; if (x && x.steps != null) { avg7 += x.steps; n++; } }
     avg7 = n ? avg7 / n : 0;
@@ -3405,7 +3471,7 @@
     DAY_MS, dayOf, dayFromStr, dayStr, weekday, weekStart, fmtDay, fmtMin, GROUPS, GROUP_NAME, GOAL_GROUPS, JOINTS, LB_PER_KG, MUSCLE_GROUP, focusOf, pickWeekday, setWorkoutDays,
     defaultProfile, programFor, templateFor, templateTitle, newState, applyBaseline, rungs, filtersFor,
     calendar, weekOf, todayPlan, readiness, buildSession, estimate, steps, startWorkout, cancelWorkout, restoreWorkout, completeStep, currentTarget,
-    setRir, amendLast, swapItem, swapOptions, finishWorkout, progress, levelUp, nextWeight, weeklyVolumeUpdate, recordTest, testDue,
+    minutesOf, clock, doneOf, setRir, amendLast, swapItem, swapOptions, finishWorkout, progress, levelUp, nextWeight, weeklyVolumeUpdate, recordTest, testDue,
     logLight, autoWalk, addWeight, weightStats, proteinGoal, proteinToday, addProtein, undoProtein, eatsOf, lowProtein, loggedProtein, logEats, weeklySets, weeklySetsWork, dayWork,
     updateSettings, scheduleSettings, settingsAt, moveSession, setEquipment, reprogram, ladderLevel, mobilityFlow, loadInfo, isDone, relink, median,
     defaultGym, GYM_PRESETS, DB_MAX_OPTIONS, convertDbMax, rangeFor, stepsGoal, outcomeOf, weekdaysFor, gymPreset, placeOf, setPlace, eqAt, eqFor, dbRack, snapLoad, suggestLoad, fmtLoad, loadChoices, setItemLoad, ensureProg, isGymFam, toUnit, fromUnit,

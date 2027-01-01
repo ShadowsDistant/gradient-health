@@ -300,7 +300,7 @@
     // Workouts from other apps. One that overlaps a workout done in this app is that workout, and one
     // that overlaps an activity recorded here (src/activity.js: its saved copy, or the watch's own
     // recording of the same run) is that activity.
-    const appSpans = S.log.filter((l) => l.type === 'workout' && l.startedAt && l.endedAt).map((l) => [l.startedAt, l.endedAt])
+    const appSpans = S.log.filter((l) => l.type === 'workout' && b.minutesOf(l)).map((l) => [l.startedAt, l.startedAt + b.minutesOf(l) * 60000])
       .concat(GH.activity ? GH.activity.spans(S) : []);
     for (const x of p.exercise || []) {
       const s = ms(x.start), e = ms(x.end);
@@ -493,7 +493,7 @@
 
   function appWorkouts(S, from, to) {
     return S.log.filter((l) => l.type === 'workout' && l.day >= from && l.day <= to && l.checkedIn)
-      .map((l) => ({ day: l.day, name: l.title, minutes: l.startedAt && l.endedAt ? Math.max(1, Math.round((l.endedAt - l.startedAt) / 60000)) : null, src: 'app', pct: l.pct, rating: l.checkin && l.checkin.rating }));
+      .map((l) => ({ day: l.day, name: l.title, minutes: B().minutesOf(l), src: 'app', pct: l.pct, rating: l.checkin && l.checkin.rating }));
   }
   function activity(S, from, to) {
     const out = appWorkouts(S, from, to);
@@ -807,12 +807,19 @@
   /* ---------------------------------------------------------------- writing workouts */
   function canWrite() { try { const b = bridge(); return !!(b && b.hcCanWrite && b.hcCanWrite()); } catch (e) { return false; } }
   const recordId = (day) => `gradient-${B().dayStr(day)}`;
+  // What Health Connect calls a saved workout (the names HealthBridge.exerciseType knows). A session of
+  // another kind (src/kinds.js) goes by its kind, and by its main block where that says more: a yoga
+  // flow, a Pilates mat, the steady indoor circuit. (No sets planned: a flare day's range of motion.)
+  const HC_KIND = { intervals: 'high_intensity_interval_training', walk: 'walking', flow: 'stretching', core: 'calisthenics', balance: 'other_workout' };
+  const HC_TIER = { 'W-3': 'other_workout', 'Y-1': 'yoga', 'Y-2': 'yoga', 'P-1': 'pilates', 'B-3': 'stretching' };
+  const hcType = (l) => (l.kind && (HC_TIER[l.tier] || HC_KIND[l.kind])) || (l.planned === 0 ? 'stretching' : 'strength_training');
   // A finished workout as a Health Connect exercise session, or null if it can't be one.
   function workoutRecord(S, l) {
     if (!l || l.type !== 'workout' || !l.checkedIn || !l.startedAt || !l.endedAt) return null;
-    const start = l.startedAt, end = Math.max(l.endedAt, start + 60000);
-    if (end - start > 4 * 3600000) return null; // checked in much later: no honest end time
-    return { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: 'strength_training', title: l.title || 'Workout', notes: `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
+    if (l.planned && !l.doneSets && !l.min) return null; // nothing of it done
+    const start = l.startedAt, end = l.activeMs > 0 ? start + Math.max(60000, l.activeMs) : Math.max(l.endedAt, start + 60000);
+    if (end - start > 4 * 3600000) return null; // (from before 1.16.1) checked in much later: no honest end time
+    return { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: hcType(l), title: l.title || 'Workout', notes: l.kind ? `${l.min || 0} min in Gradient Health` : `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
   }
   const pendingWrites = {};
   const writeListeners = [];

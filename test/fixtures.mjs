@@ -10,6 +10,17 @@ export function acceptDisclaimer() {
 
 // The Android bridge, with Health Connect granted and 40 days of believable data. (Before you start
 // is accepted, as in acceptDisclaimer() above.)
+// An init script: the page's clock starts at `start` (a local date and time) and runs on from there at
+// its real speed, for a suite that times things but whose fixture depends on the day it's run.
+export function startsAt(start) {
+  const Real = Date, off = new Real(start).getTime() - Real.now();
+  class Shifted extends Real {
+    constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); }
+    static now() { return Real.now() + off; }
+  }
+  window.Date = Shifted;
+}
+
 export function seedBridge() {
   try { if (window.__disclaimer !== 'ask') localStorage.setItem('gh.disclaimer', '1'); } catch (e) { /* no storage */ }
   const DAY = 86400000, now = Date.now(), iso = (t) => new Date(t).toISOString();

@@ -105,6 +105,85 @@ section('Someone who wants to lose fat: an interval session on Today, in the wee
   await ctx.close();
 }
 
+section('A walk stopped early, and an interval session skipped through');
+{
+  // Someone who'd rather keep it comfortable, standing on the day of their first walk.
+  const first = (kind) => {
+    const GH = window.GH, B = GH.brain, U = GH.ui, S = U.S, today = U.today();
+    for (const tpl of B.calendar(S, today).weeks[B.weekStart(today)].sessions.map((x) => x.tpl)) {
+      if (!GH.kinds.owns(tpl) || B.buildSession(S, today, tpl, {}).kind !== kind) continue;
+      const was = B.calendar(S, today).weeks[B.weekStart(today)].sessions.find((x) => x.tpl === tpl).day;
+      return { tpl, was, today };
+    }
+    return null;
+  };
+  // Runs the clock on, a second at a time.
+  const runFor = async (page, secs) => { for (let i = 0; i < secs; i++) await page.clock.fastForward(1000); await page.waitForTimeout(80); };
+  const label = (page) => page.evaluate(() => [...document.querySelectorAll('#player .pl-actions .rf-btn')].map((b) => b.textContent.trim()));
+  const start = async (page) => {
+    await page.evaluate(() => { const U = window.GH.ui; U.S.profile.prefs.figure = 'flat'; U.act.startWorkout(); for (const st of U.S.active.steps) U.S.seen.howto = Object.assign({}, U.S.seen.howto, { [st.item.moveId]: 1 }); U.openMobility(); U.openPlayer(); });
+    await page.waitForSelector('.player:not([hidden]) .pl-name', { timeout: 8000 });
+    await page.clock.runFor(700); await page.waitForTimeout(300);
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  };
+  {
+    const { ctx, page } = await open(play, { weeks: 0, p: { goals: ['fat'], experience: '1to3', recentActivity: 'some', days: 3, minutes: 25, likes: ['auto'], breath: 'easy', blocker: 'new', sure: 'fairly' } });
+    const w = await page.evaluate(first, 'walk');
+    check('(today is a walk)', !!w && w.was === w.today, w);
+    await start(page);
+    await page.click('#player [data-act="plStartTimer"]');
+    await runFor(page, 4);
+    const a = await label(page);
+    check('a walk\'s button is Stop early, with Next part while there is one', a.includes('Stop early') && a.includes('Next part') && !a.includes('Skip'), a);
+    await page.screenshot({ path: join(root, 'build', `ui-kinds-walk${dark ? '-dark' : ''}.png`) }).catch(() => {});
+    await runFor(page, 2 * 60 + 3); // the easy part, and the next one's 3-2-1
+    await runFor(page, 6 * 60);
+    await page.click('#player [data-act="plStopEarly"]');
+    await page.clock.fastForward(700); await page.waitForTimeout(300);
+    const ck = await page.evaluate(() => { const p = document.getElementById('player'); return { text: p.textContent.replace(/\s+/g, ' '), back: !!p.querySelector('[data-act="plBack"]') }; });
+    check('stopped at 8 minutes: the check-in, with the minutes walked', /\b8 of 2\d minutes done\./.test(ck.text) && /won't count for your streak/.test(ck.text), ck.text.slice(0, 200));
+    check('and a stop by mistake can be taken back', ck.back);
+    await page.screenshot({ path: join(root, 'build', `ui-kinds-stopped${dark ? '-dark' : ''}.png`) }).catch(() => {});
+    await page.click('#player [data-act="plBack"]');
+    await page.clock.fastForward(500); await page.waitForTimeout(200);
+    await page.click('#player [data-act="plResume"]');
+    await runFor(page, 60);
+    await page.evaluate(() => window.__gh.back());
+    await page.clock.fastForward(600); await page.waitForTimeout(300);
+    const leave = await page.evaluate(() => { const d = document.querySelector('dialog.leave-sheet[open]'); return d ? { text: d.textContent.replace(/\s+/g, ' '), finish: !!d.querySelector('[data-act="plFinishNow"]') } : null; });
+    check('leaving part-way through says the minutes, and offers to finish with them', leave && /\b9 of 2\d minutes done\./.test(leave.text) && leave.finish, leave);
+    // Kept for later from there, its minutes are kept too; then finished, and checked in.
+    await page.evaluate(() => window.GH.ui.act.plKeep());
+    await page.clock.fastForward(900); await page.waitForTimeout(300);
+    await page.evaluate(() => { const U = window.GH.ui; U.openMobility(); U.openPlayer(); });
+    await page.clock.fastForward(600); await page.waitForTimeout(200);
+    await page.evaluate(() => window.GH.ui.act.plFinishNow());
+    await page.clock.fastForward(900); await page.waitForTimeout(300);
+    await page.click('#player [data-act="plSaveCheckin"]');
+    await page.clock.fastForward(900); await page.waitForTimeout(400);
+    const log = await page.evaluate(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1]; return { kind: l.kind, min: l.min, aerobic: l.aerobic, pct: l.pct, done: window.GH.brain.calendar(S, l.day).days[l.day].done, text: document.querySelector('#player .pl-scroll').textContent.replace(/\s+/g, ' ') }; });
+    check('it\'s saved as 9 minutes and isn\'t a streak day', log.kind === 'walk' && log.min === 9 && log.aerobic === 9 && log.pct < 0.5 && !log.done && /doesn't count for your streak/.test(log.text), log);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open(play, { weeks: 0, p: { goals: ['fat'], experience: '1to3', recentActivity: 'some', days: 3, minutes: 20, likes: ['auto'], breath: 'bursts', blocker: 'new', sure: 'fairly' } });
+    await start(page);
+    for (let i = 0; i < 400; i++) {
+      const s = await page.evaluate(() => { const U = window.GH.ui, p = document.getElementById('player'); if (p.querySelector('[data-act="plSaveCheckin"]')) return 'end'; for (const a of ['plGo', 'plStartTimer', 'plSkipRest', 'plStopEarly', 'plDone', 'plContinue']) if (p.querySelector(`[data-act="${a}"]`)) { U.act[a](); return a; } return 'wait'; });
+      if (s === 'end') break;
+      await page.clock.fastForward(s === 'wait' ? 1000 : 300);
+    }
+    await page.clock.fastForward(600); await page.waitForTimeout(300);
+    const text = await page.evaluate(() => document.querySelector('#player').textContent.replace(/\s+/g, ' '));
+    check('every round skipped: the check-in says none of it is done', /\b[01] of \d+ minutes done\./.test(text) && /won't count for your streak/.test(text), text.slice(0, 200));
+    await page.click('#player [data-act="plSaveCheckin"]');
+    await page.clock.fastForward(900); await page.waitForTimeout(400);
+    const log = await page.evaluate(() => { const S = window.GH.ui.S, l = S.log[S.log.length - 1]; return { kind: l.kind, sets: l.doneSets, planned: l.planned, min: l.min, hard: l.hard, done: window.GH.brain.calendar(S, l.day).days[l.day].done }; });
+    check('and it\'s saved so: no sets, no hard minutes, no streak day', log.kind === 'intervals' && log.sets === 0 && log.hard === 0 && !log.done, log);
+    await ctx.close();
+  }
+}
+
 section('Nothing logged an error');
 check('no console errors', !errors.length, errors.slice(0, 4));
 await browser.close();

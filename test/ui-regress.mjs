@@ -286,6 +286,18 @@ const big = await page.evaluate(() => ({ detent: (document.querySelector('dialog
 check('a sheet at full height sets the page back', big.detent === 'large' && big.receded, JSON.stringify(big));
 await page.evaluate(() => window.GH.ui.closeSheets());
 await settle(900);
+// A question over a sheet, and a sheet over that: Android's Back closes whatever is on top.
+await page.evaluate(() => { const U = window.GH.ui; U.act.licensesSheet(); window.__asked = null; U.confirm('Delete this?', 'For good.', 'Delete', 'critical').then((v) => { window.__asked = v; }); });
+await settle(700);
+const upNow = () => page.evaluate(() => ({ ask: !!document.querySelector('dialog.rf-dialog[open]'), sheets: document.querySelectorAll('dialog.rf-sheet[open]:not([data-closing])').length, asked: window.__asked }));
+const pressBack = async () => { await page.evaluate(() => window.__gh.back()); await settle(700); return upNow(); };
+const b1 = await pressBack(), b2 = await pressBack();
+check('Back answers a question over a sheet with Cancel first, then closes the sheet', !b1.ask && b1.asked === false && b1.sheets === 1 && b2.sheets === 0, JSON.stringify([b1, b2]));
+await page.evaluate(() => { const U = window.GH.ui; U.confirm('Go on?', '', 'OK').then((v) => { window.__asked = v; }); U.act.licensesSheet(); window.__asked = null; });
+await settle(700);
+const b3 = await pressBack(), b4 = await pressBack();
+check('and a sheet opened over a question goes before it', b3.sheets === 0 && b3.ask && b3.asked === null && !b4.ask && b4.asked === false, JSON.stringify([b3, b4]));
+await settle(300);
 check('and closing it brings the page forward again', await page.evaluate(() => !document.getElementById('app').hasAttribute('data-receded')));
 
 section('Toasts at the bottom');

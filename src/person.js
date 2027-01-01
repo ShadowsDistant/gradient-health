@@ -137,7 +137,7 @@
     let planned = 0, done = 0;
     for (let d = from; d < day; d++) { const i = cal.days[d]; if (i && (i.planned === 'workout' || i.missed)) { planned++; if (i.done) done++; } }
     const span = (day - from) / 7;
-    const full = logs.filter((l) => l.startedAt && l.endedAt && !l.short && (l.pct || 0) >= 0.8).map((l) => (l.endedAt - l.startedAt) / 60000).filter((m) => m >= 3 && m <= 180);
+    const full = logs.filter((l) => !l.short && (l.pct || 0) >= 0.8).map((l) => b.minutesOf(l)).filter((m) => m >= 3);
     const felt = { easy: 0, right: 0, hard: 0 };
     for (const l of logs) if (l.checkin && felt[l.checkin.rating] != null) felt[l.checkin.rating]++;
     // (As Claude's summary reads them: an answer with no aim, from before 1.13, isn't counted.)
