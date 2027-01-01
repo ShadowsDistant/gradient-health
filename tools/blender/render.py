@@ -517,7 +517,9 @@ class Stage:
     def fit(self, az, el, aspect, every=6):
         """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
         fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
-        idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
+        U = self.d['unique']
+        ends = {max(range(len(U)), key=lambda i: U[i]['pose'].get(k, 0)) for u in U for k in u['pose']}  # where he's furthest
+        idx = sorted(set(range(0, len(U), every)) | {len(U) - 1} | ends)
         him, rest, heads, cut = [], [], [], []
         for i in idx:
             S = self.pose(i, drape=False)
