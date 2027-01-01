@@ -1141,7 +1141,7 @@
   // (A Smith bar runs on rails: half way, at m, it is over the same spot as at both ends.)
   F.benchSmith = {
     view: 'side', pin: ON_BENCH, key: 'b', equip: BB(20), props: [FLAT_BENCH, { type: 'smith', x: -35, h: 106 }],
-    poses: { a: onBench([-35, -112.5], 1), m: onBench([-35, -79], 0.7), b: onBench([-35, -64], 0.63) },
+    poses: { a: onBench([-35, -112.3], 1), m: onBench([-35, -79], 0.7), b: onBench([-35, -64], 0.63) },
     rep: [{ to: 'm', ms: 1200, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 800, hold: 250, ph: 'ecc' },
       { to: 'm', ms: 400, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 600, hold: 300, ph: 'con' }],
     muscles: ['chest', 'triceps', 'frontDelts'],

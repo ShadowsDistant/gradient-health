@@ -80,8 +80,8 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // weeks before S.sessionsFrom still plan by. It's all in the engine the calendar plans today with, so
 // it can't wait for a part of its own; the words behind it (src/kindswhy.js, science, set-up) are in
 // theirs. The coach's answers moved out to a part that loads with the chat (coachQa), which took 22,600
-// off.
-const BUDGET = 2269000;
+// off. The Smith presses' bars going straight up and down took 300.
+const BUDGET = 2269300;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

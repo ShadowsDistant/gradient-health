@@ -211,8 +211,8 @@
   "bytes": 288
  },
  "benchSmith": {
-  "hash": "1he5xh0404z",
-  "inputs": "17h4indeuth",
+  "hash": "11ltwutsuif",
+  "inputs": "vrndsssaa",
   "form": "benchSmith",
   "moves": [
    "bench_smith"
