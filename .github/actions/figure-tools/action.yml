@@ -1,0 +1,35 @@
+# What every render-figure job needs: Python with Blender as a module (cached, about 1.2 GB), the few
+# system libraries it loads, and ffmpeg. Everything from PyPI, Ubuntu and, for the figure's own mesh,
+# blender.org (render-figure.yml).
+name: Figure tools
+description: Blender as a Python module, and ffmpeg
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: 22
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      id: python
+      with:
+        python-version: '3.13'
+    - name: System libraries and ffmpeg
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends ffmpeg libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 > /dev/null
+    - name: Cache Blender
+      id: venv
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: build/figure/venv
+        key: figure-venv-${{ steps.python.outputs.python-version }}-${{ hashFiles('tools/blender/requirements.txt') }}
+    - name: Install Blender
+      if: steps.venv.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        python -m venv build/figure/venv
+        build/figure/venv/bin/pip install --quiet --only-binary :all: --no-deps -r tools/blender/requirements.txt
+    - name: Blender starts
+      shell: bash
+      run: build/figure/venv/bin/python -c "import bpy, OpenEXR, scipy; print('Blender', bpy.app.version_string)"

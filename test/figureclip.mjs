@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { check, section, done } from './lib.mjs';
 import { root, engine, entries, families } from '../tools/blender/lib.mjs';
-import { framesOf, spines } from '../tools/blender/frames.mjs';
+import { framesOf, fileName, spines } from '../tools/blender/frames.mjs';
+import { settings, cost, share, plan, report, SLOTS } from '../tools/blender/render-set.mjs';
 import { shade, lookOf, compose, cutout, hex, SKINS, BASE } from '../tools/blender/compose.mjs';
 
 // Checks over many things at once: one line each, listing what failed.
@@ -48,9 +49,9 @@ for (const [form, s] of Object.entries(sp)) {
 }
 sum('every spine source names a real family and its poses, says where it\'s from, and stays in human ranges');
 const views = JSON.parse(readFileSync(join(root, 'tools/blender/views.json'), 'utf8'));
-for (const k of Object.keys(views)) ok(k[0] === '$' || forms.has(k), `views.json: no family "${k}"`);
+for (const k of Object.keys(views)) ok(k[0] === '$' || ((forms.has(k) || all.some((e) => fileName(e.name) === k)) && views[k].slice(0, 2).every(Number.isFinite) && views[k].length <= 3 && typeof (views[k][2] ?? '') === 'string'), `views.json: "${k}" isn't a family or a move with [azimuth, elevation, why]`);
 
-sum('every camera is for a real family');
+sum('every camera is for a real family or move');
 
 section('One clip, every look');
 const near = (a, b, e) => a.every((v, i) => Math.abs(v - b[i]) < e);
@@ -93,4 +94,29 @@ ok(fl[(W - 2) * 3] === im[3] && fl[3] === 255, 'flipped, it is on the other side
 const cut = cutout(src, W, H, plain, 1, false);
 ok(cut[3] === 0 && cut[7] === 255 && [4, 5, 6].every((i, k) => Math.abs(cut[i] - im[3 + k]) <= 1), 'cut out, he keeps his color and nothing is round him');
 sum('a packed picture comes apart where its tiles are, flipped or not');
+
+section('A render run on GitHub (render-set.mjs)');
+const readSet = () => JSON.parse(readFileSync(join(root, 'tools/blender/render-set.json'), 'utf8'));
+const known = new Set(all.map((e) => fileName(e.name)));
+const now = settings(readSet());
+for (const k of ['check', 'render', 'force', 'skip']) if (now[k] !== 'all') for (const n of now[k]) ok(known.has(n), `render-set.json ${k}: no move is called ${n}`);
+const throws = (f) => { try { f(); return false; } catch { return true; } };
+ok(throws(() => settings({ render: 'some' })) && throws(() => settings({ render: ['a b; rm'] })) && throws(() => settings({ render: [], samples: '8 x' })) && throws(() => settings({ render: [], shards: 40 })), 'a bad setting stops the run');
+sum('render-set.json asks for moves that exist, and a bad setting is refused');
+const list = all.map((e) => ({ name: fileName(e.name), cost: cost(framesOf(GH, e, fams, sp)) })), shared = share(list, 20);
+ok(shared.length === 20 && shared.flatMap((s) => s.names).sort().join() === [...known].sort().join(), 'every move is on one machine, once');
+ok(shared.every((s) => s.names.length <= SLOTS), 'no machine has more moves than the workflow has rounds');
+ok(Math.max(...shared.map((s) => s.cost)) < 1.15 * Math.min(...shared.map((s) => s.cost)), 'the machines have about as much to do');
+ok(throws(() => share(list, 3)), 'too few machines is an error, not moves left out');
+ok((readFileSync(join(root, '.github/workflows/render-figure.yml'), 'utf8').match(/uses: \.\/\.github\/actions\/figure-entry/g) || []).length === SLOTS, 'the workflow has a round for every move a machine can get');
+sum(`all ${list.length} moves are shared out once each, evenly`);
+const four = ['a', 'b', 'c', 'd'].map((name) => ({ name, cost: 100 })), gates = { a: {}, b: { jump: 'an arm' }, c: { kit: 'not modelled: bb' } };
+const p = plan(settings({ render: 'all', skip: ['d'], force: ['c'], shards: 2 }), four, gates);
+ok(p.shards.flatMap((s) => s.names).sort().join() === 'a,c' && p.forced.join() === 'c' && Object.keys(p.skipped).join() === 'b', 'a move that fails a check is skipped, unless forced');
+ok(throws(() => plan(settings({ render: ['zz'] }), four, gates)), 'a move that does not exist stops the run');
+ok(plan(settings({ render: ['b'] }), four, gates).shards.length === 0, 'nothing left to render is no machines');
+const meta = { name: 'a', pictures: 10, seconds: { picture: 5, processor: 15, clothes: 30, all: 100 }, bytes: { 'master.mp4': 1e6 } };
+const said = report(p, { a: { meta } }, null);
+ok(/1 of 2 moves rendered/.test(said) && /\| c \|/.test(said) && /\| b \| jump: an arm \|/.test(said) && /5\.0 s each/.test(said), 'the report lists what finished, what did not and what was skipped');
+sum('a move that fails a check is skipped and listed, forced ones render, and the report says so');
 done();

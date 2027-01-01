@@ -1,0 +1,60 @@
+# One round of a render machine: the next move on its list, from clothes to finished clip, uploaded
+# before the next one starts. A machine that dies loses only the move it was on, and running the failed
+# jobs again skips the moves that are already uploaded.
+name: Figure entry
+description: Renders one move of this machine's list and uploads it
+inputs:
+  round:
+    description: Which of this machine's moves (from 0)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Which move
+      id: move
+      shell: bash
+      env:
+        ROUND: ${{ inputs.round }}
+      run: |
+        node -e '
+          const p = JSON.parse(require("fs").readFileSync("build/figure/plan.json", "utf8"));
+          const n = p.shards[+process.env.SHARD].names[+process.env.ROUND];
+          if (n) console.log(`name=${n}\nforce=${p.forced.includes(n) ? "--force" : ""}\nsamples=${p.samples}\nsize=${p.size}`);
+        ' | tee -a "$GITHUB_OUTPUT"
+    - name: Already done by an earlier attempt
+      if: steps.move.outputs.name && github.run_attempt > 1
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        # A pattern, not a name: no match is fine.
+        pattern: move-${{ steps.move.outputs.name }}
+        path: build/figure/earlier
+    - name: Render it
+      if: steps.move.outputs.name
+      id: render
+      shell: bash
+      env:
+        NAME: ${{ steps.move.outputs.name }}
+        FORCE: ${{ steps.move.outputs.force }}
+        SAMPLES: ${{ steps.move.outputs.samples }}
+        SIZE: ${{ steps.move.outputs.size }}
+      run: |
+        # (One match comes without its folder, so either place counts.)
+        if [ -n "$(find build/figure/earlier -name meta.json 2>/dev/null)" ]; then echo "$NAME: kept from an earlier attempt"; rm -rf build/figure/earlier; exit 0; fi
+        rm -rf build/figure/earlier
+        out="build/figure/out/$NAME" code=0
+        # shellcheck disable=SC2086
+        build/figure/venv/bin/python tools/blender/render_entry.py build/figure/figure.blend "build/figure/in/$NAME.json" "$out" --work=build/figure/work --samples="$SAMPLES" --size="$SIZE" $FORCE || code=$?
+        # 3: its clothes failed the check; it's uploaded as skipped. Anything else that fails doesn't
+        # stop the moves after it: the last step of the job says so.
+        if [ "$code" = 0 ] || [ "$code" = 3 ]; then echo "upload=true" >> "$GITHUB_OUTPUT"; else echo "::error::$NAME failed ($code)"; echo "$NAME" >> build/figure/failed.txt; fi
+        rm -rf build/figure/work
+    - name: Upload it
+      if: steps.render.outputs.upload == 'true'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: move-${{ steps.move.outputs.name }}
+        path: build/figure/out/${{ steps.move.outputs.name }}
+        if-no-files-found: error
+        compression-level: 0
+        overwrite: true
+        retention-days: 30
