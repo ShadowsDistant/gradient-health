@@ -302,7 +302,8 @@
       const sp = S.ai.speed || (S.ai.speed = {});
       sp[id] = sp[id] ? Math.round((sp[id] * 0.7 + tps * 0.3) * 10) / 10 : Math.round(tps * 10) / 10;
     }
-    return { text, aborted, stats: st, raw: String(raw || '').trim(), lead: start, note: out.note, cut: out.cut, replaced: out.replaced, embeds, chat };
+    // (given: every word the model was sent, the chat's last exchanges too, which its numbers may come from.)
+    return { text, aborted, stats: st, raw: String(raw || '').trim(), lead: start, given, note: out.note, cut: out.cut, replaced: out.replaced, embeds, chat };
   }
   // A grammar-held answer (the plan review, src/planreview.js): the model the chat would use, loaded
   // if it isn't, then one reply the grammar keeps to the shape the app reads. o: { grammar,
