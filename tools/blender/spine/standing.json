@@ -1,0 +1,6 @@
+{
+  "legSwing": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic stretches (forward leg swing): the pelvis gives a little with the leg, the chest stays tall",
+    "poses": { "b": { "pelvis": -9, "ribs": 0 }, "m": {}, "f": { "pelvis": 9, "ribs": 3 } }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$about": "Where the camera stands for the rendered pictures, by family: [azimuth, elevation] in degrees as the app's cameras (0 in front of a figure facing us, 90 at its left; a side-view move faces right, so 0 sees its right side and 90 its front). Families not here use their bake's own cam, or the view's default (render.py VIEWS).",
+  "curl1": [52, 9],
+  "split": [36, 9],
+  "pushup": [36, 15],
+  "kbCrunch": [32, 17],
+  "legSwing": [32, 9],
+  "catCow": [20, 11]
+}

@@ -1,0 +1,20 @@
+{
+  "$about": "How the back really moves in each family, for the rendered figure (posing.py Body.solve). The bakes' trunk is one rigid piece from the hips to the neck; these numbers bend it, per key pose, in degrees unless said. pelvis and ribs: how far each end curls from the bake's straight trunk, + toward the belly (rounding), - arching. side: the ribs lean toward his left. nod: the head, + chin down. chin: cm the head slides forward (- tucks). arms and elbows: free arms, the upper arms swung toward the hips and the elbows bent more. free: 'shoulders' when nothing holds the shoulders or hands, so they go where the curl takes them; without it the hips and shoulders stay where the bake has them, and every planted hand and foot with them.",
+  "catCow": {
+    "source": "ACE Exercise Library: Cat-cow (round the whole back up toward the ceiling, tailbone and head dropping; then let the belly sink, tailbone and chest lifting); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14",
+    "poses": {
+      "a": { "pelvis": -24, "ribs": -15 },
+      "b": { "pelvis": 30, "ribs": 26, "nod": 8 }
+    },
+    "notes": "a is cow (the picture's head is up), b is cat. The hands and knees don't move."
+  },
+  "kbCrunch": {
+    "source": "ACE Exercise Library: Crunch (the low back stays pressed into the floor while the ribs curl toward the hips); NSCA Exercise Technique Manual for Resistance Training 4th ed.: Abdominal crunch",
+    "free": "shoulders",
+    "poses": {
+      "a": { "arms": 30 },
+      "b": { "pelvis": 30, "ribs": 15, "nod": -4, "arms": 30 }
+    },
+    "notes": "The bake lifts the trunk as a plank, 24 degrees at the top. Here the pelvis stays flat with a slight tuck and the shoulder blades peel off the floor. The weights rest over the top of the chest, out of the face."
+  }
+}
