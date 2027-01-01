@@ -3,6 +3,7 @@
   python gates.py <figure.blend> <entries dir> <out.json> [name …] [--clothes] [--jobs=4]
 
   kit      all the kit it uses is modelled (equipment.py)
+  hold     his hands are on what they hold, his feet on something, and no kit is in him (kit_check.py)
   jump     nothing of him jumps from one picture to the next (continuity.py)
   camera   the camera shows the muscle the move is for (visible.py)
   clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
@@ -23,6 +24,7 @@ def check(blend, src, names, clothes_too):
     sys.path.insert(0, HERE)
     import clothes
     import continuity
+    import kit_check
     import render
     import visible
     out = {n: {} for n in names}
@@ -32,6 +34,9 @@ def check(blend, src, names, clothes_too):
             out[n]['kit'] = 'not modelled: ' + ', '.join(missing)
     for n, w in continuity.rows(src, names).items():
         out[n]['jump'] = f'{w[1]} by {w[3]:.0f} mm at picture {w[2]}'
+    for n, wrong, _ in kit_check.rows(blend, src, [n for n in names if 'kit' not in out[n]]):
+        if wrong:
+            out[n]['hold'] = '; '.join(wrong.values())
     fig = visible.Figure(blend)
     for r in visible.rows(fig, src, names):
         if visible.hidden(r):
@@ -65,7 +70,7 @@ def main(argv):
         json.dump({n: got[n] for n in names}, f, indent=1)
     if jobs > 1 or 'jobs' not in opt:
         bad = {n: g for n, g in got.items() if g}
-        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'jump', 'camera', 'clothes')))
+        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'hold', 'jump', 'camera', 'clothes')))
 
 
 if __name__ == '__main__':
