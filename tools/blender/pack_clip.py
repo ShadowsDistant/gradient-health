@@ -78,6 +78,28 @@ def inside(x, solid, grow=4):
     return val
 
 
+def spread(x, s):
+    """A wide Gaussian blur, both ways."""
+    r = int(3 * s)
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / s) ** 2)
+    k /= k.sum()
+    for axis in (0, 1):
+        x = np.apply_along_axis(lambda v: np.convolve(v, k, mode='same'), axis, x)
+    return x
+
+
+def warm(glow, kinds, solid, s):
+    """The glow as light scattered under a surface: no crisp edge anywhere, but it stays in the
+    material it's in, so a chest's glow doesn't land on the arm in front of it."""
+    if not (glow > 0.01).any():
+        return glow
+    out = np.zeros_like(glow)
+    for m in kinds:
+        w = m * solid
+        out += m * spread(glow * w, s) / np.maximum(spread(w, s), 1e-3)
+    return np.clip(out * 1.06, 0, 1)
+
+
 def half(x):
     return (x[0::2, 0::2] + x[1::2, 0::2] + x[0::2, 1::2] + x[1::2, 1::2]) / 4
 
@@ -110,6 +132,8 @@ def frame(path, scene):
     shine = (c['Glossy Color'] * (c['Glossy Direct'] + c['Glossy Indirect'])).mean(-1)
     shine = np.minimum(blur(np.minimum(shine, 2.0), 1), rgb.mean(-1)) * edge
     marks = inside(np.stack([c['skin.X'], c['shirt.X'], c['glow.X']], -1), solid)
+    sk, sh = np.clip(marks[..., 0], 0, 1), np.clip(marks[..., 1], 0, 1)
+    marks[..., 2] = warm(marks[..., 2], (sk, sh, np.clip(1 - sk - sh, 0, 1)), solid, 6.5 * h / 720)
     out = np.zeros((h * 3 // 2, w * 2, 3), np.float32)
     out[:h, :w] = to_srgb(rgb * HEADROOM)
     out[:h, w:] = a2[..., None]
