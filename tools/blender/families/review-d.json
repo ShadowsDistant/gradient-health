@@ -2129,5 +2129,121 @@
     },
     "reviewed": "2027-01-01: the whole rep from the side, before and after, on the rendered figure",
     "notes": "The back foot stood 30 cm behind the front one, its toes already under the box's edge, and rose through it, 3 cm deep; its knee popped 7.4 cm in a frame as the leg left the floor. It starts 12 cm further back, clears the edge and hangs just behind it at the top, and he stands tall there (the front knee kept 25 degrees)."
+  },
+  "staggerRdl": {
+    "source": "ACE Exercise Library: Single-leg / staggered-stance Romanian deadlift (most of the weight on the front foot, the back foot's toes on the floor beside or behind the front heel for balance only; both knees soft; the hips pushed back with the back flat, the weights close to the front thigh and shin to about the knee; then the hips driven forward to stand tall); NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Romanian deadlift",
+    "rules": [
+      {
+        "say": "Front foot flat, all the way",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "The back foot's toes stay down behind, its heel up",
+        "m": "heelLift.F",
+        "lo": 4
+      },
+      {
+        "say": "Soft front knee, and it keeps about the same bend",
+        "m": "kneeFlex.N",
+        "lo": 5,
+        "hi": 30
+      },
+      {
+        "say": "Push the hips back",
+        "m": "hipAlong",
+        "when": "b",
+        "hi": -20
+      },
+      {
+        "say": "The trunk tips well forward",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": 50,
+        "hi": 80
+      },
+      {
+        "say": "The front shin stays upright",
+        "m": "shinTilt.N",
+        "hi": 14
+      },
+      {
+        "say": "Arms long: the weights hang close to the front leg",
+        "m": "elbowFlex.N",
+        "hi": 14
+      },
+      {
+        "say": "The weights stay over the front foot",
+        "m": "wristHeight.N-kneeHeight.N",
+        "when": "b",
+        "hi": 14
+      },
+      {
+        "say": "Stand tall at the top",
+        "m": "trunkLean",
+        "when": "a",
+        "hi": 6
+      },
+      {
+        "say": "The head stays in line with the back",
+        "m": "headTilt",
+        "hi": 14
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "move",
+          "by": [
+            0,
+            1.5,
+            0
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 5,
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.42,
+            -1,
+            -0.22
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            0.95,
+            -0.45,
+            -0.24
+          ],
+          "pose": "b"
+        },
+        {
+          "op": "head",
+          "deg": -6,
+          "pose": "b"
+        },
+        {
+          "op": "wrist",
+          "side": "*",
+          "pose": "*"
+        }
+      ],
+      "smooth": [
+        "ua",
+        "fa"
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from the side and behind it, before and after, on the rendered figure",
+    "notes": "He tipped over his front foot with his hips still over it and held the weights half a metre out in front; the bake kept him from falling by sliding him 13 cm sideways and back, 10 cm of it in one frame, and his weight still ended 13 cm outside his feet. Now it's the Romanian deadlift's hinge (hips back, weights down the front leg) on a staggered stance."
   }
 }
