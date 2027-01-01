@@ -393,12 +393,12 @@
     rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   // Arms crossed, hands on the opposite shoulders, turning from the ribs. Each hand rests on the
-  // front of the other shoulder (12 out from the middle, 13 in front of the chest's centre, at
+  // front of the other shoulder (12 out from the middle, 15 in front of the chest's centre, at
   // y -99), turned with the chest: in depth, so the elbows come forward instead of folding flat
   // in the picture (which buries them in the chest).
   const onShoulders = (tw) => {
     const c = Math.cos((tw * Math.PI) / 180), s = Math.sin((tw * Math.PI) / 180);
-    const at = (w) => [+(w * c + 13 * s).toFixed(1), -99, +(-w * s + 13 * c).toFixed(1)];
+    const at = (w) => [+(w * c + 15 * s).toFixed(1), -99, +(-w * s + 15 * c).toFixed(1)];
     return { ik: { hdN: at(-12), hdF: at(12) }, pole: { hdN: [0.25, 1, 1.2], hdF: [0.25, 1, 1.2] } };
   };
   F.seatTwist = {
