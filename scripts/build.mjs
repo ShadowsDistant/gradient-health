@@ -9,7 +9,7 @@
 // - Bundles the parts that load on demand into dist/lazy/ with esbuild (see LAZY): the Claude
 //   requests with the Anthropic SDK, the 3D figure, the on-device model runtime and more.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, statSync, existsSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -422,8 +422,11 @@ export const LAZY = [
   { name: 'llm', entry: 'src/llm.js', assets: [['node_modules/@wllama/wllama/esm/wasm/wllama.wasm', 'wllama/wllama.wasm']] },
   // The built-in food list (USDA SR28), loaded the first time someone searches for a food.
   { name: 'foods', entry: 'src/data/foods.js' },
-  // The 3D exercise figure and the badges' 3D medals (three.js, once), loaded the first time either is
-  // drawn.
+  // The rendered exercise clips' player and the stills cut from them (media/figure), loaded as a move is
+  // about to show. Nothing uses it when the clips aren't there.
+  { name: 'figclip', entry: 'src/engine/figclip.js' },
+  // The live 3D exercise figure and the badges' 3D medals (three.js, once), loaded the first time either
+  // is drawn.
   { name: 'figure3d', entry: 'src/engine/chunk3d.js' },
   // Activity maps (an activity's route, and following you as you record): MapLibre GL JS on
   // OpenFreeMap's tiles, loaded only when a map is about to show. Its web worker is a chunk of its
@@ -498,6 +501,21 @@ export async function figureId(src = read) {
   return createHash('sha256').update(fig.outputFiles[0].text).update('\n').update(pose.code).digest('hex').slice(0, 8);
 }
 
+// The rendered exercise clips (media/figure, or another folder: GH_MEDIA=<dir>), put next to the page in
+// dist/media/figure. Returns what they're known by (their manifest's id: GH.CLIPS), or '' when there are
+// none, and then the app draws every figure itself, as it does a move that has no clip.
+const MEDIA = process.env.GH_MEDIA || 'media/figure';
+export function buildMedia(from = MEDIA) {
+  const dir = resolve(root, from), to = join(root, 'dist/media/figure');
+  rmSync(join(root, 'dist/media'), { recursive: true, force: true });
+  if (!existsSync(join(dir, 'manifest.json'))) return '';
+  const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')), clips = Object.values(m.clips);
+  mkdirSync(to, { recursive: true });
+  for (const f of ['manifest.json', ...clips.flatMap((c) => [c.c, c.r, c.p])]) copyFileSync(join(dir, f), join(to, f));
+  console.log(`dist/media/figure  ${clips.length} clips and their stills, ${(m.bytes / 1e6).toFixed(1)} MB`);
+  return m.id;
+}
+
 async function main() {
   const tokens = JSON.parse(read('vendor/refract/tokens.json'));
   const shell = read('src/shell.html');
@@ -510,7 +528,9 @@ async function main() {
   const buildId = createHash('sha256').update(appJs.concat(chunks).join('\n')).digest('hex').slice(0, 12);
   // And an id of the 3D figure as it draws (figureId, above).
   const figure = await figureId();
-  const scripts = [`<script>(window.GH = window.GH || {}).VERSION = ${JSON.stringify(version)}; window.GH.BUILD = ${JSON.stringify(buildId)}; window.GH.FIGURE = ${JSON.stringify(figure)};</script>`];
+  // And the rendered clips' (GH.CLIPS), if they're there.
+  const media = buildMedia();
+  const scripts = [`<script>(window.GH = window.GH || {}).VERSION = ${JSON.stringify(version)}; window.GH.BUILD = ${JSON.stringify(buildId)}; window.GH.FIGURE = ${JSON.stringify(figure)};${media ? ` window.GH.CLIPS = ${JSON.stringify(media)};` : ''}</script>`];
   APP_SCRIPTS.forEach((p, i) => scripts.push(`<script>/* ${p} */\n${safeJs(appJs[i])}</script>`));
   const [tokensMin, refractCss, appCssMin, refractMin] = await Promise.all([
     // The app's lowest layer, app-base, is named first so it sorts before Refract's (layers order by
