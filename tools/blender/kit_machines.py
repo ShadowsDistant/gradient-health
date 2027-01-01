@@ -59,7 +59,7 @@ TRACK = 23.0  # cm from the middle to each rail of the leg press: his shins go b
 def leg_press(p, lift, seat_lift, handles, start, floor=0.0):
     """start: how far along the track's own line its rails begin."""
     x, h, back, L, seat = p['x'], p['h'], p['back'], p['len'], p['seat']
-    P, db, nb = back_pad((x, h, 0), back, L, 42, lift=lift, gap=11.0)
+    P, db, nb = back_pad((x, h, 0), back, L, 32, lift=lift, gap=11.0)
     P += pad((seat, PAD_T, 40), (x + 1.5 + seat / 2, h + seat_lift - PAD_T / 2, 0))
     ang, t0 = D(p['angle']), np.array([p['track'][0], -p['track'][1], 0.0])
     u = np.array([math.cos(ang), math.sin(ang), 0])
