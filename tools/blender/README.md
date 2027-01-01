@@ -176,6 +176,57 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   same sum per pixel. The glow is amber light added over cloth that darkens under it (blue first), so
   it never turns mauve or grey on the way out; its color and strength need no new render.
 
+### The packed clip
+
+What a player needs to know. `compose` and `shade` in `compose.mjs` are the reference: a player that gives
+the same pixels is right.
+
+**One frame** is six tiles, each a view of the same W x H picture (960 x 720, so the video is 1920 x 1080).
+With u, v from 0 to 1 across the picture, y down:
+
+| Tile | Where in the frame (0 to 1) | What it holds |
+| --- | --- | --- |
+| color | (u / 2, 2v / 3) | him lit, in neutral skin and a grey top, times his outline; stored 0.8 as bright |
+| outline | (1/2 + u / 2, 2v / 3) | his coverage, and his shadow on the floor (where color is black) |
+| skin, top, glow, shine | ((i + u) / 4, 2/3 + v / 3), i = 0 to 3 | half size: what takes the skin tone, the top's color, the working muscles; light reflected off the surface, stored 0.8 as bright |
+
+The masks are grey: read the green channel, as it comes. Color and shine are sRGB-encoded: decode them,
+then divide by 0.8. Keep every sample half a pixel inside its own tile, or the next one bleeds in. The
+video is BT.709, limited range, 4:2:0, 30 frames a second, no sound.
+
+**Before the sum** (`compose`): outline = clamp((a - 0.01) / 0.98), and where it's 0 there is nothing to
+draw. Skin and top go through `crisp` (their edges back to the color's sharpness), skin also through
+`skinAt` at its rim; top = top * (1 - skin); glow below 0.02 is 0. **The sum** (`shade`) is in linear light
+and per pixel. It takes the skin and top as ratios to what they were rendered in (`BASE`, `lookOf`), adds
+the glow, eases the highlights, and lays the result over the background. Encode as sRGB at the end.
+To draw on a transparent canvas use `cutout`: the same over black, divided by the outline.
+
+**Time.** Frame n of the clip is `loop[n]` of the move's `entry.json`: `step`, which step of the move's rep
+it belongs to (`GH.pose.timeline`), and `g`, how hard the muscles work then, which is `level` in `shade`.
+A step has round(ms x 30 / 1000) frames of moving, then round(hold x 30 / 1000) of holding. The clip is
+one rep and closes on itself: play it round. A held position is one picture repeated. To slow down or
+speed up a step, move through its frames at another pace; to dim the glow, lower `level`. Neither needs
+another clip.
+
+**Which clip.** A clip is a bake entry (`lib.mjs` `entries`), so several moves share one: `ids` in
+`entry.json` lists them, with `@kit` for a kit swap, and `hash` is the motion it was made from
+(`GH.motion.hashOf`). If the app's hash differs, the clip is out of date: draw the live figure.
+The other side (`mirrored`) is the same clip flipped left to right.
+
+**The camera** is in `scene.json`, for anything that has to sit exactly over the clip. In the app's space
+(centimeters, x to the right of the screen, y up, z toward us):
+
+```
+target  T = 100 * (target[0], target[2], -target[1])      (scene.json has Blender's axes, in meters)
+azimuth a, elevation e = view, in degrees; D = 100 * distance
+camera  T + D * (sin a cos e, sin e, cos a cos e), looking at T, y up
+lens    vertical field of view 2 * atan(18 / lens * H / W) = 21.24 degrees at 4:3
+```
+
+Mirrored: negate a and T's x. The whole picture is the whole frame, with nothing cropped, and every
+standing move has the same D (542) and his head at the same height. `reach` is the part of the frame, from the
+bottom left, that was rendered; the rest is empty.
+
 ### Rendering on GitHub
 
 The full set takes days on one machine, so GitHub's runners do it: `.github/workflows/render-figure.yml`,

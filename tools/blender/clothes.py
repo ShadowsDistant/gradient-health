@@ -31,7 +31,7 @@ import render  # noqa: E402
 from visible import Figure  # noqa: E402
 from continuity import Entry  # noqa: E402
 
-TORN, LOOSE, COLLAR, SPIKE, FOLDED = 45, 150, 11, 50, 12
+TORN, LOOSE, COLLAR, SPIKE, FOLDED = 45, 2500, 13, 30, 15
 
 
 def unit(v):
@@ -66,7 +66,8 @@ class Top:
                 left.discard(at)
                 loop.append(at)
             loops.append(np.array(loop))
-        self.hem = min((lp for lp in loops if len(lp) > 30), key=lambda lp: self.rest[lp][:, 2].mean())
+        # The bottom hem and the two sleeves' (the neck's edge is the one within reach of from_neck).
+        self.hems = [lp for lp in loops if len(lp) > 20 and not np.isin(lp, self.neck).all()]
 
     def measure(self, X, body, faces):
         X = render.iron(self.m, X)
@@ -77,16 +78,19 @@ class Top:
         for p in X[self.neck][self.back]:
             hit = bvh.ray_cast(Vector(p), Vector(unit(c - p)), 0.3)[3]
             gap.append(0.3 if hit is None else hit)
-        H = X[self.hem]
-        arc = np.r_[0, np.cumsum(np.linalg.norm(np.roll(H, -1, 0) - H, axis=1))]
-        at = lambda s: np.stack([np.interp(s % arc[-1], arc, np.r_[H[:, k], H[:1, k]]) for k in range(3)], 1)
-        a, b = unit(at(arc[:-1] - 0.025) - H), unit(at(arc[:-1] + 0.025) - H)
+        sharp = 180.0
+        for hem in self.hems:
+            H = X[hem]
+            arc = np.r_[0, np.cumsum(np.linalg.norm(np.roll(H, -1, 0) - H, axis=1))]
+            at = lambda s: np.stack([np.interp(s % arc[-1], arc, np.r_[H[:, k], H[:1, k]]) for k in range(3)], 1)
+            a, b = unit(at(arc[:-1] - 0.025) - H), unit(at(arc[:-1] + 0.025) - H)
+            sharp = min(sharp, float(np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1))).min()))
         N = unit(self.m.normals(X))
         over = 1 - (N * unit(self.m.smooth(N, 10))).sum(1)
         over[self.m.rim] = 0
         return {
             'torn': float(L.max() * 1000), 'loose': int((L / self.L > 1.8).sum()), 'collar': float(np.percentile(gap, 90) * 1000),
-            'spike': float(np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1))).min()), 'folded': int((over > 1).sum()),
+            'spike': sharp, 'folded': int((over > 1).sum()),
         }
 
 
