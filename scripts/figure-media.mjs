@@ -144,6 +144,8 @@ export async function build({ from, out, crf = CRF, shrink = 1, log = () => {} }
           if (w && (w !== W || h !== H || Math.abs(fov - v) > 0.01)) throw new Error(`it's ${W} x ${H} through a ${scene.lens} mm lens, and the others aren't`);
           const c = { n, c: `${n}.mp4`, r: `${n}-rest.webp`, p: `${n}-peak.webp` };
           await encode(src, at, join(out, c.c), crf);
+          const seen = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', join(out, c.c)], { encoding: 'utf8' });
+          if (seen.status || seen.stderr || parseInt(seen.stdout, 10) !== at.length) throw new Error(`its clip doesn't decode: ${seen.stderr || `${seen.stdout.trim()} of ${at.length} pictures`}`);
           // (Whole pixels into one, so no tile runs into the next.)
           const still = (place, name) => ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${src.w}x${src.h}`, ...BT709, '-i', '-', '-vf', `scale=${src.w / SMALL}:${src.h / SMALL}:flags=area:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, '-c:v', 'libwebp', '-quality', String(QUALITY), '-compression_level', '6', join(out, name)], src.at(place));
           still(0, c.r);

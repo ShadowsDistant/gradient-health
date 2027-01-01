@@ -953,6 +953,10 @@ phone with under 4 GB); past that they're kept smaller. Two decoders run at most
 nothing for five seconds has failed.
 
 - The clip's first picture is there in a moment; the small still holds its place if it takes over 200 ms.
+- The first rep holds its starting pose until the pictures, at the rate they're coming, will keep ahead of
+  it (8 seconds at most). Each step of the live figure's warm-up asks `GH.figclip.between` first: it runs
+  once the clip's pictures are all in and it holds a position or is paused (or after 20 seconds, for a
+  move that never holds still). Both used to fall in the first reps, and a 1 s phase took up to 2.9 s.
 - Dragging sideways mounts the live figure over it with the clip's own camera at the same moment of the
   rep and hands it the finger; left alone for 3.4 seconds, or tapped twice, it gives way to the clip.
   Side and Front are the live figure for as long as they're picked.
@@ -962,10 +966,10 @@ nothing for five seconds has failed.
   was. (Three times in a minute in front of someone, and it's the live figure.)
 - The context is handed back a minute after the last clip or still, or 3 seconds after the app is hidden.
 
-`test/media.mjs` (in `npm test`) checks the folder: each clip is a move's as it is now, decodes, has the
+`test/media.mjs` (in `npm test`) checks the folder: each clip is a move's as it is now, is whole, has the
 picture its rep needs at every moment, the files match the list, and all of it is under 48 MB. It says how
-many moves have no clip; `--strict` makes that fail, for once the full set is in (decoding takes
-`ffmpeg`, which `--strict` needs too). With no
+many moves have no clip; `--strict` makes that fail, for once the full set is in (it reads
+the files' own headers, so it needs no `ffmpeg`; the script decodes each clip as it makes it). With no
 `media/figure` it checks the tests' own small set, `test/figure` (six moves at a quarter of the size,
 made with `--shrink=4`). `test/ui-figclip.mjs` plays those in the app: the pixels against compose.mjs, the
 tempo, pausing, turning it, what falls back to what, coming back from the background, a lost GPU, and
