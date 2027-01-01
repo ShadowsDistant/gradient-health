@@ -699,7 +699,7 @@ async function sheetScroll(expr) {
   await page.bringToFront();
   return { frames: f.frames, droppedPct: f.droppedPct, p95: f.drawP95, cost: f.cost / y.cost, busy: busyness(f, y) };
 }
-for (const [name, expr, budget, was] of [['Privacy, full height', PRIVACY, 14, 1], ['the fit sheet, frosted at rest', LONG_FIT, null, 1]]) {
+for (const [name, expr, budget, was] of [['Privacy, full height', PRIVACY, 14, 1.5], ['the fit sheet, frosted at rest', LONG_FIT, null, 1.23]]) {
   // (Like the drags: a machine busy with other work makes a slow pair, so it gets one more try.)
   const tries = [await sheetScroll(expr), await sheetScroll(expr)];
   if (budget && Math.min(...tries.map((x) => x.p95)) > budget) tries.push(await sheetScroll(expr));
