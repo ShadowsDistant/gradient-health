@@ -30,6 +30,7 @@ import garments  # noqa: E402
 import looks  # noqa: E402
 import muscles  # noqa: E402
 import posing  # noqa: E402
+import resting  # noqa: E402
 
 CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
@@ -118,7 +119,10 @@ def ways(d):
                 s = s + then[:1]  # it ends where the next begins
             else:
                 links[frozenset((s[-1], then[0]))] = [(0.0, s[-1]), (1.0, then[0])]  # the same pose, in two pictures
-        run = sorted({(1 - far(i) if fr > to else far(i), i) for i in s})
+        # (A picture borrowed from another way, where its poses say nothing of this one: by its time.)
+        there = next((k for k, i in enumerate(s) if U[i]['pose'].get(to, 0) > 0.999), len(s) - 1)
+        along = lambda i: far(i) if fr == to or U[i]['pose'].get(fr, 0) + U[i]['pose'].get(to, 0) > 0.99 else min(1.0, s.index(i) / max(1, there))
+        run = sorted({(1 - along(i) if fr > to else along(i), i) for i in s})
         same = at.setdefault(frozenset((fr, to)), [])
         for w in same:
             # The same way, or another between the same two poses (a foot that steps out and slides back)?
@@ -142,28 +146,50 @@ def spread(d, ms):
     for p, q in zip(d['loop'], d['loop'][1:]):
         room[p['f']] += 0.25 * (p['f'] == q['f'])
     for way in ways(d):
-        for (a, i), (b, j) in zip(way, way[1:]):
-            if i != j:
-                gap = max(b - a, 0.05)
-                flow[[i, j], [j, i]] -= 1 / gap
-                flow[[i, j], [i, j]] += 1 / gap
-                room[[i, j]] += gap / 2
+        # Two pictures of one place, one on each way: each with what's before and after it, not with the
+        # other, as their ways may part there (one ends where his hands land, one where they leave).
+        places = []
+        for at, i in way:
+            if places and at - places[-1][0] < 0.05:
+                places[-1][1].add(i)
+            else:
+                places.append((at, {i}))
+        for (a, I), (b, J) in zip(places, places[1:]):
+            gap, pairs = b - a, len(I) * len(J)
+            for i in I:
+                for j in J - {i}:
+                    flow[[i, j], [j, i]] -= 1 / gap / pairs
+                    flow[[i, j], [i, j]] += 1 / gap / pairs
+            for X in (I, J):
+                room[list(X)] += gap / 2 / len(X)
     w, V = np.linalg.eigh(flow / np.sqrt(np.outer(room, room)))
     K = (V * np.exp(-0.5 * (ms * d['fps'] / 1000) ** 2 * w)) @ V.T * np.sqrt(room / room[:, None])
     K /= K.sum(1, keepdims=True)
     return K
 
 
-def ease_joints(d, ms=45.0):
+def ease_joints(d):
+    """What the bakes' joints need before he's posed by them: each eased, him raised until he rests on the
+    floor and not in it, and where his limbs' twists are counted from."""
+    if d.get('$eased'):
+        return
+    d['$eased'] = True
+    U = d['unique']
+    if len(U) > 5:
+        eased(d)
+    resting.settle(d, spread)
+    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
+    for u in U:
+        u['j']['turn'] = turn
+
+
+def eased(d, ms=45.0):
     """The bakes' limbs snap: one that locks straight stops dead a few pictures before the body does, a
     foot is on the floor the picture after it was a hand's breadth over it. Every joint eased over a few
     hundredths of a second takes that out (`spread`: a foot never goes through the floor, and what stays
     still isn't moved)."""
     U = d['unique']
-    if d.get('$eased') or len(U) < 6:
-        return
-    d['$eased'] = True
-    K = spread(d, ms)
+    K, slow = spread(d, ms), spread(d, min(2 * ms, max(ms, 0.05 * 1000 * len(d['loop']) / d['fps'])))  # (longer: not in a rep that's over in a second)
     old = [u['j'] for u in U]
     pts = [k for k, v in old[0].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
     unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
@@ -177,15 +203,22 @@ def ease_joints(d, ms=45.0):
     for a, b, c, far, up, low in (('sh', 'el', 'wr', 'hd', posing.LEN['ua'], posing.LEN['fa']), ('hp', 'kn', 'an', 'an', posing.LEN['th'], posing.LEN['sn'])):
         for s in 'NF':
             # A limb that swings fast would cut across its own arc and come out short. One that's free is
-            # eased in which way it points and how far it reaches; a planted one keeps its hand or foot.
-            free = 1 - K @ np.array([far + s in u['held'] for u in U], float)[:, None]
+            # eased in which way it points and how far it reaches; a planted one, or one about to be, keeps
+            # its hand or foot.
+            free = np.maximum(0, 1 - 2 * K @ np.array([far + s in u['held'] for u in U], float)[:, None])
             v = raw[c + s] - raw[a + s]
             out = P[a + s] + unit(K @ unit(v)) * (K @ np.linalg.norm(v, axis=1, keepdims=True))
             off[s] = free * (out - P[c + s])
             P[c + s] = P[c + s] + off[s]
             P[b + s] = P[b + s] + off[s] * up / (up + low)
+            mid = P[b + s] + slow @ raw[b + s] - K @ raw[b + s]
             for _ in range(3):  # the elbow or knee, toward its bones' lengths
                 P[b + s] = (P[a + s] + up * unit(P[b + s] - P[a + s]) + P[c + s] + low * unit(P[b + s] - P[c + s])) / 2
+            # One that locks straight, or unlocks, moves centimetres for the last millimetres of the
+            # limb's reach: there it's eased as it moved and over
+            # longer, and the limb stretches those millimetres.
+            far_ = np.linalg.norm(P[c + s] - P[a + s], axis=1, keepdims=True) / (up + low)
+            P[b + s] += (mid - P[b + s]) * np.clip((far_ - 0.90) / 0.09, 0, 1)
         if far == 'hd':
             hands = dict(off)
     for s in 'NF':
@@ -201,9 +234,6 @@ def ease_joints(d, ms=45.0):
         u['j'] = {**old[i], **{k: P[k][i].tolist() for k in pts}, 'q': {k: v[i].tolist() for k, v in Q.items()}}
         if eq:
             u['j']['eq'] = [{**old[i]['eq'][k], 'p': p[i].tolist(), 'q': q[i].tolist()} for k, (p, q) in enumerate(kit)]
-    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
-    for u in U:
-        u['j']['turn'] = turn
 
 
 # Kit comes from equipment.py's tables, by the app's own type names:
@@ -284,6 +314,9 @@ class Stage:
                 continue
             for s in ('N', 'F') if e.get('hands') == 'both' else (e.get('hands') or 'N',):
                 held[s] = 'hook' if e['type'] in ('kb', 'band', 'towel') else 'loose' if e['type'] == 'ball' else 'grip'
+        # A hand that lets go in the rep is flat on the floor or a seat, palm down. At his side or over a
+        # chair's back it stays loose: its fingers would straighten for nothing, and fast.
+        always = {s: all('hd' + s in u['held'] for u in self.d['unique']) for s in 'NF'}
         out = []
         for u in self.d['unique']:
             h = {}
@@ -295,10 +328,11 @@ class Stage:
                 if hold:
                     h[s] = hold['hand']
                     continue
-                flat = 'hd' + s in u['held']
                 q = u['j']['q']['hd' + s]
+                flat = 'hd' + s in u['held'] and (always[s] or posing._rb(q).col[2].z < -0.7)
                 curl = min(1, max(0, u['j']['curl'][s]))
-                h[s] = {'flat': 1.0} if flat else {'loose': 0.85 + 0.15 * curl, 'open': 0.15 * (1 - curl)}
+                lay = 1.0 if flat else u['j'].get('lay', {}).get(s, 0.0)  # (resting.py's: on its way to the floor)
+                h[s] = {k: w for k, w in (('flat', lay), ('loose', (0.85 + 0.15 * curl) * (1 - lay)), ('open', 0.15 * (1 - curl) * (1 - lay))) if w > 0}
             out.append(h)
         # A hand opens and closes over a few pictures, never between two.
         if all(h == out[0] for h in out):
@@ -590,7 +624,8 @@ def crown():
 
 
 FILL = 0.885  # how much of the frame's height or width he takes at his largest
-TOP, EDGE = 0.94, 0.985  # how far up he may come (3% of the height stays clear), and all else any way (-1..1)
+TOP = 0.94  # how far up he may come: 3% of the height stays clear above him (the edges are at 1)
+EDGE = 0.975  # and all else, any way
 # Everyone who stands is as big, with his head as high in the frame (the middle of it, -1..1 up), so
 # he doesn't change size from one move to the next. STAND: how far the camera is, at any angle.
 STAND, HEAD_Y = 5.42, 0.76

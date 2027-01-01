@@ -289,8 +289,8 @@
   F.stepUp = {
     view: 'side', pin: { joint: 'hip' }, key: 'b', props: [{ type: 'box', x: -20, w: 46, h: 40 }],
     poses: {
-      a: { at: [-14, -93], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-30, -11] } },
-      b: { at: [-2, -131], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-22, -55] } },
+      a: { at: [-18, -92], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 20 }, ik: { anN: [0, -48], anF: [-42, -11] } },
+      b: { at: [-2, -132.5], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 12 }, ik: { anN: [0, -48], anF: [-29, -60] } },
     },
     rep: ce('a', 'b', { con: 1100, ecc: 1500 }), muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
@@ -316,14 +316,6 @@
     muscles: ['glutes', 'hamstrings', 'lowerBack'],
   };
   F.swing1 = merge(F.swing, { equip: KBN, equipBy: { db: [{ type: 'db', hands: 'N', orient: 'side', tilt: 90 }] }, uni: true, leadLimbs: ['aN'] });
-  F.staggerRdl = {
-    view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: KB2, equipBy: { db: DB2S },
-    poses: {
-      a: { t: 0, aN: { s: 4, e: 6 }, lN: { h: 0, k: 4 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-      b: { t: 72, n: -20, aN: { s: 72, e: 4 }, lN: { h: 84, k: 20 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-    },
-    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
-  };
   F.sldl = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'kb', hands: 'F', hold: 'arm', layer: 'far' }],
     equipBy: { db: [{ type: 'db', hands: 'F', orient: 'side' }] },
@@ -778,8 +770,8 @@
   F.kneelChop = {
     view: 'front', pin: { joint: 'knN', at: [12, -6] }, key: 'b', armLayer: 'front', legLayer: 'front', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
-      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
-      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
+      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
+      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
     },
     rep: ce('a', 'b', { con: 800, ecc: 1300 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],
   };
@@ -1270,6 +1262,13 @@
     rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes', 'lowerBack'],
   };
   F.rdlDB = merge(F.rdlBB, { equip: DB2S });
+  // The same hinge on one leg, the other foot's toes down behind for balance.
+  const KICKSTAND = { lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } };
+  F.staggerRdl = {
+    view: 'side', pin: { joint: 'hip' }, key: 'b', equip: KB2, equipBy: { db: DB2S },
+    poses: { a: merge(hinge([1.5, -92.5], 4, 0, [10, -86]), KICKSTAND), b: merge(hinge([-30, -85], 64, -18, [6, -50]), KICKSTAND) },
+    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
+  };
   F.deadliftBB = {
     view: 'side', pin: { joint: 'hip' }, key: 'a', equip: BB(22.5),
     poses: { a: hinge([-34.1, -63.1], 70.3, -24, [9, -22.5]), b: hinge([1.5, -92.5], 0, 0, [10, -86]) },
@@ -1322,8 +1321,6 @@
   };
   // Calf raises: balls of the feet on a step, the body rises as the heels lift.
   const STEP = { type: 'box', x: 10, w: 30, h: 10 };
-  const ON_STEP = { joint: 'toN', at: [18, -13.5] };
-  const calf = (fd) => ({ t: 0, lN: { h: 0, k: 0, fd }, aN: { s: 4, e: 6 } });
   // The front of each foot stays on the step's back edge (the toes 1 in from it), the heels off it:
   // level with the step at the bottom, high at the top. The ankles swing about the toes (the
   // figure's foot doesn't bend, so it turns about its front), and the body leans just enough to keep
@@ -1336,12 +1333,13 @@
     },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
   };
+  // On a Smith machine the bar goes straight up its rail (x 0), on his upper back; his feet as above.
   F.calfSmith = {
-    view: 'side', pin: ON_STEP, key: 'b', props: [STEP, { type: 'smith', x: -8.7, h: 128 }],
+    view: 'side', pin: { joint: 'traps' }, key: 'b', props: [STEP, { type: 'smith', x: 0, h: 128 }],
     equip: BB(20, { hold: 'traps' }),
     poses: {
-      a: merge(calf(112), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
-      b: merge(calf(58), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
+      a: { at: [0, -149.5], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 90 }, ik: { anN: [-5.5, -17.6], hdN: 'traps' } },
+      b: { at: [0, -159.2], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 50 }, ik: { anN: [3.25, -26.4], hdN: 'traps' } },
     },
     bend: { hdN: 1, hdF: 1 },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],

@@ -59,7 +59,7 @@ TRACK = 23.0  # cm from the middle to each rail of the leg press: his shins go b
 def leg_press(p, lift, seat_lift, handles, start, floor=0.0):
     """start: how far along the track's own line its rails begin."""
     x, h, back, L, seat = p['x'], p['h'], p['back'], p['len'], p['seat']
-    P, db, nb = back_pad((x, h, 0), back, L, 42, lift=lift, gap=11.0)
+    P, db, nb = back_pad((x, h, 0), back, L, 32, lift=lift, gap=11.0)
     P += pad((seat, PAD_T, 40), (x + 1.5 + seat / 2, h + seat_lift - PAD_T / 2, 0))
     ang, t0 = D(p['angle']), np.array([p['track'][0], -p['track'][1], 0.0])
     u = np.array([math.cos(ang), math.sin(ang), 0])
@@ -141,20 +141,20 @@ def thigh_roller(c, post, r=5.4, half=19.0):
 
 
 # ------------------------------------------------------------------------------------ presses and flies
-def press_seat(p, lift, seat_lift, blen, floor=0.0):
+def press_seat(p, lift, seat_lift, blen, col, floor=0.0):
     x, h, seat = p['x'], p['h'], p['seat']
     P, db, nb = back_pad((x, h, 0), p['back'], blen, 30, lift=lift)
     top = h + seat_lift
     P += pad((seat - 1, PAD_T, 34), (x + 1.5 + (seat - 1) / 2, top - PAD_T / 2, 0))
     u = top - PAD_T
-    P.append(along_x(x - 30, x + seat - 6, u - 3.0))
+    P.append(along_x(col, x + seat - 6, u - 3.0))
     P.append(upright(x + seat * 0.5, floor + 5, u - 4))
     return P, np.array([x, h, 0.0]) + db * (blen * 0.6) - nb * PAD_T
 
 
 def chest_press(p, lift, seat_lift, pivot, floor=0.0):
-    P, at = press_seat(p, lift, seat_lift, 66, floor)
     col = p['x'] - 32
+    P, at = press_seat(p, lift, seat_lift, 66, col, floor)
     top = pivot[1] + 9
     P.append(upright(col, floor + 3, top))
     P.append(along_x(col - 4, pivot[0] + 5, top - 3.5, h=7, d=7))
@@ -183,8 +183,8 @@ def lever_arm(L, w=5.5):
 
 
 def shoulder_press(p, lift, seat_lift, pivot, out, floor=0.0):
-    P, at = press_seat(p, lift, seat_lift, 76, floor)
     col = pivot[0]
+    P, at = press_seat(p, lift, seat_lift, 76, col, floor)
     P.append(upright(col, floor + 3, pivot[1] + 12))
     P.append(along_x(at[0] - 2, col, at[1], h=5, d=5))
     P.append(rod((col, pivot[1], -out - 3), (col, pivot[1], out + 3), 2.6, 'steel'))

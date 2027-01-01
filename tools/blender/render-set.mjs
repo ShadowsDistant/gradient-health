@@ -68,7 +68,7 @@ export function report(p, done, gates) {
   const table = (title, rows) => { if (rows.length) L.push(`### ${title}`, '', '| Move | Why |', '| --- | --- |', ...rows.map(([n, w]) => `| ${n} | ${why(w)} |`), ''); };
   if (gates) {
     const bad = Object.entries(gates).filter(([, w]) => Object.keys(w).length), n = Object.keys(gates).length;
-    L.push(`## Checks: ${n - bad.length} of ${n} moves pass`, '', ...['kit', 'hold', 'jump', 'camera', 'clothes'].map((k) => `- ${k}: ${bad.filter(([, w]) => w[k]).length} fail`), '');
+    L.push(`## Checks: ${n - bad.length} of ${n} moves pass`, '', ...['kit', 'hold', 'floor', 'jump', 'camera', 'clothes'].map((k) => `- ${k}: ${bad.filter(([, w]) => w[k]).length} fail`), '');
     table('What fails', bad);
   }
   if (p) {

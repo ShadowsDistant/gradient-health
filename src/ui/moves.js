@@ -49,9 +49,10 @@
     const views = U.figure3dOk && U.figure3dOk();
     const sideWords = side ? M().sideWords(m, side, B().sideKind({ moveId: m.id })) : null;
     const turns = M().countWords(m);
-    // The figure always moves (the movement is the instruction); with reduced motion on there's a
-    // button to stop it.
-    const pause = U.reduced() ? '<button type="button" class="rf-btn fig-pause" data-size="sm" data-act="figPause" aria-pressed="false">Pause</button>' : '';
+    // The movement is the instruction: with reduced motion on there's a button to stop it, or to play it
+    // where the figure holds its key pose (a rendered clip, src/ui/player.js).
+    const holds = U.figHolds && U.figHolds(U.figLook(m.id, side).m);
+    const pause = U.reduced() ? `<button type="button" class="rf-btn fig-pause" data-size="sm" data-act="figPause" aria-pressed="${!!holds}">${holds ? 'Play' : 'Pause'}</button>` : '';
     return `<div class="sheet-fig-card"><div class="sheet-fig"></div>${U.tempoHtml ? U.tempoHtml(m) : ''}${views || pause ? `<div class="fig-view" data-key="figview">${views ? U.seg('figView', [['three-quarter', 'Angle'], ['side', 'Side'], ['front', 'Front']], 'three-quarter', 'View', ' data-size="sm" data-on="figView"') : ''}${pause}</div>` : ''}</div>
       <div class="sheet-pad">
         <p class="t-footnote rf-muted">${U.esc(what.join(' · '))}${load && load.label ? ` · ${U.esc(load.label)}` : ''}${m.uni ? ' · one side at a time, both sides' : turns ? ` · ${U.esc(turns)}` : ''}</p>
@@ -104,7 +105,7 @@
     const f = figOf(el);
     if (!f) return;
     const stop = el.getAttribute('aria-pressed') !== 'true';
-    if (stop) f.pause(); else f.play();
+    if (stop) f.pause(); else f.play(true);
     U.haptic(stop ? 'toggleOff' : 'toggleOn');
     el.setAttribute('aria-pressed', String(stop));
     el.textContent = stop ? 'Play' : 'Pause';

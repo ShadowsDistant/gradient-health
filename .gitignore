@@ -3,6 +3,7 @@ build/
 *.log
 .DS_Store
 dist/lazy/
+dist/media/
 .claude/worktrees/
 # Signing keys never go in the repository (the release key lives in GitHub's secrets and with its
 # owner). The only exception is the public test key used for test builds.

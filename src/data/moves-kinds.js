@@ -79,7 +79,8 @@
       a: TAP([0, -92], [9, -8], [-9, -8], 12), b: TAP([3, -91], [22, -16], [-9, -8], 90), c: TAP([7, -89], [32, -8], [-9, -8], 164),
       d: TAP([-3, -91], [9, -8], [-22, -16], 90), e: TAP([-7, -89], [9, -8], [-32, -8], 164),
     },
-    rep: cyc(['b', 'c', 'b', 'a', 'd', 'e', 'd', 'a'], 300, 40),
+    // (b and d are on the way: the arms sweep and the foot swings through them without a stop.)
+    rep: ['b', 'c', 'b', 'a', 'd', 'e', 'd', 'a'].map((to) => (to === 'b' || to === 'd' ? { to, ms: 320, hold: 0, ph: 'move', through: true } : { to, ms: 320, hold: 40, ph: 'move' })),
     muscles: ['glutes', 'sideDelts', 'calves'],
   };
   // Skater steps (front view): a wide step to one side, the body leaning over that knee, the other

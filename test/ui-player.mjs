@@ -667,8 +667,9 @@ section('Finish now, and back to the workout');
   // Put away at the check-in, it's still the check-in, and the way back is still there.
   await act('plFinishNow');
   await page.click('#player [data-act="plMin"]');
-  await settle(700);
-  const away = await page.evaluate(() => document.getElementById('player').hidden);
+  // (Once its animation's over, however long that takes here: it runs on the real clock, not the test's.)
+  const away = await page.waitForFunction(() => { const p = document.getElementById('player'); return p.hidden && !p.getAnimations().length; }, null, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  await settle(100);
   await page.evaluate(() => window.GH.ui.openPlayer());
   await settle(500);
   check('the check-in\'s own button puts it away, and it opens where it was with Back to the workout', away && await page.evaluate(() => !!document.querySelector('#player [data-act="plBack"]')), away);
