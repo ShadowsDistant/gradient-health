@@ -53,7 +53,11 @@ async function openApp(time, mutate) {
 function watchTiles() {
   window.__flatInTile = 0;
   const flat = (n) => n.nodeType === 1 && ((n.matches('svg') && n.parentElement && n.parentElement.matches('.pw-thumb[data-move]')) || !!n.querySelector('.pw-thumb[data-move] > svg'));
-  const start = () => new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (flat(n)) window.__flatInTile++; }).observe(document.documentElement, { childList: true, subtree: true });
+  // And stills that came into an exercise tile that was there without one, and didn't fade in. (A tile that
+  // comes with its still, one drawn before it was needed, shows it from its first frame.)
+  window.__popped = [];
+  const pops = (rs) => { const fresh = rs.flatMap((r) => [...r.addedNodes]); for (const r of rs) for (const n of r.addedNodes) if (n.tagName === 'IMG' && r.target.matches('.pw-thumb[data-move]') && !n.matches('.is-new') && !fresh.some((x) => x !== n && x.contains(r.target))) window.__popped.push(r.target.dataset.move); };
+  const start = () => new MutationObserver((rs) => { pops(rs); for (const r of rs) for (const n of r.addedNodes) if (flat(n)) window.__flatInTile++; }).observe(document.documentElement, { childList: true, subtree: true });
   if (document.documentElement) start(); else document.addEventListener('readystatechange', start, { once: true });
 }
 const flatSeen = (page) => page.evaluate(() => window.__flatInTile);
@@ -147,7 +151,8 @@ section('Stills in 3D');
   // software, so this takes a while here.
   const until = async (ok, tries = 40) => { let x = await state(page); for (let i = 0; i < tries && !ok(x); i++) { await settle(1500); x = await state(page); } return x; };
   let s3 = await until((x) => x.thumbs > 0 && x.drawn3d === x.thumbs);
-  check('every exercise tile gets a still of the 3D figure, fading in', s3.thumbs > 0 && s3.drawn3d === s3.thumbs && s3.fading === s3.thumbs, `${s3.drawn3d} of ${s3.thumbs}, ${s3.fading} fading in`);
+  const popped = await page.evaluate(() => window.__popped);
+  check('every exercise tile gets a still of the 3D figure, fading in where the tile was there first', s3.thumbs > 0 && s3.drawn3d === s3.thumbs && !popped.length, `${s3.drawn3d} of ${s3.thumbs}, ${s3.fading} faded in, without: ${popped.join(', ')}`);
   check('and no tile ever held the flat figure on the way', await flatSeen(page) === 0, await flatSeen(page));
   const img = await page.evaluate(() => { const i = document.querySelector('#screen .pw-card .pw-thumb > img'); return i && { w: i.naturalWidth, h: i.naturalHeight, src: i.src.slice(0, 16), k: i.getAttribute('data-k') }; });
   // (Shown at once from its picture, an object URL; kept on the phone as a data URL.)

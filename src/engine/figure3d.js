@@ -4084,7 +4084,8 @@ function preload(opts) {
   const onReady = opts && typeof opts.ready === 'function' ? opts.ready : null;
   if (onReady) { if (stillsReady || warmed) Promise.resolve().then(onReady); else readyFns.push(onReady); }
   if (preloading) return preloading;
-  const when = opts && typeof opts.when === 'function' ? opts.when : idle;
+  const soon = opts && typeof opts.when === 'function' ? opts.when : idle;
+  const when = (fn) => soon((d) => (GH.figclip ? GH.figclip.between(fn, d) : fn(d))); // (never in the middle of a clip's move)
   const busy = opts && typeof opts.busy === 'function' ? opts.busy : null;
   const steps = [
     () => (renderer() ? true : null), // null: no 3D here

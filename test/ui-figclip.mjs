@@ -338,6 +338,32 @@ await page.waitForTimeout(400);
 check('Pause stops it again', (await stat(page)).clock === r3.clock);
 await ctx.close();
 
+section('The first rep');
+// A decoder that gives a picture every 70 ms, slower than the push-up needs them on its way down.
+({ ctx, page, errors, asked } = await open({ scale: 1, setup: () => {
+  const C = window.VideoDecoder;
+  window.VideoDecoder = class extends C {
+    constructor(o) { const q = []; super({ error: o.error, output: (f) => q.push(f) }); this.q = q; this.t = setInterval(() => { const f = q.shift(); if (f) o.output(f); }, 70); }
+    async flush() { await super.flush(); while (this.q.length) await new Promise((r) => setTimeout(r, 20)); }
+    close() { clearInterval(this.t); for (const f of this.q.splice(0)) f.close(); super.close(); }
+  };
+} }));
+await bench(page, 'push_std', {});
+// The live figure's warm-up is asked for right in the middle of it; each of its steps, as it runs.
+const slowly = await page.evaluate(async () => {
+  const f = GH.figclip, was = f.between, steps = [], seen = [], t0 = performance.now(), at = () => { const s = f._stats().clips[0]; return [s.state, GH.figclip._stats().decoders, ctl.phase().ph]; };
+  f.between = (fn, d) => (was ? was((...a) => { steps.push(at()); fn(...a); }, d) : fn(d));
+  GH.lazy('figure3d').then((x) => x.preload());
+  let began = 0;
+  while (performance.now() - t0 < 30000 && !(window.seen.length > 8 && steps.length > 5)) { await new Promise((r) => requestAnimationFrame(r)); const s = f._stats().clips[0]; if (s.clock > 0) { began = began || performance.now(); seen.push(s.behind); } }
+  f.between = was;
+  return { held: Math.round(began - t0), behind: Math.max(...seen), steps, phases: window.seen.slice(1, 5).map((e, i) => [i ? window.seen[i][1] : 'ecc', Math.round(e[0] - (i ? window.seen[i][0] : began))]) };
+});
+check(`with its pictures slow to come, it holds the starting pose (${slowly.held} ms) till they'll keep ahead of it`, slowly.held > 800 && slowly.held < 6000 && slowly.behind === 0, { ...slowly, steps: slowly.steps.length });
+check('and that first rep takes as long as any other', slowly.phases.every(([, ms], i) => Math.abs(ms - [2000, 250, 1000, 300][i]) < 170), slowly.phases);
+check('the live figure only warms up once its pictures are in, and while it holds a position', slowly.steps.length > 5 && slowly.steps.every(([state, decoders, ph]) => state === 'whole' && !decoders && ph === 'hold'), slowly.steps);
+await ctx.close();
+
 section('Away and back');
 ({ ctx, page, errors, asked } = await open({ scale: 1 }));
 // The app going to the background and coming back, as the page is told of it.
