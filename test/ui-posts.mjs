@@ -39,7 +39,15 @@ function photoBridge() {
     const b = window.AndroidBridge;
     if (!b || b.photoSave) return !!b;
     b.photoSave = (id, full, thumb) => { window.__photoCalls.push(['save', id]); if (!ID.test(id) || !jpeg(full) || !jpeg(thumb) || full.length > 5600000) return false; files.set(`${id}.t.jpg`, thumb); files.set(`${id}.jpg`, full); return true; };
-    b.photoRead = (id, thumb) => (ID.test(id) && files.get(`${id}${thumb ? '.t' : ''}.jpg`)) || '';
+    b.photoRead = (id, thumb) => (ID.test(id) && (!lock.on || lock.open) && files.get(`${id}${thumb ? '.t' : ''}.jpg`)) || '';
+    // PhotoLock.java: no picture while it's on and not opened; either change needs them open.
+    const lock = window.__photoLock = { can: true, on: false, open: false, asks: [], yes: true };
+    const state = () => ({ can: lock.can, on: lock.on, open: lock.open || !lock.on });
+    const say = (ok) => setTimeout(() => window.__gh.onPhotoLock(JSON.stringify(Object.assign(state(), { ok }))), 30);
+    b.photoLockState = () => JSON.stringify(state());
+    b.photoLockAsk = (title, why) => { lock.asks.push([title, why]); const ok = lock.can && lock.yes; if (ok) lock.open = true; say(ok); };
+    b.photoLockSet = (on) => { const ok = on ? lock.can && lock.open : lock.open || !lock.on; if (ok) { lock.on = on; lock.open = on; } say(ok); };
+    b.photoLockClose = () => { lock.open = false; };
     b.photoList = () => JSON.stringify([...files.keys()].filter((n) => !n.endsWith('.t.jpg')).map((n) => n.slice(0, -4)).sort());
     b.photoDelete = (id) => { window.__photoCalls.push(['delete', id]); files.delete(`${id}.jpg`); files.delete(`${id}.t.jpg`); return true; };
     b.photoClear = () => { window.__photoCalls.push(['clear']); files.clear(); return true; };
@@ -425,6 +433,56 @@ section('The weekly reminder: off until asked for');
   await settle(700);
   const off = await S(() => window.__notify.schedules[window.__notify.schedules.length - 1]);
   check('and off again takes it out of the schedule', off.items.every((x) => x.kind !== 'photo') && (await row()).on === false, off.items.map((x) => x.kind));
+}
+
+section('The lock: off until asked for, then the phone\'s own unlock');
+{
+  const lock = () => S(() => { const k = window.__photoLock; return { on: k.on, open: k.open, asks: k.asks.length }; });
+  const pics = () => S(() => [...document.querySelectorAll('#screen .ph-img')].filter((i) => i.src).length);
+  const locked = () => S(() => !!document.querySelector('#screen [data-key="locked"]'));
+  const row = '#screen [data-on="phLock"]';
+  check('a switch for it, off, saying what it does', await S((r) => { const x = document.querySelector(r); return !!x && !x.checked && /fingerprint, face or PIN/.test(x.closest('li, label').textContent); }, row));
+  const flip = async () => { await S((r) => document.querySelector(r).closest('label').scrollIntoView({ block: 'center' }), row); await settle(300); await page.click(`${row} >> xpath=ancestor::label[1]`); await settle(1100); };
+  // Not confirmed: it stays off.
+  await S(() => { window.__photoLock.yes = false; });
+  await flip();
+  check('turning it on asks first, and a no leaves it off', !(await lock()).on && (await lock()).asks === 1 && !(await S((r) => document.querySelector(r).checked, row)), await lock());
+  await S(() => { window.__photoLock.yes = true; });
+  await flip();
+  check('confirmed, it\'s on, with the photos still open', (await lock()).on && (await pics()) > 0 && !(await locked()), await lock());
+  // Left: locked again, and nothing to see until it's opened.
+  await S(() => { window.__photoLock.yes = false; window.GH.ui.back(); });
+  await settle(900);
+  check('leaving the page locks them', !(await lock()).open, await lock());
+  await S(() => window.GH.ui.open('photos'));
+  await settle(1200);
+  const n = (await lock()).asks;
+  check('opening it asks, and until then no picture is on the page or can be read', (await locked()) && (await pics()) === 0 && n === 3 && await S(async () => { const l = await window.GH.photos.list(); return (await window.GH.photos.blob(l[0].id, true)) === null; }), { n });
+  await shot('photos-locked');
+  await S(() => { window.__photoLock.yes = true; });
+  await page.click('#screen [data-act="phUnlock"]');
+  await settle(1200);
+  check('Unlock opens them', !(await locked()) && (await pics()) > 0);
+  // Away long enough for the app to lock them: an open photo's sheet goes too.
+  await S(() => document.querySelector('#screen .ph-cell').click());
+  await settle(900);
+  await S(() => { window.__photoLock.open = false; window.__photoLock.yes = false; window.__gh.onPause(); window.__gh.onResume(); });
+  await settle(1400);
+  check('back after a while away: the photo\'s sheet is gone and the page is locked', (await locked()) && !(await S(() => !!document.querySelector('dialog[open].ph-sheet'))));
+  // A before and after to share asks as well, and locks them again once it's closed.
+  await S(() => { const U = window.GH.ui; U.back(); U.go('progress'); });
+  await settle(900);
+  await S(() => { window.__photoLock.yes = true; window.__photoLock.asks.length = 0; });
+  await S(() => window.GH.ui.postCompose ? window.GH.ui.postCompose({ from: 'progress', layout: 'photos' }) : window.GH.ui.act.postOpen({ dataset: { arg: 'progress' } }));
+  await settle(2200);
+  const asked = (await lock()).asks;
+  await closeAll();
+  check('a before and after asks for them too, and locks them again after', asked === 1 && !(await lock()).open, { asked, after: await lock() });
+  // Off again, from the page.
+  await S(() => window.GH.ui.open('photos'));
+  await settle(1400);
+  await flip();
+  check('turned off from there: no more questions', !(await lock()).on && (await pics()) > 0, await lock());
 }
 
 section('Deleting');

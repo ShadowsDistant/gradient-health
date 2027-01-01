@@ -1114,48 +1114,28 @@ section('Moments: a move\'s picture travels into its how-to');
   check('it hands over only once it\'s there: while both show, the copy is within 16 px of the box rising with the sheet', tr.apart && tr.apart.both > 0 && tr.apart.max <= 16, tr.apart);
 }
 
-section('Moments: a health number\'s icon travels into its sheet');
+section('Moments: a health number opens its sheet with nothing flying into it');
 {
+  // (Until 1.17 its tile's icon travelled into the sheet's. A number is a row with its line now.)
   await page.evaluate(async () => { window.GH.ui.go('health'); await window.GH.ui.motion.settled(); });
   await wait(500);
-  const tile = '#screen .hl-tile[data-act="metricOpen"]';
-  await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), tile);
+  const row = '#screen .hl-tr[data-act="metricOpen"]';
+  await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), row);
   await wait(400);
-  const from = await page.evaluate((sel) => { const t = document.querySelector(sel).querySelector('.hl-ico'); const r = t.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, bg: getComputedStyle(t).backgroundColor }; }, tile);
   const ic = await page.evaluate(async (sel) => {
     const m = window.__m, U = window.GH.ui;
     document.querySelector(sel).click();
     await Promise.resolve();
     const dlg = document.querySelector('dialog.gh-sheet[open]');
-    const copy = dlg && dlg.querySelector(':scope > .motion-copy');
-    const to = dlg && dlg.querySelector('.ms-ico');
-    const out = { sheet: !!dlg, copy: !!copy, to: !!to };
-    if (copy && to) {
-      out.inert = copy.inert && copy.getAttribute('aria-hidden') === 'true';
-      out.bg = getComputedStyle(copy).backgroundColor;
-      const list = m.pauseAll();
-      const r = copy.getBoundingClientRect();
-      out.at0 = { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
-      for (const x of list) x.currentTime = x.effect.getComputedTiming().endTime - 0.5;
-      const e = copy.getBoundingClientRect(), b = to.getBoundingClientRect();
-      out.end = { cx: e.left + e.width / 2, cy: e.top + e.height / 2, w: e.width };
-      out.box = { cx: b.left + b.width / 2, cy: b.top + b.height / 2, w: b.width };
-      out.apart = m.handoff(list, copy, to, to);
-      for (const x of list) x.currentTime = 0;
-      m.playAll(list);
-      out.props = m.anims(copy).flatMap(m.props).sort().join();
-    }
+    const out = { sheet: !!dlg, copy: !!(dlg && dlg.querySelector(':scope > .motion-copy')), icon: !!(dlg && dlg.querySelector('.ms-ico')) };
     await U.motion.settled();
     await new Promise((res) => setTimeout(res, 400));
     out.left = m.leftovers();
-    out.icon = to ? getComputedStyle(to).opacity : null;
     U.closeSheets();
     await new Promise((res) => setTimeout(res, 500));
     return out;
-  }, tile);
-  check('a tile opens its sheet with a copy of its icon over the sheet, inert, in the tile\'s colour', ic.sheet && ic.copy && ic.inert && ic.bg === from.bg, { ic, from });
-  check('the copy starts on the tile\'s icon and ends on the sheet\'s, at its size', ic.copy && Math.abs(ic.at0.cx - from.cx) <= 2 && Math.abs(ic.at0.cy - from.cy) <= 2 && Math.abs(ic.end.cx - ic.box.cx) <= 2 && Math.abs(ic.end.cy - ic.box.cy) <= 2 && Math.abs(ic.end.w - ic.box.w) <= 2, { from, ic });
-  check('by transform and opacity; it hands over once it\'s there (within 16 px while both show), and nothing is left', ic.props === 'opacity,transform' && ic.apart && ic.apart.both > 0 && ic.apart.max <= 16 && ic.icon === '1' && Object.values(ic.left).every((n) => n === 0), ic);
+  }, row);
+  check('the sheet is up with its own icon, no copy on the way to it and nothing left over', ic.sheet && ic.icon && !ic.copy && Object.values(ic.left).every((n) => n === 0), ic);
 }
 
 section('Moments: a chart draws in once');

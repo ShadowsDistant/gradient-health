@@ -130,6 +130,7 @@ public final class MainActivity extends Activity {
     private int imeBottomPx;
     // The page's own theme once it has reported one (it can differ from the system's).
     private Boolean pageDark;
+    private boolean statusOverDark; // the page is set back under a tall sheet (setStatusOverDark)
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -282,6 +283,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         front = true;
+        PhotoLock.back(this);
         WebView wv = webView;
         if (wv != null) {
             try {
@@ -303,6 +305,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         front = false;
+        PhotoLock.left();
         // WebView.onPause() pauses animations/geolocation only. JS timers keep running on
         // purpose (no pauseTimers()): a workout in progress must keep counting in the background.
         // The page is told, so it stops background work like the 15-minute health sync.
@@ -518,6 +521,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PhotoLock.REQUEST_CONFIRM) {
+            PhotoLock.answer(this, resultCode == RESULT_OK);
+            return;
+        }
         if (requestCode != REQUEST_PICK_IMAGE) {
             return;
         }

@@ -54,6 +54,9 @@
     <!-- Only for scanning food barcodes and taking progress photos, and only when the person taps
          Scan or Take photo. Not required, so phones without a camera can still install the app. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Progress photos' lock (PhotoLock), if the person turns it on: Android's own fingerprint, face or
+         PIN prompt. A normal permission: nothing is asked for it, and the app only hears yes or no. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Outdoor activities: the route (precise location, only while an activity the person started
@@ -170,13 +173,16 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
 
-        <!-- Notifications (Notifier): posts each one the page planned at its time, and sets the alarm
-             again after a restart or an update. Not exported: only Android's own broadcasts and the
-             app's alarm reach it. -->
+        <!-- Notifications (Notifier): posts each one the page planned at its time, sets the alarm again
+             after a restart or an update, and moves them with the clock when the phone's time zone
+             changes. Not exported: only Android's own broadcasts, the app's alarm and its reminders'
+             In an hour reach it. -->
         <receiver
             android:name=".NotifyReceiver"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>

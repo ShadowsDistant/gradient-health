@@ -447,6 +447,8 @@
       const key = `${src.pair.a.id}|${src.pair.b.id}`;
       if (!src.pics || src.pics.key !== key) {
         await GH.lazy('photos');
+        // (Locked, they're opened first. Not opened, the post is of something else, or there's none.)
+        if (!(await U.photosOpen())) { src.pair = null; if (ctl.closed) return null; if (layouts().length) { st.layout = null; pick(); render(); } else ctl.close('cancel'); return null; }
         const [before, after] = await Promise.all([U.photoImage(src.pair.a.id), U.photoImage(src.pair.b.id)]);
         src.pics = { key, before, after };
       }
@@ -472,7 +474,7 @@
       else if (rail.scrollLeft < to) rail.scrollLeft = to;
     };
     const render = () => { if (!ctl || ctl.closed) return; U.morph(ctl.body, body()); redraw(); showPicked(); };
-    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), after: () => setTimeout(() => { redraw(); showPicked(); }, 0) });
+    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), onClose: () => { if (U.photosClose) U.photosClose(); }, after: () => setTimeout(() => { redraw(); showPicked(); }, 0) });
     // Two photos of one pose make a before and after: looked for once the sheet is up (the photos'
     // part may still be loading), or the two that compare was showing.
     (async () => {

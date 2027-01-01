@@ -412,7 +412,7 @@ public final class Bridge {
             return "";
         }
         try {
-            return PhotoStore.read(activity, id, thumb);
+            return PhotoLock.allows(activity) ? PhotoStore.read(activity, id, thumb) : "";
         } catch (Throwable t) {
             return "";
         }
@@ -455,6 +455,57 @@ public final class Bridge {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** The lock on progress photos: {"can": the phone has a screen lock, "on", "open"} (PhotoLock). */
+    @JavascriptInterface
+    public String photoLockState() {
+        if (!trusted()) {
+            return "";
+        }
+        return PhotoLock.stateJson(activity);
+    }
+
+    /** Asks for the phone's own unlock; window.__gh.onPhotoLock({can, on, open, ok}) answers. */
+    @JavascriptInterface
+    public void photoLockAsk(final String title, final String why) {
+        if (!trusted()) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                PhotoLock.ask(activity, title, why);
+            }
+        });
+    }
+
+    /** Turns the lock on or off (either needs them open: see PhotoLock); onPhotoLock has the new state. */
+    @JavascriptInterface
+    public void photoLockSet(final boolean on) {
+        if (!trusted()) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                PhotoLock.answer(activity, PhotoLock.set(activity, on));
+            }
+        });
+    }
+
+    /** The photos were left: locked again, if the lock is on. */
+    @JavascriptInterface
+    public void photoLockClose() {
+        if (!trusted()) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                PhotoLock.close(activity);
+            }
+        });
     }
 
     /** Whether imageSave can put a picture in the phone's gallery (Android 10 and newer). */

@@ -1080,7 +1080,7 @@
   const cleanups = [];
   U.onCleanup = (fn) => cleanups.push(fn);
   function runCleanups() { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { /* ignore */ } } }
-  let lastKey = null;
+  let lastKey = null, lastScr = null;
   let nextMotion = null;
   const scrollMemo = {};
   const scrolledMemo = {}; // the bar's frosted edge as each tab was left (with its scroll)
@@ -1202,6 +1202,9 @@
     const fx = !changed && !motion && M.snap ? safe(() => M.snap(screen)) || null : null;
     runCleanups();
     const scr = U.screens[r.view || r.tab] || U.screens.today;
+    // (A page that's left can put something away: photos lock again.)
+    if (changed && lastScr && lastScr !== scr && lastScr.left) { const was = lastScr; safe(() => was.left()); }
+    lastScr = scr;
     const day = U.today();
     let html = '';
     try { html = scr.render(U.S, day, r.arg); } catch (e) { html = errorBox(e); }
@@ -1476,7 +1479,7 @@
     if (!show) { U.morph(accessory, ''); return; }
     if (act) U.morph(accessory, act);
     else {
-      const t = GH.tally.done(A);
+      const t = safe(() => GH.tally.done(A)) || { text: '', say: 'some' };
       U.morph(accessory, `<span class="rf-activity-leading" data-tone="coral" style="width:36px;height:36px">${U.icon('timer', 'sm')}</span>
       <span class="acc-text"><b>${U.esc(A.session.title)}</b><span class="t-caption rf-secondary">${t.text}</span></span>
       <span class="rf-spacer"></span>
