@@ -240,13 +240,24 @@ class Cloth:
         dirn = lambda e: (lambda v: v[:, 2] ** 2 / np.maximum((v * v).sum(1), 1e-12))(P0[e[:, 0]] - P0[e[:, 1]])
         K = lambda e: (sl[e[:, 0]] + sl[e[:, 1]]) / 2 + (lg[e[:, 0]] + lg[e[:, 1]]) / 2 * dirn(e)
         sh, far = np.array(sorted(sh)), np.array(sorted(far))
-        self.sets = []
-        for e, k, stretch in ((E, 1.0, True), (sh, 0.45, True), (far, bend, False)):
-            rest = L(e) * K(e)
+        self.sets, self.threads = [], []
+        for e, k in ((E, 1.0), (sh, 0.45), (far, bend)):
+            more = K(e)
             for g in colour_edges(e, len(P0)):
-                self.sets.append((e[g, 0], e[g, 1], rest[g], k, stretch))
+                self.threads.append((e[g, 0], e[g, 1], more[g], k))
+        self.recut(P0)
         self.goal, self.gap, self.g, self.stiff = goal, gap, gravity, stiff
         self.x = None
+
+    def recut(self, P0, worn=None, give=None):
+        """Its threads as long as they are in this rest shape. A knit gives: where `give` (0..1 a point)
+        says, a thread that's longer as he wears it takes that share of the difference."""
+        self.sets = []
+        for a, b, more, k in self.threads:
+            rest = np.linalg.norm(P0[a] - P0[b], axis=1) * more
+            if worn is not None:
+                rest = rest + (give[a] + give[b]) / 2 * np.maximum(0, np.linalg.norm(worn[a] - worn[b], axis=1) - rest)
+            self.sets.append((a, b, rest, k))
 
     def settle(self, skinned, bvh, hide=None, rounds=60, look=4, floor=None, start=None):
         """The cloth over one picture's body. skinned: where the skin weights put it; bvh: the body
@@ -269,7 +280,7 @@ class Cloth:
             x = x + (skinned - x) * goal
             # Fabric resists tight creases: each point eases toward its neighbours' mean.
             x = x + self.stiff * (self.m.mean(x) - x)
-            for a, b, rest, k, _ in (self.sets if r % 2 else self.sets[::-1]):
+            for a, b, rest, k in (self.sets if r % 2 else self.sets[::-1]):
                 d = x[b] - x[a]
                 n = np.sqrt((d * d).sum(1)) + 1e-12
                 m = (0.5 * k * (n - rest) / n)[:, None] * d
@@ -286,15 +297,16 @@ class Cloth:
 
     def under(self, x, groups):
         """What's nearest under each point: [(points, place, normal, gap, how much)]. Only a surface that
-        faces about as the cloth does is under it. A group is (surface, its points, gap, how much each
-        of its faces counts)."""
+        faces about as the cloth does is under it. A group is (surface, its points, gap, (how much each of
+        its faces counts, how far it has turned away from the cloth over it: that one has to face more the
+        way the cloth does))."""
         near = []
         for tree, mask, gap, count in groups:
             i = np.nonzero(mask)[0]
             L, N, f = nearest(tree, x[i])
-            t = np.clip(((N * self.way[i]).sum(1) + 0.35) / 0.35, 0, 1)
-            t = t * t * (3 - 2 * t)
-            near.append((i, L, N, gap, t if count is None else t * count[f]))
+            much, turned = (1.0, 0.0) if count is None else (count[0][f], count[1][f])
+            t = np.clip(((N * self.way[i]).sum(1) + 0.35 - 0.7 * turned) / 0.35, 0, 1)
+            near.append((i, L, N, np.broadcast_to(gap, len(x))[i], t * t * (3 - 2 * t) * much))
         return near
 
     @staticmethod
@@ -304,7 +316,7 @@ class Cloth:
             h = ((x[i] - L) * N).sum(1)
             low = (h < gap) & (np.abs(N).sum(1) > 0)
             j = i[low]
-            x[j] += (much[low] * (gap - h[low]))[:, None] * N[low]
+            x[j] += (much[low] * (gap[low] - h[low]))[:, None] * N[low]
 
     def finish(self, x, soft, rounds=8):
         """Ease the folds where `soft` says, and leave every point outside what it covers."""
@@ -356,6 +368,7 @@ def sleeve_cut(R, s, t):
     return a + (b - a) * t, d
 
 
+GIVE = 0.6  # how much of a raised arm's pull the knit takes up at the armpit
 SLEEVE = 0.385  # how far down the upper arm the sleeves come
 NECK_BOW = 4.2  # the neckline rises this much (1/m) toward the sides
 
@@ -386,6 +399,9 @@ def make_shirt(body, faces, W, names, R):
             w[:, ix['pelvis']] += w[:, ix[b]]
             w[:, ix[b]] = 0
     w = m.smooth(w, 6)
+    # The collar goes just as the neck inside it does.
+    k = np.clip(1.5 - above / 0.03, 0, 1)[:, None]
+    w = w * (1 - k) + weights_from(P, body, W, 2, m) * k
     # A sleeve is a tube sewn round the arm: near its hem every side of it goes with the arm, the
     # underside too, which is a hand's breadth from the ribs while the arms hang and would stay there.
     for s in 'LR':
@@ -394,7 +410,7 @@ def make_shirt(body, faces, W, names, R):
         share = w[:, own].sum(1)
         up_it = -((P - np.array(p)) @ np.array(d))
         off = np.linalg.norm(P - np.array(p) + up_it[:, None] * np.array(d), axis=1)
-        t = np.clip((0.062 - up_it) / 0.045, 0, 1) * np.clip((0.105 - off) / 0.03, 0, 1) * (share > 0.25)
+        t = np.clip((0.062 - up_it) / 0.045, 0, 1) * np.clip((0.130 - off) / 0.03, 0, 1) * (share > 0.25)
         k = m.smooth(t * t * (3 - 2 * t), 2)
         want = np.zeros_like(w)
         want[:, own] = w[:, own] / np.maximum(share, 1e-6)[:, None]
@@ -506,7 +522,7 @@ def make_sock(body, faces, W, names, R, side):
 class Wardrobe:
     """Both garments draped over the posed body, picture after picture."""
 
-    def __init__(self, body, shirt, shorts, names, body_w, faces):
+    def __init__(self, body, shirt, shorts, names, body_w, faces, hip):
         ix = {n: i for i, n in enumerate(names)}
         col = lambda bones: body_w[:, [ix[b] for b in bones if b in ix]].sum(1)
         arm = lambda s, a=1: col([f'ua{i}.{s}' for i in range(a, 4)] + [f'fa{i}.{s}' for i in (1, 2, 3)] + [f'hand.{s}'] + [n for n in names if n[-2:] == '.' + s and n[:-3] in ('thumb', 'index', 'middle', 'ring', 'pinky')])
@@ -516,9 +532,20 @@ class Wardrobe:
         self.parts = {'trunk': f(both, lambda v: v < 0.35)}
         # How much each face of his trunk, and of the shorts, goes with a thigh. Belly and thigh overlap
         # in a deep bend, and cloth pushed out of the thigh would end up on the outside of his leg: the
-        # further he bends there, the less the top rests on that thigh, which just covers the hem.
+        # further he bends there, the less the top rests on the front and the inside of that thigh, which
+        # just cover the hem. It still lies over the outside of the hip and the seat.
         mean = lambda w, fs: np.array([sum(w[i] for i in q) / len(q) for q in fs])
+
+        def tucks(pts, fs):
+            """1 for the faces on the front and the inside of his legs as he stands, 0 outside and behind."""
+            m = Mesh(fs, len(pts))
+            n = m.smooth(m.normals(pts), 12)
+            n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+            t = m.smooth(1 - np.clip((np.maximum(n[:, 0] * np.sign(pts[:, 0]), n[:, 1]) - 0.30) / 0.4, 0, 1), 4)
+            return mean(t, fs)
+
         self.swing = {'trunk': {s: np.clip(mean(leg(s), self.parts['trunk']), 0, 1) for s in 'LR'}}
+        self.tucks = {'trunk': tucks(body, self.parts['trunk'])}
         for s in 'LR':
             self.parts['arm' + s] = f(arm(s), lambda v: v > 0.35)
             self.parts['leg' + s] = f(leg('R' if s == 'L' else 'L') + both, lambda v: v < 0.35)
@@ -549,14 +576,40 @@ class Wardrobe:
                     w[v.index, ix[ob.vertex_groups[g.group].name]] = g.weight
             self.cloths[kind] = (c, P, w, masks)
         self.names = names
+        self.turn = np.array(hip)
         self.was = {}
         a = self._attr(shirt.data, 'arm')
         P = self.cloths['shirt'][1]
+        # How much of a thigh's rise each point of the top goes up by: all of it at the hem in front,
+        # none behind the hip joint, less the higher up the top.
+        x, y = P[:, 0], P[:, 1]
+        low, ahead = P[:, 2] - P[:, 2].min(), y - P[P[:, 2] < P[:, 2].min() + 0.05][:, 1].mean()
+        amount = np.clip(1 - low / 0.42, 0, 1) ** 1.5 * np.clip((0.065 - ahead) / 0.125, 0, 1)
+        amount = self.cloths['shirt'][0].m.smooth(amount, 12)
+        half = np.clip(0.5 + x / 0.06, 0, 1)
+        self.rise = {'L': amount * half, 'R': amount * (1 - half)}
+        self.top_at_rest = BVHTree.FromPolygons([tuple(p) for p in P], [tuple(t) for t in self.cloths['shirt'][0].m.tri])
         self.pit = self.cloths['shirt'][0].m.smooth(np.clip(1 - np.abs(a - 0.5) / 0.42, 0, 1) * np.clip((self._attr(shirt.data, 'from_neck') - 0.13) / 0.04, 0, 1), 4)
         self.shorts_faces = polys(shorts.data)
+        # Over the hip joint, where the leg of the shorts turns about one spot and its folds meet.
+        q = self.cloths['shorts'][1]
+        out_ = np.abs(q[:, 0]) > 0.6 * np.abs(q[:, 0]).max()
+        at = np.array([self.turn[1], self.turn[2]])
+        self.hub = self.cloths['shorts'][0].m.smooth(out_ * np.exp(-(np.linalg.norm(q[:, 1:] - at, axis=1) / 0.055) ** 2), 4)
         w = self.cloths['shorts'][2]
         self.swing['shorts'] = {s: np.clip(mean(w[:, [ix[f'th1.{s}'], ix[f'th2.{s}']]].sum(1), self.shorts_faces), 0, 1) for s in 'LR'}
+        self.tucks['shorts'] = tucks(self.cloths['shorts'][1], self.shorts_faces)
+        # How much finish() eases each point: most in the armpits and over the hip joints, where the folds
+        # meet, and along the hems, so that they run smoothly.
+        self.ease = {'shirt': np.minimum(0.62, 0.12 + 0.5 * self.pit + 0.5 * (self._attr(shirt.data, 'from_hem') < 0.012)), 'shorts': 0.12 + 0.5 * self.hub}
         waist = arr(shorts.data)[:, 2].max()
+        self.collar = np.clip(1.4 - self._attr(shirt.data, 'from_neck') / 0.035, 0, 1)
+        # The top eases out to the shorts' waistband instead of stepping over it.
+        self.over_waist = self.cloths['shirt'][0].gap + 0.007 * np.exp(-((self.cloths['shirt'][1][:, 2] - waist) / 0.04) ** 2) * (self._attr(shirt.data, 'arm') < 0.3)
+        # Round the armpits and down the sides the top stretches when an arm goes up.
+        q = self.cloths['shirt'][1]
+        pit = np.array([0.19, 0.01, q[self._attr(shirt.data, 'arm') > 0.5][:, 2].min() + 0.01])
+        self.give = GIVE * np.exp(-(np.linalg.norm((np.abs(q[:, :1]) * (1, 0, 0) + q * (0, 1, 1) - pit) / (1, 1.2, 1.3), axis=1) / 0.11) ** 2)
         self.low = (self.cloths['shirt'][1][:, 2] < waist + 0.01) & (self._attr(shirt.data, 'arm') < 0.3)
 
     @staticmethod
@@ -576,29 +629,64 @@ class Wardrobe:
                 out[j] += k[j, None] * (H[j] @ np.array(S[n])[:3].T)
         return out
 
+    def ride_up(self, crease):
+        """How a top with its hem below the hips sits as the thighs come up: the front and the sides of
+        it ride up to the crease of the hip, gathering at the waist, and the back stays where it is.
+        crease: how far up its crease is on each side (m). Gives each point's place along the top's own surface: (three points, shares)."""
+        P = self.cloths['shirt'][1]
+        up = sum(self.rise[s] * v for s, v in crease.items())
+        if not np.any(up > 1e-4):
+            return None
+        tri = self.cloths['shirt'][0].m.tri
+        L, _, f = nearest(self.top_at_rest, P + np.c_[np.zeros((len(P), 2)), up])
+        a, b, c = (P[tri[f, k]] for k in range(3))
+        u, v, w = b - a, c - a, L - a
+        uu, uv, vv, wu, wv = (np.einsum('ij,ij->i', *q) for q in ((u, u), (u, v), (v, v), (w, u), (w, v)))
+        den = np.maximum(uu * vv - uv * uv, 1e-18)
+        s, t = (vv * wu - uv * wv) / den, (uu * wv - uv * wu) / den
+        return tri[f], np.c_[1 - s - t, s, t]
+
     def drape(self, S, body_points, rounds=45, first=220, floor=None):
         """The garments over this picture's body: {'shirt': points, 'shorts': points}."""
+        if floor is not None:  # lying down, he's pressed flat where he touches the mat, and so is what he wears
+            body_points = np.c_[body_points[:, :2], np.maximum(body_points[:, 2], floor + 0.003)]
         tree = {k: BVHTree.FromPolygons([tuple(p) for p in body_points], f) for k, f in self.parts.items()}
         out = {}
         down = Vector((0, 0, -1))
         bent = {s: math.degrees((S['pelvis'].to_3x3().transposed() @ S['th2.' + s].to_3x3() @ down).angle(down)) for s in 'LR'}
+        # The crease of the hip climbs as the thigh does: the thigh is about 9 cm thick there.
+        crease = {s: 0.25 * math.tanh(max(0, 0.088 * math.tan(math.radians(min(v, 150)) / 2) - 0.02) / 0.25) for s, v in bent.items()}
         bent = {s: min(1, max(0, (v - 35) / 40)) for s, v in bent.items()}
-        count = {k: 1 - np.minimum(1, sum(w[s] * bent[s] for s in 'LR')) for k, w in self.swing.items()}
+        turned = {k: np.minimum(1, sum(w[s] * bent[s] for s in 'LR')) for k, w in self.swing.items()}
+        count = {k: (1 - t * self.tucks[k], t) for k, t in turned.items()}
         # The shorts first; the top then hangs over them as well as over the body.
         for kind in ('shorts', 'shirt'):
             c, P, w, masks = self.cloths[kind]
             sk = self.skinned(kind, S)
-            over = []
+            over, gap = [], c.gap
+            slid = self.ride_up(crease) if kind == 'shirt' else None
+            if kind == 'shirt':
+                at = lambda X: X if slid is None else np.einsum('ij,ijk->ik', slid[1], X[slid[0]])
+                sk = at(sk)
+                c.recut(at(P), sk, self.give)
             if kind == 'shirt':
                 worn = out['shorts']
                 tree['shorts'] = Rimless(worn, self.shorts_faces, self.cloths['shorts'][0].m.rim)
                 over = [(tree['shorts'], self.low, 0.0065, count['shorts'])]
+                gap = self.over_waist
             start, n = None, first
             if kind in self.was:
                 x0, sk0 = self.was[kind]
                 start, n = x0 + (sk - sk0), rounds
-            x = c.settle(sk, [(tree[k], m, c.gap, count['trunk'] if (kind, k) == ('shirt', 'trunk') else None) for k, m in masks] + over, rounds=n, start=start, floor=floor)
+            x = c.settle(sk, [(tree[k], m, gap, count['trunk'] if (kind, k) == ('shirt', 'trunk') else None) for k, m in masks] + over, rounds=n, start=start, floor=floor)
             self.was[kind] = (x, sk)
             # The cloth bunched in the armpits is eased most, so its folds don't cut into each other.
-            out[kind] = c.finish(x, 0.12 + 0.5 * self.pit if kind == 'shirt' else np.full(len(x), 0.12))
+            x = c.finish(x, self.ease[kind], 8 if kind == 'shirt' else 14)
+            if kind == 'shirt':  # a collar is ribbed: it keeps to his neck when he looks down
+                j = np.nonzero(self.collar > 0)[0]
+                L, N, _ = nearest(tree['trunk'], x[j])
+                pull = np.zeros_like(x)
+                pull[j] = L + N * 0.004 - x[j]
+                x = x + c.m.smooth(pull * self.collar[:, None], 2)
+            out[kind] = x
         return out

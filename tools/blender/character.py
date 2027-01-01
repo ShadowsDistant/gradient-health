@@ -170,6 +170,9 @@ def tidy(body, names, W, lost, pair, R):
     return W
 
 
+CREASE = math.radians(35)  # how steeply the crease of the hip runs down from front to back
+
+
 def shoulders(co, names, W, R):
     """What's trunk and what's arm round the shoulder. Bone heat lets the chest's and the back's own skin
     follow the arm as far down as the ribs, so with the arms up he'd swell like a balloon. Here the arm
@@ -197,6 +200,36 @@ def shoulders(co, names, W, R):
         blade = loose * near * np.interp(y, [-0.08, 0.02, 0.10], [0.45, 0.5, 0.75])
         W[:, ix['clav' + s]] += blade
         W[:, ix['ribs']] += loose - blade
+    return W / W.sum(1, keepdims=True)
+
+
+def hips(co, names, W, R):
+    """What's trunk and what's thigh round the hip. Bone heat lets the side of the hip follow the thigh up
+    to the waist; in a deep bend that skin swings back into the seat and crumples, and everything worn
+    over it with it. Here the thigh takes over at the crease: high in front where it folds, across the
+    hip joint at the side, and down at the seat's lower edge behind, where it stretches over a hand's
+    breadth."""
+    ix = {n: i for i, n in enumerate(names)}
+    W = W.copy()
+    step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    for s, sg in (('.L', 1), ('.R', -1)):
+        h = np.array(R.J['hip' + s])
+        x, y, z = (co[:, 0] - h[0]) * sg, co[:, 1] - h[1], co[:, 2] - h[2]
+        # How far below the crease, which slopes down toward the back.
+        under = -z * math.cos(CREASE) - y * math.sin(CREASE)
+        behind = step(-0.05, 0.06, y)
+        most = step(-0.030 - 0.040 * behind, 0.035 + 0.060 * behind, under)
+        legs = [ix[f'th{k}{s}'] for k in (1, 2)]
+        have = W[:, legs].sum(1)
+        both = have + W[:, ix['pelvis']]
+        # Between the legs, where left meets right, it's as it was.
+        mine = step(0.01, 0.04, co[:, 0] * sg)
+        want = have + (both * most - have) * mine * (z < 0.25) * (z > -0.25)
+        k = want / np.maximum(have, 1e-9)
+        W[:, legs] = np.where((have > 0.02)[:, None], W[:, legs] * k[:, None], W[:, legs])
+        W[:, ix['th1' + s]] += np.where(have > 0.02, 0, want - have)
+        W[:, ix['pelvis']] += have - want
+    W = np.maximum(W, 0)
     return W / W.sum(1, keepdims=True)
 
 
@@ -448,7 +481,9 @@ def build(bundle):
         m = R.maps['head']
         e.data.transform(m)
     near = neighbours(body.data)
-    write_weights(body, names, smooth_field(near, shoulders(verts(body.data), names, W, R), 2, 0.5))
+    co = verts(body.data)
+    W = smooth_field(near, hips(co, names, W, R), 6, 0.5, mask=np.clip((R.hip_mid.z + 0.22 - co[:, 2]) / 0.04, 0, 1) * np.clip((co[:, 2] - R.hip_mid.z + 0.26) / 0.04, 0, 1))
+    write_weights(body, names, smooth_field(near, shoulders(co, names, W, R), 2, 0.5))
     rig = build_rig(R)
     body.name = 'body'
     a = skin_modifiers(body, rig)

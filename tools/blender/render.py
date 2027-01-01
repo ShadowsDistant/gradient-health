@@ -302,6 +302,7 @@ class Stage:
                 g = spread_over(q, n4, muscles.masks(q4, n4, mine)[0], 3.4) ** 1.25
             else:
                 g = np.max([spread_over(q, n4, muscles.masks(q4, n4, {k: v})[0], 2.0) for k, v in mine.items()] or [np.zeros(len(P))], axis=0) ** 1.9
+                g = m.smooth(g, 14)  # (the body's faces are a few centimeters wide there, and would show)
             # It eases off at the edges, all the way at the neck and the waistband. At a hem some of it
             # stays: the muscle goes on below, and an unlit band there reads as a dark ring.
             for e, gone in (('from_hem', 0.35 if ob is self.shirt else 0.72), ('from_neck', 0.0), ('from_waist', 0.0)):
@@ -354,7 +355,7 @@ class Stage:
             character.pose_rig(self.rig, {n: Matrix.Identity(4) for n in self.B.names})
             bpy.context.view_layer.update()
             P, F, W = self.body_now()
-            self.wardrobe = garments.Wardrobe(P, self.shirt, self.shorts, self.names, W, F)
+            self.wardrobe = garments.Wardrobe(P, self.shirt, self.shorts, self.names, W, F, self.B.R.hip_mid)
             character.pose_rig(self.rig, S)
             bpy.context.view_layer.update()
         P, _, _ = self.body_now()
@@ -635,6 +636,8 @@ def main(argv):
     st = Stage(blend, d)
     az, el = (float(v) for v in opt['view'].split(',')) if 'view' in opt else default_view(d)
     target, dist = st.fit(az, el, w / h)
+    for ob in filter(None, opt.get('without', '').split(',')):  # --without=shirt: a look at what's under it
+        bpy.data.objects[ob].hide_render = True
     # --quick drapes only what's asked for, each from scratch: for a look at one picture.
     td = 0.0 if 'quick' in opt else drape_all(st, out, opt.get('drape'))
     if 'clothes' in opt:  # just the clothes, for clothes.py to look at before any picture is made
