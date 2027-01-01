@@ -338,7 +338,7 @@ class Gear:
         T = np.zeros((self.n, 3))
         for i, k in zip(order, pick):
             T[i] = can[i][k]
-        return self.clear(T, X, r)
+        return self.clear(T, X, r, w=2.5, reach=3)
 
     def off(self, i, c, r, half=44.0):
         """Where a bar along z through c (or a ball, half 0) goes to be out of him and clear by r."""
@@ -611,6 +611,9 @@ class Gear:
                 f = unit(f - out * (f @ out))
                 self.hands[i][s] = {'ball': 1.0}
                 self.close(i, s, C[i], R=np.stack([np.cross(f, -out), f, -out], 1), much=held[i], turned=max(held[i], soon[i]))
+                # (A ball that's leaving doesn't pull his arms longer after it.)
+                w, sh = np.array(self.hold[i][s]['at']), self.joint(i, 'sh' + s)
+                self.hold[i][s]['at'] = [float(v) for v in w - unit(w - sh) * self.longer(i, s)]
         self.pieces.append(Piece('ball', gym.ball(r), lambda i: (self.roll[i], C[i]), see='him', holds='NF'))
         self.roll = []
         for i in range(self.n):

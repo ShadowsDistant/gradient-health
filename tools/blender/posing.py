@@ -487,9 +487,7 @@ class Body:
                 # This hand rests on something that stays put (a chair's back): wrist, fingers, palm.
                 was, p_wr = p_wr, _pb(hold['at'])
                 Rhd = C3 @ frame(hold['fingers'], hold['palm'])
-                # His elbow bends the way it did, seen along the arm: one that's nearly straight would swing.
-                way = p_sh + (was - p_sh).rotation_difference(p_wr - p_sh) @ (p_el - p_sh)
-                e2 = self._mid(p_sh, way, p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
+                e2 = self.follows(p_sh, p_el, was, p_sh, p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
                 Rua = (p_el - p_sh).rotation_difference(e2 - p_sh).to_matrix() @ Rua
                 p_el = e2
             mix = (hands or {}).get(n, {})
