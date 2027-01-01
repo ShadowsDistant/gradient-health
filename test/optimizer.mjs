@@ -3,6 +3,7 @@
 // and timing.
 // Usage: node test/optimizer.mjs
 import { load, check, section, done } from './lib.mjs';
+import { measure, p95, slowdown, against } from './pace.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
 const B = GH.brain, M = GH.moves, O = GH.optimizer, I = O._internal;
@@ -414,7 +415,10 @@ section('Rules epoch: weeks before 1.13\'s rules replay as they were');
   const V112 = {
     osteo65: { '2026-09-14': ['09-14 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_db sq_sts_power curl_hammer hg_deadlift tri_skull rear_towel press_db ab_deadbug', '09-16 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_db sq_sts curl_hammer rear_towel tri_skull press_db side_knee', '09-18 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_db sq_sts curl_hammer ham_walkout tri_skull co_wall_plank'], '2026-09-21': ['09-21 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_db sq_sts_power curl_hammer gl_bridge rear_towel tri_skull press_db side_knee', '09-23 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_db sq_sts curl_hammer tri_skull press_db co_wall_plank', '09-25 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_db sq_sts curl_hammer hg_deadlift tri_skull rear_towel ab_deadbug'], '2026-09-28': ['09-28 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_db sq_sts_power curl_hammer ham_walkout rear_towel back_birddog tri_skull co_wall_plank', '09-30 chest+legs+back+arms+shoulders+abs: bal_tandem_wall~ sq_sts curl_hammer hg_deadlift tri_skull row_db press_db ab_deadbug', '10-02 chest+legs+back+arms+abs: bal_tandem_wall~ get_halfkneel~ push_wall row_db chest_press gl_bridge sq_sts curl_hammer rear_towel tri_skull side_knee'] },
     gym62: { '2026-09-14': ['09-14 arms: bal_tandem curl_bb pushdown_cable', '09-15 legs+back+chest: squat_bb pulldown rdl_bb row_cable bench_bb', '09-17 legs+back+shoulders: bal_tandem squat_bb pulldown thrust_bb row_cable ohp_db raise_cable', '09-18 back+abs: pulldown row_cable cable_crunch side_knee'], '2026-09-21': ['09-21 arms: bal_tandem curl_bb pushdown_cable', '09-22 legs+back+chest: squat_bb pulldown thrust_bb row_cable bench_bb', '09-24 legs+back+shoulders: bal_tandem squat_bb pulldown lunge_db row_cable ohp_db raise_cable', '09-25 back+abs: pulldown row_cable cable_crunch rot_russian'], '2026-09-28': ['09-28 arms: bal_tandem curl_bb pushdown_cable', '09-29 legs+back+chest: squat_bb pulldown lunge_db row_cable calf_smith face_pull bench_bb fly_cable', '10-01 legs+back+shoulders: bal_tandem~ squat_bb pulldown rdl_bb row_cable calf_smith ohp_db raise_cable', '10-02 back+abs: pulldown row_cable cable_crunch rot_russian'] },
-    balance78: { '2026-09-14': ['09-14 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel rear_towel tri_dip_bent press_pike_incline abl_crunch', '09-16 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel tri_dip_bent press_pike_incline rot_russian', '09-18 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_door sq_sts_hands curl_towel ham_walkout tri_dip_bent ab_deadbug'], '2026-09-21': ['09-21 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel tri_dip_bent press_pike_incline rot_russian', '09-23 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel rear_towel tri_dip_bent ab_deadbug', '09-25 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_door sq_sts_hands curl_towel hg_bridge tri_dip_bent side_knee'], '2026-09-28': ['09-28 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands tri_dip_bent ham_walkout rear_towel press_pike_incline ab_deadbug rot_russian', '09-30 chest+legs+back+arms+shoulders+abs: bal_tandem_wall~ push_wall sq_sts_hands curl_towel hg_bridge tri_dip_bent', '10-02 chest+legs+back+arms+abs: bal_tandem_wall~ get_halfkneel~ sq_sts_hands row_door gl_bridge rear_towel back_birddog tri_dip_bent abl_crunch'] },
+    // (1.16.1, at once: no head-down pike push-ups with balance trouble, so the seated arm raise stands in.
+    // It works the shoulders alone, where a pike works the arms and chest too, so the third week shares its sets
+    // out a little differently.)
+    balance78: { '2026-09-14': ['09-14 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel rear_towel tri_dip_bent sh_seat_arm abl_crunch', '09-16 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel tri_dip_bent sh_seat_arm rot_russian', '09-18 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_door sq_sts_hands curl_towel ham_walkout tri_dip_bent ab_deadbug'], '2026-09-21': ['09-21 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel tri_dip_bent sh_seat_arm rot_russian', '09-23 chest+legs+back+arms+shoulders+abs: bal_tandem_wall push_wall row_door sq_sts_hands curl_towel rear_towel tri_dip_bent ab_deadbug', '09-25 chest+legs+back+arms+abs: bal_tandem_wall get_halfkneel push_wall row_door sq_sts_hands curl_towel hg_bridge tri_dip_bent side_knee'], '2026-09-28': ['09-28 chest+legs+back+arms+shoulders+abs: bal_tandem_wall sq_sts_hands row_door ham_walkout rear_towel back_birddog ab_deadbug rot_russian', '09-30 chest+legs+back+arms+shoulders+abs: bal_tandem_wall~ push_wall row_door sq_sts_hands curl_towel rear_towel tri_dip_bent back_birddog sh_seat_arm side_knee', '10-02 chest+legs+back+arms+abs: bal_tandem_wall~ get_halfkneel~ push_wall row_door sq_sts_hands curl_towel gl_bridge rear_towel tri_dip_bent'] },
     arms70: { '2026-09-14': ['09-14 arms+back+shoulders+abs: bal_tandem_wall curl_towel rear_towel tri_oh row_db back_birddog press_pike_incline raise_wall_iso ab_deadbug side_knee', '09-17 arms+chest+legs+abs: bal_tandem_wall get_halfkneel curl_towel sq_sts_power tri_oh hg_deadlift push_wall rot_russian'], '2026-09-21': ['09-21 arms+back+shoulders+abs: bal_tandem_wall curl_towel rear_towel tri_oh row_db back_birddog press_pike_incline raise_wall_iso rot_russian', '09-24 arms+chest+legs+abs: bal_tandem_wall get_halfkneel curl_towel sq_sts_power tri_oh gl_bridge push_wall ab_deadbug'], '2026-09-28': ['09-28 arms+back+shoulders+abs: bal_tandem_wall curl_towel rear_towel tri_oh row_db back_birddog press_pike_incline ab_deadbug rot_russian', '10-01 arms+chest+legs+abs: bal_tandem_wall~ get_halfkneel~ curl_towel sq_sts_power! tri_oh push_wall ham_walkout abl_crunch side_knee'] },
     seated76: { '2026-09-14': ['09-14 chest+arms+shoulders: bal_seat_reach press_machine curl_towel tr_self ohp_db', '09-17 legs+back+abs: bal_seat_reach leg_press pulldown hp_seat_hinge row_cable co_seat_brace'], '2026-09-21': ['09-21 chest+arms+shoulders: bal_seat_reach press_machine curl_towel tr_self ohp_db sh_seat_arm', '09-24 legs+back+abs: bal_seat_reach leg_press pulldown hp_seat_hinge row_cable co_seat_brace'], '2026-09-28': ['09-28 chest+arms+shoulders: bal_seat_reach press_machine curl_towel tr_self ohp_db', '10-01 legs+back+abs: bal_seat_reach~ leg_press pulldown ls_march row_cable co_seat_brace'] },
   };
@@ -844,33 +848,37 @@ section('Kept across launches: the plan in the state');
 /* ------------------------------------------------------------------ timing */
 section('Timing');
 {
-  // Warm up, then time a week's plan for many new states (each a different person or a state after a
-  // workout) and many sessions with their week planned.
+  // A week's plan for many new states (each a different person, as after a workout: a new state, the
+  // split already known) and their sessions with the week planned, against the machine it runs on
+  // (test/pace.mjs): in ms, as a phone's budget, and against what it took before.
   const plans = [], builds = [];
   const kits = [HOUSE, Object.assign({}, HOUSE, { db: [10, 20] }), Object.assign({}, HOUSE, { band: true, door: true })];
+  const WK = D0 + 14, phaseOf = (S) => B.calendar(S, WK).weeks[WK].phase;
   let k = 0;
   for (const goals of [['abs', 'arms'], ['strength'], ['legs', 'chest'], ['fat', 'consistency'], ['back', 'shoulders', 'legs']]) {
     for (let days = 2; days <= 6; days++) {
       for (const minutes of [15, 30, 45, 60]) {
         const S = person({ goals, days, minutes, equipment: kits[k++ % kits.length] });
-        const cal = B.calendar(S, D0 + 14);
-        O.weekPlan(S, D0 + 14, { phase: cal.weeks[D0 + 14].phase });
-        S.vol[B.GROUPS[k % 7]] += 1; // as after a workout: a new state, the split already known
-        const cal2 = B.calendar(S, D0 + 14);
-        const t0 = performance.now();
-        O.weekPlan(S, D0 + 14, { phase: cal2.weeks[D0 + 14].phase });
-        plans.push(performance.now() - t0);
-        for (const x of cal2.weeks[D0 + 14].sessions) {
-          const t1 = performance.now();
-          B.buildSession(S, x.day, x.tpl, { cal: cal2 });
-          builds.push(performance.now() - t1);
-        }
+        O.weekPlan(S, WK, { phase: phaseOf(S) });
+        S.vol[B.GROUPS[k % 7]] += 1;
+        plans.push(() => { const c = structuredClone(S), phase = phaseOf(c); return () => O.weekPlan(c, WK, { phase }); });
+        const n = B.calendar(S, WK).weeks[WK].sessions.length;
+        for (let i = k % 3; i < n; i += 3) builds.push(() => { const c = structuredClone(S), cal = B.calendar(c, WK); O.weekPlan(c, WK, { phase: cal.weeks[WK].phase }); const x = cal.weeks[WK].sessions[i]; return () => B.buildSession(c, x.day, x.tpl, { cal }); });
       }
     }
   }
-  const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))];
-  check(`a week's plan for a new state takes 50 ms or less (${plans.length} plans, p95 ${q(plans, 0.95).toFixed(1)} ms, max ${Math.max(...plans).toFixed(1)} ms)`, q(plans, 0.95) <= 50);
-  check(`buildSession p95 is 3 ms or less with its week planned (${builds.length} builds, ${q(builds, 0.95).toFixed(2)} ms)`, q(builds, 0.95) <= 3);
+  const turns = (list) => { let i = 0; return () => list[(i += 7) % list.length](); }; // (one after another, spread over all of them)
+  const slow = slowdown(), n0 = O.stats.weeks;
+  const plan = measure(turns(plans)), planTop = p95(plans, { turns: 5 });
+  check('each plan was worked out, none read back from what\'s kept', O.stats.weeks - n0 >= 300, O.stats.weeks - n0);
+  const made = measure(turns(builds)), madeTop = p95(builds, { turns: 5 });
+  check(`a week's plan for a new state takes 50 ms or less (${plans.length} plans, p95 ${planTop.ms.toFixed(1)} ms, on a machine ${slow.toFixed(1)} times slower)`, planTop.ms <= 50 * slow, planTop);
+  check(`buildSession p95 is 3 ms or less with its week planned (${builds.length} builds, ${madeTop.ms.toFixed(2)} ms)`, madeTop.ms <= 3 * slow, madeTop);
+  // (8.9 and 0.73 before 1.17's sessions: lighter sets on the way up, circuits, a knee bend and a pull
+  // in every week.)
+  const was = [against(plan, 10.4), against(made, 0.84)];
+  check(`a plan is no slower to make than it was: ${was[0].text}`, was[0].ok, plan);
+  check(`nor a session: ${was[1].text}`, was[1].ok, made);
 }
 
 done();

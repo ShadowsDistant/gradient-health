@@ -4,7 +4,9 @@
  *   automatically (U.updateRows);
  * - the automatic check: once a day at most, a few seconds after the app opens or comes back, only in
  *   the Android app, never during a workout or an activity, and only once the person has said yes
- *   (Today asks once: the app sends nothing anywhere new without asking);
+ *   (Today asks once: the app sends nothing anywhere new without asking). What it finds downloads by
+ *   itself on Wi-Fi (never on a counted network), so the card can say it's ready to install; nothing
+ *   installs without a tap there and another in Android's own screen;
  * - Today's card when a new version is ready (U.updateCard): Not now waits for the next version;
  * - the update sheet: what's new, the size, Update (a progress bar and Cancel), then Install, which
  *   hands it to Android's own install screen.
@@ -48,6 +50,14 @@
     if (!p || p.auto !== true) return false;
     const recent = (t, gap) => t > 0 && t <= now + HOUR && now - t < gap;
     return !recent(p.at, DAY) && !recent(p.failedAt, HOUR);
+  }
+  // Whether what a check found downloads by itself: with the automatic check on, on Wi-Fi, a version
+  // whose card hasn't been put away, and six hours after the last try at it (one that stopped).
+  const RETRY = 6 * HOUR;
+  function getting(p, st, now, wifi) {
+    if (!p || p.auto !== true || !wifi || !card(p, st)) return false;
+    if (!(st.phase === 'available' || (st.phase === 'failed' && st.step === 'download'))) return false;
+    return !(p.triedAt > 0 && p.triedAt <= now + HOUR && now - p.triedAt < RETRY);
   }
   // Whether Today's card shows: a new version (not only a new build) that hasn't been dismissed.
   function card(p, st) {
@@ -129,18 +139,18 @@
     const d = Math.round((now - t) / DAY);
     return d <= 1 ? 'yesterday' : `${d} days ago`;
   }
-  GH.update = { compare, kind, due, card, notesList, mb, rowView, WHY, SHORT, WHERE, AUTO_DELAY, KEY };
+  GH.update = { compare, kind, due, card, getting, notesList, mb, rowView, WHY, SHORT, WHERE, AUTO_DELAY, KEY };
 
   /* ---------------------------------------------------------------- this phone's choices */
   // { auto: check once a day (true or false once the person has answered, null until then), at: the
   // last check that worked, failedAt: the last that didn't, dismissed: the version whose card was put
-  // away }.
+  // away, triedAt: the last time one was downloaded by itself }.
   function prefs() {
     let o = null;
     try { o = JSON.parse(G.localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     o = o && typeof o === 'object' ? o : {};
     const num = (v) => (typeof v === 'number' && v > 0 && v < 1e14 ? v : 0);
-    return { auto: o.auto === true || o.auto === false ? o.auto : null, at: num(o.at), failedAt: num(o.failedAt), dismissed: typeof o.dismissed === 'string' ? o.dismissed.slice(0, 32) : '' };
+    return { auto: o.auto === true || o.auto === false ? o.auto : null, at: num(o.at), failedAt: num(o.failedAt), triedAt: num(o.triedAt), dismissed: typeof o.dismissed === 'string' ? o.dismissed.slice(0, 32) : '' };
   }
   function setPrefs(p) { try { G.localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* private mode: this launch only */ } }
   GH.update.prefs = prefs;
@@ -167,6 +177,7 @@
   }
   GH.update.support = support;
   let manual = false; // the person tapped Check for updates
+  let byItself = false; // the download going on started by itself: no sheet, and no buzz as it ends
   hooks.onUpdate = (v) => {
     const s = parse(v);
     if (!s || typeof s.phase !== 'string') return;
@@ -186,9 +197,9 @@
       setPrefs(p);
     }
     if (s.done === 'check' && manual) haptic(s.phase === 'failed' ? 'warning' : 'refresh');
-    if (s.done === 'check') manual = false;
-    if (s.done === 'download' && s.phase === 'ready') haptic('success');
-    if (s.done === 'download' && s.phase === 'failed') haptic(BAD.includes(s.error) ? 'error' : 'warning');
+    if (s.done === 'check') { manual = false; getSoon(); }
+    if (s.done === 'download' && !byItself) { if (s.phase === 'ready') haptic('success'); else if (s.phase === 'failed') haptic(BAD.includes(s.error) ? 'error' : 'warning'); }
+    if (s.done === 'download') byItself = false;
     if (s.done === 'install' && s.error && s.error !== 'aborted') haptic('error');
   }
   const call = (name) => { const b = bridge(); try { return !!(b && typeof b[name] === 'function' && b[name]()); } catch (e) { return false; } };
@@ -201,10 +212,21 @@
     if (autoTimer || !can()) return;
     autoTimer = setTimeout(() => {
       autoTimer = 0;
-      const run = () => { if (autoOk(Date.now())) call('updateCheck'); };
+      const run = () => { if (autoOk(Date.now())) call('updateCheck'); else get(); };
       if (U.whenQuiet) U.whenQuiet(run); else run();
     }, AUTO_DELAY);
   }
+  // What's been found, downloaded by itself when it may be (getting).
+  function get() {
+    if (busy(U.S) || (P() && !P().visible()) || !support().ok) return;
+    const now = Date.now(), p = prefs();
+    if (!getting(p, state(), now, call('updateWifi'))) return;
+    p.triedAt = now;
+    setPrefs(p);
+    byItself = true;
+    if (!call('updateDownload')) byItself = false;
+  }
+  const getSoon = () => setTimeout(() => { if (U.whenQuiet) U.whenQuiet(get); else get(); }, 1500);
   // (With a download waiting to be installed too: a newer version replaces it.)
   function autoOk(now) {
     const ph = state().phase;
@@ -262,7 +284,7 @@
       ? `<li data-key="update"><div class="rf-list-row"><span class="rf-list-icon" data-tone="green">${U.icon('download')}</span><span class="rf-list-text"><span class="rf-list-title">Check for updates</span><span class="rf-list-sub">${esc(v.line)}</span></span>${right}</div></li>`
       : `<li data-key="update"><button type="button" class="rf-list-row" data-act="${v.act}"><span class="rf-list-icon" data-tone="green">${U.icon('download')}</span><span class="rf-list-text"><span class="rf-list-title">Check for updates</span><span class="rf-list-sub">${esc(v.line)}</span></span>${right || (v.act === 'updateOpen' ? `<span class="rf-list-chevron">${U.icon('chevron-right')}</span>` : '')}</button></li>`;
     return `${kw(row, 'update updates upgrade new version download install github')}
-      ${kw(U.sw('Check automatically', prefs().auto === true, 'data-on="updateAuto"', 'Once a day. GitHub sees your IP address and app version, nothing about you.'), 'update automatic daily github')}`;
+      ${kw(U.sw('Check automatically', prefs().auto === true, 'data-on="updateAuto"', 'Once a day, and a new version downloads on Wi-Fi. GitHub sees your IP address and app version, nothing about you.'), 'update automatic daily github')}`;
   };
   U.on.updateAuto = (el, ev, v) => { const p = prefs(); p.auto = !!v; setPrefs(p); if (v) later(); };
   U.act.updateCheck = () => {
@@ -279,10 +301,11 @@
     const s = state();
     if (!card(prefs(), s) || s.phase === 'current') return askCard(S, day);
     const L = s.latest, first = notesList(L.notes)[0];
+    const here = s.phase === 'ready', now = s.phase === 'downloading' || s.phase === 'verifying';
     return `<div class="card up-card" data-key="update-card">
       <div class="hc-invite-row"><span class="rf-list-icon" data-tone="green">${U.icon('download')}</span>
-        <span class="hc-invite-text"><span class="t-headline">Version ${esc(L.versionName)} is ready</span><span class="t-footnote rf-muted">${first ? `${esc(first)}. ` : ''}A ${mb(L.size)} download.</span></span></div>
-      <div class="hc-invite-btns"><button type="button" class="rf-btn" data-variant="filled" data-act="updateOpen">Update</button><button type="button" class="rf-btn" data-variant="plain" data-act="updateDismiss">Not now</button></div>
+        <span class="hc-invite-text"><span class="t-headline">Version ${esc(L.versionName)} is ${here ? 'ready to install' : now ? 'downloading' : 'ready'}</span><span class="t-footnote rf-muted">${first ? `${esc(first)}. ` : ''}${here ? 'Android asks you first.' : `A ${mb(L.size)} download.`}</span></span></div>
+      <div class="hc-invite-btns"><button type="button" class="rf-btn" data-variant="filled" data-act="updateOpen">${here ? 'Install' : now ? 'See it' : 'Update'}</button><button type="button" class="rf-btn" data-variant="plain" data-act="updateDismiss">Not now</button></div>
     </div>`;
   };
   // The question, asked once: for people updating, and for new people from their second day (not one
@@ -294,7 +317,7 @@
     if (U.notifyCard && U.notifyCard(S, day)) return '';
     return `<div class="card up-card" data-key="update-ask">
       <div class="hc-invite-row"><span class="rf-list-icon" data-tone="green">${U.icon('download')}</span>
-        <span class="hc-invite-text"><span class="t-headline">Keep the app up to date?</span><span class="t-footnote rf-muted">Once a day it asks GitHub if there's a new version. GitHub sees your IP address, like any website. Nothing about you is sent.</span></span></div>
+        <span class="hc-invite-text"><span class="t-headline">Keep the app up to date?</span><span class="t-footnote rf-muted">Once a day it asks GitHub if there's a new version, and downloads it on Wi-Fi. GitHub sees your IP address, like any website. Nothing about you is sent.</span></span></div>
       <div class="hc-invite-btns"><button type="button" class="rf-btn" data-variant="filled" data-act="updateAskYes">Check daily</button><button type="button" class="rf-btn" data-variant="plain" data-act="updateAskNo">Not now</button></div>
     </div>`;
   }
@@ -370,6 +393,7 @@
     sheet = U.sheet({ title: 'Update', size: 'auto', cls: 'up-sheet', body: sheetBody(), onClose: () => { sheet = null; } });
   };
   U.act.updateGet = () => {
+    byItself = false;
     if (call('updateDownload')) haptic('tap');
     else haptic('deny');
   };

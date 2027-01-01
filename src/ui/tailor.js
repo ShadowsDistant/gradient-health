@@ -25,7 +25,7 @@
         <p class="t-footnote rf-muted">You can undo it afterwards.</p>
       </div>`;
     }
-    const none = st.step === 'nothing' ? `<p class="t-callout tailor-none">${U.icon('info', 'sm')}<span>There's nothing to change from that. Try more or less of something, a sore joint, or the time you have.</span></p>` : '';
+    const none = st.step === 'nothing' ? `<p class="t-callout tailor-none">${U.icon('info', 'sm')}<span>I couldn't find a change in that, or your plan already does it. Try more of a muscle, a sore joint, the days you can train or the time you have.</span></p>` : '';
     return `<div class="sheet-pad tailor">
       <p class="t-callout rf-muted">Say what you'd like to change. You'll see the changes first.</p>
       ${none}
@@ -57,22 +57,24 @@
     const q = document.getElementById('tailorQ');
     const text = (q ? q.value : st.text || '').trim();
     if (!text) { if (q) q.focus(); return; }
+    if (await U.safetyFirst(text) || !st) return;
     const S = U.S, day = U.today();
     st.text = text;
-    let t = T().valid(S, T().parse(text));
-    let note = '';
-    // What the rules can't read, a model might: Claude when it's on, else the on-device model.
-    if (T().empty(t)) {
+    // The rules read it first; the words they had no use for, a model might: Claude when it's on, else
+    // the on-device model (neither when they used everything).
+    const left = T().parse(text).left;
+    const claude = S.ai.mode === 'api' && AI() && AI().hasKey() && S.ai.consentAt;
+    const model = S.ai.mode === 'app' ? null : (q0) => {
       st.step = 'reading';
       draw();
-      const me = st;
-      me.ctrl = new AbortController();
-      let got = null;
-      if (S.ai.mode === 'api' && AI() && AI().hasKey() && S.ai.consentAt && AI().tailor) got = await AI().tailor(S, day, text).catch(() => null);
-      else got = await T().ask(S, text, me.ctrl.signal);
-      if (st !== me) return;
-      if (got) { t = T().valid(S, T().merge(t, T().ground ? T().ground(got, text) : got)); note = String(got.note || '').trim(); }
-    }
+      st.ctrl = new AbortController();
+      return claude ? AI().tailor(S, day, q0, left) : T().ask(S, q0, st.ctrl.signal);
+    };
+    const me = st;
+    const got = await T().understand(S, text, model);
+    if (st !== me) return;
+    const t = got.t;
+    const note = got.note && GH.coach ? GH.coach.keepSafe(got.note, GH.health.noLoss(S, day)).text : '';
     if (T().empty(t)) { st.step = 'nothing'; draw(); U.haptic('deny'); return; }
     const { lines } = T().plan(S, t);
     if (!lines.length) { st.step = 'nothing'; draw(); return; }
@@ -83,11 +85,12 @@
   U.act.tailorApply = () => {
     if (!st || !st.t) return;
     const S = U.S, day = U.today();
-    const lines = T().apply(S, day, st.t);
+    const st0 = st, lines = T().apply(S, day, st.t);
     st.ctl.close('ok');
     if (!lines) return;
     U.commit();
-    U.toast('Plan updated', 'positive', lines.length === 1 ? lines[0] : `${lines.length} changes, from your next workout`, { label: 'Undo', onClick: () => U.act.tailorUndo() });
+    const from = Object.keys(st0.t).every((k) => k === 'today' || st0.t[k] == null || (Array.isArray(st0.t[k]) && !st0.t[k].length)) ? 'today only' : 'from your next workout';
+    U.toast('Plan updated', 'positive', lines.length === 1 ? lines[0] : `${lines.length} changes, ${from}`, { label: 'Undo', onClick: () => U.act.tailorUndo() });
   };
   U.act.tailorUndo = () => {
     const S = U.S;

@@ -313,7 +313,7 @@ section('Scenario E: advanced, dumbbells 10-50 lb, bar, band, 5 days, chest + ba
   const up3 = B.levelUp(S2, 'curl', D0);
   // (1.15: offered as an option, and once in all.)
   check('maxed top rung at the only weight → a heavier dumbbell offered (12 lb), as an option', up3 && /If you'd like more to work with, a 12 lb dumbbell would do it/.test(up3.line.text) && up3.line.buy, up3 && up3.line);
-  S2.prog.hammer.rung = 'curl_hammer_slow'; S2.prog.hammer.reps = 20;
+  S2.prog.hammer.rung = 'curl_conc'; S2.prog.hammer.reps = 16;
   check('and only once', B.levelUp(S2, 'hammer', D0) === null && B.levelUp(S2, 'curl', D0) === null);
 }
 
@@ -440,8 +440,9 @@ section('Reps left: the answer against the aim');
 
   // At the gym: double progression on the strength lifts.
   const GYM = { where: 'gym', gym: B.gymPreset('full', 'kg'), units: 'kg', goals: ['strength', 'chest'] };
-  const gym = (rir, aimKey, reps) => {
+  const gym = (rir, aimKey, reps, old) => {
     const S = B.newState(Object.assign({}, BASE, GYM), null, D0);
+    if (old) S.sessionsFrom = D0 + 700;
     S.prog.pressG = { rung: 'bench_bb', reps, best: {}, loads: { bench_bb: 60 }, e1rm: {}, short: 0, cooldown: 0, flat: 0, gym: true };
     const log = { fam: 'pressG', moveId: 'bench_bb', kind: 'move', target: reps, sets: [0, 1, 2].map((set) => ({ set, amount: reps, target: reps, load: 60 })), rir, timed: false, group: 'chest' };
     if (aimKey) log.aim = aimKey;
@@ -450,7 +451,10 @@ section('Reps left: the answer against the aim');
     return { reps: st.reps, kg: st.loads.bench_bb, e1rm: st.e1rm.bench_bb && st.e1rm.bench_bb.last };
   };
   check('bench press 4-8, aiming for 2-3 (4 fine): one rep more for 1-2, 3 or 4+', ['12', '3', '4'].every((rir) => gym(rir, '24', 6).reps === 7) && gym('0', '24', 6).reps === 6);
-  check('at the top of the range with reps to spare the weight goes up a step and reps start again at 4', ['12', '3', '4'].every((rir) => { const g = gym(rir, '24', 8); return g.kg === 62.5 && g.reps === 4; }) && gym('0', '24', 8).kg === 60);
+  // (1.17: a small step takes off only the reps it costs, by the same estimate: 60 kg for 8 is about
+  // 62.5 for 6. Starting again at 4 made the next four sessions far too easy.)
+  check('at the top of the range with reps to spare the weight goes up a step and the reps come down only by what it costs', ['12', '3', '4'].every((rir) => { const g = gym(rir, '24', 8); return g.kg === 62.5 && g.reps === 6; }) && gym('0', '24', 8).kg === 60);
+  check('and in a week from before 1.17 they start again at 4', ['12', '3', '4'].every((rir) => { const g = gym(rir, '24', 8, true); return g.kg === 62.5 && g.reps === 4; }));
   check('the estimated one-rep max counts 4+ as about 4.5 left, and an older 3 as 3', Math.abs(gym('4', '24', 6).e1rm - 60 * (1 + 10.5 / 30)) < 1e-6 && Math.abs(gym('3', null, 6).e1rm - 60 * (1 + 9 / 30)) < 1e-6 && B.RIR_NUM[4] === 4.5);
 
   // A workout's logs carry each exercise's aim; the finisher moves on a step for 3, two for 4+.
@@ -867,7 +871,7 @@ section('From 60: fast reps on every leg day, by age band');
   check('a heart condition or a seated plan keeps them out', firstLegDay({ age: 66, conditions: ['heart'] }).every((s) => !fastIn(s).length) && firstLegDay({ age: 66, conditions: ['seated'] }).every((s) => !fastIn(s).length));
   const at59 = firstLegDay({ age: 59 });
   check('59: as before, the first leg day of the week only', at59.length >= 2 && at59.filter((s) => fastIn(s).length).length === 1 && fastIn(at59[0]).length === 1, at59.map((s) => fastIn(s).length));
-  check('the plan says so', /every leg day has fast reps/i.test(AC.planLines({ age: 66 })[0].text) && /hands on the seat/.test(AC.planLines({ age: 80 })[0].text) && /once a week/.test(AC.planLines({ age: 55 })[0].text));
+  check('the plan says so', /up to two leg days a week have fast reps/i.test(AC.planLines({ age: 66 })[0].text) && /hands on the seat/.test(AC.planLines({ age: 80 })[0].text) && /once a week/.test(AC.planLines({ age: 55 })[0].text));
 }
 
 section('From 60: muscles that aren\'t goals twice a week');

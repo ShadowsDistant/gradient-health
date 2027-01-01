@@ -308,7 +308,35 @@
     if (m.line) y = d.quote(m.line, y + 26);
     return y;
   }
-  const LAYOUT = { workout: drawWorkout, week: drawWeek, milestone: drawMilestone, photos: drawPhotos };
+  // A route: its line, in the brand's colours, on glass that takes the room the words leave.
+  function drawRoute(d, m, avail) {
+    const { ctx, k, L, I } = d;
+    let y = d.head(m.eyebrow, m.date, 0);
+    y = d.title(m.title, y + 14 * k, { max: 2 });
+    const tail = 30 * k + 148 * k + 26 * k + (m.line ? d.quoteH(m.line) + 26 : 0);
+    const ph = Math.max(300 * k, Math.min(d.IW * 1.05, avail - y - 26 * k - tail)), pad = 56 * k;
+    y += 26 * k;
+    d.glass(MX, y, d.IW, ph, 48);
+    const s = m.shape, z = Math.min((d.IW - 2 * pad) / Math.max(s.w, 0.01), (ph - 2 * pad) / Math.max(s.h, 0.01));
+    const ox = MX + (d.IW - s.w * z) / 2, oy = y + (ph - s.h * z) / 2;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const pass of [{ w: 22 * k, c: L.shadow || 'rgba(0,0,0,.12)', a: 0.35 }, { w: 13 * k, c: d.grad(ox, ox + Math.max(1, s.w * z)), a: 1 }]) {
+      ctx.globalAlpha = pass.a; ctx.lineWidth = pass.w; ctx.strokeStyle = pass.c;
+      for (const l of s.lines) { ctx.beginPath(); l.forEach(([x, q], i) => ctx[i ? 'lineTo' : 'moveTo'](ox + x * z, oy + q * z)); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+    // (Where it starts and ends, only when they're asked for.)
+    if (!m.ends) {
+      const a = s.lines[0][0], b = s.lines[s.lines.length - 1].slice(-1)[0];
+      for (const [p, c] of [[b, L.label], [a, I.b]]) { ctx.beginPath(); ctx.arc(ox + p[0] * z, oy + p[1] * z, 15 * k, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 5 * k; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+    }
+    ctx.restore();
+    y = d.stats(m.stats, y + ph + 30 * k);
+    if (m.line) y = d.quote(m.line, y + 26);
+    return y;
+  }
+  const LAYOUT = { workout: drawWorkout, week: drawWeek, milestone: drawMilestone, photos: drawPhotos, route: drawRoute };
 
   /* Draws a post into `canvas` (a new one if none). model: one of GH.posts' (workout, week,
    * milestone, photos); o: { shape: 'square' | 'story', theme: 'light' | 'dark', pics: { before,
@@ -396,26 +424,27 @@
     return best;
   }
   /* o: { from: 'workout' (the finish screen) | 'progress' | 'photos' (compare, with a and b: two
-   * photo ids), layout? }. Opens the composer, or says there's nothing to share yet. */
+   * photo ids) | 'activity' (its summary, with act: its id), layout? }. Opens the composer, or says there's nothing to share yet. */
   U.postCompose = (o) => {
     const S = U.S;
     const from = (o && o.from) || 'progress';
     if (!S || !S.profile || !PO()) return null;
     const day = U.today();
     const cur = String(GH.platform && GH.platform.currentTheme ? GH.platform.currentTheme() : '').startsWith('dark') ? 'dark' : 'light';
-    const src = { entry: null, weekDay: PO().weekDay(S, day), mile: null, pair: null, pics: null };
+    const src = { entry: null, weekDay: PO().weekDay(S, day), mile: null, pair: null, pics: null, act: o && o.act && GH.activity ? GH.activity.get(S, o.act) : null };
     src.entry = PO().lastWorkout(S, day);
     // From the finish screen, a milestone is this workout's own when it brought one.
     const miles = PO().milestones(S);
     src.mile = (from === 'workout' && src.entry && miles.find((x) => x.day === src.entry.day)) || miles[0] || null;
     const st = { layout: null, shape: 'square', theme: cur, opt: PO().defaults(), busy: false };
-    const layouts = () => PO().available(S, day, from, { entry: src.entry, pairs: !!src.pair });
+    const layouts = () => PO().available(S, day, from, { entry: src.entry, pairs: !!src.pair, act: src.act });
     const names = () => layouts().map((k) => PO().LAYOUTS.find(([x]) => x === k));
     const model = () => {
       const x = st.opt;
       if (st.layout === 'workout') return PO().workout(S, src.entry, x);
       if (st.layout === 'week') return PO().week(S, src.weekDay, x);
       if (st.layout === 'milestone') return PO().milestone(S, src.mile, x);
+      if (st.layout === 'route') return PO().route(S, src.act, x);
       return src.pair ? PO().photos(S, src.pair.a, src.pair.b, x) : null;
     };
     const pick = () => { const l = layouts(); st.layout = o && o.layout && l.includes(o.layout) ? o.layout : l.includes(st.layout) ? st.layout : l[0] || null; };
@@ -423,6 +452,9 @@
     const wantsPhotos = from === 'photos' || (o && o.layout === 'photos');
     if (!st.layout && !wantsPhotos) { U.toast('Nothing to share yet', 'neutral', 'Finish a workout and you can share it from here.'); return null; }
 
+    const note = () => (st.layout === 'route'
+      ? `A route can show where you live. There's no map${st.opt.place ? '' : ' and no place name'} on it${st.opt.ends ? ', and its first and last stretch are left off' : ''}. Only this picture goes, and only when you tap Share or Save.`
+      : 'Only this picture goes, and only when you tap Share or Save. Your body weight, measurements and name stay off unless you turn them on.');
     const body = () => {
       const m = st.layout ? model() : null;
       const sz = PO().SHAPES[st.shape];
@@ -431,10 +463,10 @@
           <div class="po-preview" data-key="preview" data-shape="${st.shape}" data-theme-card="${st.theme}"><canvas class="po-canvas" width="${sz.w}" height="${sz.h}" role="img" aria-label="${U.esc(m ? m.alt : 'Your post')}"></canvas></div>
           ${ls.length > 1 ? U.choice('poLayout', ls, st.layout, 'What to share', ' data-on="poLayout" data-hscroll') : ''}
           ${U.choice('poShape', Object.keys(PO().SHAPES).map((k) => [k, PO().SHAPES[k].name]), st.shape, 'Shape', ' data-on="poShape"')}
-          <ul class="rf-list po-opts" data-key="opts-${st.layout}">${PO().switches(S, st.layout).map(([k, label]) => U.sw(label, !!st.opt[k], `data-on="poOpt" data-k="${k}"`)).join('')}</ul>
+          <ul class="rf-list po-opts" data-key="opts-${st.layout}">${PO().switches(S, st.layout, { act: src.act }).map(([k, label]) => U.sw(label, !!st.opt[k], `data-on="poOpt" data-k="${k}"`)).join('')}</ul>
           <div class="rf-field" data-key="line"><label class="rf-field-label" for="poLine">A line of your own (optional)</label><div class="rf-field-control"><input class="rf-input" id="poLine" type="text" maxlength="${PO().LINE_MAX}" autocomplete="off" enterkeyhint="done" placeholder="Felt strong today" value="${U.esc(st.opt.line)}"></div></div>
           ${U.choice('poTheme', [['light', 'Light'], ['dark', 'Dark']], st.theme, 'Colours', ' data-on="poTheme"')}
-          <p class="t-footnote rf-muted po-note" data-key="note">Only this picture goes, and only when you tap Share or Save. Your body weight, measurements and name stay off unless you turn them on.</p>
+          <p class="t-footnote rf-muted po-note" data-key="note">${note()}</p>
           <div class="po-actions" data-key="acts">${U.imageSaveCan() ? `<button type="button" class="rf-btn" data-variant="gray" data-size="lg" data-act="poSave">${U.icon('download')}Save</button>` : ''}<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="poShare">${U.icon('share')}Share</button></div>
         </div>`;
     };
@@ -447,6 +479,8 @@
       const key = `${src.pair.a.id}|${src.pair.b.id}`;
       if (!src.pics || src.pics.key !== key) {
         await GH.lazy('photos');
+        // (Locked, they're opened first. Not opened, the post is of something else, or there's none.)
+        if (!(await U.photosOpen())) { src.pair = null; if (ctl.closed) return null; if (layouts().length) { st.layout = null; pick(); render(); } else ctl.close('cancel'); return null; }
         const [before, after] = await Promise.all([U.photoImage(src.pair.a.id), U.photoImage(src.pair.b.id)]);
         src.pics = { key, before, after };
       }
@@ -472,7 +506,7 @@
       else if (rail.scrollLeft < to) rail.scrollLeft = to;
     };
     const render = () => { if (!ctl || ctl.closed) return; U.morph(ctl.body, body()); redraw(); showPicked(); };
-    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), after: () => setTimeout(() => { redraw(); showPicked(); }, 0) });
+    ctl = U.sheet({ title: 'Share', size: 'full', cls: 'po-sheet', body: body(), onClose: () => { if (U.photosClose) U.photosClose(); }, after: () => setTimeout(() => { redraw(); showPicked(); }, 0) });
     // Two photos of one pose make a before and after: looked for once the sheet is up (the photos'
     // part may still be loading), or the two that compare was showing.
     (async () => {
@@ -495,7 +529,7 @@
     U.on.poLayout = (el, ev, v) => { if (layouts().includes(v)) { st.layout = v; render(); } };
     U.on.poShape = (el, ev, v) => { if (PO().SHAPES[v]) { st.shape = v; render(); } };
     U.on.poTheme = (el, ev, v) => { st.theme = v === 'dark' ? 'dark' : 'light'; const box = ctl.el.querySelector('.po-preview'); if (box) box.setAttribute('data-theme-card', st.theme); redraw(); };
-    U.on.poOpt = (el, ev, v) => { const k = el.dataset.k; if (k in st.opt && k !== 'line') { st.opt[k] = !!v; redraw(); } };
+    U.on.poOpt = (el, ev, v) => { const k = el.dataset.k; if (k in st.opt && k !== 'line') { st.opt[k] = !!v; redraw(); const p = ctl.el.querySelector('.po-note'); if (p) p.textContent = note(); } };
     // The picture as the preview shows it, drawn afresh, as a PNG.
     const picture = async () => { clearTimeout(st.typing); await redraw(); return toBlob(canvasEl()); };
     const fileName = () => `gradient-health-${st.layout}-${st.shape}.png`;

@@ -7,6 +7,9 @@
 # Widgets.java: a view a widget may not hold, a method that can't be set by name or a missing
 # resource only fail when the widget is drawn, which is here or on a phone.
 #
+# It also runs the Bluetooth side of live heart rate (HeartRate.java) the same way, against
+# Robolectric's stand-in for the radio (test/java/HeartRateTest.java), on API 34.
+#
 #   bash scripts/check-widgets.sh            on Android 14 (the jar build-apk.sh already has)
 #   bash scripts/check-widgets.sh 26 31 34   also Android 8 and 12 (two more jars, about 260 MB)
 #
@@ -121,6 +124,8 @@ android_custom_package=$PACKAGE
 EOF
 javac -Xlint:-options -proc:none -encoding UTF-8 -nowarn -cp "$CP:$COMPILE_JAR:$WORK/app" -d "$WORK/test" "$ROOT/test/java/WidgetInflateTest.java" 2>&1 | grep -v '^Note: ' || true
 [[ -f "$WORK/test/${PACKAGE//.//}/WidgetInflateTest.class" ]] || die "test/java/WidgetInflateTest.java didn't compile"
+javac -Xlint:-options -proc:none -encoding UTF-8 -nowarn -cp "$CP:$COMPILE_JAR:$WORK/app" -d "$WORK/test" "$ROOT/test/java/HeartRateTest.java" 2>&1 | grep -v '^Note: ' || true
+[[ -f "$WORK/test/${PACKAGE//.//}/HeartRateTest.class" ]] || die "test/java/HeartRateTest.java didn't compile"
 
 # ---------------------------------------------------------------- run
 LIST="$(IFS=,; echo "${SDKS[*]}")"
@@ -132,3 +137,12 @@ java -Dmaven.repo.local="$REPO" -Drobolectric.usePreinstrumentedJars=false -Drob
   -cp "$CP:$WORK/app:$WORK/test:$WORK/conf:$COMPILE_JAR" org.junit.runner.JUnitCore "$PACKAGE.WidgetInflateTest" \
   || die "the widgets didn't draw as expected (see above)"
 step "The widgets draw on Android API $LIST"
+
+step "Running live heart rate's Bluetooth side on Android API 34"
+V34="$(jar_version 34)"
+mkdir -p "$REPO/org/robolectric/android-all/$V34"
+ln -sf "$COMPILE_JAR" "$REPO/org/robolectric/android-all/$V34/android-all-$V34.jar"
+java -Dmaven.repo.local="$REPO" -Drobolectric.usePreinstrumentedJars=false -Drobolectric.enabledSdks=34 \
+  -cp "$CP:$WORK/app:$WORK/test:$WORK/conf:$COMPILE_JAR" org.junit.runner.JUnitCore "$PACKAGE.HeartRateTest" \
+  || die "live heart rate's Bluetooth side didn't do as expected (see above)"
+step "Live heart rate's Bluetooth side works on Android API 34"

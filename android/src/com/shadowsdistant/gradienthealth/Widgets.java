@@ -58,7 +58,7 @@ final class Widgets {
     static final String ACTION_OPEN = "com.shadowsdistant.gradienthealth.OPEN_WIDGET";
     static final String EXTRA_TARGET = "widgetTarget";
     static final String EXTRA_TOKEN = "widgetToken";
-    /** Where a tap leads: Today, or straight into today's workout. */
+    /** Where a tap leads: Today, or straight into today's workout (a light day's walk or mobility). */
     static final String TODAY = "today";
     static final String START = "start";
 
@@ -241,7 +241,7 @@ final class Widgets {
         if (start) {
             v.setTextViewText(id(context, "w_start_label"), n.resume ? "Resume" : "Start");
             v.setViewVisibility(id(context, "w_start_label"), wide ? View.VISIBLE : View.GONE);
-            v.setContentDescription(id(context, "w_start"), n.resume ? "Resume today's workout" : "Start today's workout");
+            v.setContentDescription(id(context, "w_start"), n.resume ? "Resume today's workout" : n.light ? "Start today's light day" : "Start today's workout");
             v.setOnClickPendingIntent(id(context, "w_start"), open(context, START));
         }
         v.setContentDescription(android.R.id.background, n.say);

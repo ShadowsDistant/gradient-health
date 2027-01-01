@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     static final int REQUEST_CAMERA = 4202;
     static final int REQUEST_ACTIVITY_PERMISSIONS = 4203;
     static final int REQUEST_NOTIFY_PERMISSION = 4204;
+    static final int REQUEST_HEART_PERMISSIONS = 4205; // [hr]
     /** A camera request from the page, waiting on the runtime permission dialog. */
     private PermissionRequest pendingCamera;
     // Progress photos: a picture being picked from the gallery for the page's file input
@@ -129,6 +130,7 @@ public final class MainActivity extends Activity {
     private int imeBottomPx;
     // The page's own theme once it has reported one (it can differ from the system's).
     private Boolean pageDark;
+    private boolean statusOverDark; // the page is set back under a tall sheet (setStatusOverDark)
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -281,6 +283,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         front = true;
+        PhotoLock.back(this);
         WebView wv = webView;
         if (wv != null) {
             try {
@@ -302,6 +305,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         front = false;
+        PhotoLock.left();
         // WebView.onPause() pauses animations/geolocation only. JS timers keep running on
         // purpose (no pauseTimers()): a workout in progress must keep counting in the background.
         // The page is told, so it stops background work like the 15-minute health sync.
@@ -351,6 +355,7 @@ public final class MainActivity extends Activity {
         }
         destroyed = true;
         LiveService.stop(this); // [live] the workout's notification and voice go with the page
+        HeartRate.pageGone(this); // [hr] and so does a workout's heart rate (a recording's goes on)
         if (current.get() == this) {
             current = new WeakReference<MainActivity>(null);
             front = false;
@@ -490,6 +495,11 @@ public final class MainActivity extends Activity {
                     SystemClock.elapsedRealtime() - notifyRequestAt);
             notifyRationale = null;
             notifyPermissionAnswer();
+        } else if (requestCode == REQUEST_HEART_PERMISSIONS) { // [hr]
+            ActivityPermissions.onResult(this, permissions, grantResults, heartRationale,
+                    SystemClock.elapsedRealtime() - heartRequestAt);
+            heartRationale = null;
+            HeartRate.changed(this);
         } else if (requestCode == REQUEST_CAMERA) {
             PermissionRequest request = pendingCamera;
             pendingCamera = null;
@@ -511,6 +521,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PhotoLock.REQUEST_CONFIRM) {
+            PhotoLock.answer(this, resultCode == RESULT_OK);
+            return;
+        }
         if (requestCode != REQUEST_PICK_IMAGE) {
             return;
         }
@@ -729,6 +743,28 @@ public final class MainActivity extends Activity {
     private void notifyPermissionAnswer() {
         callJs(jsCall("onNotifyPermission", Notifier.stateJson(this)));
     }
+
+    // [hr] live heart rate (HeartRate): its permissions, and turning Bluetooth on
+    private boolean[] heartRationale;
+    private long heartRequestAt;
+
+    /** Asks for what reading a watch or strap needs, when the person taps Connect; answers with window.__gh.onHr. */
+    void requestHeartPermissions() {
+        try {
+            String[] ask = HeartRate.permissions();
+            heartRationale = ActivityPermissions.rationale(this, ask);
+            heartRequestAt = SystemClock.elapsedRealtime();
+            requestPermissions(ask, REQUEST_HEART_PERMISSIONS);
+        } catch (Throwable t) {
+            HeartRate.changed(this);
+        }
+    }
+
+    /** Android's own question to turn Bluetooth on. */
+    void askForBluetooth() {
+        tryStartActivity(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE));
+    }
+    // [hr] (end of live heart rate)
 
     /** Android's notification settings for the app (each kind's channel is there), else the app's page. */
     void openNotificationSettings() {
@@ -1048,17 +1084,18 @@ public final class MainActivity extends Activity {
             Window w = getWindow();
             w.setBackgroundDrawable(new ColorDrawable(color));
             View decor = w.getDecorView();
-            int flags = decor.getSystemUiVisibility();
-            if (dark) {
-                flags &= ~(FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR);
-            } else {
-                flags |= FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR;
+            int flags = decor.getSystemUiVisibility() & ~(FLAG_LIGHT_STATUS_BAR | FLAG_LIGHT_NAVIGATION_BAR);
+            if (!dark) {
+                flags |= FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            if (!dark && !statusOverDark) {
+                flags |= FLAG_LIGHT_STATUS_BAR;
             }
             decor.setSystemUiVisibility(flags);
             if (Build.VERSION.SDK_INT >= 30) {
                 // On 30+ the bar appearance goes through WindowInsetsController, after which the
                 // legacy flags above no longer change it.
-                Api30.setLightBars(w, !dark);
+                Api30.setLightBars(w, !dark && !statusOverDark, !dark);
             }
         } catch (Throwable ignored) {
             // Cosmetic only.
@@ -1155,6 +1192,14 @@ public final class MainActivity extends Activity {
     void setPageTheme(boolean dark) {
         pageDark = dark;
         applyBarAppearance(dark);
+    }
+
+    /** What's behind the status bar is dark whatever the theme: the page set back under a tall sheet. */
+    void setStatusOverDark(boolean dark) {
+        if (statusOverDark != dark) {
+            statusOverDark = dark;
+            applyBarAppearance(isDarkMode());
+        }
     }
 
     // ---------------------------------------------------------------- sharing and haptics
@@ -1289,14 +1334,15 @@ public final class MainActivity extends Activity {
             return new int[]{bars.top, bars.bottom, bars.left, bars.right, ime.bottom};
         }
 
-        static void setLightBars(Window window, boolean light) {
+        static void setLightBars(Window window, boolean status, boolean navigation) {
             WindowInsetsController c = window.getInsetsController();
             if (c == null) {
                 return;
             }
             int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            c.setSystemBarsAppearance(light ? mask : 0, mask);
+            c.setSystemBarsAppearance((status ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0)
+                    | (navigation ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0), mask);
         }
     }
 
@@ -1414,6 +1460,7 @@ public final class MainActivity extends Activity {
         webView = null;
         pageLoaded = false;
         LiveService.stop(this); // [live] the page that had the workout open is gone
+        HeartRate.pageGone(this); // [hr]
         if (destroyed || isFinishing()) {
             return;
         }

@@ -12,8 +12,16 @@ const person = (claude, budget) => ({ ai: Object.assign({ claude: Object.assign(
 section('The models and their thinking');
 {
   const ids = SP.MODELS.map((m) => m.id);
-  check('the current four first, then the older ones', JSON.stringify(ids.slice(0, 4)) === JSON.stringify(['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']) && SP.MODELS.slice(4).every((m) => m.older));
-  check('Opus 5.5 is the default, and an unknown id falls back to it', SP.model({}).id === 'claude-opus-5-5' && SP.model(person({ model: 'claude-nope' })).id === 'claude-opus-5-5');
+  check('the current four first, then the older ones', JSON.stringify(ids.slice(0, 4)) === JSON.stringify(['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']) && SP.MODELS.slice(4).every((m) => m.older));
+  check('Opus 5.6 is the default, and an unknown id falls back to it', SP.model({}).id === 'claude-opus-5-6' && SP.model(person({ model: 'claude-nope' })).id === 'claude-opus-5-6');
+  // (Prices from the API's list: a wrong one here counts someone's money wrong.)
+  const card = (id) => { const m = SP.byId(id); return [m.in, m.out, m.read, m.write].join(); };
+  check('each model\'s prices', card('claude-fable-5-2') === '8,40,0.2,10' && card('claude-opus-5-6') === '4,20,0.2,5' && card('claude-sonnet-5-6') === '2,10,0.1,2.5' && card('claude-haiku-5-5') === '0.1,0.5,0.01,0.125' && card('claude-sonnet-5-5') === '2,10,0.1,2.5' && card('claude-fable-5-1') === '10,50,0.25,12.5');
+  check('every model has all four prices, and a cache write at 1.25 times its input', SP.MODELS.every((m) => ['in', 'out', 'read', 'write'].every((k) => m[k] > 0) && Math.abs(m.write - m.in * 1.25) < 1e-9));
+  // Opus 5.6 and every Fable 5 keep what they're sent for 30 days: only once that's been allowed.
+  const ok = (v, model) => SP.model({ ai: { consentAt: 1, consentV: v, claude: { model, think: 'auto' } } }).id;
+  check('a model that keeps requests for 30 days answers only someone who allowed the list that says so', ok(4, 'claude-opus-5-6') === 'claude-opus-5-6' && ok(3, 'claude-opus-5-6') === 'claude-opus-5-5' && ok(3, 'claude-fable-5-1') === 'claude-opus-5-5' && ok(undefined, 'claude-fable-5-2') === 'claude-opus-5-5' && ok(3, 'claude-sonnet-5-6') === 'claude-sonnet-5-6' && ok(3, 'claude-haiku-5-5') === 'claude-haiku-5-5');
+  check('and the page knows which those are', SP.MODELS.filter((m) => m.keeps).map((m) => m.id).join() === 'claude-fable-5-2,claude-opus-5-6,claude-fable-5-1' && SP.MODELS.filter((m) => m.keeps).every((m) => m.keeps === 30));
   const auto = SP.shape(person(), 'chat');
   check('Auto: a question at medium effort with adaptive thinking', auto.thinking.type === 'adaptive' && auto.effort === 'medium' && auto.maxTokens === 4000);
   check('Auto: Tailor at low, the weekly report at medium', SP.shape(person(), 'tailor').effort === 'low' && SP.shape(person(), 'report').effort === 'medium');
@@ -22,7 +30,7 @@ section('The models and their thinking');
   const off = (model) => SP.shape(person({ model, think: 'off' }), 'report');
   check('Off on Haiku 5.5 turns thinking off, at an effort the API takes with it', off('claude-haiku-5-5').thinking.type === 'disabled' && ['low', 'medium', 'high'].includes(off('claude-haiku-5-5').effort));
   check('Off on Sonnet 5.5 is between_tools (disabled is a 400 there)', off('claude-sonnet-5-5').thinking.type === 'between_tools' && ['low', 'medium', 'high'].includes(off('claude-sonnet-5-5').effort));
-  check('Off on a model that always thinks becomes Low', off('claude-opus-5-5').thinking.type === 'adaptive' && off('claude-opus-5-5').effort === 'low' && off('claude-fable-5-1').level === 'low');
+  check('Off on a model that always thinks becomes Low', off('claude-opus-5-5').thinking.type === 'adaptive' && off('claude-opus-5-5').effort === 'low' && off('claude-fable-5-1').level === 'low' && ['claude-opus-5-6', 'claude-fable-5-2', 'claude-sonnet-5-6'].every((m) => off(m).thinking.type === 'adaptive' && off(m).effort === 'low' && !SP.levelsFor(SP.byId(m)).includes('off')));
   check('the levels offered: Off only where thinking can turn off', !SP.levelsFor(SP.byId('claude-opus-5-5')).includes('off') && SP.levelsFor(SP.byId('claude-haiku-5-5')).includes('off') && SP.levelsFor(SP.byId('claude-sonnet-5-5')).length === 7);
   check('a level that isn\'t one is Auto', SP.level(person({ think: 'ultra' })) === 'auto');
 }
@@ -109,7 +117,14 @@ section('Settings that came from an older version');
   check('the model the app last picked stays, when it\'s one they can pick now', S.ai.claude.model === 'claude-opus-5' && S.ai.claude.think === 'auto' && !('model' in S.ai));
   const T = { ai: { model: { id: 'claude-opus-9', name: 'Claude Opus 9' } } };
   SP.ensure(T);
-  check('anything else starts on the default', T.ai.claude.model === 'claude-opus-5-5');
+  check('anything else starts on the default', T.ai.claude.model === 'claude-opus-5-6');
+  // (1.17's new default is for people who never turned Claude on; someone who did keeps what they had.)
+  const never = { ai: { claude: { model: 'claude-opus-5-5', think: 'auto' } } }, uses = { ai: { consentAt: 1, consentV: 3, claude: { model: 'claude-opus-5-5', think: 'auto' } } };
+  SP.ensure(never); SP.ensure(uses);
+  check('the new default is only for someone who never turned Claude on', never.ai.claude.model === 'claude-opus-5-6' && uses.ai.claude.model === 'claude-opus-5-5');
+  never.ai.claude.model = 'claude-opus-5-5';
+  SP.ensure(never);
+  check('and a pick made since stays', never.ai.claude.model === 'claude-opus-5-5');
   check('everyone starts with a $10 monthly budget, shared out by day', S.ai.budget.monthly === 10 && S.ai.budget.daily === null && S.ai.budget.request === null);
   const U = { ai: { budget: { monthly: -3, daily: 'x', request: 0.5 }, claude: { model: 'claude-haiku-5-5', think: 'off' } } };
   SP.ensure(U);

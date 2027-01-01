@@ -43,11 +43,10 @@ const out = await page.evaluate(async ([id, name, bytes, questions]) => {
   r.primeMs = Math.round(performance.now() - t);
   r.info = llm.loaded();
   for (const q of questions) {
-    const given = GH.deviceCoach.messages(S, day, q).map((x) => x.content).join('\n');
     let first = 0;
     const t0 = performance.now();
     const res = await GH.deviceCoach.ask(S, day, q, { onToken: () => { if (!first) first = performance.now(); } });
-    r.answers.push({ q, text: res.text, raw: res.raw, lead: res.lead, note: res.note, replaced: res.replaced, cut: res.cut, firstMs: first ? Math.round(first - t0) : null, stats: res.stats, facts: GH.deviceCoach.facts(S, day, q), given: `${given}\n${res.lead || ''}` });
+    r.answers.push({ q, text: res.text, raw: res.raw, lead: res.lead, note: res.note, replaced: res.replaced, cut: res.cut, firstMs: first ? Math.round(first - t0) : null, stats: res.stats, facts: GH.deviceCoach.facts(S, day, q), given: `${res.given}\n${res.lead || ''}` });
   }
   const raw = await llm.chat(GH.tailor.messages('More legs please, my knees hurt, and I only have 20 minutes'), { grammar: GH.tailor.GRAMMAR, maxTokens: 240, temperature: 0.2 });
   r.tailor = raw;
@@ -56,7 +55,8 @@ const out = await page.evaluate(async ([id, name, bytes, questions]) => {
   return r;
 }, [id, basename(file), statSync(file).size, QUESTIONS]);
 
-// Numbers in an answer that appear nowhere in what the model was given (made up, or its own sums).
+// Numbers in an answer that appear nowhere in what the model was given for it, the chat's last
+// exchanges included (made up, or its own sums).
 // (As the app reads them: "7,675" is 7675, and a given number may be rounded.)
 const nums = (s) => (String(s).match(/\d+(?:,\d{3})*(?:\.\d+)?/g) || []).map((x) => Number(x.replace(/,/g, '')));
 const known = (n, given) => nums(given).some((g) => g === n || (Number.isInteger(n) && (Math.round(g) === n || Math.trunc(g) === n)));

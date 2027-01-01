@@ -434,6 +434,12 @@ section('The page\'s side and the Android app agree');
   const buttons = (M.match(/<receiver\b[^>]*android:name="\.LiveService\$Buttons"[^>]*>/) || [''])[0];
   check('the buttons\' receiver isn\'t exported', /android:exported="false"/.test(buttons), buttons);
   check('started as specialUse from Android 14, by the manifest\'s type before', /SDK_INT >= 34[\s\S]{0,120}startForeground\(NOTIFICATION_ID, n, ServiceInfo\.FOREGROUND_SERVICE_TYPE_SPECIAL_USE\)/.test(LS) && /startForeground\(NOTIFICATION_ID, n\);/.test(LS));
+  // startForegroundService() promises startForeground(): refused (Android 12 and newer) or stopped on
+  // its way up, Android ends the app for the broken promise. A plain start makes none.
+  const AS = read(`${JAVA}ActivityService.java`);
+  const code = (src) => src.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+  check('no service is started with a promise Android can hold it to, here or for an activity', [LS, AS].every((x) => !/startForegroundService\s*\(/.test(code(x)) && /\.startService\(new Intent\(/.test(code(x))));
+  check('a start that\'s refused is taken: the service stops, and the notification shows without it', /catch \(Throwable t\) \{[^}]*return false;/.test(LS.slice(LS.indexOf('private boolean goForeground('))) && /if \(!goForeground\([\s\S]{0,120}\) \{\s*shutDown\(\);\s*post\(/.test(LS) && /if \(!ok \|\| !track\.isActive\(\)\) \{\s*shutDown\(\);/.test(AS));
   const intents = [...LS.matchAll(/PendingIntent\.get(?:Activity|Broadcast|Service)\([^;]*;/g)].map((x) => x[0]);
   check(`every PendingIntent is immutable and names its own class (${intents.length})`, intents.length >= 2 && intents.every((x) => /PendingIntent\.FLAG_IMMUTABLE/.test(x)) && !/FLAG_MUTABLE/.test(LS) && /new Intent\(context, Buttons\.class\)/.test(LS), intents);
   check('not restarted by Android once it\'s gone, and gone with the app\'s task and the page', /return START_NOT_STICKY;/.test(LS) && !/START_STICKY|START_REDELIVER/.test(LS) && /public void onTaskRemoved\(/.test(LS) && /LiveService\.stop\(/.test(read(`${JAVA}MainActivity.java`)));

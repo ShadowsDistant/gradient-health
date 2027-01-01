@@ -31,6 +31,9 @@ PALM = 1.37  # cm from the wrist's middle to the palm's surface
 GIVE = 0.5  # cm a pad gives under him
 TRAPS = 1.44 + CLOTH - 0.25  # cm from the middle of a bar to his back, when it lies on it
 
+# A kettlebell to keep out of him, from the middle of its handle: the bell, and the handle's sides and top.
+KB, KB_R = [[0, -12.8, 0], [6.3, -4.6, 0], [-6.3, -4.6, 0], [0, 0.3, 0]], [8.2, 1.8, 1.8, 1.7]
+
 
 class Skin:
     """His skin and shoes posed without Blender's own (slower) way: points and triangles in the app's
@@ -333,7 +336,7 @@ class Gear:
         T = np.zeros((self.n, 3))
         for i, k in zip(order, pick):
             T[i] = can[i][k]
-        return T
+        return self.clear(T, X, r)
 
     def off(self, i, c, r, half=44.0):
         """Where a bar along z through c (or a ball, half 0) goes to be out of him and clear by r."""
@@ -496,18 +499,14 @@ class Gear:
         """A weight that lies on him (or between his feet) and isn't held: on him, not in him."""
         eq = [[x for x in u['j']['eq'] if x['type'] == e['type']] for u in self.d['unique']]
         for k in range(len(eq[0])):
-            T = []
-            for i in range(self.n):
-                q = eq[i][k]
-                R = np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix())
-                T.append(self.push(i, np.array(q['p'], float) + np.array(X, float) @ R.T, r))
-            T = self.clear(T)
+            at = [np.array(q['p'], float) + np.array(X, float) @ np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix()).T for q in (x[k] for x in eq)]
+            T = self.clear([self.push(i, at[i], r) for i in range(self.n)], at, r)
             for i in range(self.n):
                 eq[i][k]['p'] = [float(v) for v in np.array(eq[i][k]['p'], float) + T[i]]
 
     def hold_kb(self, e):
         if e.get('hold') in ('hip', 'chest') and not e.get('hands'):
-            self.lie(e, [[0, -12.8, 0]], [8.1])
+            self.lie(e, KB, KB_R)
             # It rests on his hips, a hand on each side of it.
             for i in range(self.n):
                 q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
@@ -518,54 +517,56 @@ class Gear:
                     self.hands[i][s] = {'bell': 1.0}
                     self.close(i, s, c, R=np.stack([np.cross(f, n), f, n], 1))
             return
-        if e.get('hold') == 'rack':
-            return self.rack(self.who(e)[0])
-        if e.get('hold') not in ('arm', 'hang') or not e.get('hands'):
+        if not e.get('hands'):
             return
-        X, sides = [], self.who(e)
-        for i in range(self.n):
-            q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
-            if e['hold'] == 'arm':
-                q['p'] = [float(v) for v in self.mean_grip(i, sides)]
-            R = np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix())
-            X.append([np.array(q['p'], float) + R @ [0, -12.8, 0]])
-        # (A swing goes back between his legs, not past the outside of one.)
-        q = 0 if len(sides) > 1 else -self.out(sides[0]) if self.d['form'].startswith('swing') else self.out(sides[0])
-        T = self.shift(sides, self.way_round(X, 8.1, q))
-        if T is not None:
-            for i in range(self.n):
-                q = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == 'kb')
-                q['p'] = [float(v) for v in np.array(q['p'], float) + T[i]]
-
-    def rack(self, s):
-        """One held against the back of his forearm: turned about its handle until it lies on it."""
+        sides = self.who(e)
         eq = [next(x for x in u['j']['eq'] if x['type'] == 'kb') for u in self.d['unique']]
-        Q, A = [Quaternion((q['q'][3], *q['q'][:3])) for q in eq], []
+        R = [np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix()) for q in eq]
+        p = np.array([q['p'] for q in eq], float)
+        if e['hold'] != 'rack':
+            # In his hands wherever they are; two of them side by side on the handle, or one on each horn.
+            horns = e['hold'] == 'horns'
+            at = np.array([0, -6.0, 0]) if horns else np.array([0, 0.0, 0]) if e['hold'] == 'arm' else np.array([0, -0.9, 0.3])
+            p = np.array([self.mean_grip(i, sides) - R[i] @ at for i in range(self.n)])
+            if len(sides) > 1:
+                way = np.sign(np.mean([(R[i].T @ (self.grips[i]['N'][0] - self.grips[i]['F'][0]))[0] for i in range(self.n)]))
+                for i in range(self.n):
+                    for s, k in (('N', way), ('F', -way)):
+                        self.grips[i][s] = (p[i] + R[i] @ (at + [k * (7.0 if horns else 2.8), 0, 0]), self.grips[i][s][1])
+                        self.close(i, s, self.grips[i][s][0])
+        if e['hold'] in ('rack', 'hang'):
+            R = self.tilt(p, R, sides)
+        # (A swing goes back between his legs, not past the outside of one.)
+        swing = self.d['form'].startswith('swing')
+        q = 0 if len(sides) > 1 else -self.out(sides[0]) if swing else self.out(sides[0])
+        T = self.shift(sides, self.way_round([p[i] + np.array(KB) @ R[i].T for i in range(self.n)], KB_R, q)) if e['hold'] in ('arm', 'hang') else None
+        for i, x in enumerate(eq):
+            k = Quaternion(mat3(R[i]).to_quaternion())
+            x['p'], x['q'] = [float(v) for v in (p[i] if T is None else p[i] + T[i])], [k.x, k.y, k.z, k.w]
+
+    def tilt(self, p, R, sides):
+        """A kettlebell turned about its handle, the same way round all along, until it's off his forearms."""
+        A = []
         for i in range(self.n):
-            P = self.body(i)[(self.skin.part == 'fa') & (self.skin.side == self.side(s))]
-            def near(a):
-                R = np.array((Q[i] @ Quaternion((1, 0, 0), a)).to_matrix())
-                return np.linalg.norm(P - eq[i]['p'] - R @ [0, -12.8, 0], axis=1).min()
+            P = self.body(i)[(self.skin.part == 'fa') & np.isin(self.skin.side, [self.side(s) for s in sides])]
+            near = lambda a: np.linalg.norm(P - p[i] - R[i] @ [0, -12.8 * math.cos(a), -12.8 * math.sin(a)], axis=1).min()
             A.append([next((a for a in np.radians(np.arange(0, 80, 2)) * q if near(a) >= 8.0), 1.4 * q) for q in (1, -1)])
-        # The same way round all along.
         A = np.array(A)
         A = self.smooth(A[:, [int(np.abs(A).sum(0).argmin())]], 1.5)[:, 0]
-        for i in range(self.n):
-            q = Q[i] @ Quaternion((1, 0, 0), A[i])
-            eq[i]['q'] = [q.x, q.y, q.z, q.w]
+        return [r @ np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]) for r, a in zip(R, A)]
 
     def shift(self, sides, T):
         """Hands moved by T at each picture, eased along the way; nothing if they were clear all along."""
         if np.linalg.norm(T, axis=1).max() < 0.4:
             return None
-        T = self.clear(T)
         for i in range(self.n):
             for s in sides:
                 self.close(i, s, self.grips[i][s][0] + T[i])
         return T
 
-    def clear(self, T, w=1.5, reach=2):
-        """Moves that keep something out of him, eased along the way, and still whole where it was deepest."""
+    def clear(self, T, X=None, r=0, w=1.5, reach=2):
+        """Moves that keep something (X[i], clear by r) out of him, eased along the way, and still whole
+        where it was deepest."""
         order, ring = render.drape_order(self.d)
         q, m, out = np.asarray(T, float), len(order), np.array(T, float)
         for a, i in enumerate(order):
@@ -573,7 +574,14 @@ class Gear:
             k = max(near, key=lambda n: float(np.linalg.norm(q[n])))
             if np.linalg.norm(q[k]) > np.linalg.norm(out[i]):
                 out[i] = q[k]
-        return self.smooth(out, w)
+        out = self.smooth(out, w)
+        for _ in range(3 if X is not None else 0):
+            # What the easing put back in him comes out again.
+            more = np.array([self.push(i, np.asarray(X[i], float) + out[i], r) for i in range(self.n)])
+            if np.linalg.norm(more, axis=1).max() < 0.3:
+                break
+            out += self.smooth(more, 1.0)
+        return out
 
     # ---------------------------------------------------------------- balls
     def hold_ball(self, e):
@@ -836,7 +844,7 @@ class Gear:
                     break
                 k += 0.4
             T.append(f * k)
-        self.shift('NF', T)
+        self.shift('NF', self.clear(T))
         lines, ups = [], []
         for i in range(self.n):
             A = self.around(i, arms=False)

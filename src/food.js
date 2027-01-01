@@ -90,13 +90,17 @@
     if (S.profile.workouts !== false) pal += Math.min(0.15, (S.profile.days || 0) * 0.025);
     return { pal: Math.min(2, Math.round(pal * 100) / 100), steps: med, set: !!set };
   }
+  // Under 18 there's no calorie deficit to pick or to follow, whatever goal was saved: growing takes food.
+  const canLose = (p) => !(Number(p && p.age) > 0 && Number(p.age) < 18);
+  // Their weight goal as the app follows it, and as its controls show it.
+  const goalOf = (p) => ((p && p.weightGoal) === 'lose' && !canLose(p) ? 'maintain' : (p && p.weightGoal) || 'maintain');
   // The daily change the goal asks for, kcal (negative = deficit).
   function goalDelta(S, day) {
-    const p = S.profile;
+    const p = S.profile, goal = goalOf(p);
     const w = B().weightStats(S, day).current || p.weightKg || 70;
     const pace = prefs(S).pace;
-    if (p.weightGoal === 'lose') return -Math.round(((w * Math.min(1, Math.max(0.25, pace))) / 100) * KCAL_PER_KG / 7);
-    if (p.weightGoal === 'gain') return Math.round(((w * 0.25) / 100) * KCAL_PER_KG / 7);
+    if (goal === 'lose') return -Math.round(((w * Math.min(1, Math.max(0.25, pace))) / 100) * KCAL_PER_KG / 7);
+    if (goal === 'gain') return Math.round(((w * 0.25) / 100) * KCAL_PER_KG / 7);
     return 0;
   }
   function floorFor(S) { return FLOOR[S.profile.sex === 'male' ? 'male' : S.profile.sex === 'female' ? 'female' : '']; }
@@ -280,6 +284,26 @@
     t.kcal = Math.round(t.kcal);
     return t;
   }
+  // A week of food, Monday first: { ws, days: [{ day, n, kcal, p, c, f, fib, other? }], counted (how
+  // many days the averages are over), avg: { kcal, p, c, f, fib } or null, target }. A day counts once
+  // it's over and something was logged; today's, still going, would only pull the average down.
+  function week(S, ws, today) {
+    const days = [], sum = { kcal: 0, p: 0, c: 0, f: 0, fib: 0 };
+    let counted = 0;
+    for (let d = ws; d < ws + 7; d++) {
+      const t = d <= today ? totals(S, d) : { kcal: 0, p: 0, c: 0, f: 0, fib: 0, n: 0 };
+      days.push(Object.assign({ day: d }, t));
+      if (d >= today || !(t.kcal > 0)) continue;
+      counted++;
+      for (const k of Object.keys(sum)) sum[k] += t[k];
+    }
+    const avg = counted ? { kcal: Math.round(sum.kcal / counted) } : null;
+    if (avg) for (const k of ['p', 'c', 'f', 'fib']) avg[k] = round1(sum[k] / counted);
+    return { ws, days, counted, avg, target: targets(S, Math.min(today, ws + 6)) };
+  }
+  // Fibre that goes with a calorie target: 14 g for each 1,000 kcal (the US and Canadian adequate
+  // intake, Institute of Medicine 2005), to the nearest 5 g.
+  const fibreFor = (kcal) => Math.max(20, Math.round((14 * kcal) / 5000) * 5);
   function byMeal(S, day) {
     const out = {};
     for (const [id] of MEALS) out[id] = [];
@@ -427,8 +451,8 @@
     if (!full(S)) return [];
     const out = [];
     const ws = B().weightStats(S, day);
-    const goal = S.profile.weightGoal;
-    if (goal === 'lose' && ws.rate != null && ws.rate < -0.01) out.push({ id: `food-fast-${B().weekStart(day)}`, icon: 'flame', title: 'Eat a little more', body: `You're losing ${Math.round(-ws.rate * 1000) / 10}% a week. Under 1% keeps more muscle. About 150 kcal more a day slows it.` });
+    const goal = goalOf(S.profile);
+    if (goal === 'lose' && ws.rate != null && ws.rate < -0.01) out.push({ id: `food-fast-${B().weekStart(day)}`, icon: 'flame', title: 'Eat a little more', body: GH.health && GH.health.noLoss(S, day) ? 'Your weight is dropping fast. Have a bit more at each meal, and talk to a doctor if it keeps going.' : `You're losing ${Math.round(-ws.rate * 1000) / 10}% a week. Under 1% keeps more muscle. About 150 kcal more a day slows it.` });
     const t = targets(S, day);
     if (t) {
       let low = 0, n = 0;
@@ -480,7 +504,7 @@
   }
 
   GH.food = {
-    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, byMeal,
+    MEALS, MEAL_TIMES, ACTIVITY, prefs, data, mode, full, setMode, ree, activityFactor, canLose, goalOf, goalDelta, burn, targets, scale, add, update, retime, remove, restore, entries, totals, week, fibreFor, byMeal,
     copyMeal, regulars, saveMeal, addSaved, addCustom, toggleFav, smoothWeights, slope, learnBurn, refreshBurn, holdsVolume, watchItem, suggestions, targetLine,
     proteinOn, pendingWrites, markWritten, markRemoved, ingestOther, mealFor, mealTimes, usualMin, timeFor, atClock, minOf, KCAL_PER_KG,
   };

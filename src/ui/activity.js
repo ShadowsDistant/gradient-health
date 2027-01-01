@@ -108,7 +108,12 @@
       }
       dist += seg;
     }
-    return out;
+    // (One that would sit on the start's or the finish's marker, or on another of these on the way
+    // back, is left out: where it would be drawn on a picture of the route this size.)
+    const P = projector(A().boundsOf(route), 360, 240, 22), at = (p) => P(p.lat, p.lon);
+    const near = (a, b, px) => Math.hypot(a[0] - b[0], a[1] - b[1]) < px;
+    const ends = [at(route[0]), at(route[route.length - 1])], kept = [];
+    return out.filter((m) => { const q = at(m); if (ends.some((e) => near(q, e, 17)) || kept.some((k) => near(q, k, 17))) return false; kept.push(q); return true; });
   }
   // The route as SVG: a soft casing, the line (by pace, or one colour), start and end markers and a
   // marker at each km or mile. o: { W, H, pace, marks, live (a current-position dot), cls }.
@@ -160,18 +165,23 @@
     for (const [, b] of pts) { lo = Math.min(lo, b); hi = Math.max(hi, b); }
     lo = Math.floor((lo - 5) / 10) * 10; hi = Math.ceil((hi + 5) / 10) * 10;
     const x = (t) => (t / t1) * W, y = (b) => HT - ((b - lo) / (hi - lo)) * HT;
-    let d = '';
-    let prev = null;
-    for (const [t, b] of pts) { d += `${prev == null || t - prev > 180 ? 'M' : 'L'}${f1(x(t))} ${f1(y(b))}`; prev = t; }
+    let d = '', area = '';
+    // (Broken where there was nothing to read: 3 minutes of a watch's readings, sooner for one read live.)
+    const gap = a.hr.live ? Math.max(45, 3 * t1 / pts.length) : 180;
+    pts.forEach(([t, b], i) => {
+      const first = !i || t - pts[i - 1][0] > gap, last = !pts[i + 1] || pts[i + 1][0] - t > gap, p = `${f1(x(t))} ${f1(y(b))}`;
+      d += `${first ? 'M' : 'L'}${p}`;
+      area += `${first ? `M${f1(x(t))} ${HT}` : ''}L${p}${last ? `L${f1(x(t))} ${HT}Z` : ''}`;
+    });
     const top = pts.reduce((m, p) => (p[1] > m[1] ? p : m), pts[0]);
     hrSpecs[a.id] = { pts, t1 };
     const avgY = y(a.hr.avg);
-    return `<div class="hr-plot" data-act="actHrTap" data-arg="${U.esc(a.id)}" role="img" aria-label="Heart rate over the ${U.esc(A().typeOf(a.type).noun)}: average ${a.hr.avg}, highest ${a.hr.max} beats a minute. Tap for a reading.">
+    return `<div class="hr-plot" data-act="actHrTap" data-arg="${U.esc(a.id)}" role="img" aria-label="Heart rate over the ${U.esc(a.noun || A().typeOf(a.type).noun)}: average ${a.hr.avg}, highest ${a.hr.max} beats a minute. Tap for a reading.">
         <div class="ch-y t-caption rf-num"><span>${hi}</span><span>${lo}</span></div>
         <svg class="hr-svg" viewBox="0 0 ${W} ${HT}" preserveAspectRatio="none" aria-hidden="true">
           <line class="ch-axis" x1="0" x2="${W}" y1="${HT}" y2="${HT}"/>
           <line class="hr-avg" x1="0" x2="${W}" y1="${f1(avgY)}" y2="${f1(avgY)}"/>
-          <path class="hr-area" d="${d}L${W} ${HT}L0 ${HT}Z"/>
+          <path class="hr-area" d="${area}"/>
           <path class="hr-line" d="${d}"/>
           <line class="ch-dot hr-top" x1="${f1(x(top[0]))}" x2="${f1(x(top[0]))}" y1="${f1(y(top[1]))}" y2="${f1(y(top[1]))}"/>
           <line class="ch-mark" x1="-10" x2="-10" y1="0" y2="${HT}" visibility="hidden"/>
@@ -210,6 +220,7 @@
       </div>`;
     }).join('')}</div>`;
   }
+  U.hrChart = hrChart; U.hrZones = zoneBars; // (a workout's too, src/ui/hr.js: { id, noun, hr })
   // Height along the way: a quiet area chart over distance.
   function elevChart(a, route) {
     const pts = route.filter((p) => p.alt != null);
@@ -280,8 +291,8 @@
     if (route.length < 2) {
       return `<div class="card am-card am-empty" data-key="map"><span class="rf-list-icon" data-tone="sky">${U.icon('map')}</span><p class="t-callout rf-muted">${a.trimmed ? 'Routes are kept for your newest activities. This one\'s totals are still here.' : 'No route for this one: GPS didn\'t find you, or it was off.'}</p></div>`;
     }
-    const { avg } = paceBuckets(route);
-    const avgTxt = isSpeed(a.type) ? `${fmtSpeed(avg * 3600 / UNIT().m)} ${speedUnit()}` : `${fmtPace(avg > 0 ? UNIT().m / avg : null)} ${paceUnit()}`;
+    // (The average the top of the page gives, not the stored line's own, a few seconds off it.)
+    const [av, au] = paceOrSpeed(a.type, a.distanceM, a.movingMs), avgTxt = `${av} ${au}`;
     const on = mapsOn();
     // OpenFreeMap's credit is a line of the page's, over the map's foot.
     return `<div class="card am-card" data-key="map">
@@ -351,9 +362,9 @@
       return `<div class="card hr-card" data-key="hr">
         <div class="ch-head"><span class="t-headline">Heart rate</span><span class="ch-value t-callout rf-num">avg ${a.hr.avg} · max ${a.hr.max} bpm</span></div>
         ${hrChart(a)}
-        <p class="t-subhead hz-title">Time in zones</p>
-        ${zoneBars(a)}
-        <p class="t-caption rf-muted">Zones are shares of a ${a.hr.hrMax} bpm maximum, from your age (208 − 0.7 × age, Tanaka 2001).${hc.sources && hc.sources.length ? ` From ${U.esc(hc.sources.map(prettySource).join(', '))}.` : ''}</p>
+        ${GH.access.hrZones(U.S.profile) ? `<p class="t-subhead hz-title">Time in zones</p>
+        ${zoneBars(a)}` : ''}
+        <p class="t-caption rf-muted">${GH.access.hrZones(U.S.profile) ? `Zones are shares of a ${a.hr.hrMax} bpm maximum, from your age (208 − 0.7 × age, Tanaka 2001). ` : ''}${a.hr.live ? 'Read live from your watch or strap.' : hc.sources && hc.sources.length ? `From ${U.esc(hc.sources.map(prettySource).join(', '))}.` : ''}</p>
       </div>`;
     }
     if (!can) return '';
@@ -368,6 +379,7 @@
   // "com.samsung.android.wear.shealth" → "Samsung Health"
   const SOURCES = { 'com.sec.android.app.shealth': 'Samsung Health', 'com.samsung.android.wear.shealth': 'Samsung Health', 'com.google.android.apps.fitness': 'Google Fit', 'com.fitbit.FitbitMobile': 'Fitbit', 'com.garmin.android.apps.connectmobile': 'Garmin Connect', 'com.google.android.apps.wearables.maestro.companion': 'Pixel Watch', 'com.withings.wiscale2': 'Withings', 'com.polar.polarflow': 'Polar Flow', 'com.suunto.connect': 'Suunto', 'com.huawei.health': 'Huawei Health', 'com.xiaomi.wearable': 'Mi Fitness', 'com.coros.coros': 'Coros', 'com.strava': 'Strava' };
   const prettySource = (s) => SOURCES[s] || String(s).split('.').filter((x) => !/^(com|android|app|apps)$/.test(x)).slice(-1)[0] || String(s);
+  U.hrSource = prettySource;
   function hcCard(a) {
     const app = plat() && plat().isApp && plat().isApp();
     const st = H().status();
@@ -393,7 +405,7 @@
       if (!a) return `${U.navbar('Activity', '', U.glassBtn('chevron-left', 'Back', 'back'))}<h1 class="rf-large-title">Activity</h1><div class="section"><div class="card"><p class="t-callout rf-muted">This activity isn't here any more.</p></div></div>`;
       const tp = A().typeOf(a.type);
       const route = A().decodeRoute(a.route, a.start);
-      return `${U.navbar(tp.label, U.glassBtn('more', 'Activity options', 'actMenu', `data-arg="${U.esc(a.id)}"`), U.glassBtn('chevron-left', 'Back', 'back'))}
+      return `${U.navbar(tp.label, (route.length > 1 ? U.glassBtn('share', `Share this ${tp.noun} as a picture`, 'actShare', `data-arg="${U.esc(a.id)}"`) : '') + U.glassBtn('more', 'Activity options', 'actMenu', `data-arg="${U.esc(a.id)}"`), U.glassBtn('chevron-left', 'Back', 'back'))}
         <div class="as-top" data-hue="${tp.hue}">
           <span class="as-type rf-list-icon" data-tone="${tp.hue}">${typeIcon(a.type)}</span>
           <div class="as-titles">
@@ -797,6 +809,7 @@
     const S = U.S;
     if (!S || Date.now() - lastSweep < 60000 || !A().canSession() || !H().connected(H().status())) return;
     lastSweep = Date.now();
+    U.hrRecheck(); // (and the day's workouts' heart rate: src/ui/hr.js)
     const due = A().list(S).filter((a) => recent(a) && !(a.hc && a.hc.found) && (!a.hc || !a.hc.at || Date.now() - a.hc.at > 180000) && ((a.hc && a.hc.tries) || 0) < 8);
     (async () => {
       for (const a of due.slice(0, 3)) {
@@ -913,7 +926,7 @@
   U.actTodayCard = (S, day, plan) => {
     if (U.actIsLive && U.actIsLive()) return '';
     const last = A().list(S)[0];
-    const lightWalk = plan && plan.type === 'light' && !(plan.light && plan.light.walk);
+    const lightWalk = plan && plan.type === 'light' && !(plan.light && plan.light.walk) && !GH.brain.seatedPlan(S.profile);
     const title = lightWalk ? 'Track today\'s walk' : 'Record a walk, run or ride';
     const sub = lightWalk ? 'With GPS, and it ticks off the walk.' : last ? `Last: ${last.distanceM > 0 ? `${fmtDist(last.distanceM)} ` : ''}${A().typeOf(last.type).noun}, ${U.ago(last.end)}` : 'Time, distance and your route, with GPS';
     return U.row({ key: 'act-cta', cls: 'act-cta', icon: 'navigate', tone: 'green', title: U.esc(title), sub: U.esc(sub), act: 'actStart', arg: lightWalk ? 'walk' : null, chevron: true });

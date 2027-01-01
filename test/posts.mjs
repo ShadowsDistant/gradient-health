@@ -162,7 +162,7 @@ section('What there is to share, and where from');
   check('with two photos of a pose: a before and after too, first from compare', P.available(S, D0, 'progress', { pairs: true }).join() === 'week,workout,milestone,photos' && P.available(S, D0, 'photos', { pairs: true })[0] === 'photos');
   const fresh = B.newState({ goals: ['abs'] }, {}, D0);
   check('someone new has nothing to share yet', P.available(fresh, D0, 'progress').length === 0 && P.available(fresh, D0, 'photos', { pairs: true }).join() === 'photos');
-  check('every layout has a name for the composer', P.LAYOUTS.map(([k]) => k).join() === 'workout,week,milestone,photos' && P.LAYOUTS.every(([, n]) => typeof n === 'string' && n.length > 3));
+  check('every layout has a name for the composer', P.LAYOUTS.map(([k]) => k).join() === 'workout,week,milestone,photos,route' && P.LAYOUTS.every(([, n]) => typeof n === 'string' && n.length > 3));
 }
 
 section('Nothing but the state');
@@ -172,6 +172,30 @@ section('Nothing but the state');
   const before = JSON.stringify(S);
   P.workout(S, TODAY, { bodyWeight: true, name: true }); P.week(S, D0, { bodyWeight: true }); P.milestone(S); P.photos(S, { id: 'a', day: D0 - 31 }, { id: 'b', day: D0 }, { bodyWeight: true, measures: true });
   check('and making one changes nothing in it', JSON.stringify(S) === before);
+}
+
+section('A route: its shape, never where it was');
+{
+  const GH2 = load('src/activity.js'), A = GH2.activity;
+  // A walk of about 3 km from a door: out along a street, round a corner and back another way.
+  const LAT = 40.7812, LON = -73.9665, M1 = 111195, ML = M1 * Math.cos((LAT * Math.PI) / 180), start = D0 * B.DAY_MS + 13 * 3600000;
+  const corners = [[0, 0], [900, 0], [900, 600], [0, 600], [0, 60]], pts = [];
+  let t = start;
+  for (let i = 1; i < corners.length; i++) { const [a, b] = [corners[i - 1], corners[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let x = 0; x < len; x += 1.4) { pts.push([t, LAT + (a[1] + ((b[1] - a[1]) * x) / len) / M1, LON + (a[0] + ((b[0] - a[0]) * x) / len) / ML, null, 5, 1.4, 0]); t += 1000; } }
+  const act = A.build(S, { id: 'r1', type: 'walk', title: 'Maple Street loop', start, end: t, points: pts, movingMs: t - start, steps: null });
+  const m = P.route(S, act, {});
+  const text = JSON.stringify(m);
+  check('distance, time and pace, in the person\'s units', m.stats.map((x) => x.label).join() === 'Distance,Time,Pace' && m.stats[0].unit === 'mi' && Math.abs(Number(m.stats[0].value) - act.distanceM / 1609.344) < 0.02 && m.stats[2].unit === '/mi', m.stats);
+  check('no coordinate is in it, in any form: only the line\'s shape in a box', !/40\.7|73\.9|7396|4078/.test(text) && m.shape.lines.flat().every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1) && Math.abs(Math.max(m.shape.w, m.shape.h) - 1) < 1e-6, [m.shape.w, m.shape.h]);
+  check('the name given to it stays off (it may be a place\'s), until it\'s switched on', m.title === 'Morning walk' || (/walk$/.test(m.title) && !/Maple/.test(text)), m.title);
+  check('switched on, it\'s there', P.route(S, act, { place: true }).title === 'Maple Street loop');
+  const all = P.route(S, act, { ends: false });
+  const len = (s) => s.lines.reduce((a, l) => a + l.slice(1).reduce((q, p, i) => q + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0), 0);
+  // (Scaled by each one's own box: both are the block's 900 m wide.)
+  check('the first and last 200 m are left off until that\'s switched off', Math.abs((len(all.shape) - len(m.shape)) * 900 - 400) < 60 && m.ends && !all.ends, [len(all.shape) * 900, len(m.shape) * 900]);
+  check('its switches: where it starts and ends, its name, the date, and theirs', P.switches(S, 'route', { act }).map(([k]) => k).join() === 'ends,place,date,name' && P.switches(S, 'route', { act: Object.assign({}, act, { title: A.defaultTitle('walk', start) }) }).map(([k]) => k).join() === 'ends,date,name', P.switches(S, 'route', { act }));
+  check('offered first from an activity, and nowhere else', P.available(S, D0, 'activity', { act })[0] === 'route' && !P.available(S, D0, 'progress', {}).includes('route') && !P.available(S, D0, 'activity', { act: Object.assign({}, act, { route: null }) }).includes('route'));
+  check('no route, no post', P.route(S, Object.assign({}, act, { route: null }), {}) === null);
 }
 
 done();

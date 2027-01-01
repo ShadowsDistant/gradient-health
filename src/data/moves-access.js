@@ -19,6 +19,7 @@
  *   oneLeg    balance on one leg, a narrow stance or a step, with nothing to hold
  *   support   a hand stays on a chair or a wall the whole time
  *   deep      deep bending of the knee or hip under load (deep squats, lunges)
+ *   barBack   a bar on the back or shoulders while standing
  *   overhead  arms overhead, with a load or hanging
  *   ballistic fast, jerky loading (swings, slams, throws)
  *   powerOf   a fast-up version of another move (the same rung for progression)
@@ -123,6 +124,7 @@
     quick: 'sq_jump fin_jacks fin_climbers fin_burpee fin_march fin_step_jacks fin_squat_thrust',
     oneLeg: 'sq_split sq_lunge sq_bulgarian sq_pistol hg_rdl hg_sldl hg_sldl_slow side_march side_carry fin_march mob_hipflexor mob_wgs sq_stepup sq_goblet_lunge calf_1leg wu_legswing lunge_db split_db',
     support: 'push_wall raise_lean sq_wallsit wu_angels calf_wall_slow calf_1leg mob_calf',
+    barBack: 'squat_bb squat_smith calf_smith',
     deep: 'sq_goblet sq_goblet_pause sq_split sq_lunge sq_bulgarian sq_pistol sq_jump mob_squat squat_bb squat_smith leg_press sq_stepup sq_goblet_lunge lunge_db split_db',
     overhead: 'tri_oh tri_oh_slow tri_oh1 oh_ext_cable ohp_db ohp_bb press_shoulder_machine pull_hang pull_scap pull_neg pull_chin pull_up pull_slow hang_knee rot_toss fin_toss wu_halo rot_chop tri_band_oh press_band press_db press_db_slow press_1arm press_pike_incline press_pike press_pike_decline',
     ballistic: 'hg_swing hg_swing1 fin_swing fin_swing1 rot_slam fin_slam rot_toss fin_toss rear_high_pull',
@@ -139,7 +141,7 @@
   for (const [pos, list] of Object.entries(TAGS.pos)) tag(list, 'pos', pos);
   for (const [g, list] of Object.entries(TAGS.grip)) tag(list, 'grip', g);
   for (const [s, list] of Object.entries(TAGS.spine)) tag(list, 'spine', [s]);
-  for (const k of ['hands', 'headDown', 'quick', 'oneLeg', 'support', 'deep', 'overhead', 'ballistic']) tag(TAGS[k], k, true);
+  for (const k of ['hands', 'headDown', 'quick', 'oneLeg', 'support', 'deep', 'barBack', 'overhead', 'ballistic']) tag(TAGS[k], k, true);
 
   /* ------------------------------------------------------------------ seated, side view */
   // Sitting tall on a chair: hips 9 above the seat, feet flat on the floor in front of it. Planted
@@ -1097,6 +1099,8 @@
       if (NEW_LADDERS[fam] || /^sq_sts/.test(id)) MOVES[id].family = MOVES[id].family || fam;
     }
   }
+  // The seated moves that need a dumbbell in each hand (1.17: GH.moves.PAIR).
+  for (const id of ['cu_seat', 'cu_seat_hammer', 'cu_seat_slow', 'tr_seat_kick', 'sh_seat_press', 'sh_seat_raise', 'bk_seat_db_row']) MV.PAIR.add(id);
   // A fast-up version counts as its base move's rung.
   for (const m of Object.values(MOVES)) if (m.powerOf) m.family = MOVES[m.powerOf].family;
 

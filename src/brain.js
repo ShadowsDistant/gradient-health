@@ -65,6 +65,9 @@
   };
   const focusScore = (fam, focus) => (FAM_FOCUS[fam] || []).filter((m) => focus.includes(m)).length;
   const LB_PER_KG = 2.20462;
+  // 1.17: a kit with one dumbbell of each weight rather than a pair (equipment.pair, asked in set-up
+  // and on the Equipment page; true or missing is a pair, as plans took it until then).
+  const single = (eq) => !!eq && eq.pair === false;
 
   /* ================================================================== profile + program */
   function defaultProfile() {
@@ -336,6 +339,8 @@
       personalFrom: weekStart(day),
       // And with 1.16's other kinds of session and the week predicted from set-up (src/kinds.js).
       kindsFrom: weekStart(day),
+      // And with 1.17's sessions (see `from17`).
+      sessionsFrom: weekStart(day),
     };
     if (p.weightKg) S.weights.push({ day, kg: p.weightKg, src: 'profile' });
     initProgress(S, baseline, day);
@@ -380,16 +385,43 @@
     squat: [['sq_goblet', 'sq_split', 'sq_bw'], ['sq_goblet', 'sq_split'], ['sq_split', 'sq_lunge']],
     hinge: [['hg_deadlift', 'hg_bridge1', 'hg_bridge'], ['hg_rdl', 'hg_deadlift', 'hg_bridge1'], ['hg_sldl', 'hg_bridge1']],
   };
-  function startPrefs(S, fam) {
+  // 1.17's: the stand-in ladders (seated plans, a painful wrist or hip) start on a loaded rung where
+  // there's a weight or a band for one; they used to start, and stay for weeks, on pushing one hand
+  // against the other.
+  const START17 = {
+    curlAlt: ['cu_seat', 'cu_seat_hammer', 'cu_seat_band'], triAlt: ['tr_seat_oh', 'tr_seat_kick'], rowAlt: ['bk_seat_db_row', 'bk_seat_row', 'bk_seat_apart'],
+    raiseAlt: ['sh_seat_press', 'sh_seat_raise'], pushAlt: ['ch_seat_band'],
+  };
+  function startPrefs(S, fam, day) {
     const p = S.profile;
     const sturdy = !(p.age >= 50) && !p.gentle;
-    return ((sturdy && STURDY15[fam]) || START15[fam] || DEFAULT_START[fam] || [[]])[programFor(p).level] || [];
+    const own = from17(S, day) ? START17[fam] : null;
+    const list = own || ((sturdy && STURDY15[fam]) || START15[fam] || DEFAULT_START[fam] || [[]])[programFor(p).level] || [];
+    // (Careful knees do no deep squats, so they start on the plain one.)
+    return fam === 'squat' && sparesKnees(S) ? list.concat('sq_bw') : list;
   }
-  // A rung that isn't the right exercise for this person: its weight is too light to count (and so
-  // is its one-arm version's), or it's the dead bug when abs are a top goal (a posture drill, with
-  // no evidence that it grows the muscle).
+  // A rung that isn't the right exercise for this person: one that isn't for them yet (notFor), its
+  // weight is too light to count (and so is its one-arm version's), or it's the dead bug when abs are
+  // a top goal (a posture drill, with no evidence that it grows the muscle).
+  // (1.17: nor is a household move, a towel, a chair or a doorframe, at a gym that has better; one
+  // hand pushing against the other where the same ladder has a weight or a band they can use; or a
+  // crunch with ongoing back pain, whose plan is bird dogs, side planks and walking.)
+  const HOUSEHOLD = new Set(['curl_towel', 'tri_dip_bent', 'tri_dip', 'rear_towel', 'raise_wall_iso', 'row_towel', 'row_door', 'row_door_slow', 'press_pike_incline']);
+  const CRUNCHES = /^(abl_|ab_(revcrunch|legraise|vup)|rot_|cable_crunch|hang_knee)/;
+  const sparesBack = (S) => !!GH.access && !!GH.access.backCare && GH.access.backCare(S.profile);
+  function weak17(S, id, day) {
+    const m = M().MOVES[id];
+    if (!m) return false;
+    if (HOUSEHOLD.has(id) && placeOf(S, day) === 'gym') return true;
+    if (sparesBack(S) && CRUNCHES.test(id)) return true;
+    const lad = START17[m.family];
+    return !!lad && !m.load && rungs(S, m.family, day).some((x) => lad.includes(x));
+  }
   function weak(S, id, day) {
-    if (id === 'ab_deadbug') return programFor(S.profile).tiers.abs === 1;
+    if (notFor(S, id, day)) return true;
+    const now = from17(S, day);
+    if (now && weak17(S, id, day)) return true;
+    if (id === 'ab_deadbug') return programFor(S.profile).tiers.abs === 1 && !(now && sparesBack(S));
     const f = weightFit(S, id, day);
     if (!f || f.fit !== 'light') return false;
     const one = M().ONE_ARM15[id];
@@ -399,7 +431,7 @@
   // else the nearest harder rung that does, else the nearest easier one. null: none does.
   function bestRung(S, fam, list, day, from) {
     const ok = (x) => !weak(S, x, day);
-    const pref = startPrefs(S, fam).find((x) => list.includes(x) && ok(x));
+    const pref = startPrefs(S, fam, day).find((x) => list.includes(x) && ok(x));
     if (pref || from == null) return pref || list.find(ok) || null;
     const all = M().LADDERS[fam].rungs, at = all.indexOf(from);
     return list.find((x) => all.indexOf(x) > at && ok(x)) || list.filter((x) => all.indexOf(x) < at && ok(x)).pop() || null;
@@ -432,33 +464,189 @@
   // 1.5-rep version counts the weight as half as heavy again (about half the load became an 8-rep
   // weight at 3 s up and down, Tanimoto & Ishii 2006). One leg at a time, the body is the load.
   // weightFit(S, move or id[, day[, kg]]): { fit: 'light' | 'right' | 'heavy', pct, kg, high } for
-  // the heaviest weight they have for it where the day is trained (or for kg), null if no weight of
-  // theirs loads it.
+  // the heaviest weight they have for it where the day is trained that isn't too heavy (or for kg),
+  // null if no weight of theirs loads it. Heavy is tooHeavy's answer, below.
+  // 1.17: which of their weights a move is done with, the kettlebells or the dumbbells, where it can
+  // be either and they have both: the one that suits it, so someone with a heavy bell and lighter
+  // dumbbells isn't judged on the bell alone. The move's own first choice when that's near half its
+  // one-rep max or more, else whichever comes nearer without being too heavy.
+  function keyOf(S, m, eq, day) {
+    const key = M().loadFor(m, eq);
+    const other = key === 'kb' ? 'db' : key === 'db' ? 'kb' : null;
+    if (!other || m.gym || !(eq[other] && eq[other].length) || !m.load.split('|').includes(other) || !from17(S, day)) return key;
+    const ease = (k) => { const kg = fromUnit(heaviestFit(S, m, k, eq[k]), unitsOf(S)); return tooHeavy(S, m, k, kg) ? -1 : strain(S, m, k, kg, eq) / shown(S, m); };
+    const a = ease(key), b = ease(other);
+    return a >= 0.5 || a >= b ? key : other;
+  }
   const ONE_RM = { curl: 0.15, hammer: 0.15, triceps: 0.12, raise: 0.09, rear: 0.09, press: 0.24, chestDb: 0.3, row: 0.35, squat: 0.9, hinge: 1, glute: 1, calf: 1, absLoad: 0.15, coreRot: 0.15, coreSide: 0.5 };
   function weightFit(S, id, day, kg) {
     const m = typeof id === 'string' ? M().MOVES[id] : id;
     const r = m && !m.gym && ONE_RM[m.family];
     if (!r) return null;
-    const p = S.profile;
+    const om = kg == null ? opMap(S) : null;
+    if (!om) return fitOf(S, m, r, day, kg);
+    const k = 'w' + m.id + day;
+    let v = om.get(k);
+    if (v === undefined) om.set(k, (v = fitOf(S, m, r, day)));
+    return v;
+  }
+  function fitOf(S, m, r, day, kg) {
     const eq = day == null ? eqAt(S, 'home') : eqFor(S, day);
-    const key = M().loadFor(m, eq);
+    const key = keyOf(S, m, eq, day);
     if (key !== 'db' && key !== 'kb') return null;
-    const w = kg != null ? kg : fromUnit(Math.max(...eq[key]), unitsOf(S));
+    const w = kg != null ? kg : fromUnit(heaviestFit(S, m, key, eq[key]), unitsOf(S));
+    const heavy = tooHeavy(S, m, key, w);
     const legs = r >= 0.9;
-    if (legs && m.uni) return { fit: 'right', pct: 0.5, kg: w, high: false };
-    const max = (p.weightKg || 70) * r * [1, 1.15, 1.3][programFor(p).level] * (p.sex === 'female' ? (legs ? 0.75 : 0.6) : 1) * (p.age >= 60 || p.gentle ? 0.8 : 1);
-    const pct = Math.round((w * (m.two ? 0.5 : 1) * (m.tempo ? 1.5 : 1) / max) * 100) / 100;
-    return { fit: pct < 0.3 ? 'light' : pct > 0.85 ? 'heavy' : 'right', pct, kg: w, high: pct < 0.5 };
+    if (legs && m.uni) return { fit: heavy ? 'heavy' : 'right', pct: 0.5, kg: w, high: false };
+    const pct = Math.round((w * (m.two ? 0.5 : 1) * (m.tempo ? 1.5 : 1) / maxFor(S, r, legs)) * 100) / 100;
+    return { fit: heavy ? 'heavy' : pct < 0.3 ? 'light' : 'right', pct, kg: w, high: pct < 0.5 };
+  }
+  // A one-rep max in kg from an untrained man's share of body weight.
+  function maxFor(S, r, legs) {
+    const p = S.profile;
+    return (p.weightKg || 70) * r * [1, 1.15, 1.3][programFor(p).level] * (p.sex === 'female' ? (legs ? 0.75 : 0.6) : 1) * (p.age >= 60 || p.gentle ? 0.8 : 1);
+  }
+  // 1.16.1: whether a weight is more than this person can do a set with: over about 85% of their
+  // one-rep max for the move. The plan never asks for one: a move whose lightest weight here is too
+  // heavy gives way to another rung or exercise (rungs), a ladder doesn't move up to one (levelUp),
+  // and the weight a move shows is never one (loadInfo). HEAVY has the moves whose own limit isn't
+  // their ladder's ([kettlebell, dumbbell in each hand] where they differ): a goblet squat is held up
+  // by the arms, two dumbbells are lifted in a deadlift, a fly is done with long arms, a swing is
+  // learned light, and the seated ladders use the weights the standing ones do. These are estimates,
+  // set to rule out only what's out of reach. A halo passes the bell round the head, so its limit is
+  // a tenth of body weight, whoever it is. (Each guess leans the careful way: a slow or paused
+  // version is a quarter harder here, not half as hard again as above, and a year or more of training
+  // counts for more, TRAINED.)
+  const TRAINED = { '1to3': 1.2, '3plus': 1.4 };
+  const HEAVY = {
+    sq_goblet: 0.45, sq_goblet_pause: 0.45, sq_goblet_power: 0.35, sq_goblet_lunge: 0.35, cir_thruster: 0.27, cir_push_press: 0.18,
+    hg_deadlift: [1, 0.45], hg_rdl: [0.8, 0.4], hg_sldl: 0.4, hg_sldl_slow: 0.4, hg_swing: 0.35, fin_swing: 0.35, hg_swing1: 0.2, fin_swing1: 0.2,
+    row_db: [0.5, 0.35], row_slow: [0.5, 0.35], row_pause: [0.5, 0.35], row_half: [0.5, 0.35], chest_fly: 0.2, rear_high_pull: 0.35,
+    abl_kb: 0.3, abl_kb_slow: 0.3, abl_situp: 0.2, rot_chop: 0.23, rot_kneel_chop: 0.23,
+    cu_seat: 0.15, cu_seat_hammer: 0.15, cu_seat_slow: 0.15, tr_seat_oh: 0.12, tr_seat_oh_slow: 0.12, tr_seat_kick: 0.08, sh_seat_raise: 0.09, sh_seat_press: 0.24, bk_seat_db_row: 0.3,
+  };
+  function strain(S, m, key, kg, eq0) {
+    const own = HEAVY[m.id];
+    // (One dumbbell on its own is held by both hands, as a kettlebell is.)
+    const r = own ? (Array.isArray(own) ? own[key === 'db' && !single(eq0 || (S.profile || {}).equipment) ? 1 : 0] : own) : ONE_RM[m.family];
+    if (!r) return 0;
+    const held = m.id.startsWith('sq_goblet'); // (by the arms, whatever the legs do)
+    return kg * (m.two ? 0.5 : 1) * (m.tempo && !held ? 1.25 : 1) / maxFor(S, r, !held && (m.group === 'legs' || m.family === 'finisher')) / (TRAINED[S.profile.experience] || 1);
+  }
+  const tooHeavy = (S, m, key, kg) => (m.id === 'wu_halo' ? kg > 0.105 * (S.profile.weightKg || 70) : !m.gym && Math.round((strain(S, m, key, kg) / shown(S, m)) * 100) > 85);
+  // The heaviest of these weights (their units) that isn't too heavy for the move, or the lightest.
+  const heaviestFit = (S, m, key, list) => list.slice().sort((a, b) => b - a).find((v, i, all) => i === all.length - 1 || !tooHeavy(S, m, key, fromUnit(v, unitsOf(S))));
+  // A gym's bar with nothing on it, where that's already more than they can do a set with: over 1.6
+  // times the weight a man their size and level would start on (suggestLoad), less for a woman, or
+  // over 85% of the best they've shown on it. (45 lb is a barbell's least, which no small beginner
+  // curls.)
+  function barHeavy(S, m, key) {
+    if (key !== 'bb' && key !== 'ez' && key !== 'smith') return false;
+    const e = (((S.prog && S.prog[m.family]) || {}).e1rm || {})[m.id];
+    return snapLoad(S, key, 0, 0) > Math.max(1.6 * maxFor(S, m.ratio || RATIO[key], m.group === 'legs') * [0.8, 0.87, 0.92][programFor(S.profile).level], e ? 0.85 * e.best : 0);
+  }
+  // How much stronger than the estimate they've shown they are on a kind of lift, from 1 (no
+  // stronger) to 2: their best set of the last half year by weight and reps (Epley, with the reps
+  // left), and the curls of their latest left vs right test. So a weight someone does sets with is
+  // theirs to keep, whatever the estimate says.
+  // (S.past: the workouts a copy of a state with no log of its own goes by, src/planbuild.js.)
+  const shownMemo = new WeakMap();
+  // (A lift with a limit of its own stands for itself: light flies say little about a high pull.)
+  const liftOf = (m) => (HEAVY[m.id] && m.family !== 'row' ? m.id.split('_', 2).join('_') : m.family === 'hammer' ? 'curl' : m.family);
+  function shown(S, m0) {
+    const om = opMap(S);
+    let k = om && om.get('shown');
+    if (k) return k.by[liftOf(m0)] || 1;
+    const p = S.profile, log = S.past || S.log || [];
+    const tests = (S.catchup && S.catchup.arm && S.catchup.arm.tests) || [];
+    // (A workout being finished counts too, as its exercises move on from it: finishWorkout.)
+    const live = S.active && S.active.finishing ? [{ type: 'workout', day: S.active.day, items: S.active.logs }] : [];
+    const key = [log.length, tests.length, live.length, p.weightKg, p.sex, p.age, p.experience, p.gentle, (p.equipment || {}).db].join();
+    k = shownMemo.get(S);
+    if (!k || k.key !== key || k.log !== log) {
+      const by = {};
+      const eq = eqAt(S, 'home');
+      const note = (m, kg, reps) => {
+        const f = liftOf(m);
+        if (reps >= 3) by[f] = Math.max(by[f] || 1, Math.min(2, strain(S, m, M().loadFor(m, eq) || 'db', kg) * (1 + reps / 30)));
+      };
+      const last = log.length ? log[log.length - 1].day : 0;
+      for (const l of log.concat(live)) {
+        if (!l || l.type !== 'workout' || l.day < last - 183) continue;
+        for (const it of l.items || []) {
+          const m = M().MOVES[it.moveId];
+          if (!m || m.gym || !m.load) continue;
+          for (const x of it.sets || []) if (x.load > 0) note(m, x.load, (it.timed ? x.amount / 3 : x.amount) + (RIR_NUM[it.rir] || 0));
+        }
+      }
+      const t = tests[tests.length - 1];
+      if (t && eq.db && eq.db.length) note(M().MOVES.curl_std, fromUnit(Math.min(...eq.db), unitsOf(S)), Math.min(t.left, t.right));
+      shownMemo.set(S, (k = { key, log, by }));
+    }
+    if (om) om.set('shown', k);
+    return k.by[liftOf(m0)] || 1;
+  }
+
+  /* ---------------------------------------------------------------- moves that aren't for them yet */
+  const sparesKnees = (S) => (S.profile.careful || []).includes('knee');
+  // 1.16.1: why a move isn't one to give this person for now, or null when it's fine (beside their
+  // kit and their body's rules, src/access.js):
+  //   'heavy'  their lightest weight for it is too heavy (tooHeavy), or a gym's bar is with nothing
+  //            on it (barHeavy)
+  //   'deep'   careful knees, and it bends them deep under load (a leg press goes only as deep as
+  //            they let it)
+  //   'bar'    they've never trained, and it's a barbell (or EZ bar) or has any bar on the back: machines,
+  //            dumbbells and the leg press come first, for the first 12 weeks they train. (Not one
+  //            they've done four times or more; and where the gym has nothing but a barbell for a
+  //            muscle they learn on that, starting with the bar alone, but never on their back.)
+  // NOT_FOR has them in words, for the Moves tab.
+  const NOT_FOR = { heavy: 'Your lightest weight for it is too heavy for now', deep: 'Too deep for careful knees', bar: 'After 12 weeks of training' };
+  function notFor(S, id, day, place) {
+    const om = opMap(S);
+    if (!om) return whyNot(S, id, day, place);
+    const k = place ? `n|${id}|${day}|${place}` : 'n' + id + day;
+    let v = om.get(k);
+    if (v === undefined) om.set(k, (v = whyNot(S, id, day, place)));
+    return v;
+  }
+  function whyNot(S, id, day, place) {
+    const m = M().MOVES[id];
+    if (!m) return null;
+    if (m.deep && sparesKnees(S) && !id.startsWith('leg_press')) return 'deep';
+    const eq = place ? eqAt(S, place) : day == null ? eqAt(S, 'home') : eqFor(S, day);
+    const key = keyOf(S, m, eq, day);
+    if ((key === 'db' || key === 'kb') && tooHeavy(S, m, key, fromUnit(Math.min(...eq[key]), unitsOf(S)))) return 'heavy';
+    if (m.gym && barHeavy(S, m, key)) return 'heavy';
+    const bar = (x) => /^(bb|ez)$/.test(M().loadFor(x, eq)) || !!x.barBack;
+    if (m.gym && S.profile.experience === 'never' && bar(m)) {
+      const e = ((S.prog && S.prog[m.family]) || {}).e1rm || {};
+      const times = e[id] && Array.isArray(e[id].hist) ? e[id].hist.length : 0;
+      if (!m.barBack && !M().LADDERS[m.family].rungs.some((x) => M().allowed(M().MOVES[x], eq) && !bar(M().MOVES[x]))) return null;
+      if (times < 4 && new Set((S.past || S.log || []).filter(isDone).map((l) => weekStart(l.day))).size < 12) return 'bar';
+    }
+    return null;
   }
   // Which of the person's weights a ladder starts on: the lightest that's about half the move's
   // one-rep max or more (sets of 20 or fewer), never one that's heavy.
   function startW(S, id, day) {
     const m = M().MOVES[id];
     const eq = eqAt(S, 'home');
-    const key = M().loadFor(m, eq);
+    const key = keyOf(S, m, eq, day);
     if (key !== 'db' && key !== 'kb') return 0;
     const list = eq[key].slice().sort((a, b) => a - b);
     let w = 0;
+    // (1.17: one leg at a time, and the stand-in ladders, whose weights weightFit doesn't judge, by
+    // their own limits (HEAVY): the lightest at half of one or more, else the heaviest that isn't too
+    // heavy. They used to start on the lightest weight owned, whatever it was.)
+    if (from17(S, day) && !(ONE_RM[m.family] && !(m.uni && ONE_RM[m.family] >= 0.9))) {
+      for (let i = 0; i < list.length; i++) {
+        const kg = fromUnit(list[i], unitsOf(S));
+        if (tooHeavy(S, m, key, kg)) break;
+        w = i;
+        if (strain(S, m, key, kg) >= 0.5) break;
+      }
+      return w;
+    }
     for (let i = 0; i < list.length; i++) {
       const f = weightFit(S, m, null, fromUnit(list[i], unitsOf(S)));
       if (!f || f.fit === 'heavy') break;
@@ -472,7 +660,9 @@
   function oneArm(S, m, day) {
     const o = M().MOVES[M().ONE_ARM15[m.id]];
     if (!o || !M().allowed(o, eqFor(S, day)) || (GH.access && !GH.access.moveOk(S.profile, o.id, day))) return null;
-    if ((o.joints || []).some((j) => filtersFor(S, day).avoidJoints.includes(j))) return null;
+    if (notFor(S, o.id, day) || (o.joints || []).some((j) => filtersFor(S, day).avoidJoints.includes(j))) return null;
+    // (1.17: or with one dumbbell, not two.)
+    if (single(eqFor(S, day)) && M().PAIR.has(m.id)) return o;
     const f = weightFit(S, m, day);
     return S.catchup.arm.active || (f && f.fit === 'light') ? o : null;
   }
@@ -563,19 +753,34 @@
     const om = opMap(S);
     if (!om) return rungsOf(S, family, day, opts);
     const o = opts || {};
-    const k = `r|${family}|${day}|${o.place || ''}|${o.noImpact == null ? '' : +o.noImpact}|${o.simple == null ? '' : +o.simple}|${o.noRules ? 1 : 0}`;
+    // (Asked for thousands of times a week's plan: the plain question has the short key.)
+    const k = !opts ? 'r' + family + day : `r|${family}|${day}|${o.place || ''}|${o.noImpact == null ? '' : +o.noImpact}|${o.simple == null ? '' : +o.simple}|${o.noRules ? 1 : 0}${o.own ? 1 : 0}`;
     let v = om.get(k);
     if (!v) om.set(k, (v = deepFreeze(rungsOf(S, family, day, opts))));
     return v;
   }
+  const HARDEST = { sq_pistol: 60, ham_nordic: 60, push_archer: 65, press_pike_decline: 65, sq_bulgarian: 70, push_decline: 70 };
   function rungsOf(S, family, day, opts) {
     const f = filtersFor(S, day, opts && opts.place);
     const o = Object.assign({ noImpact: f.noImpact, simple: f.simple }, opts || {});
     let list = M().rungsFor(family, f.eq, { noImpact: o.noImpact, simple: o.simple });
     // 1.15's moves and ladders (since: 15) only in the weeks planned with its personal plans.
     if (!personal(S, day)) list = M().LADDERS[family].since ? [] : list.filter((id) => !M().MOVES[id].since);
+    // (And 1.17's ladders, since: 17, from its sessions on, as is the hammer curls' third rung.)
+    else if (family === 'hammer' && !from17(S, day)) list = list.filter((id) => id !== 'curl_conc');
+    else if (M().LADDERS[family].since > 15 && !from17(S, day)) list = [];
+    // (1.17: and the hardest version of a few ladders stays out past an age, HARDEST: perfect weeks
+    // took someone of 76 who had never trained to one-leg squats by the twelfth.)
+    if (S.profile.age >= 60 && !o.own && from17(S, day)) list = list.filter((id) => !(HARDEST[id] <= S.profile.age));
+    // With one dumbbell, moves that hold one in each hand go, where there's no one-arm version to do in
+    // their place (oneArm). (Not from a plan of their own: opts.own.)
+    if (single(f.eq) && !o.own) list = list.filter((id) => !M().PAIR.has(id) || keyOf(S, M().MOVES[id], f.eq, day) !== 'db' || M().ONE_ARM15[id]);
     if (f.careful.length) list = list.filter((id) => { const m = M().MOVES[id]; return !((m.impact || m.complex) && (m.joints || []).some((j) => f.careful.includes(j))); });
     list = list.filter((id) => !(S.excluded || []).includes(id));
+    // Moves that aren't for them for now: every weight they have is too heavy, deep bends with careful
+    // knees, a barbell in someone's first weeks. (opts.own skips this: what a person puts in a plan of
+    // their own stays theirs to pick, src/customplan.js.)
+    if (!o.own) list = list.filter((id) => !notFor(S, id, day, o.place));
     // Moves a plan tweak leaves out (Make it yours, or a suggestion you accepted).
     const tw = tweaksOf(S);
     if (tw.avoid.length) list = list.filter((id) => !tw.avoid.includes(id));
@@ -615,14 +820,18 @@
       return S.prog[fam];
     }
     const m = M().MOVES[list[0]];
-    S.prog[fam] = { rung: list[0], reps: m.start, best: {}, loads: {}, e1rm: {}, short: 0, cooldown: 0, flat: 0, gym: true };
+    // (1.17: a main lift in its 4 to 8 range starts two reps from the top of it, so the first weight
+    // picked is trained with before it goes up.)
+    const from = from17(S, day) && strengthLift(S, m, fam) ? Math.min(m.start, rangeFor(S, m, fam, day)[1] - 2) : m.start;
+    S.prog[fam] = { rung: list[0], reps: from, best: {}, loads: {}, e1rm: {}, short: 0, cooldown: 0, flat: 0, gym: true };
     return S.prog[fam];
   }
 
   function initProgress(S, baseline, day) {
     for (const fam of Object.keys(M().LADDERS)) {
       if (isGymFam(fam)) continue;
-      const list = rungs(S, fam, day, { place: 'home' });
+      // (1.17: someone who trains at a gym starts with what's there, not with what's at home.)
+      const list = rungs(S, fam, day, { place: S.profile.where === 'gym' && from17(S, day) ? 'gym' : 'home' });
       if (!list.length) continue;
       S.prog[fam] = startOf(S, fam, list, day);
     }
@@ -671,25 +880,42 @@
   }
 
   /* ================================================================== left/right catch-up */
+  // What a test says: the weaker side is the one that did fewer, whichever set-up named. A gap of 15%
+  // opens the catch-up (10% on a first test), one under 10% closes it, and in between it stays as it
+  // was, if it's the same side. c.side keeps the side that goes first when neither is weaker.
+  function judgeTest(c, left, right) {
+    const hi = Math.max(left, right) || 0;
+    const gap = hi > 0 ? (hi - Math.min(left, right)) / hi : 0;
+    const low = left < right ? 'L' : 'R';
+    c.active = gap >= (c.tests.length ? 0.15 : 0.1) || (gap >= 0.1 && c.active && c.side === low);
+    if (c.active) c.side = low;
+    return { gap, low };
+  }
   function recordTest(S, day, kind, left, right) {
     const c = S.catchup[kind];
-    const lead = c.side || 'L';
-    const weak = lead === 'L' ? left : right;
-    const strong = lead === 'L' ? right : left;
-    const gap = strong > 0 ? Math.max(0, (strong - weak) / strong) : 0;
-    const was = c.active;
-    if (gap < 0.10) c.active = false;
-    else if (gap >= 0.15) c.active = true;
-    else if (!c.tests.length) c.active = true;
+    const was = weakSide(S, kind);
+    const { gap, low } = judgeTest(c, left, right);
     c.tests.push({ day, left, right, gap: Math.round(gap * 1000) / 1000 });
     const pct = Math.round(gap * 100);
-    const sideName = lead === 'L' ? 'Left' : 'Right';
+    const word = (side) => (side === 'L' ? 'left' : 'right');
     const limb = kind === 'arm' ? 'arm' : 'leg';
+    const who = `${cap(word(low))} ${limb}`;
     let line;
-    if (was && !c.active) line = `${sideName} ${limb} within ${pct}%: extra ${sideName.toLowerCase()} set dropped`;
-    else if (!was && c.active) line = `${sideName} ${limb} gap is ${pct}%: extra ${sideName.toLowerCase()} set added`;
-    else line = `${sideName} ${limb} gap: ${pct}%`;
+    if (c.active) line = was === low ? `${who} gap: ${pct}%` : `${who} gap is ${pct}%: extra ${word(low)} set added`;
+    else if (was) line = `${gap < 0.1 ? `${cap(limb)}s within ${pct}% of each other` : `${who} gap: ${pct}%`}: extra ${word(was)} set dropped`;
+    else line = gap < 0.1 ? `${cap(limb)}s within ${pct}% of each other` : `${who} gap: ${pct}%`;
     return { gap, active: c.active, line };
+  }
+  // A saved state's tests read again (src/store.js). Until 1.16.1 a test was scored for the side set-up
+  // named, left when it named none, so a weaker right arm read as no gap at all.
+  function retest(S, kind) {
+    const c = S.catchup && S.catchup[kind];
+    const num = (t) => !!t && Number.isFinite(t.left) && Number.isFinite(t.right);
+    if (!c || !Array.isArray(c.tests) || !c.tests.length || !c.tests.every(num)) return;
+    const lead = ((S.profile || {}).lead || {})[kind];
+    const r = { side: lead || c.side || 'L', active: !!lead, tests: [] };
+    for (const t of c.tests) { t.gap = Math.round(judgeTest(r, t.left, t.right).gap * 1000) / 1000; r.tests.push(t); }
+    c.side = r.side; c.active = r.active;
   }
   function testDue(S, day, kind) {
     if (GH.access && !GH.access.testsOk(S, kind, day)) return false;
@@ -730,6 +956,30 @@
   }
   function workoutLogs(S) { return S.log.filter((l) => l.type === 'workout'); }
   function isDone(l) { return l.type === 'workout' && l.checkedIn && (l.pct || 0) >= 0.5; }
+  // How long a saved workout took, in whole minutes, or null when it doesn't say: the time spent on
+  // it (activeMs, clock below). A log from before 1.16.1 has only its start and when it was checked
+  // in, which can be the next day: one that's far longer than its sets take is told by the sets (3 s
+  // a rep or a hold's seconds, 75 s of rest each, 5 minutes around them). Three hours at most.
+  function minutesOf(l) {
+    const ok = (x) => typeof x === 'number' && isFinite(x);
+    if (!l || !ok(l.startedAt) || !l.startedAt) return null;
+    let min = ok(l.activeMs) && l.activeMs > 0 ? l.activeMs / 60000 : null;
+    if (min == null) {
+      if (!ok(l.endedAt) || l.endedAt <= l.startedAt) return null;
+      min = (l.endedAt - l.startedAt) / 60000;
+      if (min > 90) {
+        let sec = 300;
+        for (const it of l.items || []) {
+          const sets = (it && it.sets) || [];
+          for (const x of sets) sec += it.timed ? x.amount || 0 : 3 * (x.amount || 0) + 8;
+          sec += 75 * new Set(sets.map((x) => x.set)).size;
+        }
+        const likely = ok(l.min) && l.min > 0 ? l.min : sec / 60;
+        if (min > 2.5 * likely) min = likely;
+      }
+    }
+    return Math.max(1, Math.min(180, Math.round(min)));
+  }
 
   /* ---------------------------------------------------------------- caches */
   // Answers worked out from the state (the calendar, the week's plan, sessions) are kept until
@@ -749,7 +999,7 @@
     const prog = S.prog || {};
     for (const k of Object.keys(prog).sort()) {
       const st = prog[k] || {};
-      s += `${k}:${st.rung}:${st.reps}:${st.w || 0}:${st.fmt || 0}:${st.cooldown || 0}${st.loads ? JSON.stringify(st.loads) : ''};`;
+      s += `${k}:${st.rung}:${st.reps}:${st.w || 0}:${st.fmt || 0}:${st.cooldown || 0}${st.loads ? JSON.stringify(st.loads) : ''}${st.ext ? JSON.stringify(st.ext) : ''}${st.full || ''};`;
     }
     return s;
   }
@@ -759,7 +1009,7 @@
     for (const l of S.log || []) if (l && (l.type === 'workout' || l.type === 'light')) lg += `${l.type[0]}${l.day}.${l.checkedIn ? 1 : 0}${(l.pct || 0) >= 0.5 ? 1 : 0}${l.walk ? 1 : 0}${l.mobility ? 1 : 0}${l.doneSets || 0}${l.kind ? l.kind[0] : ''};`;
     const ev = (S.events || []).filter((e) => e && (e.type === 'settings' || e.type === 'move' || e.type === 'deloadNext' || e.type === 'plan' || e.type === 'kinds'));
     // (1.16: when the kinds start, and where their ladders stand, src/kinds.js.)
-    return JSON.stringify([planProfile(S.profile), S.vol, S.complexity, S.pain, S.excluded, S.catchup, S.place, S.lastPlace, S.engineFrom, S.rulesFrom, S.personalFrom, ev, S.customPlans, S.activePlan, S.kindsFrom, S.kindProg]) + progStamp(S) + lg;
+    return JSON.stringify([planProfile(S.profile), S.vol, S.complexity, S.pain, S.excluded, S.catchup, S.place, S.lastPlace, S.engineFrom, S.rulesFrom, S.personalFrom, S.sessionsFrom, ev, S.customPlans, S.activePlan, S.kindsFrom, S.kindProg]) + progStamp(S) + lg;
   }
   // The workouts a week's plan reads, in short (the week's own and the week before's, what they
   // trained), and the changes to the schedule made in those weeks. A week that's over keeps its plan
@@ -800,7 +1050,7 @@
     const h = (S.health && S.health.days) || {};
     const w = [];
     for (let d = day - 14; d <= day; d++) if (h[d]) w.push(d, h[d].rhr, h[d].hrv, h[d].sleepMin, h[d].exercise);
-    return [w, S.feel && S.feel[day], S.sleepChip && S.sleepChip[day]];
+    return [w, S.feel && S.feel[day], S.sleepChip && S.sleepChip[day], askedOf(S, day)];
   }
 
   // Replays the schedule from the start date up to `today`. Pure: same inputs, same answer (kept for
@@ -942,6 +1192,28 @@
     return c.weeks[weekStart(day)] || null;
   }
 
+  // Workouts planned and done since `from`, each counted once however often it rolled on a day:
+  // { planned, done, missed (its week is over, or it dropped off the end), late (due already, and
+  // still to do this week) }, planned being the other three together. Today's counts once it's done.
+  // A workout on a day with nothing planned counts as both. The coach, what the models are told and
+  // the insights all count this way.
+  function tally(S, day, from, cal) {
+    const c = cal || calendar(S, day);
+    const out = { planned: 0, done: 0, missed: 0, late: 0 };
+    const own = new Set();
+    for (const w of Object.values(c.weeks)) {
+      if (w.ws + 6 < from) continue;
+      for (const s of w.sessions) {
+        if (s.done) { own.add(s.day); if (s.day >= from) out.done++; continue; }
+        if (s.planned < from || s.planned >= day) continue;
+        if (s.dropped || w.ws + 6 < day) out.missed++; else if (s.missed) out.late++;
+      }
+    }
+    for (let d = from; d <= day; d++) { const i = c.days[d]; if (i && i.done && i.planned === 'workout' && !own.has(d)) out.done++; }
+    out.planned = out.done + out.missed + out.late;
+    return out;
+  }
+
   // What today holds: a workout (with its template), a light day, or done.
   function todayPlan(S, day, cal) {
     const c = cal || calendar(S, day);
@@ -957,6 +1229,18 @@
     const next = week && week.sessions.find((x) => !x.done && !x.dropped && x.day > day);
     return { type: info.planned === 'rest' ? 'rest' : 'light', light, next, week };
   }
+
+  // What was asked of one day in the coach's chat, or on Today: { minutes } (a workout of about that
+  // long) and { easier } (a set less on each exercise). Events of type 'today', so they're gone
+  // tomorrow and taken back by taking the event out (unaskDay). null: nothing was.
+  function askedOf(S, day) {
+    let o = null;
+    for (const e of S.events || []) if (e && e.type === 'today' && e.day === day) o = Object.assign(o || {}, e.minutes ? { minutes: e.minutes } : null, e.easier ? { easier: true } : null);
+    return o;
+  }
+  function askDay(S, day, what) { const e = Object.assign({ type: 'today', day, at: Date.now() }, what); S.events.push(e); return e; }
+  // (key: only what asked for 'minutes', or 'easier'; at: only the one made then.)
+  function unaskDay(S, day, key, at) { S.events = S.events.filter((e) => !(e && e.type === 'today' && e.day === day && (!key || e[key]) && (at == null || e.at === at))); }
 
   /* ================================================================== readiness */
   function median(a) { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
@@ -982,6 +1266,11 @@
     }
     const feel = S.feel && S.feel[day];
     if (feel && feel.sore === 'very' && feel.energy === 'low') { r.low = true; r.reasons.push({ kind: 'feel', text: 'Very sore with low energy.' }); }
+    // 1.17: very sore is enough on its own to take a set off everything, and the finisher, as a short
+    // night is. It doesn't count as running low, which asks for a lighter week when it keeps happening.
+    else if (feel && feel.sore === 'very' && from17(S, day)) { r.noFinisher = true; if (!r.minus) { r.minus = 1; r.sore = true; } r.reasons.push({ kind: 'sore', text: 'Very sore: one less set per exercise today, and no finisher.' }); }
+    const ask = askedOf(S, day);
+    if (ask && ask.easier && !r.minus) { r.minus = 1; r.reasons.push({ kind: 'asked', text: 'You asked for an easier day: one less set per exercise.' }); }
     if (r.low && !r.minus) { r.minus = 1; r.reasons.push({ kind: 'plan', text: 'One less set per exercise today.' }); }
     // Another hard session in the last day (Health Connect or logged by hand).
     const recent = [].concat((h[day] && h[day].exercise) || [], (h[day - 1] && h[day - 1].exercise) || []);
@@ -1131,6 +1420,13 @@
   // week. Earlier weeks are planned as 1.14 planned them, on a copy of the profile marked legacyPlan
   // (as legacyRules does for 1.13's rules), and the trial weeks a split is scored on carry the mark.
   const personal = (S, day) => !!S && !(S.profile && S.profile.legacyPlan) && !(S.personalFrom != null && day != null && weekStart(day) < S.personalFrom);
+  // 1.17's sessions: what a workout holds and how it moves on, as a coach would write it (docs/
+  // DEVELOPING.md lists the rules). They change what a plan contains, so they start with
+  // S.sessionsFrom, as 1.15's started with S.personalFrom: a state saved before 1.17 gets them the
+  // Monday after it's first loaded (the migration in src/optimizer.js), a new state from its first
+  // week. Earlier weeks plan, and move on, exactly as 1.16.1's did, on a copy of the profile marked
+  // plan16 where a split is worked out from one.
+  const from17 = (S, day) => personal(S, day) && !(S.profile && S.profile.plan16) && !(S.sessionsFrom != null && day != null && weekStart(day) < S.sessionsFrom);
   // The profile and program a week's split is made from: the person as they are, with that week's
   // days, weekdays and minutes, and how simple sessions are (fewer exercises a day). A week before
   // 1.13's rules started is marked legacyRules, so its split is the one it had; from then, type 2
@@ -1141,7 +1437,7 @@
     const p = S.profile;
     const A = GH.access;
     const old = A && A.oldRules ? A.oldRules(S, ws) : false;
-    const mark = Object.assign(old ? { legacyRules: true } : {}, personal(S, ws) ? null : { legacyPlan: true });
+    const mark = Object.assign(old ? { legacyRules: true } : {}, personal(S, ws) ? null : { legacyPlan: true }, from17(S, ws) ? null : { plan16: true });
     let wk = !old && A && A.strengthDays ? A.strengthDays(p, { days: st.days, weekdays: st.weekdays, minutes: st.minutes }) : { days: st.days, weekdays: st.weekdays };
     // [kinds] 1.16: in a week planned with the other kinds of session, the days that train strength
     // are the ones its prediction gives it (src/kinds.js), with the minutes their sets have.
@@ -1180,8 +1476,12 @@
   function lightPlan(S, day) {
     const L = kindsOn(S, day) ? GH.kinds.light(S, day) : null;
     const walkMin = L ? L.walk.min : programFor(S.profile).walkMin;
-    return { walkMin, walkTitle: L ? L.walkTitle : `Walk ${walkMin}+ min`, flowTitle: L ? L.flowTitle : 'Mobility flow', title: L ? L.title : 'Walk and mobility', kinds: L };
+    const seated = seatedPlan(S.profile);
+    return { walkMin, walkTitle: L ? L.walkTitle : seated ? seatedWalk(walkMin) : `Walk ${walkMin}+ min`, flowTitle: L ? L.flowTitle : 'Mobility flow', title: L ? L.title : seated ? 'Seated cardio and mobility' : 'Walk and mobility', seated, kinds: L };
   }
+  // A seated plan's easy cardio, wherever others have a walk (src/access.js, 'seated').
+  const seatedPlan = (p) => Array.isArray(p && p.conditions) && p.conditions.includes('seated');
+  const seatedWalk = (min) => `Seated cardio ${min}+ min`;
   function templateOf(S, ws, set) {
     const w = weekInputs(S, ws, set);
     // (With the state, the optimizer can keep the split in it for the next launch.)
@@ -1259,29 +1559,89 @@
     const k2 = `${g}|${day}|${atGym ? 1 : 0}`;
     const kept = keep && keep.get(k2);
     if (kept) { om.set(k, kept); return kept; }
-    let list = (atGym ? GYM_ANGLES[g] : []).concat(ANGLES[g]);
+    const now = from17(S, day);
+    let list = now ? angles17(S, day, g, atGym) : (atGym ? GYM_ANGLES[g] : []).concat(ANGLES[g]);
+    // (A gym with no squat for them, a barbell's only, or all too deep for careful knees: the home
+    // squats come first in its place, so the knees still have their exercise.)
+    if (g === 'legs' && atGym && !rungs(S, 'squatG', day).length && rungs(S, 'squatG', day, { own: true }).length) list = ['squat'].concat(list.filter((f) => f !== 'squat' && f !== 'squatG'));
     // Calves get sets of their own when they're a focus or legs are a top goal.
-    if (g === 'legs' && (focus.includes('calves') || tier === 1)) list = list.slice(0, 2).concat(atGym ? 'calfG' : [], 'calf', list.slice(2));
+    if (g === 'legs' && (focus.includes('calves') || tier === 1)) list = list.slice(0, 2).concat(atGym ? 'calfG' : [], now && atGym && rungs(S, 'calfG', day).length ? [] : 'calf', list.slice(2));
     const out = [];
     const seen = new Set();
-    for (const f0 of list) {
+    const add = (f0) => {
       const f = famFor(S, f0, day);
-      if (seen.has(f)) continue;
+      if (seen.has(f)) return;
       seen.add(f);
-      if (!rungs(S, f, day).length) continue;
+      if (!rungs(S, f, day).length) return;
       const pk = pinnedFor(S, f, day) || pickMove(S, f, day);
-      if (!pk || !pk.id) continue;
+      if (!pk || !pk.id) return;
       // (A big move on a weight in the light zone comes after one the body loads: push-ups before
       // a light floor press. A small one too light for both hands is done one arm at a time and
       // keeps its place: the overhead extension leads the triceps, as it grows the long head most,
       // Maeo et al. 2023, and every arm plan has one, A6 of the 1.15 research.)
       const w = weightFit(S, pk.id, day);
-      const light = !!w && (COMPOUND.includes(f) ? w.high : w.fit === 'light' && !oneArm(S, M().MOVES[pk.id], day));
-      out.push({ f, id: pk.id, r: (weak(S, pk.id, day) ? 10 : light ? 1 : 0) - 2 * focusScore(f, focus) });
-    }
+      // (1.17: a row keeps its place on a light weight too. It used to come after a towel held tight,
+      // so someone with one back exercise a week never pulled anything.)
+      const light = !!w && !(now && f === 'row') && (COMPOUND.includes(f) ? w.high : w.fit === 'light' && !oneArm(S, M().MOVES[pk.id], day));
+      // (1.17: and one that has topped out comes after the group's others, where it has more to give:
+      // not a row or a knee bend, which everyone keeps.)
+      const st = now && S.prog[f];
+      const full = !!st && st.full === pk.id && (st.rung === pk.id || isGymFam(f)) && f !== 'row' && f !== 'rowAlt' && !KNEES.includes(f);
+      // (1.17: and one whose own exercises all hurt today, so another of the group's stands in, comes after
+      // those that still have theirs: a sore shoulder had back extensions lead and left the row out.)
+      const own = !now || M().LADDERS[f].rungs.includes(pk.id) || M().MOVES[pk.id].family === f;
+      if (!own) { out.push({ f, id: pk.id, r: weak(S, pk.id, day) ? 10 : 2 }); return; }
+      out.push({ f, id: pk.id, r: (weak(S, pk.id, day) ? 10 : light ? 1 : full ? 0.5 : 0) - (now && g === 'back' && (f === 'backExt' || f === 'hipAlt') ? 0 : 2 * focusScore(f, focus)) }); // (a focus on the glutes doesn't put back extensions before the row)
+    };
+    list.forEach(add);
+    // (1.17: and where nothing at the gym bends the knees for them, no squat their wrists allow or an
+    // empty bar that's too much, the home squats do.)
+    if (now && g === 'legs' && atGym && !out.some((c) => KNEES.includes(c.f) && c.f !== 'legSeat' && c.r < 5)) add('squat');
+    // (And a gym whose heaviest dumbbells have run out for the hinge, twenty reps with them, has it done
+    // on one leg.)
+    if (now && g === 'legs' && atGym && S.prog.hingeG && S.prog.hingeG.full) add('hinge');
+    if (now && g === 'legs') bendFirst(S, out, day, atGym);
     if (om) om.set(k, out);
     if (keep && kp.gen === progGen) keep.set(k2, out);
     return out;
+  }
+  // 1.17: a group's ladders on a day, in the order they're tried. At a gym they're the gym's: the home
+  // ones only where it has fewer than two for the group (and never a household move there, weak17).
+  // With ongoing back pain the abs are side planks, bird dogs and dead bugs, which is what the plan
+  // promises (src/access.js).
+  const GYM17 = {
+    biceps: ['curlG', 'curl2G'], triceps: ['triG', 'tri2G'], chest: ['pressG', 'inclineG', 'flyG'], shoulders: ['ohpG', 'raiseG'],
+    legs: ['squatG', 'hingeG', 'legCurlG', 'legExtG', 'gluteG', 'lungeG'], back: ['pullG', 'rowG', 'rearG', 'backExt'],
+  };
+  const BACK_ABS = ['coreSide', 'coreAlt', 'abs', 'absLoad', 'coreRot'];
+  function angles17(S, day, g, atGym) {
+    if (g === 'abs' && sparesBack(S)) return BACK_ABS;
+    const own = ANGLES[g];
+    if (!atGym) return own;
+    if (!GYM17[g]) return GYM_ANGLES[g].concat(own);
+    const gym = GYM17[g].filter((f) => rungs(S, famFor(S, f, day), day).length); // (or the stand-in for one their body rules out)
+    return gym.length < 2 ? gym.concat(own) : gym;
+  }
+  // 1.17: legs start with a knee-bending move, a squat or a leg press, and a loaded lunge or split
+  // squat where the gym's only squat is too light to count: a hotel gym's 50 lb dumbbell gave someone
+  // with legs for a goal 12 weeks of deadlifts and calf raises. The hinge comes next. Careful knees
+  // with a weight to hinge with start there, and sit down to a chair second.
+  const KNEES = ['squatG', 'squat', 'lungeG', 'legSeat'];
+  function bendFirst(S, list, day, atGym) {
+    if (!list.length) return;
+    // (One that has topped out after one that hasn't.)
+    const best = (fams) => fams.map((f) => list.find((c) => c.f === f)).filter((c) => c && c.r < 5).sort((a, b) => (a.r === 0.5) - (b.r === 0.5))[0];
+    const front = [];
+    const bend = best(KNEES);
+    const hinge = best(atGym ? ['hingeG', 'gluteG', 'hinge'] : ['hinge', 'glute', 'hipAlt']);
+    const m = hinge && M().MOVES[hinge.id];
+    if (bend) front.push(bend);
+    if (hinge) { if (bend && sparesKnees(S) && m.load && !M().MOVES[bend.id].load) front.unshift(hinge); else front.push(hinge); }
+    // (Ranked level, so their order holds; a focus still moves one up.)
+    // (The first leads even a focus on the calves, which comes right after it.)
+    const top = list.reduce((a, c) => Math.min(a, c.r), 0);
+    front.forEach((c, i) => { c.r = Math.min(c.r, i ? 0 : top); list.splice(list.indexOf(c), 1); });
+    list.unshift(...front);
   }
   function slots15(S, day, dp) {
     const prog = programFor(S.profile);
@@ -1290,6 +1650,9 @@
     // (Four weeks at a time, from the plan's first week: exercises held long enough to learn.)
     const week = Math.max(0, Math.floor((weekStart(day) - weekStart(S.profile.startDay || 0)) / 28));
     const atGym = placeOf(S, day) === 'gym';
+    const now = from17(S, day);
+    const weekNo = Math.max(0, Math.floor((weekStart(day) - weekStart(S.profile.startDay || 0)) / 7));
+    const bored = now && kindsOn(S, day) && GH.kinds.bored(S, day);
     const slots = [];
     const used = new Set();
     // How many exercises each group gets: what suits its sets, fewer while the day holds more than
@@ -1301,6 +1664,14 @@
       const g = Object.keys(want).filter((q) => want[q] > exFor(gs[q])).sort((a, b) => want[b] - want[a] || (prog.tiers[b] || 3) - (prog.tiers[a] || 3))[0];
       if (!g) break;
       want[g]--;
+    }
+    // (1.17: a day of two exercises with four sets of one gives that group a second, legs first: a
+    // squat and a hinge, where a lower-body day of 40 minutes was four sets of split squats, some
+    // crunches and a long easy march.)
+    if (now && !(S.complexity > 0)) while (Object.values(want).reduce((a, k) => a + k, 0) < 3 && (!dp.ex || Object.values(want).reduce((a, k) => a + k, 0) < dp.ex)) {
+      const g = Object.keys(want).filter((q) => want[q] === 1 && gs[q] >= 4 && q !== 'abs').sort((a, b) => (b === 'legs') - (a === 'legs') || gs[b] - gs[a])[0];
+      if (!g) break;
+      want[g] = 2;
     }
     for (const unit of dp.units) {
       for (const g of UNIT_GROUPS[unit]) {
@@ -1327,24 +1698,42 @@
         // The angles that take turns leading: a goal's first two; the support moves (rear shoulders,
         // the lower back, bridges, calves, side and rotation work) only lead for a focus, or for abs
         // that aren't a goal, which go round them all (trunk control, the sides, rotation).
-        const main = (f) => !SUPPORT.includes(f) || focusScore(f, focus) > 0 || (g === 'abs' && tier > 1);
+        const main = (f) => !SUPPORT.includes(f) || focusScore(f, focus) > 0 || (g === 'abs' && (tier > 1 || (now && sparesBack(S)))) || (now && KNEES.includes(f));
+        // (A seated hip hinge standing in for the lower back's own exercise doesn't take the row's turn.)
+        const lesser = (f) => now && g === 'back' && f === 'hipAlt';
         let turn = 0;
-        while (turn < order.length && turn < (g === 'abs' && tier > 1 ? 4 : 2) && main(order[turn])) turn++;
+        while (turn < order.length && turn < (g === 'abs' && tier > 1 ? 4 : 2) && main(order[turn]) && !lesser(order[turn])) turn++;
         // (From 50 every leg day leads with its squat: the week's first is done fast, src/access.js,
         // and the ladder only moves on from the sets done at the usual pace.)
         turn = g === 'legs' && S.profile.age >= 50 ? 1 : Math.max(1, turn);
         // (The arms' and abs' turns as goals are counted over the week's days that train them,
         // dp.gocc, so on two days each of their two exercises comes once: an overhead extension and
         // close-grip push-ups, a crunch and a reverse crunch, A2 and A6 of the 1.15 research.)
-        const occ = tier === 1 && dp.gocc && dp.gocc[g] != null ? dp.gocc[g] : (dp.occ || {})[unit] || 0;
-        const lead = (occ + (tier === 1 ? 0 : week)) % turn;
+        const occ = (tier === 1 || now) && dp.gocc && dp.gocc[g] != null ? dp.gocc[g] : (dp.occ || {})[unit] || 0;
+        // (1.17: the legs' turn starts with the knee bend every week, and the back's goes round by
+        // the week: on one exercise a week, four weeks of hinges meant a month without a squat.)
+        const lead = (occ + (tier === 1 || (now && g === 'legs') ? 0 : now && (g === 'back' || (g === 'abs' && sparesBack(S))) ? weekNo : week)) % turn;
         const pickN = Math.min(order.length, S.complexity > 0 && !dp.multi ? 1 : want[g]);
-        const chosen = [order[lead]].concat(order.filter((f, i) => i !== lead)).slice(0, pickN);
+        let rest = order.filter((f, i) => i !== lead);
+        // (1.17: someone who gets bored has the second exercises turn by the week, the first staying
+        // put to get better at: varied exercises kept people keener with the same gains, Baz-Valle et
+        // al. 2019. The ones that suit them less stay last.)
+        if (bored && pickN > 1 && rest.length > pickN - 1) { const n = rest.filter((f) => rank(f) <= 0).length || rest.length, k = weekNo % n; rest = rest.slice(k, n).concat(rest.slice(0, k), rest.slice(n)); }
+        // (1.17: a leg goal's third exercise takes turns too, calves one day and a lunge, a leg curl or
+        // a bridge the next.)
+        if (now && g === 'legs' && pickN > 2 && rest.length > 2) { const k = occ % (rest.length - 1); rest = rest.slice(0, 1).concat(rest.slice(1 + k), rest.slice(1, 1 + k)); }
+        // (And what they'd like to bring up, the calves say, comes second after the week's first leg day:
+        // the knee bend and the hinge left it no room.)
+        if (now && g === 'legs' && occ > 0 && pickN > 1) {
+          const own = rest.filter((f) => focusScore(f, focus) > 0), k = own.length ? (occ - 1) % own.length : 0;
+          rest = own.slice(k).concat(own.slice(0, k), rest.filter((f) => !own.includes(f)));
+        }
+        const chosen = [order[lead]].concat(rest).slice(0, pickN);
         // Abs as a goal: the sets go to the two moves that load the front of the abs. The sides and
         // rotation (side planks train the obliques hard enough to strengthen them, Ekstrom et al.
         // 2007) come as the second exercise on every other abs day that has two, the two of them
         // four weeks each, so they aren't left out for good and take nothing from a short day.
-        if (g === 'abs' && tier === 1 && pickN === 2 && occ % 2 === 1) {
+        if (g === 'abs' && tier === 1 && pickN === 2 && occ % 2 === 1 && !(now && sparesBack(S))) {
           const sides = order.filter((f) => (f === 'coreSide' || f === 'coreRot') && !chosen.includes(f));
           if (sides.length) chosen[1] = sides[week % sides.length];
         }
@@ -1412,7 +1801,10 @@
     return op(() => build(S, day, tplIdx, opts));
   }
   function build(S, day, tplIdx, opts) {
-    const o = opts || {};
+    let o = opts || {};
+    // (A day asked for a shorter workout, whoever builds it: short on time, at that many minutes.)
+    const ask = o.noReadiness || o.forceMult != null ? null : askedOf(S, day);
+    if (ask && ask.minutes) o = Object.assign({}, o, { short: true, minutes: ask.minutes });
     // [custom plans] A custom plan's day ('c:<plan>:<day>') is built by src/customplan.js.
     if (GH.customPlan && GH.customPlan.owns(tplIdx)) return GH.customPlan.buildSession(S, day, tplIdx, o);
     // [kinds] A session of another kind ('k:<kind>:<n>') is built by src/kinds.js.
@@ -1424,7 +1816,7 @@
     const phase = o.forceMult != null ? Object.assign({}, week.phase, { mult: o.forceMult }) : week.phase;
     const stamp = stateStamp(S);
     opStamp(S, stamp);
-    const slot = JSON.stringify([day, tplIdx, !!o.short, !!o.noReadiness, !!o.noTrim, o.forceMult == null ? null : o.forceMult, phase]);
+    const slot = JSON.stringify([day, tplIdx, o.short ? o.minutes || true : false, !!o.noReadiness, !!o.noTrim, o.forceMult == null ? null : o.forceMult, phase]);
     const key = slot.slice(0, -1) + ',' + JSON.stringify(dayStamp(S, day)) + ']' + stamp;
     const memo = sessionMemo.get(S);
     if (memo && memo.has(key)) return JSON.parse(memo.get(key));
@@ -1443,7 +1835,7 @@
     const { session, ready } = realize(S, day, dp, { short: o.short, noReadiness: o.noReadiness, phase, finisher: O ? !!dp.finisher : programFor(S.profile).finisherPerWeek >= 7 });
     // [kinds] (A strength day's own minutes, when a block of another kind follows its sets.)
     const minutes = budgetAt(S, day);
-    const budget = o.short ? Math.min(13, minutes) : minutes;
+    const budget = o.short ? Math.min(o.minutes || 13, minutes) : minutes;
     session.budget = budget;
     // Simpler sessions (complexity 1 or 2) have fewer exercises; the fit keeps to that too.
     const maxItems = S.complexity > 0 ? (S.complexity === 1 ? 5 : 4) : 0;
@@ -1458,6 +1850,13 @@
     if (kindsOn(S, day) && !o.short && !session.flare && !session.light) GH.kinds.addOn(S, session, day);
     session.estimateMin = Math.round(estimate(S, session));
     session.groups = groupsOf(session);
+    // (1.17: named for what's in it. A day shared between arms, back and abs said all three when its
+    // minutes held only two.)
+    if (from17(S, day) && !session.light && !session.flare) {
+      const does = new Set(session.items.concat(session.extras || []).flatMap((it) => [it.group === 'power' ? 'legs' : it.group].concat(it.also || [])).map((g) => UNIT_OF[g]).filter(Boolean));
+      const named = session.units.filter((u) => does.has(u)).concat([...does].filter((u) => !session.units.includes(u)));
+      if (named.length) session.title = templateTitle(named);
+    }
     assignUids(session);
     const m = memo || new Map();
     if (!memo) sessionMemo.set(S, m);
@@ -1475,15 +1874,15 @@
   const sessionMemo = new WeakMap();
   // [kinds] A kind's session, kept like the others for the state, day and options it was built for.
   function kindSession(S, day, tplIdx, o) {
-    const key = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stampOf(S)}`;
+    const key = `k|${day}|${tplIdx}|${o.short ? o.minutes || 1 : 0}|${stampOf(S)}`;
     let m = sessionMemo.get(S);
     if (m && m.has(key)) return JSON.parse(m.get(key));
-    const s = GH.kinds.buildSession(S, day, tplIdx, { short: o.short, cal: o.cal || calendar(S, day) });
+    const s = GH.kinds.buildSession(S, day, tplIdx, { short: o.short, minutes: o.minutes, cal: o.cal || calendar(S, day) });
     if (!m) sessionMemo.set(S, (m = new Map()));
     if (m.size > 24) m.delete(m.keys().next().value);
     const json = JSON.stringify(s);
     m.set(key, json);
-    const after = `k|${day}|${tplIdx}|${o.short ? 1 : 0}|${stateStamp(S)}`;
+    const after = `k|${day}|${tplIdx}|${o.short ? o.minutes || 1 : 0}|${stateStamp(S)}`;
     if (after !== key) m.set(after, json);
     return s;
   }
@@ -1507,10 +1906,12 @@
     const items = mergeSame(slots.map((s) => itemFor(S, s, day)).filter(Boolean), setMax(S, day), personal(S, day));
     // Back after a break: strength and size come back quickly when training restarts (Ogasawara
     // et al. 2013), but the first session back is a little lighter so it doesn't flatten you.
+    const now17 = from17(S, day);
     const lastDone = workoutLogs(S).filter((l) => isDone(l) && l.day < day).reduce((a, l) => Math.max(a, l.day), -Infinity);
     const gap = isFinite(lastDone) ? day - lastDone : 0;
-    const comeback = gap > 10 ? { days: gap, mult: gap > 28 ? 0.8 : 0.9 } : null;
-    if (comeback) {
+    const comeback = now17 ? comebackOf(S, day) : gap > 10 ? { days: gap, mult: gap > 28 ? 0.8 : 0.9 } : null;
+    if (comeback && now17) easeBack(S, items, comeback, day);
+    else if (comeback) {
       for (const it of items) {
         if (!it.load || it.load.kg == null || !isGymFam(it.fam) || it.load.guess) continue;
         const kg = snapLoad(S, it.load.key, it.load.kg * comeback.mult, 0, day);
@@ -1549,11 +1950,107 @@
       tests, items, extras, finisher, notes: [], mobility: cool ? cooldownItems(S, day, items, o.short) : [],
       place: placeOf(S, day), comeback,
     };
+    if (now17 && comeback && comeback.did) session.notes.push({ kind: 'comeback', text: comebackWords(comeback) });
+    if (now17) heavySets(S, session, day);
+    if (now17 && inCircuit(S, session, day)) circuit(S, session);
     pairSupersets(S, session);
     // Age and health (src/access.js): warm-up, balance and floor practice, power, rest, cool-down,
     // and a flare day's gentle range-of-motion session.
-    if (GH.access) GH.access.adjustSession(S, session, day, { tplIdx: dp.idx, days: dp.tplLen || 3, legIdx: dp.legIdx });
+    if (GH.access) GH.access.adjustSession(S, session, day, { tplIdx: dp.idx, days: dp.tplLen || 3, legIdx: dp.legIdx, legOcc: (dp.occ || {}).legs });
     return { session, ready };
+  }
+  // 1.17: back after a break, home moves come back gently too, not only the gym's weights. More than 10
+  // days off: one session at about 90%. More than 4 weeks: three, at 80, 87 and 94%. { days (off),
+  // mult, n (the sessions since) } or null. Nothing done in one moves a ladder (it.capped), so the
+  // weights and reps from before the break are there to come back to.
+  const BACK_AT = [0.8, 0.87, 0.94];
+  function comebackOf(S, day) {
+    const done = [...new Set(workoutLogs(S).filter((l) => isDone(l) && l.day < day && !l.kind).map((l) => l.day))].sort((a, b) => b - a);
+    for (let n = 0, to = day; n < 3 && n < done.length; to = done[n++]) {
+      const off = to - done[n];
+      if (off > 28) return { days: off, mult: BACK_AT[n], n };
+      if (off > 10) return n === 0 ? { days: off, mult: 0.9, n } : null;
+    }
+    return null;
+  }
+  function easeBack(S, items, back, day) {
+    for (const it of items) {
+      if (it.skill) continue;
+      const m = M().MOVES[it.moveId];
+      const L = it.load;
+      if (L && L.kg != null && (isGymFam(it.fam) || atRack(S, day)) && !L.guess) {
+        const kg = snapLoad(S, L.key, L.kg * back.mult, 0, day);
+        if (!(kg != null && kg < L.kg - 1e-6)) continue;
+        it.load = Object.assign({}, L, { kg, value: Math.round(toUnit(kg, unitsOf(S)) * 10) / 10, label: fmtLoad(S, kg, L.key, m) });
+        back.did = back.did === 'reps' ? 'both' : back.did || 'weight';
+      } else {
+        const lo = it.timed ? 10 : Math.min(it.target, Math.max(3, Math.min(rangeFor(S, m, it.fam, day)[0], m.start)));
+        const to = Math.max(lo, it.timed ? Math.round((it.target * back.mult) / 5) * 5 : Math.round(it.target * back.mult));
+        if (!(to < it.target)) continue;
+        it.target = to;
+        back.did = back.did === 'weight' ? 'both' : back.did || 'reps';
+      }
+      it.capped = true;
+    }
+  }
+  function comebackWords(c) {
+    const off = c.days >= 21 ? `${Math.round(c.days / 7)} weeks` : `${c.days} days`;
+    const what = c.did === 'weight' ? 'lighter weights' : c.did === 'reps' ? 'fewer reps' : 'lighter weights and fewer reps';
+    return c.n ? `Still easing back in after ${off} off: ${what} today, a little closer to your usual.` : `Back after ${off} off: ${what} today, so it doesn't flatten you. Your usual ${c.days > 28 ? 'comes back over the next few workouts' : 'is back next time'}.`;
+  }
+
+  // 1.17: a strength goal at a gym trains its main lifts as a strength session does: each on its own,
+  // not paired, with about 2.5 minutes between sets (longer rests kept more of the weight on the bar
+  // and built more strength, Schoenfeld et al. 2016), after two lighter sets that climb to the
+  // working weight. heavyLift says which exercises those are: the main lifts in their 4 to 8 rep
+  // range, strength in the top two goals, in sessions of 40 minutes or more (shorter ones keep the
+  // pairs, where the time goes to sets).
+  const HEAVY_REST = 150, HEAVY_MIN = 40;
+  const heavyDay = (S, day, short) => !short && from17(S, day) && (S.profile.goals || []).slice(0, 2).includes('strength') && placeOf(S, day) === 'gym' && budgetAt(S, day) >= HEAVY_MIN;
+  function heavyLift(S, it, day) {
+    const m = M().MOVES[it.moveId];
+    return !!m && it.kind === 'move' && !it.skill && !!it.load && it.load.kg != null && strengthLift(S, m, it.fam) && !ownRange(S, m, it.fam, day);
+  }
+  function heavySets(S, session, day) {
+    if (!heavyDay(S, day, session.short)) return;
+    for (const it of session.items) {
+      if (!heavyLift(S, it, day)) continue;
+      it.heavy = true;
+      if (autoRest(S)) it.rest = Math.max(it.rest, HEAVY_REST);
+      it.ramp = rampFor(S, it, day);
+    }
+  }
+  // The lighter sets before a main lift: about half the working weight for 5, then three quarters for
+  // 3, each something the bar or the rack can be set to. Warming up on the lift itself, after the
+  // general warm-up, lets more be lifted (Fradkin et al. 2010). None where the working weight is the
+  // lightest there is.
+  function rampFor(S, it, day) {
+    const kg = it.curLoad != null ? it.curLoad : it.load.kg, key = it.load.key, m = M().MOVES[it.moveId];
+    const out = [];
+    for (const [share, reps] of [[0.5, 5], [0.75, 3]]) {
+      const w = snapLoad(S, key, kg * share, 0, day);
+      if (w == null || !(w < kg - 1e-6) || out.some((x) => Math.abs(x.kg - w) < 1e-6)) continue;
+      out.push({ kg: w, reps, label: fmtLoad(S, w, key, m) });
+    }
+    return out;
+  }
+  // Seconds one of those takes: its reps, and a minute to rest and load the bar.
+  const rampSecs = (it) => (it.ramp || []).reduce((a, r) => a + r.reps * M().secPerRep(M().MOVES[it.moveId]) + 60, 0);
+
+  // 1.17: strength as a circuit, for someone who looks forward to circuits (src/kinds.js, `dense`):
+  // one set of each exercise in turn with 20 s to get to the next, and a longer rest after each
+  // round. Circuits of strength exercises built strength in the arms and legs, and fitness with it
+  // (Ramos-Campo et al. 2021). Main lifts in their 4 to 8 rep range stay out of it, done first with their own
+  // rests. Not with pairs switched off in Settings, nor on a day with fewer than three exercises.
+  const CIRCUIT = { rest: 20, round: 75 };
+  function inCircuit(S, session, day) {
+    return kindsOn(S, day) && GH.kinds.dense(S, day) && S.profile.prefs.supersets !== false && circuitItems(session).length >= 3;
+  }
+  const circuitItems = (session) => session.items.filter((it) => it.kind === 'move' && !it.skill && !it.heavy);
+  function circuit(S, session) {
+    const auto = autoRest(S);
+    session.circuit = { rest: CIRCUIT.rest, round: auto ? CIRCUIT.round : restFor(S, 'curl') };
+    for (const it of circuitItems(session)) { it.circuit = true; it.superset = null; }
   }
   // A finisher for the day, with the age and health limits on it (src/access.js).
   function finisherFor(S, day, tplIdx) {
@@ -1569,6 +2066,7 @@
       if (it.skill) return -1;
       const u = UNIT_OF[it.group];
       if (!u) return 5;
+      if (it.heavy) return 0; // (the main lifts of a strength session before everything else, while fresh)
       return u === 'abs' ? 9 : Math.min(...UNIT_GROUPS[u].map((g) => prog.tiers[g] || 3));
     };
     const ord = (it) => { const u = UNIT_OF[it.group]; return u ? ORDER_UNITS.indexOf(u) : 3; };
@@ -1583,8 +2081,23 @@
         if (partner && !seen.has(partner)) { out.push(partner); seen.add(partner); }
       }
     }
+    // (1.17: a circuit goes from one muscle to another, so each rests while the next works.)
+    if (s.circuit) {
+      const ring = out.filter((it) => it.circuit), first = out.findIndex((it) => it.circuit), turn = [];
+      while (ring.length) { const last = turn[turn.length - 1]; const k = last ? ring.findIndex((it) => !conflicts(last, it)) : 0; turn.push(ring.splice(Math.max(0, k), 1)[0]); }
+      const others = out.filter((it) => !it.circuit);
+      out.splice(0, out.length, ...others.slice(0, first), ...turn, ...others.slice(first));
+    }
     s.items = out;
     numberPairs(s.items);
+    // (1.17: a second main lift for muscles the first has warmed up needs one lighter set, not two.)
+    const warm = new Set();
+    for (const it of s.items) {
+      if (!it.ramp) continue;
+      const k = it.group === 'chest' || it.group === 'shoulders' ? 'push' : it.group;
+      if (warm.has(k) && it.ramp.length > 1) it.ramp = it.ramp.slice(-1);
+      warm.add(k);
+    }
   }
   const ORDER_UNITS = ['chest', 'legs', 'back', 'arms', 'shoulders', 'abs'];
   // Two slots can end up with the same exercise: a stand-in ladder shared by two units (a supported
@@ -1679,26 +2192,52 @@
     const bw = p.weightKg || 70;
     const lvl = programFor(p).level;
     let kg = bw * (m.ratio || RATIO[key] || 0.25) * [0.8, 1, 1.2][lvl];
+    // (1.17: a woman starts lighter than a man of her weight: the gap is widest above the waist, as in
+    // the table at the top, a little narrower here since these first guesses are careful already.)
+    if (from17(S, day) && p.sex === 'female') kg *= m.group === 'legs' ? 0.85 : 0.7;
+    // (Someone who has never trained meets a barbell with nothing on it.)
+    if (key === 'bb' && p.experience === 'never') kg = 0;
     if (p.age >= 60 || p.gentle) kg *= 0.8;
     return snapLoad(S, key, kg, 0, day);
   }
-  function fmtLoad(S, kg, key, m) {
+  // (eq: the kit, for someone with one dumbbell where others have two.)
+  function fmtLoad(S, kg, key, m, eq) {
     if (kg == null) return '';
     const u = unitsOf(S);
     const v = Math.round(toUnit(kg, u) * 10) / 10;
     const n = fmtNum(Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v);
-    if (key === 'db') return `${n} ${u} ${m && m.uni ? 'dumbbell' : 'dumbbells'}`;
+    if (key === 'db') return `${n} ${u} ${M().dbWord(m, eq)}`;
+    if (key === 'kb') return `${n} ${u} kettlebell`;
     return `${n} ${u}`;
+  }
+  // 1.17: the weight to start one of the home ladders' moves on at a gym, from its rack: about half
+  // the move's one-rep max (15 to 20 reps) by the same table that judges the home weights, or the
+  // gym's own first guess where the table has none. (Until then it was the lightest in the rack, a
+  // 5 lb dumbbell for an 86 kg man: the ladder's place in the list of weights at home.)
+  function rackStart(S, m, day) {
+    const list = (eqFor(S, day).db || []).slice().sort((a, b) => a - b).map((v) => fromUnit(v, unitsOf(S)));
+    if (!list.length) return null;
+    if (!strain(S, m, 'db', list[0])) return suggestLoad(S, m, 'db', day);
+    const ok = list.filter((kg) => !tooHeavy(S, m, 'db', kg));
+    return ok.find((kg) => strain(S, m, 'db', kg) / shown(S, m) >= 0.5) || ok.pop() || list[0];
   }
 
   function loadInfo(S, m, day, fam) {
     // (A day that starts at midnight is hour 0, not no answer.)
     const d = day != null ? day : S.active ? S.active.day : dayOf(Date.now(), S.profile.prefs && S.profile.prefs.rollHour != null ? S.profile.prefs.rollHour : 4);
     const eq = eqFor(S, d);
-    const key = M().loadFor(m, eq);
+    const key = keyOf(S, m, eq, d);
     if (!key) return null;
     const unit = S.profile.units || 'lb';
     const f = fam || m.family;
+    // 1.17: at a gym the home ladders' moves keep a weight of their own too, off the rack.
+    if (!isGymFam(f) && key === 'db' && !m.gym && atRack(S, d)) {
+      const st = S.prog[f];
+      const saved = st && st.loads ? st.loads[m.id] : null;
+      const kg = saved != null ? saved : rackStart(S, m, d);
+      if (kg == null) return null;
+      return { key, kg, value: Math.round(toUnit(kg, unit) * 10) / 10, unit, guess: saved == null, label: `${saved == null ? 'about ' : ''}${fmtLoad(S, kg, key, m)}` };
+    }
     // Gym families track the weight per exercise, in kg.
     if (isGymFam(f) && GYM_LOADS.includes(key)) {
       const st = S.prog[f];
@@ -1712,19 +2251,28 @@
       // (1.15's second-exercise ladders keep a weight of their own, even on a rung they share.)
       const st = S.prog[M().LADDERS[f] && M().LADDERS[f].since ? f : m.family];
       const w = st ? Math.min(st.w || 0, list.length - 1) : 0;
-      const value = list[Math.max(0, w)];
-      return { key, value, kg: fromUnit(value, unit), unit, label: `${fmtNum(value)} ${unit} ${key === 'db' ? (m.uni || /^(curl_conc|tri_oh1|row_chair|chest_press1|raise_lean)/.test(m.id) ? 'dumbbell' : 'dumbbells') : 'kettlebell'}` };
+      // (Never one that's too heavy for this move, whatever the ladder's other moves are done with.)
+      const value = heaviestFit(S, m, key, list.slice(0, Math.max(0, w) + 1));
+      return { key, value, kg: fromUnit(value, unit), unit, label: `${fmtNum(value)} ${unit} ${key === 'db' ? M().dbWord(m, eq) : 'kettlebell'}` };
     }
     if (key === 'ball') return { key, value: eq.ballLb, unit, label: eq.ballLb ? `${fmtNum(eq.ballLb)} ${unit} ball` : 'Ball' };
     if (key === 'band') return { key, label: 'Band' };
     return null;
   }
+  // Whether a day's weights come off a gym's rack, for 1.17's sessions.
+  const atRack = (S, day) => from17(S, day) && placeOf(S, day) === 'gym';
   // Weight choices for the player's picker around the current load (kg values, labelled).
   function loadChoices(S, item, day) {
     const L = item && item.load;
     if (!L || L.kg == null) return [];
     const m = M().MOVES[item.moveId];
     const cur = item.curLoad != null ? item.curLoad : L.kg;
+    // At home they're the weights they own of that kind, lightest first.
+    if (!m.gym && placeOf(S, day) === 'home' && (L.key === 'db' || L.key === 'kb')) {
+      const own = [...new Set(eqFor(S, day)[L.key] || [])].map((v) => fromUnit(v, unitsOf(S)));
+      if (!own.some((kg) => Math.abs(kg - cur) < 1e-6)) own.push(cur);
+      return own.sort((a, b) => a - b).map((kg) => ({ kg, label: fmtLoad(S, kg, L.key, m, eqFor(S, day)) }));
+    }
     const out = [cur];
     let lo = cur, hi = cur;
     for (let i = 0; i < 6; i++) {
@@ -1827,7 +2375,7 @@
     const [lo, hi] = rangeFor(S, m, fam, day);
     target = clampInt(target, lo, hi);
     const it = {
-      kind: 'move', fam, moveId: m.id, name: now ? M().nameOf(m, eqFor(S, day)) : m.name, group: slot.group, sets: slot.sets, target,
+      kind: 'move', fam, moveId: m.id, name: now ? M().nameOf(m, eqFor(S, day), keyOf(S, m, eqFor(S, day), day)) : m.name, group: slot.group, sets: slot.sets, target,
       timed: !!m.timed, uni: !!m.uni, rest: restFor(S, fam), load: loadInfo(S, m, day, fam),
       swappedFrom: pick.swappedFrom, superset: null,
     };
@@ -1850,14 +2398,15 @@
     const uni = list.filter((x) => M().MOVES[x].uni);
     let id = cur;
     const oneArm = M().ONE_ARM[cur];
-    if (!M().MOVES[cur].uni && oneArm && M().allowed(M().MOVES[oneArm], eqFor(S, day)) && (!GH.access || GH.access.moveOk(S.profile, oneArm, day))) id = oneArm;
+    if (!M().MOVES[cur].uni && oneArm && M().allowed(M().MOVES[oneArm], eqFor(S, day)) && (!GH.access || GH.access.moveOk(S.profile, oneArm, day)) && !notFor(S, oneArm, day)) id = oneArm;
     else if (!M().MOVES[cur].uni && uni.length) id = uni.sort((a, b) => Math.abs(all.indexOf(a) - all.indexOf(cur)) - Math.abs(all.indexOf(b) - all.indexOf(cur)))[0];
     const avoid = filtersFor(S, day).avoidJoints;
-    if ((M().MOVES[id].joints || []).some((j) => avoid.includes(j))) return null;
+    // (For the weaker side only, and only with a move that works one side at a time.)
+    const side = weakSide(S, kind);
+    if (!side || !M().MOVES[id].uni || (M().MOVES[id].joints || []).some((j) => avoid.includes(j))) return null;
     const m = M().MOVES[id];
     const st = S.prog[fam] || {};
     const target = clampInt(M().MOVES[cur].timed === m.timed ? (st.reps || m.start) : m.start, m.range[0], m.range[1]);
-    const side = S.catchup[kind].side || 'L';
     return {
       kind: 'extra', fam, moveId: id, name: m.name, group: m.group, sets: 1, target, timed: !!m.timed, uni: true,
       leadOnly: side, rest: restFor(S, fam), load: loadInfo(S, m, day), superset: null, extraKind: kind,
@@ -1874,7 +2423,7 @@
     const id = kind === 'arm' ? (list.includes('curl_std') ? 'curl_std' : list.find((x) => M().MOVES[x].load)) : (list.includes('sq_split') ? 'sq_split' : list[0]);
     if (!id) return null;
     const m = M().MOVES[id];
-    return { kind: 'test', test: kind, fam, moveId: id, name: kind === 'arm' ? 'Left vs right curl test' : 'Left vs right leg test', load: loadInfo(S, m, day), side: S.catchup[kind].side || 'L' };
+    return { kind: 'test', test: kind, fam, moveId: id, name: kind === 'arm' ? 'Left vs right curl test' : 'Left vs right leg test', load: loadInfo(S, m, day), side: leadSide(S, kind) };
   }
 
   function finisherItem(S, day) {
@@ -1931,12 +2480,12 @@
     const skip = tweaksOf(S).avoid;
     const ids = (M().WARMUP.all || M().WARMUP.kb).filter((id) => {
       const m = M().MOVES[id];
-      return m && M().allowed(m, eq) && !(m.joints || []).some((j) => avoid.includes(j)) && (id !== 'wu_halo' || upper) && !skip.includes(id);
+      return m && M().allowed(m, eq) && !(m.joints || []).some((j) => avoid.includes(j)) && (id !== 'wu_halo' || upper) && !skip.includes(id) && !notFor(S, id, day);
     });
     const w = musclesOf(items);
     // (No exercises to go by: the usual whole-body three.)
     const moves = Object.keys(w).length ? pickFor(ids, w, 3, { wu_halo: 1000 })
-      : [eq.kb && eq.kb.length ? 'wu_halo' : 'wu_circles', 'wu_angels', 'wu_squat'].filter((id) => ids.includes(id));
+      : [ids.includes('wu_halo') ? 'wu_halo' : 'wu_circles', 'wu_angels', 'wu_squat'].filter((id) => ids.includes(id));
     // Upper-body moves first, then the legs (the list's order).
     moves.sort((a, b) => ids.indexOf(a) - ids.indexOf(b));
     const pick = minutes <= 1 ? moves.slice(0, 2) : moves;
@@ -1948,7 +2497,7 @@
     const kit = eq || eqFor(S, day);
     const avoid = Object.entries(S.pain || {}).filter(([, until]) => until >= day).map(([j]) => j);
     const skip = tweaksOf(S).avoid;
-    return M().MOBILITY.filter((id) => { const m = M().MOVES[id]; return m && M().allowed(m, kit) && !(m.joints || []).some((j) => avoid.includes(j)) && !skip.includes(id); });
+    return M().MOBILITY.filter((id) => { const m = M().MOVES[id]; return m && M().allowed(m, kit) && !(m.joints || []).some((j) => avoid.includes(j)) && !skip.includes(id) && !notFor(S, id, day); });
   }
   // The cool-down: two or three stretches for the muscles the day worked.
   function cooldownItems(S, day, items, short) {
@@ -2016,7 +2565,7 @@
   // exercises left on their own, with letters not in use yet.
   function pairSupersets(S, session) {
     if (!S.profile.prefs.supersets || S.complexity > 0) return;
-    const main = session.items.filter((it) => it.group !== 'abs' && !it.skill && it.kind === 'move');
+    const main = session.items.filter((it) => it.group !== 'abs' && !it.skill && it.kind === 'move' && !it.heavy && !it.circuit);
     const free = new Set(main.filter((it) => !it.superset));
     const used = new Set(session.items.filter((it) => it.superset).map((it) => it.superset[0]));
     const letters = 'ABCDEFGHIJ'.split('').filter((k) => !used.has(k));
@@ -2077,16 +2626,24 @@
   // Which limb a one-sided move works, 'leg' or 'arm': the one its figure leads with, else its
   // family's (squats, hinges and bridges are leg work).
   function sideKind(it) {
+    if (it === 'arm' || it === 'leg') return it;
     const m = moveOf(it);
     const limb = m && m.leadLimbs && m.leadLimbs[0];
     if (limb) return limb[0] === 'l' ? 'leg' : 'arm';
     return LEG_FAMS.includes((it && it.fam) || (m && m.family)) ? 'leg' : 'arm';
   }
-  // The side that goes first: the weaker one, where a left vs right test or set-up said which
-  // (S.catchup), for that limb; left otherwise.
+  // The side that goes first, for a limb ('arm', 'leg') or the limb an item works: the weaker one, or
+  // left where neither is. It's only the order: it doesn't make that side weaker (weakSide).
   function leadSide(S, it) {
     const c = (S && S.catchup) || {};
     return (c[sideKind(it)] || {}).side || 'L';
+  }
+  // The weaker side of a limb, 'L' or 'R', or null when neither is: set-up named none, and the last
+  // left vs right test leaves no gap. Whatever calls a side weaker, marks it, gives it the extra set
+  // or holds the other side to what it did asks this.
+  function weakSide(S, it) {
+    const c = ((S && S.catchup) || {})[sideKind(it)];
+    return c && c.active ? c.side || 'L' : null;
   }
   const otherSide = (side) => (side === 'L' ? 'R' : 'L');
   // A timed one-sided warm-up, stretch or finisher round keeps its length: each side gets half of
@@ -2123,9 +2680,14 @@
           if (k < partner.sets) sec += secsPerSet(partner) + Math.max(it.rest, partner.rest);
         }
         sec += 15;
+      } else if (it.circuit && s.circuit) {
+        // (1.17: a circuit's exercises take turns, a short move between them and a rest after each round.)
+        const ring = items.filter((x) => x.circuit);
+        for (const x of ring) { done.add(x); sec += x.sets * (secsPerSet(x) + s.circuit.rest) + 15; }
+        sec += Math.max(...ring.map((x) => x.sets)) * (s.circuit.round - s.circuit.rest);
       } else {
         done.add(it);
-        sec += it.sets * (secsPerSet(it) + it.rest) + 15;
+        sec += it.sets * (secsPerSet(it) + it.rest) + 15 + (it.ramp ? rampSecs(it) : 0);
       }
     }
     // (A one-sided finisher does both sides in every round, with a moment to change over between.)
@@ -2293,7 +2855,19 @@
           if (k < it.sets) setSteps(it, k, k < partner.sets ? 20 : it.rest);
           if (k < partner.sets) setSteps(partner, k, Math.max(it.rest, partner.rest));
         }
+      } else if (it.circuit && s.circuit) {
+        const ring = items.filter((x) => x.circuit);
+        for (const x of ring) done.add(x);
+        for (let k = 0; k < Math.max(...ring.map((x) => x.sets)); k++) {
+          const round = ring.filter((x) => k < x.sets);
+          round.forEach((x, i) => setSteps(x, k, i < round.length - 1 ? s.circuit.rest : s.circuit.round));
+        }
       } else {
+        // (1.17: a main lift's lighter sets first, as warm-up steps of its own: lift names the exercise.)
+        (it.ramp || []).forEach((r, i, all) => out.push({
+          kind: 'warmup', target: r.reps, timed: false, lift: it.uid || it.moveId,
+          item: { kind: 'warmup', moveId: it.moveId, name: `${it.name}, warm-up set${all.length > 1 ? ` ${i + 1}` : ''}`, timed: false, target: r.reps, uni: false, load: { key: it.load.key, kg: r.kg, label: r.label } },
+        }));
         done.add(it);
         for (let k = 0; k < it.sets; k++) setSteps(it, k, it.rest);
       }
@@ -2347,11 +2921,11 @@
     for (const it of session.items.concat(session.extras)) if (it.kind === 'move' || it.kind === 'extra') it.effort = effortFor(S, it, session.phase, day);
     const st = steps(S, session);
     S.active = {
-      day, tpl: tplIdx, startedAt: o.now || Date.now(), short: !!o.short, session, steps: st, idx: 0,
-      logs: session.items.concat(session.extras).map((it) => ({ fam: it.fam, moveId: it.moveId, kind: it.kind, target: it.target, sets: [], rir: null, aim: it.effort ? it.effort.key : null, timed: it.timed, group: it.group, uni: it.uni })),
+      day, tpl: tplIdx, startedAt: o.now || Date.now(), short: !!session.short, session, steps: st, idx: 0,
+      logs: session.items.concat(session.extras).map((it) => Object.assign({ fam: it.fam, moveId: it.moveId, kind: it.kind, target: it.target, sets: [], rir: null, aim: it.effort ? it.effort.key : null, timed: it.timed, group: it.group, uni: it.uni }, it.capped ? { capped: true } : null)),
       // [kinds] (A session of another kind counts its timed rounds here too.)
       finisher: session.finisher ? { moveId: session.finisher.moveId, rounds: 0, rir: null } : session.kind && st.some((x) => x.kind === 'interval') ? { moveId: st.find((x) => x.kind === 'interval').item.moveId, rounds: 0, rir: null } : null,
-      tests: {}, warmupDone: 0,
+      tests: {}, warmupDone: 0, activeMs: 0, markAt: o.now || Date.now(),
     };
     if (pulled) S.active.pulled = Object.assign({}, pulled);
     return { session, steps: st };
@@ -2391,25 +2965,61 @@
     return all.indexOf(item);
   }
 
-  // Record one step. result: { reps } | { secs } | { value } (tests)
+  // The time spent on the workout (A.activeMs) adds up as its steps are done: what's passed since the
+  // last one (A.markAt), 5 minutes at most on top of the step's own clock, so a workout put down for
+  // an hour, or left till the next day, doesn't count the wait. (One begun before 1.16.1 has no mark
+  // yet: as much for each step it has behind it.)
+  const GAP = 5 * 60000;
+  function clock(A, now) {
+    if (!A || !(now > 0)) return;
+    const st = A.steps[A.idx];
+    const own = !st ? 0 : st.kind === 'interval' ? st.work : st.timed || st.item.timed ? st.target || st.item.target || 0 : 0;
+    const gap = now - (A.markAt || A.startedAt), most = GAP * (A.markAt ? 1 : A.idx + 1) + own * 1000;
+    A.activeMs = (A.activeMs || 0) + Math.max(0, Math.min(gap, most));
+    A.markAt = now;
+  }
+
+  // What's been done so far: { planned, doneSets, pct (the share of it, which decides whether it
+  // counts: isDone) }; of a session of another kind, min and of too (minutes done and planned), and
+  // pct goes by its time. cut: seconds run on the step that's on screen, of a round or a walk (A.cut:
+  // as Finish now left it).
+  function doneOf(A, cut) {
+    const planned = A.session.items.reduce((a, it) => a + it.sets, 0) + A.session.extras.length;
+    const doneSets = A.logs.reduce((a, l) => a + new Set(l.sets.map((x) => x.set + (l.kind === 'extra' ? 'x' : ''))).size, 0);
+    // A session with no sets counts only when gentle range of motion was the point (a flare day);
+    // an empty workout (a light day in its place, see lightInstead) isn't a workout done.
+    // (And of a flare day's moves, when more were done than skipped.)
+    const past = A.steps.slice(0, A.idx), did = past.filter((st) => !st.skipped).length;
+    const pct = planned ? Math.min(1, doneSets / planned) : A.session.flare && did && did * 2 >= past.length ? 1 : 0;
+    const out = { planned, doneSets, pct };
+    return A.session.kind && GH.kinds ? Object.assign(out, GH.kinds.doneOf(A, cut == null ? A.cut : cut)) : out;
+  }
+
+  // Record one step. result: { reps } | { secs } | { value } (tests). A round or a walk takes the
+  // seconds really done ({ secs }); skipped: it was passed over ({ skipped: true, secs }), so it isn't
+  // a round done, and its seconds only count as time. now: the time it was done, for the clock above.
   function completeStep(S, result) {
     const A = S.active;
     if (!A) return null;
     const st = A.steps[A.idx];
     if (!st) return null;
     const r = result || {};
+    clock(A, r.now);
+    if (r.skipped) st.skipped = true;
+    delete A.cut;
     if (st.kind === 'set') {
       const i = itemIndex(A, st.item);
       const log = A.logs[i];
-      const target = currentTarget(A, st);
-      const amount = st.item.timed ? (r.secs != null ? r.secs : target) : (r.reps != null ? r.reps : target);
+      const target = currentTarget(A, st, S);
+      // (A second side skipped in the changeover: none done on it, and nothing learned from that.)
+      const amount = r.skipped ? 0 : st.item.timed ? (r.secs != null ? r.secs : target) : (r.reps != null ? r.reps : target);
       // The weight used, when the move is loaded: what the person picked, else the planned load.
       if (r.load != null) st.item.curLoad = r.load;
       const L = st.item.load;
       const load = st.item.curLoad != null ? st.item.curLoad : L && L.kg != null && L.key !== 'band' && L.key !== 'ball' ? L.kg : null;
       log.sets.push(load != null ? { set: st.set, side: st.side || null, amount, target, load } : { set: st.set, side: st.side || null, amount, target });
-      // Fewer reps than asked lowers what follows; the second side never does more than the first.
-      if (amount < target) st.item.curTarget = Math.min(st.item.curTarget || target, amount + (st.item.timed ? 5 : 1));
+      // Fewer reps than asked lowers what follows (on that side alone, with no weaker one: lowerTarget).
+      if (amount < target && !r.skipped) lowerTarget(S, st, target, amount);
     } else if (st.kind === 'test') {
       A.tests[st.item.test] = A.tests[st.item.test] || {};
       A.tests[st.item.test][st.side] = r.value || 0;
@@ -2420,35 +3030,52 @@
         if (!was[st.item.test]) was[st.item.test] = JSON.parse(JSON.stringify(S.catchup[st.item.test]));
         const res = recordTest(S, A.day, st.item.test, t.L, t.R);
         A.testLines = (A.testLines || []).concat(res.line);
-        // A closed gap drops the extra lead set from this session too.
-        if (!res.active) {
-          const drop = new Set(A.session.extras.filter((x) => x.extraKind === st.item.test));
-          A.steps = A.steps.filter((x, k) => k <= A.idx || !drop.has(x.item));
-        }
+        sidesAfterTest(S, A, st.item.test);
       }
     } else if (st.kind === 'interval') {
       // (A one-sided round is done once its second side is.)
-      if (A.finisher && !(st.side && st.first)) A.finisher.rounds++;
+      if (A.finisher && !r.skipped && !(st.side && st.first)) A.finisher.rounds++;
       // [kinds] In a session of another kind each timed round or hold is logged against its move,
-      // as a set is, so what's done counts the same way (both sides of a hold as one).
+      // as a set is, so what's done counts the same way (both sides of a hold as one). A skipped one
+      // isn't; the seconds it ran are kept beside the sets (part).
       const i = A.session.kind ? itemIndex(A, st.item) : -1;
-      if (i >= 0) A.logs[i].sets.push({ set: st.set || 0, side: st.side || null, amount: st.work, target: st.work });
-    } else if (st.kind === 'warmup') A.warmupDone++;
+      const secs = r.secs != null ? clampInt(r.secs, 0, st.work) : r.skipped ? 0 : st.work;
+      if (i >= 0 && !r.skipped) A.logs[i].sets.push({ set: st.set || 0, side: st.side || null, amount: secs, target: st.work });
+      else if (i >= 0 && secs) A.logs[i].part = (A.logs[i].part || 0) + secs;
+    } else if (st.kind === 'warmup' && !r.skipped) A.warmupDone++;
     A.idx++;
     return A.steps[A.idx] || null;
   }
 
-  // Target for a step: the item's (possibly lowered) target; the second side matches the first.
-  function currentTarget(A, st) {
+  // Target for a step: the item's (possibly lowered) target. With a weaker side, which goes first,
+  // the other never does more than it did; with two equal sides each has its own.
+  function currentTarget(A, st, S) {
     if (st.kind !== 'set') return st.target || (st.item && st.item.target);
     const it = st.item;
-    let t = it.curTarget || it.target;
-    if (it.uni && st.first === false) {
-      const i = itemIndex(A, it);
-      const prev = A.logs[i].sets.filter((x) => x.set === st.set);
-      if (prev.length) t = Math.min(t, prev[prev.length - 1].amount);
-    }
-    return t;
+    const t = Math.min(it.curTarget || it.target, (it.curBy && it.curBy[st.side]) || Infinity);
+    if (!it.uni || !heldToFirst(S, st)) return t;
+    const prev = A.logs[itemIndex(A, it)].sets.filter((x) => x.set === st.set);
+    return prev.length ? Math.min(t, prev[prev.length - 1].amount) : t;
+  }
+  // Whether a step is the stronger side's, done after the weaker one's.
+  const heldToFirst = (S, st) => st.first === false && weakSide(S, st.item) === otherSide(st.side);
+  // Fewer reps than asked lowers what follows: for both sides where one is held to the other, else
+  // for the side that fell short.
+  function lowerTarget(S, st, target, amount) {
+    const it = st.item, to = amount + (it.timed ? 5 : 1);
+    if (st.side && !st.leadOnly && !weakSide(S, it)) { const by = it.curBy || (it.curBy = {}); by[st.side] = Math.min(by[st.side] || target, to); }
+    else it.curTarget = Math.min(it.curTarget || target, to);
+  }
+  // What a test just found is how the rest of the workout goes: the weaker side first and its extra
+  // set on that side, or no extra set when neither is.
+  function sidesAfterTest(S, A, kind) {
+    const weak = weakSide(S, kind), lead = leadSide(S, kind);
+    A.steps = A.steps.filter((st, k) => {
+      if (k <= A.idx || !st.side || st.kind === 'test' || sideKind(st.item) !== kind) return true;
+      if (st.leadOnly) { if (weak) st.side = st.item.leadOnly = weak; return !!weak; }
+      if (typeof st.first === 'boolean') st.side = st.first ? lead : otherSide(lead);
+      return true;
+    });
   }
 
   // Correct the amount logged on the step just finished (the rest screen's "Change").
@@ -2462,7 +3089,7 @@
     if (!last) return false;
     if (amount != null) last.amount = Math.max(0, Math.round(amount));
     if (load != null && load > 0) { last.load = load; st.item.curLoad = load; }
-    if (last.amount < last.target) st.item.curTarget = Math.min(st.item.curTarget || last.target, last.amount + (st.item.timed ? 5 : 1));
+    if (last.amount < last.target) lowerTarget(S, st, last.target, last.amount);
     return true;
   }
   // The weight for the rest of this exercise (the player's weight picker).
@@ -2489,8 +3116,10 @@
     const st = S.prog[fam] || {};
     item.moveId = newMoveId; item.name = m.name;
     item.target = clampInt(st.rung === newMoveId ? st.reps : m.start, m.range[0], m.range[1]);
-    item.curTarget = null; item.curLoad = null;
+    item.curTarget = null; item.curBy = null; item.curLoad = null;
     item.timed = !!m.timed; item.uni = !!m.uni; item.load = loadInfo(S, m, A ? A.day : null, fam); item.swapped = true;
+    delete item.capped;
+    if (item.heavy) { item.heavy = heavyLift(S, item, A ? A.day : null); if (item.heavy) item.ramp = rampFor(S, item, A ? A.day : null); else delete item.ramp; }
     if (A) {
       const i = itemIndex(A, item);
       item.fam = fam;
@@ -2505,8 +3134,9 @@
       const remaining = [];
       const countDone = new Map();
       for (const s of doneSteps) if (s.kind === 'set') countDone.set(s.item, (countDone.get(s.item) || 0) + 1);
+      const begun = new Set(doneSteps.map((x) => x.lift || (x.kind === 'set' && x.item && (x.item.uid || x.item.moveId))).filter(Boolean));
       for (const s of fresh) {
-        if (s.kind === 'warmup' || s.kind === 'test') continue;
+        if (s.lift ? begun.has(s.lift) : s.kind === 'warmup' || s.kind === 'test') continue;
         if (s.kind === 'set' && countDone.get(s.item) > 0) { countDone.set(s.item, countDone.get(s.item) - 1); continue; }
         if (s.kind === 'interval' && doneSteps.some((d) => d.kind === 'interval' && d.round === s.round && (d.side || null) === (s.side || null))) continue;
         remaining.push(s);
@@ -2544,6 +3174,9 @@
     const A = S.active;
     if (!A) return null;
     const c = Object.assign({}, checkin || {});
+    // Finished part-way through a round or a walk (A.cut): the seconds of it done.
+    const last = A.steps[A.idx];
+    if (A.cut > 0 && last && last.kind === 'interval') completeStep(S, last.item.cardio ? { secs: A.cut } : { secs: A.cut, skipped: true });
     // A flare day's gentle range of motion (src/access.js) says nothing about training volume.
     if (A.session && A.session.flare) { c.rating = null; c.complicated = null; }
     // [kinds] Nor does a session of another kind (a walk, a flow, intervals): its rating moves its
@@ -2555,12 +3188,9 @@
     const deload = !!(week && week.phase.deload);
     const lines = [];
     const celebrate = [];
-    const planned = A.session.items.reduce((a, it) => a + it.sets, 0) + A.session.extras.length;
-    const doneSets = A.logs.reduce((a, l) => a + new Set(l.sets.map((x) => x.set + (l.kind === 'extra' ? 'x' : ''))).size, 0);
-    // A session with no sets counts only when gentle range of motion was the point (a flare day);
-    // an empty workout (a light day in its place, see lightInstead) isn't a workout done.
-    const pct = planned ? Math.min(1, doneSets / planned) : A.session.flare ? 1 : 0;
+    const { planned, doneSets, pct } = doneOf(A);
     // 1. Reps and rungs from the per-exercise answers.
+    A.finishing = true;
     for (let i = 0; i < A.logs.length; i++) {
       const log = A.logs[i];
       if (log.kind !== 'move' || !log.sets.length) continue;
@@ -2568,7 +3198,7 @@
       const before = progSnap(S, fam, log.moveId);
       // [custom plans] Their exercises move on from the plan's own numbers (src/customplan.js).
       const planItem = A.session.custom && GH.customPlan ? A.session.items.concat(A.session.extras)[i] : null;
-      const res = planItem ? GH.customPlan.progress(S, log, deload, A.day, planItem) : progress(S, log, deload, A.day);
+      const res = planItem ? GH.customPlan.progress(S, log, deload, A.day, planItem) : progress(S, log, deload, A.day, A.session.items.concat(A.session.extras)[i]);
       log.outcome = planItem ? res.outcome || 'hold' : outcomeOf(before, progSnap(S, fam, log.moveId), isGymFam(fam));
       if (res.line) lines.push(res.line);
       for (const c2 of res.celebrate || []) celebrate.push(c2);
@@ -2577,7 +3207,9 @@
       const ff = (A.session.finisher && A.session.finisher.fam) || 'finisher';
       const st = S.prog[ff] || (S.prog[ff] = { rung: A.finisher.moveId, reps: 0, best: {} });
       // 3 left (or, before 1.13, 3 or more) moves the intervals on a step; 4 or more, two.
-      const up = A.finisher.rir === '4' ? 2 : A.finisher.rir === '3' ? 1 : 0;
+      // (With every round done: one that was skipped says nothing about the next step.)
+      const all = !A.session.finisher || A.finisher.rounds >= A.session.finisher.rounds;
+      const up = !all ? 0 : A.finisher.rir === '4' ? 2 : A.finisher.rir === '3' ? 1 : 0;
       if (up && !deload && (st.fmt || 0) < 4) {
         st.fmt = Math.min(4, (st.fmt || 0) + up);
         lines.push({ text: 'Finisher: longer work intervals', why: 'you had plenty left' });
@@ -2590,7 +3222,9 @@
     const r = readinessAtStart(A) || readiness(S, A.day);
     if (c.rating === 'easy') {
       S.hardStreak = 0;
-      const bumped = tier1.filter((g) => { if (S.vol[g] < prog.cap[g]) { S.vol[g]++; return true; } return false; });
+      const more = addsSets(S, tier1.filter((g) => S.vol[g] < prog.cap[g]), A.day, weekStart(A.day));
+      for (const g of more) S.vol[g]++;
+      const bumped = more.filter((g) => !more.seen || more.seen.includes(g));
       if (bumped.length) lines.push({ text: `${listNames(bumped)} +1 set a week`, why: 'you rated it too easy' });
     } else if (c.rating === 'hard') {
       S.hardStreak = (S.hardStreak || 0) + 1;
@@ -2648,6 +3282,8 @@
     // 7. Save the log.
     const entry = {
       type: 'workout', day: A.day, tpl: A.tpl, startedAt: A.startedAt, endedAt: c.now || Date.now(), short: A.short,
+      // (endedAt is when it was checked in; activeMs the time spent on it: minutesOf.)
+      activeMs: Math.round(A.activeMs || 0),
       title: A.session.title, items: A.logs, finisher: A.finisher, pct, planned, doneSets, checkedIn: true,
       checkin: { rating: c.rating || c.kindRating || null, complicated: c.complicated == null ? null : c.complicated, pain: c.pain || [] },
       readiness: { badSleep: !!r.badSleep, low: !!r.low, minus: r.minus || 0 }, phase: A.session.phase, lines, celebrate,
@@ -2688,7 +3324,8 @@
   }
 
   // Per-exercise progression from the reps-in-reserve answer.
-  function progress(S, log, deload, day) {
+  // (item: the session's, for the weight picked on it in the player.)
+  function progress(S, log, deload, day, item) {
     const m = M().MOVES[log.moveId];
     const fam = log.fam && M().LADDERS[log.fam] ? log.fam : m.family;
     repin(S, fam, log);
@@ -2698,10 +3335,13 @@
     if (isGymFam(fam)) return progressGym(S, fam, log, deload, day);
     const st = S.prog[fam];
     if (!st) return {};
+    // 1.17: off a gym's rack the home ladders' moves go by weight, as the gym's own do.
+    if (atRack(S, day) && log.sets.some((x) => x.load > 0)) return progressGym(S, fam, log, deload, day);
     const res = { celebrate: [] };
     const firstSide = log.uni ? log.sets.filter((_, k) => k % 2 === 0) : log.sets;
     const best = Math.max(...firstSide.map((x) => x.amount));
     // PRs: best reps (or hold) at this rung, celebrated once each.
+    st.best = st.best || {};
     const prKey = log.moveId;
     const prevBest = st.best[prKey] || 0;
     if (best > prevBest) {
@@ -2710,10 +3350,22 @@
       if (prevBest > 0 && !S.celebrated[key]) { S.celebrated[key] = day; res.celebrate.push({ kind: 'pr', text: `New best: ${best}${log.timed ? ' s' : ''} ${m.name.toLowerCase()}` }); }
     }
     if (st.cooldown > 0) st.cooldown--;
+    // A weight picked in the player in place of the plan's (one they own) is the one the ladder goes on
+    // from: it's what they wanted to lift.
+    const at = item && item.load, last = item && item.curLoad;
+    if (at && at.kg != null && last > 0 && Math.abs(last - at.kg) > 1e-6 && placeOf(S, day) !== 'gym') {
+      const i = (eqFor(S, day)[at.key] || []).slice().sort((a, b) => a - b).findIndex((v) => Math.abs(fromUnit(v, unitsOf(S)) - last) < 1e-6);
+      if (i >= 0) st.w = i;
+    }
     // A swap doesn't move its own ladder; a fast-up version (src/access.js) counts as its base rung,
     // and so does its one-arm version (1.15, oneArm).
     if (log.moveId !== st.rung && m.powerOf !== st.rung && M().ONE_ARM15[st.rung] !== log.moveId) return res;
     if (deload) return res;
+    // 1.17: an exercise done for fewer reps than its level has (ten of a crunch in a core block, the
+    // first session back after a break) is no test of that level, and fast reps are an exercise of
+    // their own beside it: neither moves it, up or down.
+    const now = from17(S, day);
+    if (now && (log.capped || m.powerOf)) return res;
     const [lo, hi] = rangeFor(S, m, fam, day);
     const target = log.target;
     const allHit = firstSide.every((x) => x.amount >= target) && firstSide.length > 0;
@@ -2726,10 +3378,13 @@
     if (allHit && go.pace) {
       if (st.reps >= hi) {
         // (1.15: a long or light set, aim 0-2, moves on from the top of its range the second
-        // session running that every set got there, whatever was left: see AIMS.)
-        const twice = log.aim === '02' && (st.top = (st.top || 0) + 1) >= 2;
-        const up = go.harder || twice ? levelUp(S, fam, day) : null;
+        // session running that every set got there, whatever was left: see AIMS. 1.17: so does every
+        // aim. Someone doing just what's asked says "1-2 left" every time, and until then that
+        // never brought a harder version: three sets of ten push-ups for 12 weeks.)
+        const twice = (now || log.aim === '02') && (st.top = (st.top || 0) + 1) >= 2;
+        const up = go.harder || twice ? levelUp(S, fam, day, topWords(log, go.harder ? 1 : st.top)) : null;
         if (up) { st.top = 0; res.line = up.line; if (up.celebrate) res.celebrate.push(up.celebrate); }
+        else if (now && (go.harder || twice) && !(st.cooldown > 0) && !isPinned(S, st.rung)) res.line = topped(S, st, m, fam, hi, log, day);
       } else {
         st.top = 0;
         const base = go.pace === 1 ? (log.timed ? 5 : st.reps < 12 ? 1 : 2) : (log.timed ? 5 : 1) * go.pace;
@@ -2745,7 +3400,14 @@
           const list = rungs(S, fam, day);
           const all = M().LADDERS[fam].rungs;
           const lower = list.filter((x) => all.indexOf(x) < all.indexOf(st.rung)).pop();
-          if (lower) {
+          // (1.16.1: a lighter weight first, where they have one, then an easier move.)
+          const L = loadInfo(S, m, day, fam);
+          const weights = L && (L.key === 'db' || L.key === 'kb') ? eqFor(S, day)[L.key].slice().sort((a, b) => a - b) : [];
+          const lighter = weights.indexOf(L && L.value) - 1;
+          if (lighter >= 0) {
+            st.w = lighter; st.reps = clampInt(Math.round((lo + hi) / 2), lo, hi); st.short = 0; st.cooldown = 2;
+            res.line = { text: `${name} → ${fmtNum(weights[lighter])} ${unitsOf(S)}`, why: 'below the rep range twice' };
+          } else if (lower) {
             const lm = M().MOVES[lower];
             st.rung = lower; st.reps = clampInt(Math.round((lm.range[0] + lm.range[1]) / 2), lm.range[0], lm.range[1]); st.short = 0; st.cooldown = 2;
             res.line = { text: `${name} → ${lm.name}`, why: 'below the rep range twice' };
@@ -2774,11 +3436,13 @@
   }
 
   // 1.15: a ladder standing on a rung that isn't the right exercise (weak) moves onto the one the
-  // plan gave in its place the first time that's done, and progresses from there.
+  // plan gave in its place the first time that's done, and progresses from there. (1.16.1: and one
+  // standing on a rung that's no longer for them, notFor, or that their body's rules leave out.)
   function reseat(S, fam, log, day) {
     const st = S.prog[fam];
     const m = M().MOVES[log.moveId];
-    if (!st || !m || st.rung === log.moveId || !personal(S, day) || !M().LADDERS[fam] || !M().LADDERS[fam].rungs.includes(log.moveId) || !weak(S, st.rung, day)) return;
+    if (!st || !m || st.rung === log.moveId || !M().LADDERS[fam] || !M().LADDERS[fam].rungs.includes(log.moveId)) return;
+    if (!notFor(S, st.rung, day) && !(personal(S, day) && weak(S, st.rung, day)) && !(GH.access && !GH.access.moveOk(S.profile, st.rung, day))) return;
     const [lo, hi] = rangeFor(S, m, fam);
     Object.assign(st, { rung: log.moveId, reps: clampInt(log.target || m.start, lo, hi), short: 0, cooldown: 0 });
   }
@@ -2797,15 +3461,30 @@
   const strengthLift = (S, m, fam) => !m.timed && !!m.load && MAIN_LIFTS.includes(fam) && (S.profile.goals || []).slice(0, 2).includes('strength');
   // The rep range a health condition sets (src/access.js repRange), or null for the usual.
   const ownRange = (S, m, fam, day) => (GH.access && GH.access.repRange ? GH.access.repRange(S, m, fam, day) : null);
-  function rangeFor(S, m, fam, day) {
+  // (plain: without what progressGym adds to it, ext.)
+  function rangeFor(S, m, fam, day, plain) {
     const own = ownRange(S, m, fam, day);
     if (own) return own;
+    // (Asked after a set, as its exercise moves on: the workout's own day.)
+    const d = day != null ? day : S.active && S.active.day != null ? S.active.day : null;
     let [lo, hi] = m.range;
+    // (1.17: the hardest version this person can do here goes on by reps, to 20, or to a minute's
+    // hold: progress.)
+    const more = !plain && !isGymFam(fam) && S.prog && S.prog[fam] && S.prog[fam].ext && S.prog[fam].ext[m.id] && from17(S, d);
+    if (more) return [lo, Math.max(hi, m.timed ? 60 : 20)];
     if (m.timed) return [lo, hi];
     // 1.15: sets stop at 20 reps, and past that a harder version comes instead. Longer sets build
     // no more (anything to the end within about 35 reps counts, Schoenfeld et al. 2021), take longer
     // and feel worse (25-30 rep sets were rated clearly less pleasant than 8-12, Ribeiro et al. 2019).
     if (hi > 20 && lo <= 12 && personal(S, day)) hi = 20;
+    // (1.17: a gym exercise whose next weight is out of reach for now, or that has none, goes on by
+    // reps to 20: progressGym. And a home move done off a gym's rack stops at 15, where the next
+    // dumbbell along is the better step.)
+    if (isGymFam(fam) && from17(S, d)) {
+      const st17 = S.prog && S.prog[fam];
+      if (!m.gym && m.load && hi > 15 && lo <= 10) hi = 15;
+      if (!plain && st17 && st17.ext && st17.ext[m.id]) return [strengthLift(S, m, fam) ? Math.min(lo, 4) : lo, 20];
+    }
     const top = (S.profile.goals || []).slice(0, 2);
     if (strengthLift(S, m, fam)) return [Math.min(lo, 4), Math.max(Math.min(hi, 8), Math.min(lo, 4) + 3)];
     if (top.includes('strength') && HOME_COMPOUND.includes(fam)) return [5, 10];
@@ -2901,6 +3580,7 @@
     if (a === '12') return 'you had 1-2 left';
     if (a === '4') return 'you had 4 or more left';
     if (a === '3') return log.aim ? 'you had 3 left' : 'you had 3+ left';
+    if (a === '0' && log.aim === '02') return 'you went right to your limit';
     return '';
   }
 
@@ -2932,8 +3612,14 @@
         const k = `e1rm:${m.id}:${Math.round(e)}`;
         if (!S.celebrated[k]) { S.celebrated[k] = day; res.celebrate.push({ kind: 'pr', text: `New best: ${m.name.toLowerCase()}, ${fmtLoad(S, top.load, key, m)} × ${top.amount}` }); }
       }
-      st.e1rm[m.id] = { best: Math.max(e, prev ? prev.best : 0), last: e, day, hist: ((prev && prev.hist) || []).concat([[day, Math.round(e * 10) / 10]]).slice(-30) };
-      st.loads[m.id] = work;
+      // (1.17: with the weight and the reps a set, which say whether it's stuck.)
+      const top = loaded.filter((x) => x.load === work);
+      const note = [day, Math.round(e * 10) / 10].concat(from17(S, day) ? [Math.round(work * 10) / 10, Math.round((top.reduce((a, x) => a + x.amount, 0) / top.length) * 10) / 10] : []);
+      // (A gentler session back after a break leaves both as they were.)
+      if (!(from17(S, day) && log.capped && st.loads[m.id] > work)) {
+        st.e1rm[m.id] = { best: Math.max(e, prev ? prev.best : 0), last: e, day, hist: ((prev && prev.hist) || []).concat([note]).slice(-30) };
+        st.loads[m.id] = work;
+      }
     } else {
       const best = Math.max(...firstSide.map((x) => x.amount));
       const prevBest = st.best[m.id] || 0;
@@ -2944,27 +3630,44 @@
       }
     }
     if (st.cooldown > 0) st.cooldown--;
-    if (log.moveId !== st.rung || deload) return res;
+    // (A fast-up version counts as its own exercise, src/access.js, with a weight of its own.)
+    if ((log.moveId !== st.rung && m.powerOf !== st.rung && !(m.powerOf && from17(S, day))) || deload) return res;
+    // (1.17: fast reps on a machine: a step heavier after three sessions with every rep still quick.)
+    const now = from17(S, day);
+    if (now && m.powerOf) {
+      const quick = work != null && key && firstSide.every((x) => x.amount >= log.target) && effortStep(log).pace > 0;
+      st.fast = quick ? (st.fast || 0) + 1 : 0;
+      const next = st.fast >= 3 ? snapLoad(S, key, work, +1, day) : null;
+      if (next != null && next > work + 1e-6) { st.fast = 0; st.loads[m.id] = next; res.line = { text: `${m.name} → ${fmtLoad(S, next, key, m)}`, why: 'three sessions with every rep quick' }; }
+      return res;
+    }
     // Three sessions in a row with no gain on this exercise: switch to the next option in the pool
     // (a different bar, angle or machine). Some variation can help, rotating constantly doesn't
     // (Kassiano et al. 2022), so it happens at most once every three weeks per muscle slot.
+    // (1.17: no gain is neither weight nor reps going up over three sessions at the same weight.
+    // Until then it went by the estimated max, which dips each time a heavier weight starts its reps
+    // again, so a squat going up every other session was swapped as stuck.)
     const hist = (st.e1rm[m.id] && st.e1rm[m.id].hist) || [];
-    if (hist.length >= 4 && !(st.rotatedAt > day - 21) && !isPinned(S, m.id)) {
-      const recent = hist.slice(-3).map((x) => x[1]);
-      const before = hist[hist.length - 4][1];
-      if (Math.max(...recent) <= before * 1.005) {
+    if (hist.length >= 4 && !(st.rotatedAt > day - 21) && !isPinned(S, st.rung) && (!now || isGymFam(fam))) {
+      const last = hist.slice(-4);
+      const flat = now ? last.every((x) => x[2] != null && x[2] === last[0][2]) && Math.max(...last.slice(1).map((x) => x[3])) <= last[0][3]
+        : Math.max(...last.slice(1).map((x) => x[1])) <= last[0][1] * 1.005;
+      if (flat) {
         const list = rungs(S, fam, day);
-        const at = list.indexOf(m.id);
-        const next = list.length > 1 ? list[(at + 1) % list.length] : null;
-        if (next && next !== m.id) {
+        const at = list.indexOf(st.rung);
+        // (1.17: not the one the group's other exercise is on.)
+        const twin = now && S.prog[TWIN[fam]] ? S.prog[TWIN[fam]].rung : null;
+        const next = list.length > 1 ? list.slice(at + 1).concat(list.slice(0, at)).find((x) => x !== twin) : null;
+        if (next && next !== st.rung) {
           const nm = M().MOVES[next];
           const [nlo, nhi] = rangeFor(S, nm, fam);
-          st.rung = next; st.reps = clampInt(nm.start, nlo, nhi); st.short = 0; st.rotatedAt = day;
-          res.line = { text: `${m.name} → ${nm.name}`, why: 'no progress in three sessions: a new angle often helps' };
+          st.rung = next; st.reps = clampInt(now && strengthLift(S, nm, fam) ? Math.min(nm.start, nhi - 2) : nm.start, nlo, nhi); st.short = 0; st.rotatedAt = day;
+          res.line = { text: `${m.name} → ${nm.name}`, why: now && st.ext && st.ext[m.id] ? 'as many reps as this weight is good for, so a new angle' : 'no progress in three sessions: a new angle often helps' };
           return res;
         }
       }
     }
+    if (now && log.capped) return res; // (see progress)
     const [lo, hi] = rangeFor(S, m, fam);
     const target = log.target;
     const allHit = firstSide.every((x) => x.amount >= target);
@@ -2973,21 +3676,42 @@
     // weight goes up (on the strength lifts, whose aim is 2-3 with 4 fine, that's how they progress);
     // below it, more reps, more of them the further past the aim the answer was.
     const go = effortStep(log);
+    // (1.17: waiting for a big step in weight, it's looked at again each time from the usual top.)
+    const top = now && st.ext && st.ext[m.id] === 1 ? rangeFor(S, m, fam, day, true)[1] : hi;
     if (allHit && go.pace) {
       st.short = 0;
-      if (st.reps >= hi) {
+      if (st.reps >= top) {
         const next = work != null && key ? snapLoad(S, key, work, +1, day) : null;
-        if (next != null && next > work + 1e-6) {
+        // (1.17: how many reps the next weight leaves of these, by the same estimate as above. A
+        // small step takes one or two off and the climb goes on from there; starting again at the
+        // bottom of the range made the next sessions far too easy, and looked like a step back.
+        // A step that would leave too few waits while the reps go on up, to 20: from 5 lb to 10 on
+        // a lateral raise, say. Reps and weight both build, Plotkin et al. 2022.)
+        const left = now && next != null && next > work + 1e-6 && !log.timed ? Math.floor(30 * ((work * (1 + Math.min(st.reps, avg) / 30)) / next - 1)) : null;
+        // (At 20 it takes the step when there's plenty left, or half the bottom of the range would go.)
+        const wait = left != null && left < lo - 1 && !(st.reps >= 20 && (go.harder || left >= lo / 2));
+        if (wait) {
+          (st.ext = st.ext || {})[m.id] = 1;
+          const more = Math.min(20, st.reps + stepFor(S, go.pace, false, log.rir));
+          if (more > st.reps) res.line = { text: `${m.name} → ${more}${unit}`, why: `${fmtLoad(S, next, key, m)} is a big step from here, so more reps first` };
+          st.reps = more;
+        } else if (next != null && next > work + 1e-6) {
           st.loads[m.id] = next;
-          st.reps = lo;
-          res.line = { text: `${m.name} → ${fmtLoad(S, next, key, m)}`, why: 'top of the rep range with reps to spare' };
+          if (now && st.ext) delete st.ext[m.id];
+          st.reps = now ? clampInt(left == null ? lo : left, lo, Math.max(lo, rangeFor(S, m, fam)[1] - 1)) : lo;
+          res.line = { text: `${m.name} → ${fmtLoad(S, next, key, m)}`, why: topWords(log, 1) };
           res.celebrate.push({ kind: 'weight', text: `Heavier: ${fmtLoad(S, next, key, m)} ${m.name.toLowerCase()}` });
+        } else if (now && !loaded.length && hardenPull(S, fam, st, day)) {
+          res.line = { text: `${m.name} → ${M().MOVES[st.rung].name}`, why: topWords(log, 1) };
+          res.celebrate.push({ kind: 'level', text: `Next up: ${M().MOVES[st.rung].name.toLowerCase()}` });
         } else if (!st.topNoted || st.topNoted[m.id] == null) {
           (st.topNoted = st.topNoted || {})[m.id] = day;
+          // (1.17: and the reps go on up from there, to 20.)
+          if (now) (st.ext = st.ext || {})[m.id] = 2;
           res.line = work != null
-            ? { text: `${m.name}: the heaviest option here. Lower it slowly to keep it hard.`, why: 'the rack tops out' }
-            : { text: `${m.name}: top of the rep range. Hold a dumbbell to keep progressing.`, why: 'you had reps to spare' };
-        }
+            ? { text: `${m.name}: the heaviest option here. ${now ? 'More reps, lowered slowly, keep it hard.' : 'Lower it slowly to keep it hard.'}`, why: 'the rack tops out' }
+            : { text: `${m.name}: top of the rep range. Hold a dumbbell to keep progressing.`, why: topWords(log, 1) };
+        } else if (now && st.reps >= 20) st.full = m.id; // (the group's others lead from here: cands15)
       } else {
         const next = Math.min(hi, st.reps + stepFor(S, go.pace, false, log.rir));
         if (next !== st.reps) { st.reps = next; res.line = { text: `${m.name} → ${next}${unit}`, why: effortWords(log) }; }
@@ -2996,12 +3720,16 @@
       if (avg < lo) {
         st.short = (st.short || 0) + 1;
         if (st.short >= 2 && work != null && key) {
+          if (now && st.ext) delete st.ext[m.id];
           let down = snapLoad(S, key, work * 0.9, 0, day);
           if (!(down < work - 1e-6)) down = snapLoad(S, key, work, -1, day);
           if (down != null && down < work - 1e-6) {
             st.loads[m.id] = down; st.reps = clampInt(Math.round((lo + hi) / 2), lo, hi); st.short = 0;
             res.line = { text: `${m.name} → ${fmtLoad(S, down, key, m)}`, why: 'below the rep range twice' };
           }
+        } else if (now && st.short >= 2 && m.id === 'pull_up' && rungs(S, fam, day).includes('pull_neg')) {
+          st.rung = 'pull_neg'; st.reps = M().MOVES.pull_neg.start; st.short = 0;
+          res.line = { text: `${m.name} → ${M().MOVES.pull_neg.name}`, why: 'below the rep range twice' };
         } else {
           st.reps = Math.max(lo, Math.round(avg));
           res.line = { text: `${m.name} → ${st.reps}${unit}`, why: 'matching what you got' };
@@ -3015,18 +3743,63 @@
     return res;
   }
 
-  // Top of the range with 3 or more left: heavier weight, then the next rung, then a buy suggestion.
-  function levelUp(S, fam, day) {
+  // 1.17: a pull-up machine or bar with lowering-only pull-ups mastered moves on to the real thing.
+  function hardenPull(S, fam, st, day) {
+    if (st.rung !== 'pull_neg' || !rungs(S, fam, day).includes('pull_up')) return false;
+    st.rung = 'pull_up'; st.reps = M().MOVES.pull_up.start; st.short = 0;
+    return true;
+  }
+  // 1.17: the ladders that are a muscle's two exercises at the gym; neither moves onto the other's.
+  const TWIN = { curlG: 'curl2G', curl2G: 'curlG', triG: 'tri2G', tri2G: 'triG' };
+  // Why an exercise moves on from the top of its range, by the answer that was given: every set got
+  // there two sessions running (times), or what was left (never more than they said).
+  function topWords(log, times) {
+    const left = effortWords(log);
+    return times > 1 ? 'top of the range, two sessions running' : `top of the range${left ? `, and ${left}` : ''}`;
+  }
+
+  // 1.17: at the top of the range on the hardest version they can do here. The reps go on up, to 20, or
+  // a hold to a minute (any set taken near its end within about 35 reps builds, Schoenfeld et al. 2021),
+  // then the ladder is full: the group's other exercises lead from then on (cands15), and what would
+  // take it further is said once.
+  function topped(S, st, m, fam, hi, log, day) {
+    const most = log.timed ? 60 : 20;
+    if (hi < most && !ownRange(S, m, fam, day)) {
+      (st.ext = st.ext || {})[m.id] = 2;
+      st.reps = Math.min(most, st.reps + stepFor(S, log.timed ? 5 : 1, log.timed, log.rir));
+      return { text: `${m.name} → ${st.reps}${log.timed ? ' s' : ' reps'}`, why: 'the hardest version you have here, so it goes on by ' + (log.timed ? 'time' : 'reps') };
+    }
+    st.full = st.rung;
+    const eq = eqFor(S, day), lad = M().LADDERS[fam];
+    if (lad.alt || !HOME_ONE_RM(fam) || (S.seen && S.seen.kit != null) || (S.seen && S.seen.heavier != null)) return null;
+    // (Something light to load it with, where the ladder has a loaded version they've no weight for.)
+    if (M().loadFor(m, eq) || !lad.rungs.some((x) => M().MOVES[x].load && !rungs(S, fam, day).includes(x))) return null;
+    (S.seen = S.seen || {}).kit = day;
+    return { text: `${lad.name}: you've reached the hardest version your kit allows. A light dumbbell or a band would take it further`, why: 'the same top, twice running', buy: true };
+  }
+  const HOME_ONE_RM = (fam) => ONE_RM[fam] != null;
+
+  // Top of the range with reps to spare, or twice running: heavier weight, then the next rung, then a
+  // buy suggestion. why: the reason for the "Next time" line (topWords).
+  function levelUp(S, fam, day, why) {
+    const because = why || 'top of the range';
+    const now17 = from17(S, day);
     const st = S.prog[fam];
     const m = M().MOVES[st.rung];
     const eq = S.profile.equipment;
-    const key = M().loadFor(m, eq);
+    const key = keyOf(S, m, eq, day);
     const weights = key === 'db' || key === 'kb' ? (eq[key] || []).slice().sort((a, b) => a - b) : [];
     const unit = S.profile.units || 'lb';
-    if (weights.length > 1 && (st.w || 0) < weights.length - 1) {
-      st.w = (st.w || 0) + 1;
+    // (1.16.1: never up to a weight that's too heavy for the move: a harder version comes first, and
+    // at the top of the ladder the weight goes up on the hardest version it isn't too heavy for.)
+    const fits = (id, i) => !tooHeavy(S, M().MOVES[id], key, fromUnit(weights[i], unitsOf(S)));
+    let w = Math.max(0, Math.min(st.w || 0, weights.length - 1));
+    while (w > 0 && !fits(st.rung, w)) w--;
+    const heavier = w < weights.length - 1;
+    if (heavier && fits(st.rung, w + 1)) {
+      st.w = w + 1;
       st.reps = clampInt(m.range[0] + 2, m.range[0], m.range[1]);
-      return { line: { text: `${m.name} → ${fmtNum(weights[st.w])} ${unit}`, why: 'top of the range with 3 or more left' }, celebrate: { kind: 'weight', text: `Heavier: ${fmtNum(weights[st.w])} ${unit} ${m.name.toLowerCase()}` } };
+      return { line: { text: `${m.name} → ${fmtNum(weights[st.w])} ${unit}`, why: because }, celebrate: { kind: 'weight', text: `Heavier: ${fmtNum(weights[st.w])} ${unit} ${m.name.toLowerCase()}` } };
     }
     const list = rungs(S, fam, day);
     const at = list.indexOf(st.rung);
@@ -3036,17 +3809,43 @@
     // stays the one that grows the long head most, Maeo et al. 2023, and stays the same, H9 of the
     // 1.15 research.)
     const now = personal(S, day);
-    const ahead = at < 0 ? [] : list.slice(at + 1).filter((x) => !now || !weak(S, x, day));
-    const up = at < 0 ? null : !now ? list[at + 1] : (KEEP15[fam] && KEEP15[fam].test(st.rung) && ahead.find((x) => KEEP15[fam].test(x))) || ahead[0];
-    if (up && !(st.cooldown > 0) && !isPinned(S, st.rung)) {
+    // (1.17: and a hinge with a weight goes on to one leg with a weight, not to a bridge with none:
+    // from 50 lb staggered deadlifts that was a step back.)
+    const ahead = at < 0 ? [] : list.slice(at + 1).filter((x) => !now || !weak(S, x, day)).filter((x, i, a) => !(now17 && x === 'hg_bridge1' && weights.length && m.load && a.includes('hg_sldl')));
+    const same = (x) => !KEEP15[fam] || !KEEP15[fam].test(st.rung) || KEEP15[fam].test(x);
+    // (1.17: careful knees have no deeper squat to go on to: after the bodyweight one, sitting slowly
+    // to a chair.)
+    const slow = now17 && fam === 'squat' && st.rung === 'sq_bw' && !ahead.length && list.includes('sq_sts_slow') && !(st.best && st.best.sq_sts_slow) ? 'sq_sts_slow' : null;
+    const up = at < 0 ? null : !now ? list[at + 1] : ahead.find(same) || ahead[0] || slow;
+    const held = st.cooldown > 0 || isPinned(S, st.rung);
+    if (up && !held) {
       const nextId = up;
       const nm = M().MOVES[nextId];
       st.rung = nextId;
       st.reps = clampInt(nm.start, nm.range[0], nm.range[1]);
-      if (weights.length > 1) st.w = Math.max(0, (st.w || 0) - 1);
+      // (1.17: the same weight on the harder version, where what they just did says it leaves enough
+      // reps of it; one side at a time, the weight that's right for that. It used to drop a weight
+      // as well as starting the reps again.)
+      const same17 = now17 && weights.length > 1 && keyOf(S, nm, eq, day) === key;
+      if (same17 && !m.uni === !nm.uni && !m.timed && !nm.timed && 30 * ((1 + m.range[1] / 30) * 0.85 - 1) >= st.reps) st.w = w;
+      else if (same17 && nm.uni && !m.uni) st.w = startW(S, nextId, day);
+      else if (weights.length > 1) st.w = Math.max(0, w - 1);
+      while (same17 && st.w > 0 && !fits(nextId, st.w)) st.w--;
+      // (1.17: from a move with no weight to one with: the weight that's right for it, not the
+      // lightest they have.)
+      if (now17 && !weights.length) st.w = startW(S, nextId, day);
       const all = M().LADDERS[fam].rungs.filter((x) => list.includes(x));
-      return { line: { text: `${m.name} → ${nm.name}`, why: 'top of the range with 3 or more left' }, celebrate: { kind: 'level', text: `${M().LADDERS[fam].name}: level ${all.indexOf(nextId) + 1} of ${all.length}` } };
+      return { line: { text: `${m.name} → ${nm.name}`, why: because }, celebrate: { kind: 'level', text: `${M().LADDERS[fam].name}: level ${all.indexOf(nextId) + 1} of ${all.length}` } };
     }
+    const back = heavier && !held ? list.slice(0, Math.max(0, at)).reverse().find((x) => same(x) && keyOf(S, M().MOVES[x], eq, day) === key && fits(x, w + 1)) : null;
+    if (back) {
+      const nm = M().MOVES[back];
+      st.rung = back; st.w = w + 1; st.reps = clampInt(nm.range[0] + 2, nm.range[0], nm.range[1]);
+      const kg = `${fmtNum(weights[w + 1])} ${unit}`;
+      return { line: { text: `${m.name} → ${nm.name}, ${kg}`, why: because }, celebrate: { kind: 'weight', text: `Heavier: ${kg} ${nm.name.toLowerCase()}` } };
+    }
+    // (Still too heavy for now: they stay here until they've shown more.)
+    if (heavier || rungs(S, fam, day, { own: true }).some((x) => notFor(S, x, day) === 'heavy')) return null;
     if (!st.maxed && key && (key === 'db' || key === 'kb')) {
       st.maxed = true;
       const next = nextWeight(key, weights[weights.length - 1], unit);
@@ -3056,9 +3855,9 @@
       if (now) {
         if (S.seen && S.seen.heavier != null) return null;
         (S.seen = S.seen || {}).heavier = day;
-        return { line: { text: `${M().LADDERS[fam].name}: you're at the top with ${fmtNum(weights[weights.length - 1])} ${unit}. If you'd like more to work with, a ${next} ${unit} ${key === 'db' ? 'dumbbell' : 'kettlebell'} would do it`, why: 'top level, top reps, with reps to spare', buy: true } };
+        return { line: { text: `${M().LADDERS[fam].name}: you're at the top with ${fmtNum(weights[weights.length - 1])} ${unit}. If you'd like more to work with, a ${next} ${unit} ${key === 'db' ? 'dumbbell' : 'kettlebell'} would do it`, why: `top level, ${because}`, buy: true } };
       }
-      return { line: { text: `You maxed ${M().LADDERS[fam].name.toLowerCase()} with ${fmtNum(weights[weights.length - 1])} ${unit}. Next buy: ${next} ${unit} ${key === 'db' ? 'dumbbells' : 'kettlebell'}`, why: 'top rung, top reps, 3 or more left', buy: true } };
+      return { line: { text: `You maxed ${M().LADDERS[fam].name.toLowerCase()} with ${fmtNum(weights[weights.length - 1])} ${unit}. Next buy: ${next} ${unit} ${key === 'db' ? 'dumbbells' : 'kettlebell'}`, why: `top level, ${because}`, buy: true } };
     }
     return null;
   }
@@ -3104,20 +3903,62 @@
         const downs = items.filter((it) => it.outcome === 'down').length;
         // (1.15: eating little protein, weekly sets grow no further than 2 past where they started.)
         if (prog.tiers[g] <= 2 && w.allDone && recovering && !holdGrowth && ups > 0 && downs === 0 && prog.lowProtein && S.vol[g] >= prog.start[g] + 2) { held.push(g); continue; }
-        if (prog.tiers[g] <= 2 && w.allDone && recovering && !holdGrowth && ups > 0 && downs === 0 && S.vol[g] < prog.cap[g]) { S.vol[g]++; up.push(g); }
+        if (prog.tiers[g] <= 2 && w.allDone && recovering && !holdGrowth && ups > 0 && downs === 0 && S.vol[g] < prog.cap[g]) up.push(g);
         else if (!recovering && downs > ups && S.vol[g] > prog.floor[g]) { S.vol[g]--; down.push(g); }
       }
-      if (up.length) lines.push({ text: `${listNames(up)} +1 set a week`, why: 'progressing and recovering well' });
+      const grown = addsSets(S, up, day);
+      for (const g of grown) S.vol[g]++;
+      // (Said for the ones this week's sessions have more of than last week's had: in a lighter week, or
+      // one whose sets went elsewhere, there's nothing to see.)
+      const said = grown.length && from17(S, day) ? ((a, b) => grown.filter((g) => a[g] > b[g]))(weekHolds(S, weekStart(day), day), weekHolds(S, ws, day)) : grown;
+      if (said.length) lines.push({ text: `${listNames(said)} +1 set a week`, why: 'progressing and recovering well' });
       if (down.length) lines.push({ text: `${listNames(down)} one set less a week`, why: 'going backwards while run down' });
-      if (holdGrowth && !up.length) lines.push({ text: 'Weekly sets held where they are', why: 'a big calorie deficit this week' });
+      if (holdGrowth && !grown.length) lines.push({ text: 'Weekly sets held where they are', why: 'a big calorie deficit this week' });
       // (Said once: after that the sets just stay where they are.)
-      if (held.length && !up.length && !(S.seen && S.seen.eatsHold != null)) {
+      if (held.length && !grown.length && !(S.seen && S.seen.eatsHold != null)) {
         (S.seen = S.seen || {}).eatsHold = day;
         lines.push({ text: 'Weekly sets held where they are', why: 'more sets don\'t make up for little protein' });
       }
     }
     if (fresh) logEats(S, day);
     return lines;
+  }
+
+  // 1.17: which of these groups a set more a week would really add one for: next week's plan worked out
+  // with one more for each, and without. A full week has no room for it however well things go, and
+  // "+1 set a week" then, as the app said most weeks, was nothing but words. (A normal week: what eases
+  // one week in or off is over by the time the number counts.)
+  function addsSets(S, groups, day, since) {
+    const O = GH.optimizer;
+    if (!groups.length || !from17(S, day) || !O || !O.weekPlan) return groups;
+    const ws = weekStart(day) + 7;
+    if (GH.customPlan && GH.customPlan.weekSessions(S, ws, [])) return []; // (a plan of their own has its own sets)
+    const aims = (vol) => {
+      const copy = Object.assign({}, S, { vol, planCache: null, active: null, prog: JSON.parse(JSON.stringify(S.prog || {})) });
+      return O.weekPlan(copy, ws, { phase: { mult: 1, onramp: false, deload: false, idle: false } }).perGroup;
+    };
+    try {
+      const was = aims(S.vol), now = aims(Object.assign({}, S.vol, ...groups.map((g) => ({ [g]: S.vol[g] + 1 }))));
+      const out = groups.filter((g) => now[g].aim > was[g].aim);
+      // (seen: the ones with more sets than the week it's about, since, had: that's what "+1 set" says
+      // to someone.)
+      const w = since != null ? calendar(S, day).weeks[since] : null;
+      const had = w ? O.weekPlan(S, since, { phase: w.phase }).perGroup : null;
+      out.seen = out.filter((g) => !had || now[g].aim > had[g].aim);
+      return out;
+    } catch (e) { return groups; }
+  }
+
+  // A week's sets by group: what's done as it was logged, and what's to come as it's planned now.
+  function weekHolds(S, ws, day) {
+    const out = Object.fromEntries(GROUPS.map((g) => [g, 0]));
+    const cal = calendar(S, Math.min(ws + 6, day)), logs = workoutLogs(S).filter((l) => l.day >= ws && l.day <= ws + 6 && isDone(l));
+    for (const l of logs) for (const it of l.items || []) if (it.kind === 'move' && out[it.group] != null) out[it.group] += new Set((it.sets || []).map((x) => x.set)).size;
+    for (const x of cal.weeks[ws] ? cal.weeks[ws].sessions : []) {
+      if (x.dropped || x.day == null || logs.some((l) => l.day === x.day || l.tpl === x.tpl)) continue;
+      for (const it of buildSession(S, x.day, x.tpl, { cal, noReadiness: true }).items) if (out[it.group] != null && it.kind === 'move' && !it.skill) out[it.group] += it.sets;
+    }
+    return out;
   }
 
   // What the food log says about protein, for someone who hasn't answered (profile.eats.logged):
@@ -3166,11 +4007,19 @@
     if (part === 'walk' && typeof value === 'string') l.walkSrc = value;
     return l;
   }
-  // Steps or a walking session from Health Connect can tick the walk.
+  // The minutes walked on a day by Health Connect's sessions (not ones this app saved there), put
+  // together: two short walks are a walk, as WHO's 2020 guidelines count them.
+  const walkedMin = (S, day) => (((S.health && S.health.days && S.health.days[day]) || {}).exercise || [])
+    .reduce((a, e) => a + (e && !e.fromApp && e.minutes > 0 && (seatedPlan(S.profile) ? /walk|wheelchair/i : /walk/i).test(e.typeName || '') ? e.minutes : 0), 0);
+  // Steps or a walking session from Health Connect can tick the walk (not one this app saved there).
   function autoWalk(S, day) {
     const h = S.health && S.health.days && S.health.days[day];
     if (!h) return false;
-    const walked = (h.exercise || []).some((e) => /walk/i.test(e.typeName || '') && e.minutes >= 10);
+    // (1.17: most of the walk the day has, as for a walk that's the day's session. Ten minutes did for
+    // half an hour until then.)
+    const now = from17(S, day);
+    const need = now && GH.kinds ? GH.kinds.walkEnough(lightPlan(S, day).walkMin) : 10;
+    const walked = now ? walkedMin(S, day) >= need : (h.exercise || []).some((e) => /walk/i.test(e.typeName || '') && e.minutes >= 10 && !e.fromApp);
     let avg7 = 0, n = 0;
     for (let d = day - 7; d < day; d++) { const x = S.health.days[d]; if (x && x.steps != null) { avg7 += x.steps; n++; } }
     avg7 = n ? avg7 / n : 0;
@@ -3338,14 +4187,15 @@
   function setEquipment(S, eq, day) {
     const old = S.profile.equipment;
     const lines = [];
-    const maxOf = (k, e) => (e[k] && e[k].length ? Math.max(...e[k]) : 0);
+    // (The heaviest that isn't too heavy for the move: one they can't use yet changes nothing.)
+    const maxOf = (k, e, m) => (e[k] && e[k].length ? heaviestFit(S, m, k, e[k]) : 0);
     S.profile.equipment = Object.assign({}, old, eq);
     for (const [fam, st] of Object.entries(S.prog)) {
       if (isGymFam(fam)) continue;
       const m = M().MOVES[st.rung];
       const key = m && M().loadFor(m, S.profile.equipment);
       if (key === 'db' || key === 'kb') {
-        if (maxOf(key, S.profile.equipment) > maxOf(key, old)) {
+        if (maxOf(key, S.profile.equipment, m) > maxOf(key, old, m)) {
           const list = rungs(S, fam, day, { place: 'home' });
           const at = Math.max(0, list.indexOf(st.rung) - 2);
           st.rung = list[at] || st.rung; st.reps = M().MOVES[st.rung].start; st.maxed = false;
@@ -3404,8 +4254,8 @@
   GH.brain = {
     DAY_MS, dayOf, dayFromStr, dayStr, weekday, weekStart, fmtDay, fmtMin, GROUPS, GROUP_NAME, GOAL_GROUPS, JOINTS, LB_PER_KG, MUSCLE_GROUP, focusOf, pickWeekday, setWorkoutDays,
     defaultProfile, programFor, templateFor, templateTitle, newState, applyBaseline, rungs, filtersFor,
-    calendar, weekOf, todayPlan, readiness, buildSession, estimate, steps, startWorkout, cancelWorkout, restoreWorkout, completeStep, currentTarget,
-    setRir, amendLast, swapItem, swapOptions, finishWorkout, progress, levelUp, nextWeight, weeklyVolumeUpdate, recordTest, testDue,
+    calendar, weekOf, tally, todayPlan, askedOf, askDay, unaskDay, readiness, buildSession, estimate, steps, startWorkout, cancelWorkout, restoreWorkout, completeStep, currentTarget,
+    minutesOf, clock, doneOf, setRir, amendLast, swapItem, swapOptions, finishWorkout, progress, levelUp, nextWeight, weeklyVolumeUpdate, recordTest, testDue,
     logLight, autoWalk, addWeight, weightStats, proteinGoal, proteinToday, addProtein, undoProtein, eatsOf, lowProtein, loggedProtein, logEats, weeklySets, weeklySetsWork, dayWork,
     updateSettings, scheduleSettings, settingsAt, moveSession, setEquipment, reprogram, ladderLevel, mobilityFlow, loadInfo, isDone, relink, median,
     defaultGym, GYM_PRESETS, DB_MAX_OPTIONS, convertDbMax, rangeFor, stepsGoal, outcomeOf, weekdaysFor, gymPreset, placeOf, setPlace, eqAt, eqFor, dbRack, snapLoad, suggestLoad, fmtLoad, loadChoices, setItemLoad, ensureProg, isGymFam, toUnit, fromUnit,
@@ -3413,7 +4263,7 @@
   // For src/access.js, which builds balance and floor-practice slots like any other.
   Object.assign(GH.brain, { itemFor, famFor, restFor, tierOf, cooldownItems });
   // One-sided moves: both sides, the weaker first (the player, src/customplan.js and the tests).
-  Object.assign(GH.brain, { isUni, sideKind, leadSide, otherSide, sideSecs, switchSecs, mobilitySteps });
+  Object.assign(GH.brain, { isUni, sideKind, leadSide, weakSide, heldToFirst, retest, otherSide, sideSecs, switchSecs, mobilitySteps });
   // 1.16, for src/kinds.js and the screens: a week's sessions of every kind, a day's minutes, and
   // what a light day holds.
   Object.assign(GH.brain, { weekTemplate, budgetAt, lightPlan, kindsOn, stampOf });
@@ -3424,7 +4274,11 @@
   Object.assign(GH.brain, { AIMS, effortFor, effortStep, effortWords, aimWords, RIR_NUM });
   // 1.15: whether a weight is light, right or heavy for the person on a move (for the plan, Why this
   // plan and the AI's plans).
-  Object.assign(GH.brain, { weightFit, weak, oneArm });
+  // (1.16.1: and the moves that aren't for them for now.)
+  Object.assign(GH.brain, { weightFit, weak, oneArm, notFor, NOT_FOR });
+  // 1.17: whether a day is planned with its sessions, and what they share with src/optimizer.js,
+  // src/access.js, src/kinds.js and the screens.
+  Object.assign(GH.brain, { walkedMin, seatedPlan, seatedWalk, from17, heavySets, heavyDay, comebackOf, keyOf, CIRCUIT, KNEES });
   // For src/optimizer.js, which plans the weeks and fits sessions to their time.
   Object.assign(GH.brain, {
     UNIT_GROUPS, UNIT_OF, COMPOUND, MAIN_LIFTS, HOME_COMPOUND, FAM_FOCUS, MERGE_MAX, SET_MAX,

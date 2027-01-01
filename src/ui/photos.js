@@ -177,6 +177,15 @@
 
   const KEPT = 'Photos stay on this phone, in the app\'s own storage. They aren\'t in backups or Copy my data, and no coach sees them. Only a picture you share or save leaves the app.';
 
+  // The lock's switch, where there's one to have (the app): off until the person wants it.
+  function lockRow() {
+    const k = PH().lock.state();
+    return !k ? '' : U.sw('Lock photos', k.on, 'data-on="phLock"', k.on ? 'Your fingerprint, face or PIN opens them. Nothing shows in Recents or screenshots.' : k.can ? 'Opens with your fingerprint, face or PIN, and nothing shows in Recents or screenshots' : 'Needs a screen lock on this phone');
+  }
+  const ASK = ['Open your photos', 'Unlock with your fingerprint, face or PIN.'];
+  const lockedPage = () => `<div class="section"><div class="card gh-empty" data-key="locked"><span class="rf-list-icon" data-tone="indigo">${U.icon('lock')}</span>
+        <p class="t-headline">Your photos are locked</p><p class="t-callout rf-muted">Unlock them with your fingerprint, face or PIN.</p>
+        <div class="btn-row"><button type="button" class="rf-btn" data-variant="filled" data-size="sm" data-act="phUnlock">${U.icon('lock')}Unlock</button></div></div></div>`;
   function page(S, day) {
     const list = st.list;
     if (!PH().can()) return `<div class="section"><div class="card gh-empty" data-key="none"><span class="rf-list-icon" data-tone="indigo">${U.icon('camera')}</span><p class="t-headline">Photos can't be kept here</p><p class="t-callout rf-muted">This browser has nowhere private to keep them. They work in the Android app.</p></div></div>`;
@@ -197,24 +206,62 @@
       : `<div class="card ph-none" data-key="none-${st.pose}"><p class="t-callout rf-muted">No ${U.esc(lower(st.pose))} photos yet.</p></div>`;
     const n = notifyPrefs(S);
     const remind = canNotify()
-      ? `<ul class="rf-list" data-key="remind">${U.sw('Weekly reminder', n.on === true && n.photo === true, 'data-on="phRemind"', n.on === true && n.photo === true && slotWords(n.photoAt) ? `${slotWords(n.photoAt)}: same day, same light` : 'A nudge on the day and time of your last photo')}</ul>` : '';
+      ? `${U.sw('Weekly reminder', n.on === true && n.photo === true, 'data-on="phRemind"', n.on === true && n.photo === true && slotWords(n.photoAt) ? `${slotWords(n.photoAt)}: same day, same light` : 'A nudge on the day and time of your last photo')}` : '';
+    const rows = `${remind}${lockRow()}`;
     return `<div class="section">
         ${U.choice('phPose', poses, st.pose, 'Pose', ' data-on="phPose"')}
         <div class="btn-row ph-acts" data-key="acts"><button type="button" class="rf-btn" data-variant="filled" data-act="phTake">${U.icon('camera')}Take photo</button><button type="button" class="rf-btn" data-variant="soft" data-act="phCompare"${set.length < 2 ? ' disabled' : ''}>${U.icon('layers')}Compare</button></div>
         ${grid}
       </div>
-      <div class="section">${remind}<p class="t-footnote rf-muted" data-key="kept">${U.esc(KEPT)}</p></div>`;
+      <div class="section">${rows ? `<ul class="rf-list" data-key="remind">${rows}</ul>` : ''}<p class="t-footnote rf-muted" data-key="kept">${U.esc(KEPT)}</p></div>`;
   }
 
   U.screens.photos = {
     render(S, day) {
+      const shut = PH().lock.shut();
       if (!st.list) refresh();
-      const has = !!(st.list && st.list.length);
+      const has = !shut && !!(st.list && st.list.length);
       return `${U.navbar('Photos', has ? U.glassBtn('more', 'Photo options', 'phMenu') : '', U.glassBtn('chevron-left', 'Back', 'back'))}
-        <h1 class="rf-large-title">Photos</h1>${page(S, day)}`;
+        <h1 class="rf-large-title">Photos</h1>${shut ? lockedPage() : page(S, day)}`;
     },
-    after(el) { fill(el); },
+    after(el) {
+      fill(el);
+      // Opened while they're locked: asked once, without a tap. (Not again by itself: Unlock is there.)
+      if (PH().lock.shut() && asked !== U.route) { asked = U.route; unlock(); }
+    },
+    // Left: locked again, and the pictures let go of.
+    left() { PH().lock.close(); if (PH().lock.shut()) dropUrls(); },
   };
+  let asked = null;
+  async function unlock() {
+    const ok = await PH().lock.open(...ASK);
+    if (ok) U.haptic('success');
+    if (U.route && U.route.view === 'photos') U.render();
+  }
+  U.act.phUnlock = () => { U.haptic('tap'); unlock(); };
+  U.on.phLock = async (el, ev, v) => {
+    const L = PH().lock, k = L.state();
+    if (!k) return;
+    if (v && !k.can) { U.revertSwitch(el); U.toast('Set a screen lock first', 'caution', 'Photos lock with the same PIN, pattern, fingerprint or face as this phone.'); return; }
+    // (Asked before it's turned on too, so it's known to open.)
+    const ok = v ? (await L.ask('Lock your photos', 'Confirm with your fingerprint, face or PIN.')) && (await L.set(true)) : await L.set(false);
+    if (!ok) U.revertSwitch(el);
+    else if (v) U.toast('Photos are locked', 'positive', 'They lock again when you leave this page.');
+    U.render();
+  };
+  // Away for more than a minute, they've locked (PhotoLock): what shows them goes. (A photo being taken
+  // stays: the camera, or the gallery's picker, was why.)
+  if (plat() && plat().on) plat().on('resume', () => {
+    if (!PH().lock.shut()) return;
+    dropUrls();
+    if (cmp || (doc.querySelector('dialog[open].ph-sheet') && !cam)) U.closeSheets();
+    asked = null;
+    if (U.route && U.route.view === 'photos' && !cam) U.render();
+  });
+  // For another part that shows a photo (a before and after to share): opened first, if it's locked, and
+  // locked again once that's closed.
+  U.photosOpen = () => PH().lock.open(...ASK);
+  U.photosClose = () => { if (!(U.route && U.route.view === 'photos')) { PH().lock.close(); if (PH().lock.shut()) dropUrls(); } };
   U.on.phPose = (el, ev, v) => { if (PH().POSES.some(([k]) => k === v)) { st.pose = v; U.render(); } };
 
   /* ---------------------------------------------------------------- options, deleting */
@@ -324,6 +371,7 @@
             <button type="button" class="ph-pill" data-act="phGuide" aria-label="Line up with: ${U.esc(GUIDE_WORD[st.guide])}" hidden>${U.icon('layers', 'sm')}<span>${U.esc(GUIDE_WORD[st.guide])}</span></button>
           </div>
           <p class="ph-msg t-footnote" role="status">Starting the camera…</p>
+          <button type="button" class="ph-pill ph-set" data-act="phSettings" hidden>${U.icon('settings', 'sm')}<span>Open settings</span></button>
         </div>
         <div class="ph-live">
           <button type="button" class="rf-btn ph-side" data-variant="gray" data-act="phGallery">${U.icon('image')}Gallery</button>
@@ -360,6 +408,7 @@
     const nav = G.navigator;
     const view = q(c, '.ph-view');
     view.removeAttribute('data-off');
+    q(c, '.ph-set').hidden = true;
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { view.setAttribute('data-off', ''); say(c, 'The camera isn\'t available here. Add a photo from your gallery instead.'); return; }
     say(c, 'Starting the camera…');
     c.starting = true;
@@ -371,7 +420,10 @@
       c.starting = false;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       view.setAttribute('data-off', '');
-      say(c, denied ? 'Camera access is off. Allow it in the app\'s Android settings, or add a photo from your gallery.' : 'Couldn\'t start the camera. Add a photo from your gallery instead.');
+      // (In the app, a button to where it's allowed; back from there it starts by itself, below.)
+      const set = denied && plat() && plat().canAppSettings && plat().canAppSettings();
+      q(c, '.ph-set').hidden = !set;
+      say(c, denied ? `Camera access is off. Allow it in ${set ? 'Android\'s settings, under Permissions' : 'the app\'s Android settings'}, or add a photo from your gallery.` : 'Couldn\'t start the camera. Add a photo from your gallery instead.');
       return;
     }
     if (c.closed || c.token !== mine0) { for (const t of stream.getTracks()) { try { t.stop(); } catch (e) { /* ignore */ } } return; }
@@ -592,6 +644,7 @@
   // picker included) and starts again when the app is back.
   // (Heard as the page hidden or shown, and from the Android app as its pause and resume: Android
   // asking for the camera permission pauses the app too, and the camera starts once it's back.)
+  U.act.phSettings = () => { U.haptic('tap'); plat().appSettings(); };
   const away = () => { const c = cam; if (!c || c.closed) return; if (c.phase === 'count') setPhase(c, 'live'); stopStream(c); };
   const back = () => { const c = cam; if (c && !c.closed && c.phase === 'live' && !c.stream && !c.starting && (!doc || doc.visibilityState !== 'hidden')) startStream(c); };
   if (doc) doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') away(); else back(); });

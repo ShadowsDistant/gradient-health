@@ -2,7 +2,8 @@
 <!-- Android 9 to 11. Only the app's saved state and settings, never the AI coach key, and only when
      the backup is encrypted with the screen lock (requireFlags, which Android 8 doesn't have: its
      rules in res/xml/ back up nothing). Notifications' schedule (notify.xml) and what the widgets
-     show (widgets.xml) are for this phone only. Progress photos are in no-backup storage
+     show (widgets.xml) are for this phone only, and so is the watch or strap it's connected to
+     (heart_rate.xml). Progress photos are in no-backup storage
      (PhotoStore.java), so no rule here reaches them. Android 12 and newer use data_extraction_rules.xml. -->
 <full-backup-content>
     <include domain="file" path="." requireFlags="clientSideEncryption" />
@@ -10,4 +11,5 @@
     <exclude domain="sharedpref" path="secrets.xml" />
     <exclude domain="sharedpref" path="notify.xml" />
     <exclude domain="sharedpref" path="widgets.xml" />
+    <exclude domain="sharedpref" path="heart_rate.xml" />
 </full-backup-content>

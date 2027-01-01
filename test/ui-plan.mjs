@@ -112,6 +112,11 @@ const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.rf-
 /* ------------------------------------------------------------------ Monday, five weeks in */
 section('The week strip (Monday, week 6)');
 let { ctx, page, settle } = await openApp('2026-10-19T08:10:00');
+{
+  // (1.17: the weeks in a row are on Today too, beside the days.)
+  const st = await page.evaluate(() => { const U = window.GH.ui, st = window.GH.brain.calendar(U.S, U.today()).streak; return { weekly: st.weekly, chip: (document.querySelector('#screen .td-streak') || { getAttribute: () => '', textContent: '' }).getAttribute('aria-label') }; });
+  check('Today says how many full weeks in a row', st.weekly > 1 && new RegExp(`${st.weekly} full weeks in a row`).test(st.chip), st);
+}
 await page.click('.rf-tab[data-tab="plan"]');
 await settle(900);
 let s = await state(page);
@@ -203,18 +208,22 @@ section('Stills in 3D');
 
 section('Picking a day');
 const hits0 = await page.evaluate(() => window.GH.planWeek.stats.misses);
-await page.click(pill(1));
-// On its way: lifted into glass (a lens over the days), between the two days.
-await page.clock.runFor(100);
-await page.waitForTimeout(30);
-const mid = await page.evaluate(() => {
+// (Where the bead is at every step it takes, so a busy machine that looks in late still sees the way.)
+await page.evaluate(() => {
   const vp = document.querySelector('#screen .pw-viewport');
   const days = vp.querySelectorAll('.pw-page:not([aria-hidden="true"]) .pw-day');
-  const l = (el) => el.getBoundingClientRect().left;
+  const l = (el) => Math.round(el.getBoundingClientRect().left);
   const b = vp.querySelector(':scope > .pw-bead'), lens = vp.querySelector(':scope > .pw-bead-lens');
-  return { lifted: b.hasAttribute('data-lifted') && lens.hasAttribute('data-lifted'), at: Math.round(l(b)), from: Math.round(l(days[0])), to: Math.round(l(days[1])) };
+  const way = window.__way = { from: l(days[0]), to: l(days[1]), at: [] };
+  const look = () => way.at.push([l(b), b.hasAttribute('data-lifted') && lens.hasAttribute('data-lifted')]);
+  new MutationObserver(look).observe(b, { attributes: true });
 });
-check('the bead rises into a lens and travels to the day picked (Refract\'s liquid engine)', mid.lifted && mid.at > mid.from && mid.at < mid.to, JSON.stringify(mid));
+await page.click(pill(1));
+await page.clock.runFor(100);
+await page.waitForTimeout(30);
+const way = await page.evaluate(() => window.__way);
+// On its way: lifted into glass (a lens over the days), between the two days.
+check('the bead rises into a lens and travels to the day picked (Refract\'s liquid engine)', way.at.some(([x, lifted]) => lifted && x > way.from && x < way.to), JSON.stringify(way));
 await settle();
 s = await state(page);
 check('Tuesday is picked and the selection slid there', s.selected === 1 && s.selIndex === 1, JSON.stringify(s));

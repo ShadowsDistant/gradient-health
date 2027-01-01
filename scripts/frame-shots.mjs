@@ -5,7 +5,7 @@
 // background, so it reads on GitHub's light and dark pages alike. Writes docs/screenshots/framed/.
 // The store's images (scripts/store-assets.mjs) use the shots as they are.
 //
-//   node scripts/frame-shots.mjs [name ...]
+//   node scripts/frame-shots.mjs [name ...]     (SHOTS_OUT=<dir>: the shots from there, framed beside them)
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
-const src = join(root, 'docs/screenshots');
+const src = process.env.SHOTS_OUT || join(root, 'docs/screenshots');
 const out = join(src, 'framed');
 mkdirSync(out, { recursive: true });
 

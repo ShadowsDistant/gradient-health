@@ -506,8 +506,9 @@
         const arch = (s) => [lerp(pts['an' + s][0], pts['to' + s][0], 0.45), lerp(pts['an' + s][1], pts['to' + s][1], 0.45)];
         out.push({ k: 'dbEnd', c: mid(arch('N'), arch('F')), r: 5.2, layer: 'front' });
       } else if (e.type === 'db') {
-        for (const s of hands) {
-          const g = equipGrip(pts, s);
+        // (one: a single dumbbell in both hands, drawn between them.)
+        for (const s of e.one ? ['N'] : hands) {
+          const g = e.one ? mid(equipGrip(pts, 'N'), equipGrip(pts, 'F')) : equipGrip(pts, s);
           const fa = angOf(sub(pts['wr' + s], pts['el' + s]));
           const layer = move.view && move.view !== 'side' ? move.armLayer || 'front' : s === 'N' ? 'near' : 'far';
           if (e.orient === 'side') {

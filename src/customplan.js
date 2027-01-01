@@ -338,7 +338,7 @@
     if (body) return { ok: false, why: 'body', text: body };
     const lad = m.family && M().LADDERS[m.family];
     if (lad && !lad.alt && lad.rungs.includes(id) && !(lad.exclusive || []).some((p) => p.includes(id))) {
-      const list = ctx.rungs[m.family] || (ctx.rungs[m.family] = B().rungs(ctx.S, m.family, ctx.day, ctx.place ? { place: ctx.place } : undefined));
+      const list = ctx.rungs[m.family] || (ctx.rungs[m.family] = B().rungs(ctx.S, m.family, ctx.day, Object.assign({ own: true }, ctx.place ? { place: ctx.place } : null)));
       if (!list.includes(id)) return { ok: false, why: 'plan' };
     }
     return { ok: true };
@@ -389,7 +389,7 @@
       if (cid === id || m.group !== m0.group || !m.name) continue;
       const score = likeness(ctx.S, m0, m);
       if (best && score <= best.score) continue;
-      if (!check(ctx, cid).ok) continue;
+      if (!check(ctx, cid).ok || B().notFor(ctx.S, cid, ctx.day, ctx.place)) continue;
       best = { id: cid, score };
     }
     return { id: best ? best.id : null, why: r };
@@ -681,7 +681,7 @@
     const b = B(), mv = M();
     const eq = b.eqFor(S, day);
     const avoid = b.filtersFor(S, day).avoidJoints || [];
-    const list = (eq.kb && eq.kb.length ? mv.WARMUP.kb : mv.WARMUP.none).filter((id) => mv.MOVES[id] && mv.allowed(mv.MOVES[id], eq) && !(mv.MOVES[id].joints || []).some((j) => avoid.includes(j)));
+    const list = (eq.kb && eq.kb.length ? mv.WARMUP.kb : mv.WARMUP.none).filter((id) => mv.MOVES[id] && mv.allowed(mv.MOVES[id], eq) && !(mv.MOVES[id].joints || []).some((j) => avoid.includes(j)) && !b.notFor(S, id, day));
     const pick = short ? list.slice(0, 2) : list;
     return pick.map((id) => { const m = mv.MOVES[id]; return { kind: 'warmup', moveId: id, name: m.name, timed: !!m.timed, target: short ? Math.min(m.start, 20) : m.start, uni: !!m.uni, load: b.loadInfo(S, m, day) }; });
   }
@@ -726,7 +726,8 @@
       if (pick.id !== it.move) swaps.push({ from: it.move, to: pick.id, why: whyText(pick.why) });
       const m = M().MOVES[pick.id];
       let sets = Math.max(1, Math.round(it.sets * mult));
-      if (ready0.minus) sets = Math.max(1, sets - 1);
+      // (Very sore on its own leaves a plan of their own as they wrote it; a bad night doesn't.)
+      if (ready0.minus && !ready0.sore) sets = Math.max(1, sets - 1);
       if (ready0.legsMinus && m.group === 'legs') sets = Math.max(1, sets - 1);
       const base = baseFor(it, m);
       const key = keyOf(m.id, base);
@@ -762,18 +763,19 @@
     // The warm-up, cool-down, flare days and notes a body's plan gets (src/access.js); the exercises
     // stay as the plan has them.
     if (GH.access) GH.access.adjustSession(S, s, day, { custom: true });
-    if (o.short) shorten(S, s);
+    if (o.short) shorten(S, s, o.minutes);
     s.estimateMin = Math.round(b.estimate(S, s));
     s.groups = uniq(s.items.map((it) => it.group));
     s.items.forEach((it, k) => { it.uid = `i${k}`; });
     s.warmup.forEach((it, k) => { it.uid = `w${k}`; });
     return s;
   }
-  // Short on time: two sets at most, then the last exercises go until it fits 15 minutes.
-  function shorten(S, s) {
-    for (const it of s.items) it.sets = Math.min(it.sets, 2);
+  // Short on time: two sets at most, then the last exercises go until it fits 15 minutes (or most,
+  // the minutes asked for that day: three sets where there's time).
+  function shorten(S, s, most) {
+    for (const it of s.items) it.sets = Math.min(it.sets, most > 15 ? 3 : 2);
     let guard = 0;
-    while (B().estimate(S, s) > 15 && guard++ < 40) {
+    while (B().estimate(S, s) > (most || 15) && guard++ < 40) {
       if (s.items.length > 2) { s.trimmed.push(s.items.pop().name); continue; }
       const c = s.items.slice().reverse().find((it) => it.sets > 1);
       if (!c) break;
@@ -845,7 +847,7 @@
         if (next != null && next > work + 1e-6) { st.kg = next; return b.fmtLoad(S, next, lkey, m); }
       } else if (home && st.w < list.length - 1) {
         st.w++;
-        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : m.uni ? 'dumbbell' : 'dumbbells'}`;
+        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : mv.dbWord(m, eq)}`;
       }
       return null;
     };
@@ -856,7 +858,7 @@
         if (down != null && down < work - 1e-6) { st.kg = down; return b.fmtLoad(S, down, lkey, m); }
       } else if (home && st.w > 0) {
         st.w--;
-        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : m.uni ? 'dumbbell' : 'dumbbells'}`;
+        return `${list[st.w]} ${unit} ${lkey === 'kb' ? 'kettlebell' : mv.dbWord(m, eq)}`;
       }
       return null;
     };

@@ -48,7 +48,7 @@
 .ob-page.is-bare { padding-top: var(--space-2); }
 /* One column that never grows past the screen, whatever is in it (an input's own width, long words). */
 .ob-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: 0 var(--space-4); }
-.ob-body .rf-list-header { padding-inline: var(--space-2); }
+.ob-body .rf-list-header { padding-inline: 0; } /* (on the fields' labels' edge) */
 .ob-lead { margin: 0; color: var(--label-secondary); }
 .ob-note { margin: 0; }
 /* Full-width segments need little padding of their own: six minute options (or four paces) still
@@ -134,6 +134,7 @@
 .ob-more-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: 2px 14px 16px; }
 .ob-more[open] .ob-more-body { animation: ob-drop 340ms var(--ease-out-soft); }
 .ob-more .rf-list { background-color: color-mix(in srgb, var(--bg-raised) 55%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--ob-line); }
+.ob-pair { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
 .ob-more-label { margin: var(--space-1) var(--space-1) -4px; font-size: .8125rem; font-weight: 650; color: var(--label-secondary); }
 /* Another weight: its own field (the box is the field's), with Add beside it. */
 .ob-add .rf-field-control { flex: 1; min-width: 0; min-block-size: 40px; }

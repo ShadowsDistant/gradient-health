@@ -189,10 +189,7 @@ await go('today');
 await ev(() => window.GH.ui.open('profile'));
 await settle();
 check('so does opening Profile from older code', (await where()).tab === 'you' && !(await where()).view);
-await go('today');
-await ev(() => window.GH.ui.act.openProfile());
-await settle();
-check('and openProfile', (await where()).tab === 'you');
+check('1.5\'s actions for it, and other names nothing calls any more, are gone', await ev(() => ['openProfile', 'openTracking', 'openCoachSettings', 'whyEstimate', 'whyNoData', 'plDiscard'].every((a) => !window.GH.ui.act[a])));
 await ev(() => window.GH.ui.act.openSettings());
 await settle();
 check('openSettings opens Settings on top', (await where()).view === 'settings' && (await where()).back);
@@ -553,10 +550,10 @@ const link = async (label, run, id, title, from, more) => {
   check(label, w.view === 'settings' && w.page === id && w.title === title && extra && b.tab === from && !b.view, { w, extra, b });
 };
 await go('health');
-await link('Health\'s coach settings: AI coach, and Back to Health', () => ev(() => window.GH.ui.act.openCoachSettings()), 'coach', 'AI coach', 'health');
+await link('Health\'s coach settings: AI coach, and Back to Health', () => ev(() => window.GH.ui.open('settings', 'coach')), 'coach', 'AI coach', 'health');
 await link('the chat\'s AI coach settings: AI coach, and Back to the tab the chat was on', () => ev(() => window.GH.ui.act.chatSettings()), 'coach', 'AI coach', 'health');
 await go('you');
-await link('You\'s tracking link: Tracking, and Back to You', () => ev(() => window.GH.ui.act.openTracking()), 'track', 'Tracking', 'you');
+await link('You\'s tracking link: Tracking, and Back to You', () => ev(() => window.GH.ui.open('settings', 'track')), 'track', 'Tracking', 'you');
 await go('today');
 for (const [arg, id, title] of [['feel', 'feel', 'Sound and haptics'], ['hc', 'hc', 'Health Connect'], ['notify', 'notify', 'Notifications']]) {
   await link(`'${arg}': ${title}, and Back to Today`, () => ev((x) => window.GH.ui.open('settings', x), arg), id, title, 'today');
