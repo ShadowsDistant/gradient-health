@@ -311,16 +311,25 @@ class Stage:
             self.trunk = np.nonzero((raw[:, 2] > 86) & (raw[:, 2] < 146) & (np.abs(raw[:, 0]) < 24))[0]
         bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
 
-        def above(P, N, near):
+        def above(P, N, near, always=None):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
             # Only what faces the same way as the top there: a thigh folded against the belly is over it.
-            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.026) & (h > -0.007) & ((nor * N).sum(1) > 0.25), h + 0.009, 0)
+            # (The waistband is always under it, however it's bunched.)
+            way = (nor * N).sum(1) > 0.25
+            if always is not None:
+                way |= always
+            return loc, nor, np.where(near & (self.edge[f] > 0.006) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
         m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
         P = c['shorts'].copy()
-        loc, nor, k = above(P, m.normals(P), character.read(self.shorts.data, 'from_waist') < 0.135)
-        P -= nor * k[:, None]
+        band = character.read(self.shorts.data, 'from_waist')
+        for _ in range(3):
+            loc, nor, k = above(P, m.normals(P), band < 0.135, band < 0.105)
+            if not k.any():
+                break
+            # Its neighbors give a little too, so the band goes under as a whole.
+            P -= nor * np.maximum(k, 0.8 * m.smooth(k, 2))[:, None]
         character.set_verts(self.shorts.data, P)
         B, N = self.body_now(normals=True)
         _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool))
@@ -498,6 +507,8 @@ def main(argv):
     d = json.load(open(entry))
     os.makedirs(out, exist_ok=True)
     w, h = (int(v) for v in opt.get('size', '960x720').split('x'))
+    if w % 4 or h % 4:
+        raise SystemExit(f'--size={w}x{h}: both sides must divide by 4 (the clip has half-size masks)')
     n = len(d['unique'])
     a, b = (int(v) for v in opt['frames'].split('-')) if 'frames' in opt else (0, n - 1)
     want = [int(v) for v in opt['pick'].split(',')] if 'pick' in opt else range(a, min(b, n - 1) + 1)

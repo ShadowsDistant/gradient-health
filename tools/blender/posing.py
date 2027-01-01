@@ -581,11 +581,11 @@ class Body:
         shoe at the ball and bring the ankle back onto a foot that stands on it. Returns the foot's
         turn, the toes' bend (radians) and the ankle. down: 1 for a foot that's planted, 0 for one that
         never is (a swinging leg only passes the floor), between as a stepping foot leaves it."""
-        if down <= 0:
-            return Rft, 0.0, an
         y, z = Rft.col[1], Rft.col[2]
         if z.z < -0.15 and an.z < floor + 0.14:
             return self._laid(Rft, an, floor), 0.0, an
+        if down <= 0:
+            return Rft, 0.0, an
         tip = an + y * self.TIP - z * (self.SOLE - 0.012)
         pitch = math.asin(max(-1, min(1, -y.z)))  # heel up: +
         if down < 1:
