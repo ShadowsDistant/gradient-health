@@ -88,63 +88,113 @@ def drape_order(d):
 
 def feet_down(d, i):
     """For each foot: 1 while it's planted, 0.99 when it only steps (posing.py eases it off the floor
-    by its height), 0 when the move never plants it."""
-    ever = d.setdefault('$ever', {k for u in d['unique'] for k in u['held']})
-    now = d['unique'][i]['held']
-    return {s: 1.0 if 'an' + s in now else 0.99 if 'an' + s in ever else 0.0 for s in 'NF'}
+    by its height), 0 when the move never plants it; and whether it's one that rests on its top."""
+    U = d['unique']
+    ever = d.setdefault('$ever', {k for u in U for k in u['held']})
+    rests = lambda u, s: u['j']['an' + s][1] < 10 and posing._rb(u['j']['q']['ft' + s]).col[2].z < -0.6
+    lies = d.setdefault('$lies', {s for s in 'NF' if any(rests(u, s) for u in U)})
+    now = U[i]['held']
+    return {s: (1.0 if 'an' + s in now else 0.99 if 'an' + s in ever else 0.0, s in lies) for s in 'NF'}
+
+
+def ways(d):
+    """The stretches the body goes along in a rep, each as [(where, picture), ...] with where in pictures of
+    its slowest pass. A way down and the way up it comes back by are one stretch."""
+    U, at, links = d['unique'], {}, {}
+    X = np.array([[c for k, v in u['j'].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float)) for c in v] for u in U])
+    steps = {}
+    for p in d['loop']:
+        steps.setdefault(p['step'], []).append(p['f'])
+    steps = list(steps.values())
+    top = lambda i: max(U[i]['pose'], key=U[i]['pose'].get)
+    for s, then in zip(steps, steps[1:] + steps[:1]):
+        fr, to = top(s[0]), top(then[0])
+        # How far along each is, by its poses (the joints go from one to the next as half a cosine does).
+        far = lambda i: math.acos(1 - 2 * min(1.0, max(0.0, U[i]['pose'].get(to, 0.0)))) / math.pi if fr != to else 0.0
+        long = sum(a != b for a, b in zip(s, s[1:] + then[:1]))
+        if s[-1] != then[0]:
+            if far(then[0]) > far(s[-1]) + 1e-3:
+                s = s + then[:1]  # it ends where the next begins
+            else:
+                links[frozenset((s[-1], then[0]))] = [(0.0, s[-1]), (1.0, then[0])]  # the same pose, in two pictures
+        run = sorted({(1 - far(i) if fr > to else far(i), i) for i in s})
+        same = at.setdefault(frozenset((fr, to)), [])
+        for w in same:
+            # The same way, or another between the same two poses (a foot that steps out and slides back)?
+            have = [v for v, _ in w['run']]
+            q = np.array([np.interp([v for v, _ in run], have, c) for c in X[[i for _, i in w['run']]].T]).T
+            if np.linalg.norm((q - X[[i for _, i in run]]).reshape(len(run), -1, 3), axis=2).max() < 2.0:
+                w['run'], w['long'] = sorted(set(w['run']) | set(run)), max(w['long'], long)
+                break
+        else:
+            same.append({'run': run, 'long': long})
+    return [[(v * w['long'], i) for v, i in w['run']] for s in at.values() for w in s] + list(links.values())
 
 
 def ease_joints(d, ms=45.0):
-    """A limb that locks straight stops dead a few pictures before the body does. Every joint eased
-    over a few hundredths of a second along the way the body goes takes the snap out; what's planted
-    doesn't move, so it stays where it is. Reps that jump or land (a hand or foot planted in some
-    pictures only) keep their timing."""
+    """The bakes' limbs snap: one that locks straight stops dead a few pictures before the body does, a
+    foot is on the floor the picture after it was a hand's breadth over it. Every joint eased over a few
+    hundredths of a second takes that out. It spreads along the way the body goes as heat does along a
+    wire: a picture the rep passes twice stays one picture, both ways over the same ground ease alike,
+    nothing overshoots (a foot never goes through the floor), and what stays still isn't moved."""
     U = d['unique']
     if d.get('$eased') or len(U) < 6:
         return
     d['$eased'] = True
-    held = [set(u['held']) for u in U]
-    if any(h != held[0] for h in held):
-        return
-    order, ring = drape_order(d)
-    n = len(order)
-    # When each picture comes, on the slowest way through them.
-    if ring:
-        t = np.arange(n) * 1000.0 / d['fps']
-        total = n * 1000.0 / d['fps']
-    else:
-        last = sorted({k for u in U for k in u['pose']})[-1]
-        w = np.array([U[i]['pose'].get(last, 0.0) for i in order])
-        steps = np.bincount([p['step'] for p in d['loop']])
-        t = np.arccos(1 - 2 * np.clip(w, 0, 1)) / np.pi * steps.max() * 1000.0 / d['fps']
-        total = None
-    pts = [k for k, v in U[0]['j'].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
-    qs = list(U[0]['j']['q'])
-    P = {k: np.array([U[i]['j'][k] for i in order], float) for k in pts}
-    Q = {}
-    for k in qs:
-        q = np.array([U[i]['j']['q'][k] for i in order], float)
-        for a in range(1, n):
-            if q[a] @ q[a - 1] < 0:
-                q[a] = -q[a]
-        Q[k] = q
-    for a, i in enumerate(order):
-        # The way there and back are one: past either end it comes back the way it went.
-        if ring:
-            dt = np.abs(t - t[a])
-            k = np.exp(-0.5 * (np.minimum(dt, total - dt) / ms) ** 2)
-        else:
-            k = np.exp(-0.5 * ((t - t[a]) / ms) ** 2) + np.exp(-0.5 * ((t + t[a] - 2 * t[0]) / ms) ** 2) + np.exp(-0.5 * ((2 * t[-1] - t - t[a]) / ms) ** 2)
-            # Pictures aren't evenly spaced (the quick way back adds its own): weigh each by its stretch.
-            k = k * np.gradient(t + np.arange(n) * 1e-6)
-        k /= k.sum()
-        j = U[i]['j'] = dict(U[i]['j'])
-        for p in pts:
-            j[p] = [float(v) for v in k @ P[p]]
-        j['q'] = {}
-        for q in qs:
-            v = k @ (Q[q] * np.sign(Q[q] @ Q[q][a])[:, None])
-            j['q'][q] = [float(x) for x in v / np.linalg.norm(v)]
+    n = len(U)
+    flow, room = np.zeros((n, n)), np.full(n, 1e-3)
+    for p, q in zip(d['loop'], d['loop'][1:]):
+        room[p['f']] += 0.25 * (p['f'] == q['f'])  # the longer a hold is, the less it gives
+    for way in ways(d):
+        for (a, i), (b, j) in zip(way, way[1:]):
+            if i != j:
+                gap = max(b - a, 0.05)
+                flow[[i, j], [j, i]] -= 1 / gap
+                flow[[i, j], [i, j]] += 1 / gap
+                room[[i, j]] += gap / 2
+    w, V = np.linalg.eigh(flow / np.sqrt(np.outer(room, room)))
+    K = (V * np.exp(-0.5 * (ms * d['fps'] / 1000) ** 2 * w)) @ V.T * np.sqrt(room / room[:, None])
+    K /= K.sum(1, keepdims=True)
+    old = [u['j'] for u in U]
+    pts = [k for k, v in old[0].items() if isinstance(v, list) and len(v) == 3 and isinstance(v[0], (int, float))]
+    unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+
+    def eased_turn(q):
+        return unit((K * np.sign(q @ q.T)) @ q)
+    raw = {k: np.array([j[k] for j in old], float) for k in pts}
+    P = {k: K @ v for k, v in raw.items()}
+    Q = {k: eased_turn(np.array([j['q'][k] for j in old], float)) for k in old[0]['q']}
+    off = {}
+    for a, b, c, far, up, low in (('sh', 'el', 'wr', 'hd', posing.LEN['ua'], posing.LEN['fa']), ('hp', 'kn', 'an', 'an', posing.LEN['th'], posing.LEN['sn'])):
+        for s in 'NF':
+            # A limb that swings fast would cut across its own arc and come out short. One that's free is
+            # eased in which way it points and how far it reaches; a planted one keeps its hand or foot.
+            free = 1 - K @ np.array([far + s in u['held'] for u in U], float)[:, None]
+            v = raw[c + s] - raw[a + s]
+            out = P[a + s] + unit(K @ unit(v)) * (K @ np.linalg.norm(v, axis=1, keepdims=True))
+            off[s] = free * (out - P[c + s])
+            P[c + s] = P[c + s] + off[s]
+            P[b + s] = P[b + s] + off[s] * up / (up + low)
+            for _ in range(3):  # the elbow or knee, toward its bones' lengths
+                P[b + s] = (P[a + s] + up * unit(P[b + s] - P[a + s]) + P[c + s] + low * unit(P[b + s] - P[c + s])) / 2
+        if far == 'hd':
+            hands = dict(off)
+    for s in 'NF':
+        P['hd' + s] = P['hd' + s] + hands[s]
+    eq = [dict(e) for e in old[0].get('eq') or []]
+    kit = []
+    for k, e in enumerate(eq):
+        # What he holds goes with his hands.
+        by = [hands[s] for s in (e['part'] if e['part'] in ('N', 'F') else 'NF' if e.get('hands') == 'both' else e.get('hands') or '')]
+        p = K @ np.array([j['eq'][k]['p'] for j in old], float) + (sum(by) / len(by) if by else 0)
+        kit.append((p, eased_turn(np.array([j['eq'][k]['q'] for j in old], float))))
+    for i, u in enumerate(U):
+        u['j'] = {**old[i], **{k: P[k][i].tolist() for k in pts}, 'q': {k: v[i].tolist() for k, v in Q.items()}}
+        if eq:
+            u['j']['eq'] = [{**old[i]['eq'][k], 'p': p[i].tolist(), 'q': q[i].tolist()} for k, (p, q) in enumerate(kit)]
+    turn = posing.Body().turns([u['j'] for u in U], [p['f'] for p in d['loop']], d['nRight'])
+    for u in U:
+        u['j']['turn'] = turn
 
 
 # Kit comes from equipment.py's tables, by the app's own type names:
@@ -470,7 +520,9 @@ class Stage:
     def fit(self, az, el, aspect, every=6):
         """A camera at (az, el) that holds the whole rep: (target, distance). He (with what he holds)
         fills FILL of the frame one way; his mat, a chair and his shadow stay inside it."""
-        idx = sorted(set(range(0, len(self.d['unique']), every)) | {len(self.d['unique']) - 1})
+        U = self.d['unique']
+        ends = {max(range(len(U)), key=lambda i: U[i]['pose'].get(k, 0)) for u in U for k in u['pose']}  # where he's furthest
+        idx = sorted(set(range(0, len(U), every)) | {len(U) - 1} | ends)
         him, rest, heads, cut = [], [], [], []
         for i in idx:
             S = self.pose(i, drape=False)
