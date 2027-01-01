@@ -81,6 +81,7 @@ class Top:
         bvh = BVHTree.FromPolygons([tuple(p) for p in body], faces)
         # Only the part of a long stitch that's outside him shows: in the crease of a deep bend the cloth
         # folds in between belly and thigh.
+        whole = L.max()
         for k in np.nonzero(L * 1000 > TORN / 2)[0]:
             a, b = X[self.E[k]]
             hits = [(p, *bvh.find_nearest(Vector(p))[:2]) for p in a + (b - a) * np.linspace(0, 1, 9)[:, None]]
@@ -102,10 +103,18 @@ class Top:
         over = 1 - (N * unit(self.m.smooth(N, 10))).sum(1)
         over[self.m.rim] = 0
         return {
-            'torn': float(L.max() * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
+            'torn': float(L.max() * 1000), 'hidden': float(whole * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
             'collar': float(np.percentile(gap, 90) * 1000),
             'spike': sharp, 'folded': int((over > 1).sum()),
         }
+
+
+MEASURES = ('torn', 'hidden', 'loose', 'sleeve', 'collar', 'spike', 'folded')  # hidden: the longest stitch, seen or not
+
+
+def table(got):
+    """The numbers behind the verdicts, a line a move, so that another limit can be tried on them."""
+    return ''.join(f"{n},{','.join(f'{r[k]:.0f}' for k in MEASURES)}\n" for n, r in got.items())
 
 
 def faults(r):
