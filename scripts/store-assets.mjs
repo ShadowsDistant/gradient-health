@@ -1,14 +1,15 @@
 // Renders the store listing images in docs/store/: the 1024 x 500 feature graphic, the 512 x 512
 // icon and five captioned screenshots, at 1080 x 1800 and at 480 x 800 (the same 3:5 shape, for
 // stores that want that exact size), all in one look (scripts/store-style.mjs): the app's screens
-// from docs/screenshots/ in a phone on a dark page lit by the icon's colours, with the 3D figure and
-// medals the app draws (scripts/store-3d.mjs renders them, once). Stores want JPEG or 24-bit PNG
+// from docs/screenshots/ in a phone on a dark page lit by the icon's colours, with the athlete's
+// still from Blender and the medals the app draws (scripts/store-3d.mjs renders them, once). Stores want JPEG or 24-bit PNG
 // with no alpha channel: every image is drawn on an opaque page, so none has one, and the
 // screenshots come as JPEG too.
 // Needs Playwright with Chromium and the built page. Run scripts/screenshots.mjs first if the
 // screens changed.
 //
-//   node scripts/store-assets.mjs        (STORE_OUT=<dir> writes them somewhere else, to look first)
+//   node scripts/store-assets.mjs        (STORE_OUT=<dir> writes them somewhere else, to look first;
+//                                         SHOTS_OUT=<dir> and ATHLETE=<file> take the pictures from there)
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -24,32 +25,32 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 const out = process.env.STORE_OUT || join(root, 'docs/store');
 for (const d of ['', 'screenshots/1080x1800', 'screenshots/480x800', 'screenshots/jpg']) mkdirSync(join(out, d), { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), 'gh-store-'));
-const shot = (name) => url(`docs/screenshots/${name}`);
+const shots = process.env.SHOTS_OUT || join(root, 'docs/screenshots');
+const shot = (name) => pathToFileURL(join(shots, name)).href;
+const ATHLETE = pathToFileURL(process.env.ATHLETE || join(root, 'docs/social/src/athlete.webp')).href;
 const r3 = (name) => pathToFileURL(join(R3, name)).href;
 
-await render3d({ log: (m) => console.log(`3D: ${m}`) });
+await render3d({ medals: true, log: (m) => console.log(`3D: ${m}`) });
 
 /* ---------------------------------------------------------------- the feature graphic */
 const banner = `<!doctype html><html><head><meta charset="utf-8"><style>${BASE}
 body { width: 1024px; height: 500px; background: ${aurora([['blue', 8, 8, 62, 90, 0.5], ['mint', 82, 38, 46, 80, 0.42], ['green', 66, 108, 40, 60, 0.3], ['amber', 2, 104, 40, 52, 0.36]])}; }
-.copy { position: absolute; left: 58px; top: 0; bottom: 0; width: 486px; display: flex; flex-direction: column; justify-content: center; }
+.copy { position: absolute; left: 58px; top: 0; bottom: 0; width: 476px; display: flex; flex-direction: column; justify-content: center; }
 .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; }
 .brand img { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .35), 0 10px 26px -8px rgb(0 0 0 / .6); }
 .brand b { font-size: 30px; font-weight: 720; letter-spacing: -0.02em; }
 h1 { font-size: 60px; font-weight: 780; letter-spacing: -0.035em; line-height: 1.0; }
 p { margin-top: 18px; font-size: 21px; font-weight: 500; line-height: 1.35; color: rgb(232 238 255 / .74); }
-.phone { width: 252px; left: 572px; top: 52px; transform: rotate(-6deg); --glow: rgb(52 199 174 / .6); }
-.fig { position: absolute; width: 470px; left: 668px; top: 30px; filter: drop-shadow(0 24px 30px rgb(0 0 0 / .45)); }
-.medal { position: absolute; width: 176px; left: 822px; top: 296px; transform: rotate(9deg); filter: drop-shadow(0 18px 26px rgb(0 0 0 / .55)) drop-shadow(0 0 40px rgb(244 168 62 / .35)); }
+.phone { width: 252px; left: 560px; top: 52px; transform: rotate(-6deg); --glow: rgb(52 199 174 / .6); }
+.fig { position: absolute; height: 424px; left: 724px; top: 44px; filter: drop-shadow(0 24px 30px rgb(0 0 0 / .45)); }
 </style></head><body>
   <div class="copy">
     <div class="brand"><img src="${url('docs/icon-512.png')}" alt=""><b>Gradient Health</b></div>
     <h1>Workouts that<br><span class="hue">adapt to you</span></h1>
-    <p>A plan for your body and your time, a 3D coach for every move, and medals to earn.</p>
+    <p>A plan for your body and your time, and a form guide for every move.</p>
   </div>
   <div class="phone"><img src="${shot('today.png')}" alt=""></div>
-  <img class="fig" src="${r3('hero-curl_std.webp')}" alt="">
-  <img class="medal" src="${r3('medal-streak30.png')}" alt="">
+  <img class="fig" src="${ATHLETE}" alt="">
   <div class="grain"></div>
 </body></html>`;
 
@@ -69,11 +70,11 @@ const SHOTS = [
   {
     name: '02-coach3d',
     glows: [['mint', 88, 14, 60, 36, 0.48], ['blue', 4, 60, 56, 36, 0.4], ['green', 80, 98, 60, 30, 0.34]],
-    title: 'A <span class="hue">3D coach</span> for every move',
+    title: 'Every move, <span class="hue">done right</span>',
     sub: '344 exercises, each at the right tempo, with the working muscles lit up.',
-    body: phone('workout-dark.png', 'width:640px;left:40px;top:540px', 'rgb(52 199 174 / .55)')
-      + '<div style="position:absolute;left:520px;top:1560px;width:560px;height:150px;border-radius:50%;background:radial-gradient(closest-side, rgb(52 199 174 / .45), transparent)"></div>'
-      + `<img src="${r3('hero-curl_std.webp')}" alt="" style="position:absolute;width:1180px;left:250px;top:560px;filter:drop-shadow(0 30px 40px rgb(0 0 0 / .5))">`,
+    body: phone('workout-dark.png', 'width:600px;left:44px;top:500px', 'rgb(52 199 174 / .55)')
+      + '<div style="position:absolute;left:500px;top:1630px;width:580px;height:130px;border-radius:50%;background:radial-gradient(closest-side, rgb(52 199 174 / .45), transparent)"></div>'
+      + `<img src="${ATHLETE}" alt="" style="position:absolute;height:880px;left:456px;top:850px;filter:drop-shadow(0 30px 40px rgb(0 0 0 / .5))">`,
   },
   {
     name: '03-stronger',
@@ -94,10 +95,10 @@ const SHOTS = [
   {
     name: '04-ai-coach',
     glows: [['blue', 90, 10, 62, 36, 0.5], ['mint', 6, 52, 54, 36, 0.36], ['amber', 70, 100, 60, 30, 0.28]],
-    title: 'A <span class="hue">private AI coach</span>',
-    sub: 'Ask about your sleep, steps and training.',
-    chips: [['Runs on your phone', 'blue'], ['Works offline', 'mint']],
-    body: phone('answer-dark.png', 'width:780px;left:150px;top:560px', 'rgb(62 149 249 / .55)'),
+    title: 'A coach that <span class="hue">can act</span>',
+    sub: 'Say what you need. It offers the change, and you confirm it.',
+    chips: [['Works offline', 'blue'], ['Private', 'mint']],
+    body: phone('act-dark.png', 'width:780px;left:150px;top:560px', 'rgb(62 149 249 / .55)'),
   },
   {
     name: '05-medals',

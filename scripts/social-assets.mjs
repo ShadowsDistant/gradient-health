@@ -56,9 +56,9 @@ const wide = (w, h, sub, tags) => html(w, h, `background: ${aurora([['blue', 4, 
     <p style="font-size:25px;margin-top:22px">${sub}</p>
     ${tags ? chips(tags, 20) : ''}
   </div>
-  ${phone('today-dark', w * 0.565, 46, 268, -5)}
+  ${phone('today-dark', w * 0.528, 46, 268, -5)}
   <div class="floor" style="left:${w * 0.68}px;top:${h - 92}px;width:400px;height:88px"></div>
-  ${athlete(`height:${h * 0.98}px;right:-${w * 0.03}px;top:${h * 0.01}px`)}
+  ${athlete(`height:${h * 0.86}px;right:${w * 0.012}px;top:${h * 0.085}px`)}
   <div class="grain"></div>`);
 
 /* ------------------------------------------------------------------------- square */
@@ -69,7 +69,7 @@ const square = html(1080, 1080, `background: ${aurora([['blue', 14, 4, 74, 50, 0
   </div>
   ${phone('today-dark', 96, 408, 372, -5)}
   <div class="floor" style="left:480px;top:960px;width:560px;height:110px"></div>
-  ${athlete('height:780px;right:-52px;top:292px')}
+  ${athlete('height:740px;right:26px;top:318px')}
   <div class="grain"></div>`);
 
 /* ------------------------------------------------------------------- the project page */

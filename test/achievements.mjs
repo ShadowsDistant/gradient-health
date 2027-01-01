@@ -322,7 +322,8 @@ section('Timing');
 {
   // (Against the machine it runs on, test/pace.mjs: in ms, as a phone's budget, and against what it took before.)
   const whole = measure(() => { const S = copy(YEAR); return () => { A.check(S, D0, 'test'); A.evaluate(S, D0); }; });
-  const slow = slowdown(), was = against(whole, 9.5);
+  // (11: the middle of a dozen runs here and on GitHub, 9.4 to 12.3. The code from before this check took as many.)
+  const slow = slowdown(), was = against(whole, 11);
   check(`a whole check and evaluation of a year, calendar replay included: ${whole.ms.toFixed(1)} ms (15 or less, on a machine ${slow.toFixed(1)} times slower)`, whole.ms <= 15 * slow, whole);
   check(`and no slower than it was: ${was.text}`, was.ok, whole);
   const S = copy(YEAR);

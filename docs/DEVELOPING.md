@@ -875,6 +875,13 @@ source or the bake's code: `test/form.mjs` (in `npm test`) fails until you do, a
 to the general rules and every family to its form rules (from the coaching source named beside
 them). Everything is procedural: no textures, fonts or models.
 
+**Rendered figure.** The same bakes also drive a realistic athlete rendered in Blender
+(`tools/blender/character.py`, `render.py` and the files beside them; its README has the commands and
+`ASSETS.md` every asset and licence). Each clip holds the neutral color beside its masks (outline and
+shadow, skin, shirt, working muscles, shine), so one set of clips covers light and dark, every skin
+tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `test/figureclip.mjs`
+checks what gets rendered and that sum, without Blender. The app doesn't play the clips yet.
+
 All figures share one WebGL renderer. It draws at most 30 frames a second (60 while you drag) and
 stops while a figure is off screen, covered by the how-to sheet or the page is hidden. With no figure
 on screen the shared canvas shrinks after 2 seconds, and the GPU context is handed back after three
