@@ -91,7 +91,7 @@ for (const [, c] of clips) {
   } catch (e) { ok(false, `${c.c}: ${e.message}`); }
   for (const f of [c.r, c.p]) {
     const b = readFileSync(join(dir, f)), at = b.indexOf('VP8 ');
-    ok(b.toString('latin1', 0, 4) === 'RIFF' && at > 0 && (b.readUInt16LE(at + 14) & 0x3fff) === W && (b.readUInt16LE(at + 16) & 0x3fff) === H, `${f}: not a ${W} x ${H} still`);
+    ok(b.toString('latin1', 0, 4) === 'RIFF' && at > 0 && (b.readUInt16LE(at + 14) & 0x3fff) === man.sw * 2 && (b.readUInt16LE(at + 16) & 0x3fff) === man.sh * 1.5, `${f}: not a ${man.sw * 2} x ${man.sh * 1.5} still`);
   }
 }
 sum('each clip has its rep\'s distinct pictures, and each still its size');

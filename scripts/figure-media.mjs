@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 // media/figure, the rendered exercise clips as the app ships them, made from finished renders:
 //
-//   node scripts/figure-media.mjs <folder of moves> [--out=media/figure] [--codec=av1] [--crf=40] [--quality=82] [--shrink=4]
+//   node scripts/figure-media.mjs <folder of moves> [--out=media/figure] [--crf=28] [--shrink=4]
 //
 // (--shrink: that many times smaller, for test/figure, the clips the tests use.)
 //
 // The folder has one folder per move, as tools/blender/render_entry.py leaves it (or a run's artifacts as
-// GitHub hands them over, move-<name>): master.mp4, scene.json and, if they're there, rest.png, peak.png,
-// entry.json and meta.json. Moves can come a few at a time: what's in media/figure stays, and a move is
-// only made again when its master or a setting here changed. Needs ffmpeg with libsvtav1 (or libx264) and
-// libwebp.
+// GitHub hands them over, move-<name>): master.mp4, scene.json and, if they're there, entry.json and
+// meta.json. Moves can come a few at a time: what's in media/figure stays, and a move is only made again
+// when its master or a setting here changed. Needs ffmpeg with libx264 and libwebp.
 //
 // A clip holds each distinct picture of the rep once (a master holds the whole rep), in an order that
-// moves as little as possible from one to the next, so it's a good third of the size. AV1, because every
-// WebView new enough for the app decodes it itself, whatever the phone's own chips can do.
+// moves as little as possible from one to the next: 59% of the bytes of the whole rep, measured on six
+// moves. The player keeps them all and never seeks, so the first is the only key frame.
 //
 // What a clip shows and when comes from the move library, not from a file next to the render: one that no
 // longer fits its move is turned away here, and test/media.mjs holds the folder to all of this.
@@ -21,11 +20,11 @@
 // manifest.json is the only place any of it is written down. Nothing in the app assumes a size, a codec or a
 // camera (src/engine/figclip.js):
 //
-//   { v, id, fps, w, h, fov, base, bytes, clips: { <the move's motion, GH.motion.hashOf>: {
+//   { v, id, fps, w, h, sw, sh, fov, base, bytes, clips: { <the move's motion, GH.motion.hashOf>: {
 //       n      the entry's file name
 //       c      its clip: each picture once, packed (tools/blender/README.md, The packed clip)
-//       r, p   its stills, packed the same: the start of the rep (the clip's first picture), and the pose
-//              the move is known by
+//       r, p   its stills for lists, packed the same but sw x sh: the start of the rep (the clip's first
+//              picture), and the pose the move is known by
 //       rb, pb the part of each he and his kit are in: [x, y, w, h] in 0..1 of the picture
 //       pi     which place of the rep the second is
 //       steps  [[to, moving places, held places], …]: one rep, as its first move does it
@@ -46,12 +45,12 @@ import { framesOf, fileName, spines } from '../tools/blender/frames.mjs';
 import { BASE } from '../tools/blender/compose.mjs';
 
 export const FPS = 30;
-export const ROOM = 50e6; // what the whole folder may take, in bytes
-const CODECS = {
-  av1: (crf) => ['-c:v', 'libsvtav1', '-preset', '4', '-crf', String(crf), '-g', '999'],
-  // (4 references: with more, a 1920 x 1080 picture is past what level 4 decoders promise.)
-  h264: (crf) => ['-c:v', 'libx264', '-preset', 'veryslow', '-crf', String(crf), '-g', '999', '-bf', '6', '-refs', '4', '-x264-params', 'aq-mode=3:deblock=0,0'],
-};
+export const ROOM = 48e6; // what the whole folder may take, in bytes
+export const CRF = 28; // how much is given up for size: past this the weave of the shirt goes, up close
+// (4 references: with more, a 1920 x 1080 picture is past what a phone's level 4 decoder promises.)
+const H264 = (crf) => ['-c:v', 'libx264', '-preset', 'veryslow', '-crf', String(crf), '-g', '999', '-bf', '6', '-refs', '4', '-x264-params', 'aq-mode=3'];
+const QUALITY = 82; // the stills', as WebP
+const SMALL = 3; // and how many times smaller than a clip's picture they are: lists show them at 52 to 120 px
 const BT709 = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 const r5 = (v) => Math.round(v * 1e5) / 1e5;
 function ffmpeg(args, input) {
@@ -105,8 +104,8 @@ function boxOf(src, list, over) {
   const a = [Math.max(0, (x0 - 6) & ~3), Math.max(0, (y0 - 6) & ~3)], b = [Math.min(W, (x1 + 10) & ~3), Math.min(H, (y1 + 10) & ~3)];
   return [a[0] / W, a[1] / H, (b[0] - a[0]) / W, (b[1] - a[1]) / H].map(r5);
 }
-async function encode(src, list, out, codec, crf) {
-  const p = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${src.w}x${src.h}`, '-r', String(FPS), ...BT709, '-i', '-', ...CODECS[codec](crf), '-pix_fmt', 'yuv420p', ...BT709, '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'pipe'] });
+async function encode(src, list, out, crf) {
+  const p = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${src.w}x${src.h}`, '-r', String(FPS), ...BT709, '-i', '-', ...H264(crf), '-pix_fmt', 'yuv420p', ...BT709, '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'pipe'] });
   let said = '';
   p.stderr.on('data', (b) => { said += b; });
   const over = new Promise((ok, no) => p.on('close', (c) => (c ? no(new Error(`ffmpeg: ${said.slice(0, 400)}`)) : ok())));
@@ -119,7 +118,7 @@ async function encode(src, list, out, codec, crf) {
 
 // Puts what's in `from` into `out`. Returns the manifest, what it turned away and why, and the entries that
 // still have no clip.
-export async function build({ from, out, codec = 'av1', crf = 40, quality = 82, shrink = 1, log = () => {} }) {
+export async function build({ from, out, crf = CRF, shrink = 1, log = () => {} }) {
   mkdirSync(out, { recursive: true });
   const moves = new Map(); // file name → its folder
   for (const f of from ? readdirSync(from, { withFileTypes: true }) : []) if (f.isDirectory() && existsSync(join(from, f.name, 'master.mp4'))) moves.set(f.name.replace(/^move-/, ''), join(from, f.name));
@@ -131,7 +130,7 @@ export async function build({ from, out, codec = 'av1', crf = 40, quality = 82, 
     for (const e of entries(GH)) {
       const n = fileName(e.name), dir = moves.get(n), old = was.clips[e.hash];
       if (!dir) { if (old) clips[e.hash] = old; else missing.push(n); continue; }
-      const master = join(dir, 'master.mp4'), s = createHash('sha256').update(readFileSync(master)).update(readFileSync(join(dir, 'scene.json'))).update(JSON.stringify([codec, crf, quality, shrink, 1])).digest('hex').slice(0, 10);
+      const master = join(dir, 'master.mp4'), s = createHash('sha256').update(readFileSync(master)).update(readFileSync(join(dir, 'scene.json'))).update(JSON.stringify([H264(crf), QUALITY, SMALL, shrink, 1])).digest('hex').slice(0, 10);
       if (old && old.s === s && [old.c, old.r, old.p].every((f) => existsSync(join(out, f)))) { clips[e.hash] = old; continue; }
       try {
         const read = (f) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null);
@@ -144,15 +143,11 @@ export async function build({ from, out, codec = 'av1', crf = 40, quality = 82, 
           const W = src.w / 2, H = (src.h * 2) / 3, order = orderOf(rep), at = order.map((u) => rep.f.indexOf(u)), v = (2 * Math.atan(((18 / scene.lens) * H) / W) * 180) / Math.PI;
           if (w && (w !== W || h !== H || Math.abs(fov - v) > 0.01)) throw new Error(`it's ${W} x ${H} through a ${scene.lens} mm lens, and the others aren't`);
           const c = { n, c: `${n}.mp4`, r: `${n}-rest.webp`, p: `${n}-peak.webp` };
-          await encode(src, at, join(out, c.c), codec, crf);
-          // The stills from the renderer's own, where it made one of that picture, else from the master.
-          const still = (place, png, name) => {
-            const webp = ['-c:v', 'libwebp', '-quality', String(quality), '-compression_level', '6', join(out, name)];
-            if (png && shrink === 1 && existsSync(join(dir, png))) ffmpeg(['-i', join(dir, png), ...webp]);
-            else ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${src.w}x${src.h}`, ...BT709, '-i', '-', '-vf', 'scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24', ...webp], src.at(place));
-          };
-          still(0, meta && meta.rest === rep.f[0] ? 'rest.png' : null, c.r);
-          still(rep.peak, meta && meta.peak === rep.f[rep.peak] ? 'peak.png' : null, c.p);
+          await encode(src, at, join(out, c.c), crf);
+          // (Whole pixels into one, so no tile runs into the next.)
+          const still = (place, name) => ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${src.w}x${src.h}`, ...BT709, '-i', '-', '-vf', `scale=${src.w / SMALL}:${src.h / SMALL}:flags=area:in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, '-c:v', 'libwebp', '-quality', String(QUALITY), '-compression_level', '6', join(out, name)], src.at(place));
+          still(0, c.r);
+          still(rep.peak, c.p);
           const t = scene.target;
           Object.assign(c, {
             rb: boxOf(src, [src.at(0)], 100), pb: boxOf(src, [src.at(rep.peak)], 100), pi: rep.peak, steps: rep.steps, f: pack(rep.f.map((u) => order.indexOf(u))),
@@ -170,15 +165,15 @@ export async function build({ from, out, codec = 'av1', crf = 40, quality = 82, 
   for (const f of readdirSync(out)) if (/\.(mp4|webp)$/.test(f) && !files.includes(f)) rmSync(join(out, f));
   let bytes = 0;
   for (const f of files) { const b = readFileSync(join(out, f)); bytes += b.length; id.update(b); }
-  const manifest = { v: 1, id: id.digest('hex').slice(0, 10), fps: FPS, w, h, fov, base: BASE, bytes, clips };
+  const manifest = { v: 1, id: id.digest('hex').slice(0, 10), fps: FPS, w, h, sw: w / SMALL, sh: h / SMALL, fov, base: BASE, bytes, clips };
   writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest).replace(/"(\w+)":\{"n"/g, '\n"$1":{"n"') + '\n');
   return { manifest, missing, refused };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), opt = Object.fromEntries(args.map((a) => /^--([\w-]+)=(.*)$/.exec(a)).filter(Boolean).map((m) => [m[1], m[2]])), from = args.find((a) => !a.startsWith('--'));
-  if (!from) { console.error('node scripts/figure-media.mjs <folder of moves> [--out=media/figure] [--codec=av1|h264] [--crf=40] [--quality=82] [--shrink=1]'); process.exit(1); }
-  const { manifest, missing, refused } = await build({ from: resolve(from), out: opt.out ? resolve(opt.out) : join(root, 'media/figure'), codec: opt.codec, crf: opt.crf && Number(opt.crf), quality: opt.quality && Number(opt.quality), shrink: opt.shrink && Number(opt.shrink), log: (x) => console.log(x) });
+  if (!from) { console.error('node scripts/figure-media.mjs <folder of moves> [--out=media/figure] [--crf=28] [--shrink=1]'); process.exit(1); }
+  const { manifest, missing, refused } = await build({ from: resolve(from), out: opt.out ? resolve(opt.out) : join(root, 'media/figure'), crf: opt.crf && Number(opt.crf), shrink: opt.shrink && Number(opt.shrink), log: (x) => console.log(x) });
   console.log(`\n${Object.keys(manifest.clips).length} clips and their stills, ${(manifest.bytes / 1e6).toFixed(1)} MB of ${ROOM / 1e6}. ${missing.length} entries have none yet${missing.length && missing.length <= 12 ? `: ${missing.join(', ')}` : ''}.`);
   for (const [n, why] of refused) console.log(`Turned away: ${n}, ${why}.`);
   if (refused.length || manifest.bytes > ROOM) process.exit(1);
