@@ -17,7 +17,7 @@
 import { createRequire } from 'node:module';
 import { check, section, done, serveDist } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
-import { scrollYard, scrolled, glass, SLOW, QUIET } from './pace-ui.mjs';
+import { scrollYard, scrolled, glass, busyness, SLOW, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -697,7 +697,7 @@ async function sheetScroll(expr) {
   // (Held against a page that never changes, scrolled the same way just then: test/pace-ui.mjs.)
   const y = await yard.scroll();
   await page.bringToFront();
-  return { frames: f.frames, droppedPct: f.droppedPct, p95: f.drawP95, cost: f.cost / y.cost, busy: y.busy };
+  return { frames: f.frames, droppedPct: f.droppedPct, p95: f.drawP95, cost: f.cost / y.cost, busy: busyness(f, y) };
 }
 for (const [name, expr, budget, was] of [['Privacy, full height', PRIVACY, 14, 1], ['the fit sheet, frosted at rest', LONG_FIT, null, 1]]) {
   // (Like the drags: a machine busy with other work makes a slow pair, so it gets one more try.)

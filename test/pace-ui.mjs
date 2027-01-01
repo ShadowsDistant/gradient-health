@@ -99,21 +99,26 @@ export function cpu() {
   for (const [pid, [, ms, type]] of info) if (type && mine(pid)) out[type] = (out[type] || 0) + ms;
   return out;
 }
+// The machine's own clocks, [idle, all] (/proc/stat), and how much of it was free between two looks (1
+// where it can't tell).
+export const spare = () => { try { const t = readFileSync('/proc/stat', 'utf8').split('\n')[0].split(/\s+/).slice(1, 9).map(Number); return [t[3] + t[4], t.reduce((a, x) => a + x, 0)]; } catch (e) { return null; } };
+export const between = (a, b) => (a && b && b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) : 1);
 const pct = (xs, p) => { const s = xs.slice().sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil(s.length * p) - 1)] : 0; };
 // A page scrolled and traced: three wheel scrolls at a fling's speed, down, up and down (o.y: where the
 // pointer is; o.far: how far), or o.fling(cdp). How many frames it drew while it scrolled, the share
 // Chrome dropped (its own frame reporter), how long the GPU took over each (StartDrawToSwapStart; p95
 // and mean, ms), and what one cost: the GPU process's CPU time over the frames it drew (ms), which
-// waiting for a turn on a busy machine isn't part of.
+// waiting for a turn on a busy machine isn't part of. idle: how much of the machine was free meanwhile
+// (between()): under a third, this test's own work aside, and it was waiting for turns.
 export async function scrolled(browser, page, cdp, o = {}) {
   await browser.startTracing(page, { categories: ['cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame'] });
-  const c0 = cpu()['gpu-process'] || 0;
+  const c0 = cpu()['gpu-process'] || 0, s0 = spare();
   if (o.fling) await o.fling(cdp);
   else for (const dy of [-1, 1, -1]) {
     await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: o.y || 520, xDistance: 0, yDistance: dy * (o.far || 2400), speed: 2400, gestureSourceType: 'mouse' });
     await new Promise((r) => setTimeout(r, 300));
   }
-  const gpuMs = (cpu()['gpu-process'] || 0) - c0;
+  const gpuMs = (cpu()['gpu-process'] || 0) - c0, s1 = spare();
   const evs = JSON.parse((await browser.stopTracing()).toString()).traceEvents || [];
   let presented = 0, dropped = 0;
   const open = new Map(), draws = [];
@@ -125,7 +130,7 @@ export async function scrolled(browser, page, cdp, o = {}) {
     if (e.ph === 'b') open.set(key, e.ts);
     else if (e.ph === 'e' && open.has(key)) { draws.push((e.ts - open.get(key)) / 1000); open.delete(key); }
   }
-  return { presented, dropped, frames: presented + dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((a, x) => a + x, 0) / Math.max(1, draws.length), drawn: draws.length, cost: gpuMs / Math.max(1, draws.length) };
+  return { presented, dropped, frames: presented + dropped, droppedPct: (100 * dropped) / Math.max(1, presented + dropped), drawP95: pct(draws, 0.95), drawMean: draws.reduce((a, x) => a + x, 0) / Math.max(1, draws.length), drawn: draws.length, cost: gpuMs / Math.max(1, draws.length), idle: between(s0, s1) };
 }
 // A deliberate slowdown (GH_SLOW), for what's measured with scrolled(): more glass over the page, or over
 // the sheet on top of it.
@@ -136,11 +141,14 @@ export const glass = (page) => (SLOW > 1 ? page.evaluate((n) => {
 // Past this many times its best, a machine is too busy for a frame's own time to say anything about the
 // page: what it costs still does.
 export const QUIET = 1.4;
+// How busy it was while `f` was measured (scrolled()), with the yardstick's runs around it.
+export const busyness = (f, ...ys) => Math.max(...ys.map((y) => y.busy), f.idle < 1 / 3 ? 2 : 1);
 const SCROLL_PAGE = `<!doctype html><meta name="viewport" content="width=390"><style>html,body{margin:0;height:100%}#s{height:100%;overflow:auto;font:16px/1.4 sans-serif;background:linear-gradient(#dfe7ff,#e4fff5)}.c{margin:12px;padding:16px;border-radius:20px;background:#fff;box-shadow:0 2px 10px #0002}.b{position:fixed;left:12px;right:12px;height:64px;border-radius:32px;background:#fff8;backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 4px 18px #0003}</style>
 <div id="s">${Array.from({ length: 60 }, (_, i) => `<div class="c"><b>Card ${i}</b><p>Two lines of words to lay out, as a card on a phone this wide has, and a few more of them.</p></div>`).join('')}</div><div class="b" style="top:12px"></div><div class="b" style="bottom:12px"></div>
 <script>window.__gaps=[];let on=false,last=0;const s=document.getElementById('s');const f=(t)=>{if(!on)return;if(last)window.__gaps.push(t-last);last=t;requestAnimationFrame(f)};window.__rec=(v)=>{on=v;last=0;if(v){window.__gaps=[];requestAnimationFrame(f)}};addEventListener('touchmove',(e)=>{document.querySelector('.b').style.transform='translateY('+(e.touches[0].clientY/10)+'px)'},{passive:true})</script>`;
 // A scroll yardstick in `browser` for pages throttled by `rate`, at `dpr`: { scroll(o): as scrolled(),
-// with busy: how much slower than its best a frame is drawn now; frames(): the p95 gap between frames
+// with busy: how much slower than its best the machine is at it now, from how long a frame takes and
+// how many it drops (it drops none when it's free: 4% is past QUIET); frames(): the p95 gap between frames
 // while a finger drags a bar about (ms); close() }.
 export async function scrollYard(browser, rate, dpr = 2) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true });
@@ -152,7 +160,7 @@ export async function scrollYard(browser, rate, dpr = 2) {
     await page.bringToFront();
     await page.evaluate(() => { document.getElementById('s').scrollTop = 0; });
     const f = await scrolled(browser, page, cdp, o);
-    return Object.assign(f, { busy: Math.max(1, f.drawMean / REF.draw) });
+    return Object.assign(f, { busy: Math.max(1, f.drawMean / REF.draw, 1 + f.droppedPct / 10) });
   };
   const frames = async () => {
     await page.bringToFront();

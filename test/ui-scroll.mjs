@@ -38,7 +38,7 @@ import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import { check, section, done, serveDist, load } from './lib.mjs';
 import { seedBridge, seedState } from './fixtures.mjs';
-import { scrollYard, scrolled, glass, cpu, together, QUIET } from './pace-ui.mjs';
+import { scrollYard, scrolled, glass, cpu, together, busyness, spare, between, QUIET } from './pace-ui.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -259,7 +259,7 @@ for (const id of SCREENS) {
       const r = await scroll(page, cdp);
       await ctx.close();
       const y2 = await yard.scroll();
-      r.busy = Math.max(y1.busy, y2.busy);
+      r.busy = busyness(r, y1, y2);
       r.cost /= (y1.cost + y2.cost) / 2;
       runs[k].push(r);
     }
@@ -375,7 +375,9 @@ async function touchScroll(build, id) {
   // input: the flings' own events (FlingController), which the trace summary below reads, as in a
   // recording on the phone.
   await gpuBrowser.startTracing(page, { categories: ['cc', 'benchmark', 'input', 'disabled-by-default-devtools.timeline.frame'] });
+  const s0 = spare();
   for (const [y0, dy] of [[650, -400], [650, -400], [250, 500]]) { await fling(cdp, y0, dy); await sleep(1500); }
+  const idle = between(s0, spare());
   const evs = (JSON.parse((await gpuBrowser.stopTracing()).toString()).traceEvents) || [];
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   let dropped = 0, presented = 0, mainThread = 0, compositor = 0;
@@ -390,7 +392,7 @@ async function touchScroll(build, id) {
   // The same trace through the scroll diagnostics' summary (src/tracesum.js), as a recording on the
   // phone would go: read as text, a piece at a time.
   const sum = (() => { const ts = TRACESUM.create(); const txt = JSON.stringify({ traceEvents: evs }); for (let i = 0; i < txt.length; i += 262144) ts.push(txt.slice(i, i + 262144)); return ts.finish(); })();
-  return { blocking, dropped, presented, droppedPct: (100 * dropped) / Math.max(1, dropped + presented), mainThread, compositor, moved, sum };
+  return { blocking, dropped, presented, droppedPct: (100 * dropped) / Math.max(1, dropped + presented), mainThread, compositor, moved, sum, idle };
 }
 if (TOUCH.length) {
   section(`Touch scrolling (CPU ${CPU}x slower, at 3x, best of ${RUNS})`);
@@ -401,7 +403,7 @@ if (TOUCH.length) {
   await plain.scroll({ fling: flings });
   for (const id of TOUCH) {
     const runs = [];
-    for (let i = 0; i < RUNS; i++) { const r = await touchScroll(builds[0], id); r.busy = (await plain.scroll({ fling: flings })).busy; runs.push(r); }
+    for (let i = 0; i < RUNS; i++) { const r = await touchScroll(builds[0], id); r.busy = busyness(r, await plain.scroll({ fling: flings })); runs.push(r); }
     const b = runs.reduce((m, x) => (x.droppedPct < m.droppedPct ? x : m), runs[0]);
     console.log(`  ${id}: dropped ${r1(b.droppedPct)}% of ${b.dropped + b.presented} frames, ${b.compositor} frames scrolled on the compositor, ${b.mainThread} on the main thread (runs: ${runs.map((x) => `${r1(x.droppedPct)}%, the machine ${x.busy.toFixed(1)} times its best`).join('; ')})`);
     if (!measureOnly) {

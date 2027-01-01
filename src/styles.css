@@ -531,7 +531,7 @@ textarea.preview { border: 0; resize: vertical; }
 .ob-pad { padding: 0; }
 .ob-pad .rf-segmented { width: 100%; }
 .ob-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.ob-chips .rf-chip { min-height: 40px; }
+.ob-chips .rf-chip { min-height: 40px; max-width: 100%; white-space: normal; } /* (a long one wraps: with large text on a small phone it ran off the page) */
 .ob-fields { display: grid; gap: var(--space-3); }
 .ob-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .ob-center { display: flex; justify-content: center; padding: var(--space-2) 0; }
