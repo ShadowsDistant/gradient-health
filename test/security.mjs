@@ -561,7 +561,7 @@ section('Progress photos: on the phone, out of backups, out of any coach\'s sigh
   const mine = [store, page, read('src/posts.js'), posts].map((t) => t.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ''));
   check('the photos\' and posts\' code never reaches the network, and keeps nothing in localStorage', mine.every((t) => !/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|localStorage|sessionStorage/.test(t)));
   check('a photo is never put in the saved state', !/\bU\.S\b|GH\.store|\.save\(/.test(store) && !/S\.photos|GH\.store|exportJson/.test(page) && !/S\.photos|GH\.store|exportJson/.test(posts));
-  const told = ['src/ai.js', 'src/claude.js', 'src/person.js', 'src/devicecoach.js', 'src/coach.js', 'src/llm.js', 'src/planreview.js', 'src/planbuild.js', 'src/tailor.js', 'src/chats.js', 'src/insights.js', 'src/spend.js', 'src/ui/chat.js', 'src/ui/embeds.js', 'src/ui/md.js', 'src/ui/coachpage.js', 'src/ui/review.js'];
+  const told = ['src/ai.js', 'src/claude.js', 'src/person.js', 'src/devicecoach.js', 'src/coach.js', 'src/coachask.js', 'src/coachacts.js', 'src/coachweek.js', 'src/ui/chatacts.js', 'src/llm.js', 'src/planreview.js', 'src/planbuild.js', 'src/tailor.js', 'src/chats.js', 'src/insights.js', 'src/spend.js', 'src/ui/chat.js', 'src/ui/embeds.js', 'src/ui/md.js', 'src/ui/coachpage.js', 'src/ui/review.js'];
   const names = told.filter((f) => /photo|GH\.posts|postCard/i.test(read(f)));
   check(`none of the ${told.length} files that make what a coach is told, or show what it says, knows photos or posts exist`, names.length === 0, names);
   // A picture leaves only from a tap: Share and Save are the only callers.

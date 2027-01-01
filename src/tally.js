@@ -116,7 +116,7 @@
   }
 
   // A light day, as Today, Plan, the widgets and a notification name it: brain.lightPlan's words
-  // ({ title, walkTitle, flowTitle, walkMin }) with flow (its moves), moves and mins (how long the
+  // ({ title, walkTitle, flowTitle, walkMin, seated }) with flow (its moves), moves and mins (how long the
   // player's flow runs, its count-ins with it) and say ("a 20 minute walk and a standing flow").
   function light(S, day) {
     const b = B(), lp = b.lightPlan(S, day);
@@ -124,7 +124,7 @@
     let sec = 0;
     for (const st of b.mobilitySteps(S, day, flow)) sec += (st.target || 30) + (st.first === false ? b.switchSecs(st.item) : 3);
     const k = lp.kinds, t = k ? k.walk.t : null, f = k ? k.flow : null;
-    const walk = t === 'W-2' ? `an interval walk of ${Math.max(15, lp.walkMin)} minutes` : `a ${lp.walkMin} minute walk${t === 'W-4' ? ' after your main meal' : ''}`;
+    const walk = lp.seated ? `${lp.walkMin} minutes of seated cardio${t === 'W-4' ? ' after your main meal' : ''}` : t === 'W-2' ? `an interval walk of ${Math.max(15, lp.walkMin)} minutes` : `a ${lp.walkMin} minute walk${t === 'W-4' ? ' after your main meal' : ''}`;
     const then = f === 'B-1' ? 'ten minutes of balance' : f && f !== 'M-1' && lp.flowTitle !== 'Mobility flow' ? `a ${lp.flowTitle.toLowerCase().replace(/^hips and back$/, 'hips and back flow')}` : 'a few minutes of mobility';
     return Object.assign({}, lp, { flow, moves: flow.length, mins: Math.max(1, Math.round(sec / 60)), say: `${walk} and ${then}` });
   }

@@ -94,7 +94,7 @@
       const up = r.avg > b.avg;
       out.push({ id: `trend:steps:${up ? 'up' : 'down'}`, cat: 'trend', metric: 'steps', icon: 'navigate', tone: up ? 'good' : 'watch', n: r.n + b.n, effect: Math.abs(r.avg / b.avg - 1) / 0.15,
         title: `Steps ${up ? 'up' : 'down'} ${pct(r.avg / b.avg - 1)}`,
-        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
+        body: `${fmtInt(r.avg)} a day this week against your usual ${fmtInt(b.avg)}.${up || (GH.brain.seatedPlan && GH.brain.seatedPlan(S.profile)) ? '' : ' A 10-minute walk after a meal adds about 1,000.'}`,
         evidence: `${plural(r.n, 'day')} this week vs ${b.n} before` });
     }
     // Resting heart rate: ±3 bpm.
@@ -195,14 +195,8 @@
       else if (s <= 30) out.push({ id: 'consistency:sleep-timing:steady', cat: 'consistency', metric: 'sleepTiming', icon: 'clock', tone: 'good', n: mids.length, full: 14, effect: 0.8,
         title: 'Steady sleep timing', body: `Within about ±${Math.round(s)} min of ${fmtClock(m)} most nights.`, evidence: `${mids.length} nights` });
     }
-    // Workouts done vs planned over the last four weeks (finished days only).
-    const cal = B().calendar(S, day);
-    let planned = 0, doneN = 0;
-    for (let d = day - 28; d < day; d++) {
-      const info = cal.days[d];
-      if (!info) continue;
-      if (info.planned === 'workout' || info.missed) { planned++; if (info.done) doneN++; }
-    }
+    // Workouts done vs planned over the last four weeks.
+    const { planned, done: doneN } = B().tally(S, day, day - 28);
     if (planned >= 4 && S.profile.workouts !== false) {
       const rate = doneN / planned;
       if (rate >= 0.9) out.push({ id: 'consistency:workouts:high', cat: 'consistency', metric: 'workouts', icon: 'calendar', tone: 'good', n: planned, full: 12, effect: 1.1,

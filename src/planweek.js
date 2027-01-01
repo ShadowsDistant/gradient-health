@@ -58,12 +58,19 @@
   const activeSummary = (A) => Object.assign(GH.tally.done(A), { title: (A.session && A.session.title) || '' });
   // A light day's own facts: its name and its parts' (src/tally.js light), worked out when they're read.
   function lightFacts(S, d, l) {
-    const out = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: B().lightPlan(S, d).walkMin };
+    const out = { walk: !!(l && l.walk), mobility: !!(l && l.mobility), walkSrc: (l && l.walkSrc) || null, walkMin: B().lightPlan(S, d).walkMin, seated: B().seatedPlan(S.profile) };
     out.done = out.walk && out.mobility;
     lazy(out, 'plan', () => GH.tally.light(S, d));
     return out;
   }
 
+  // A day's name is its session's (1.17: a session is named for what's in it, which its week's plan can
+  // only guess at); about is the week's own name for it, for where building every day's session would be
+  // too much to ask, as the week's strip.
+  function named(e) {
+    const about = e.about = e.title;
+    if (e.kind === 'today' || e.kind === 'workout') lazy(e, 'title', () => { try { return (e.session && e.session.title) || about; } catch (err) { return about; } });
+  }
   function sessionFields(e, build) {
     if (build) lazy(e, 'session', build); else e.session = null;
     lazy(e, 'groups', () => (e.session ? (e.session.groups || []).slice() : e.log ? e.log.groups.slice() : []));
@@ -124,6 +131,7 @@
       // The next workout, when today is a light or rest day: it can be trained today instead.
       e.canTrainToday = !A && (plan.type === 'light' || plan.type === 'rest') && !!plan.next && plan.next.day === d;
       // Today's session as Today shows it (with readiness); later ones without.
+      named(e);
       sessionFields(e, kind === 'today' || kind === 'workout' ? () => (e.active ? A.session : b.buildSession(S, d, s.tpl, { cal, noReadiness: d !== day })) : null);
       days.push(e);
     }
@@ -154,6 +162,7 @@
       e.title = t ? t.title || b.templateTitle(t.units) : e.kind === 'light' ? 'Light day' : 'Rest day';
       e.active = null; e.log = null; e.missed = null; e.movedFrom = null; e.moveTo = []; e.canMove = false; e.canTrainToday = false;
       e.light = e.kind === 'light' ? lightFacts(S, d, null) : null;
+      named(e);
       sessionFields(e, t ? () => b.buildSession(S, d, t.idx, { cal, noReadiness: true }) : null);
       nextDays.push(e);
     }

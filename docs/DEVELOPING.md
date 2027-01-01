@@ -59,7 +59,11 @@ src/ui/activity.js       an activity's summary, the history and records, the map
 src/insights.js          on-device insights
 src/safety.js            what isn't a coaching question (GH.safety, a lazy part): an emergency, self-harm,
                          signs of an eating disorder, and the app's own answers to them
-src/coach.js             the built-in coach: report, answers, today's decisions, suggestions, and the
+src/coachask.js          the built-in coach's answers: topics, follow-ups, how lifts have gone (GH.coachAsk)
+src/coachacts.js         what the coach can change from the chat: checked, done, undone (GH.coachActs)
+src/coachweek.js         today, this week and next in words (GH.coachWeek)
+src/coachwords.js        slang and typing slips put right, for every rule that reads what's typed
+src/coach.js             the built-in coach on the page: report, today's decisions, suggestions, and the
                          checks every AI answer goes through: its numbers (keepToGiven, grounded) and
                          what a model may not say (keepSafe)
 src/person.js            who this is, for a model (GH.person, a lazy part): what the app knows about
@@ -117,6 +121,7 @@ src/ui/md.js             the answers' Markdown, drawn safely: escaped first, a f
 src/ui/embeds.js         the data cards an answer can hold ([[sleep]], [[lift:<move>]] …), drawn from
                          the app's own numbers, never the model's (GH.embeds)
 src/ui/tailor.js         the Tailor my plan sheet
+src/ui/chatacts.js       the coach's offers as cards: Confirm, Not now, Undo
 src/ui/customplan.js     Your plans: the list of plans, the plan builder's stand-ins until its part loads,
                          and what both share (the tiles' pictures, U.cpKit)
 src/ui/planbuilder.js    the plan builder, a part of its own (planUi, loaded on a finger-down on a way in
@@ -1331,22 +1336,64 @@ model checks it first. Only the app's own pages load in the WebView. Another htt
 the browser, a frame never loads one, `javascript:`, `data:`, `blob:`, `intent:` and `file:`
 navigations are blocked, and the WebView never opens a second window.
 
+## The coach
+
+The chat (`src/ui/chat.js`) always answers, by whichever of three coaches is picked: built-in (the app's
+own answers, no model), the on-device model, or Claude. While the one picked isn't set up, or can't answer
+(no connection, an error, a spending limit), the built-in coach does, and the answer says so, with Retry.
+Everything below is in the `coachQa` part, loaded as the chat is about to open.
+
+- **Reading a question** (`src/coachwords.js`, `src/coachask.js`). Slang is written out and a slip put right
+  to the nearest word the coach listens for, unless it's a real word. `TOPICS` are patterns with points; the
+  topic with the most answers. A short follow-up ("and last month?", "why?", "what about legs") keeps the last
+  answer's subject, span and exercise, kept on the message as `ctx`. Safety comes first (see Claude, What
+  isn't a coaching question).
+- **Answers** (`ANSWER`). Each is a function of the state: the answer first with its number in bold, then a
+  sentence or two, only from what the phone knows. `lifts()` compares each lift's best in the last two weeks
+  with about a month before (estimated max for a gym lift, else reps, seconds or a harder version), so "am I
+  getting stronger" can be no. `brain.tally()` counts workouts once however often they rolled on; everything
+  that says "12 of 16" uses it.
+- **Their week** (`src/coachweek.js`): today, the days left, next week, active minutes and the feel check, in
+  words for the built-in coach and a line each for the two models.
+- **Changes** (`src/coachacts.js`). One list: shorter or easier today, move a workout, swap an exercise, start,
+  log protein or exercise, a lighter week, and anything Tailor can do. `find()` reads a request with rules,
+  the on-device model writes one under `GRAMMAR` when the rules read nothing in it, and Claude calls the
+  `offer_` tools (`tools()`; the same for everyone, so they stay cached). Each is only a proposal: `check()` holds
+  it to what the plan allows, or says why not; the card (`src/ui/chatacts.js`) shows what would change; `run()`
+  checks it again when Confirm is tapped, and `undo()` takes it back. Claude isn't sent a tool result: what
+  became of an offer goes with the next question, in plain words. A shorter or easier day is an event of type
+  `today` (`brain.askDay`), so it's gone tomorrow.
+- **Checks on a model's words.** `GH.coach.steady` shows a streaming answer a whole sentence at a time, each
+  through the number check and `keepSafe` first, so nothing is painted and then taken back.
+- **The score.** `test/coachfixture.mjs` has the people and about 390 questions, each with what it's about, what
+  the answer must and mustn't say, or the change it should offer. `test/coach-quality.mjs` scores the coach on
+  them and holds it there: add how someone asked to the fixture first, see it fail, then fix it.
+  `node test/coach-quality.mjs --all` prints every answer. `test/coachacts.mjs` does each change and undoes it,
+  `test/ui-coach.mjs` the chat itself (`--dark --width=360 --big --shots=<dir>` for pictures).
+
 ## Claude
 
 Claude runs on the person's own Anthropic API key, after they've allowed it on a screen that lists
 what's sent (`U.claudeConsent`). Adding a key leads straight to `U.claudeSetup`: a model and a monthly
-budget, with the defaults picked (Claude Opus 5.5, $10 a month).
+budget, with the defaults picked (Claude Opus 5.6, $10 a month).
 
 **Model and thinking** (`src/spend.js` `MODELS`, `LEVELS`, `FEATURES`). The person picks the model
-(Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5, or an older Opus 5, Sonnet 5 or Opus 4.8) and the thinking
+(Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, or an older one under Older models) and the thinking
 level, and every Claude feature uses both; nothing is picked by the app any more. `shape(S, feature)`
 turns the level into the request: Auto is each feature's own (medium for questions, the weekly report,
 plan checks and plans built; low for suggestions and Tailor); a level picked is used for all of them;
 Off is `thinking: {type: "disabled"}`, or `{type: "between_tools"}` on Sonnet 5.5 (where `disabled` is
-a 400), always at an effort of high or below, and it isn't offered on Fable 5.1 or Opus 5.5, which
-always think. The output limit (`max_tokens`, thinking included) comes from the feature and the level.
+a 400), always at an effort of high or below, and it isn't offered on the models that always think
+(`off: null`: every Fable 5, Opus 5.6 and 5.5, Sonnet 5.6). The output limit (`max_tokens`, thinking included) comes from the feature and the level.
 The model table holds each model's prices; check them against Anthropic's pricing page when a model is
-added, since the limits depend on them.
+added, since the limits depend on them. A model with a price missing, or one the table doesn't know, is
+counted at the dearest there is.
+
+**How long Anthropic keeps it** (`keeps` in `MODELS`, `GH.spend.may`). Anthropic requires 30 days' retention
+for Opus 5.6 and every Fable 5 model. The consent sheet and the privacy policy say so since consent version
+4, and such a model answers only someone who allowed that version: picking one under an older OK shows
+the new list first, and until it's allowed `GH.spend.model` is Opus 5.5 whatever was picked. Someone who
+already used Claude keeps the model they had.
 
 **Spending limits** (`GH.spend.limits`, `allow`). A monthly budget, a daily limit (Auto: what's left of
 the month this morning, spread evenly over the days left, so it lasts to the end of the month and
@@ -1377,6 +1424,14 @@ back at a fraction of the price), and so is the plan builder's; the requests tha
 cache-write premium. `node test/ai.mjs` checks the shapes, and a short script in the PR measured the
 sizes before and after.
 
+**How an answer ends** (`src/claude.js` `send`, `structured`, `explain`). `stop_reason` is read before
+anything else: a refusal and an answer cut short say so; one the API couldn't hold to its schema
+(`schema_enforcement_failed`) is thrown away and asked for once more; tool calls count only when it's
+`tool_use`. An error that comes while an answer streams has no HTTP status, so the API's own error type
+decides the message, and credit, the account's own limit and the retention rule each have one. What the
+request had cost goes with the error (`cost`), and the chat keeps the whole sentences that came, says what
+happened and offers Retry. When nothing came, the built-in coach answers instead (see The coach).
+
 **Who this is** (`src/person.js`, `GH.person`, the `person` part). Every model job is told who the
 person is by one function, so a plan a model builds, a check and an answer are about this person:
 `facts(S, day, o)` gives a list of `{ id, label, value }` in plain words (`lines` for a model, `shown`
@@ -1404,7 +1459,9 @@ what it named, and Settings (Let Claude know more about you) and the build sheet
 one (`U.claudeConsent(true)`); saying no there changes nothing. Something new in the summary means a
 new version, a line in the consent sheet (`src/ui/settings.js`) and the privacy policy
 (`src/data/privacy.js`), and `wide`-gating it in `person.js`. `test/person.mjs` checks both lists
-and that no request holds what never goes.
+and that no request holds what never goes. Version 3 (1.16) added how they like to train (`train`), and 4
+(1.17, `GH.ai.week`) their week (`src/coachweek.js`), what became of a change Claude offered, and the 30
+days above.
 
 **No health condition reaches Claude**, and nothing that gives one away. The consent screen promises it,
 and `test/private.mjs` holds it: 1.16's weeks for a person with each condition the app knows, every
@@ -1501,7 +1558,7 @@ Both are the same llama.cpp release (b10663). Details:
   only its own turn. The in-app engine gets the same from llama.cpp's server code (`cache_prompt`, and
   checkpoints one batch apart, hence `batch: 64` there; the native engine reads in batches of 256).
 - **Grounding.** `src/devicecoach.js` doesn't make a small model reason from raw numbers. Each question
-  goes in with FACTS: what the built-in coach (`src/coach.js`) works out for its topic, the How it works
+  goes in with FACTS: what the built-in coach (`src/coachask.js`) works out for its topic, the How it works
   rule behind it (`src/data/science.js`) and, for today, what the plan changed and why. The chat shows
   them under each answer ("What it used"). Emergencies, self-harm and signs of an eating disorder get
   the app's own answer instead (see Claude, What isn't a coaching question).
@@ -1527,11 +1584,13 @@ Both are the same llama.cpp release (b10663). Details:
 - **Self-test.** Settings, Check the on-device AI (`GH.llm.selfTest`): which engine ran, start-up, time
   to the first word, words a second, the WebView version and the log, to copy or attach to an issue.
 - **Tailor my plan** (`src/tailor.js`, `src/ui/tailor.js`) turns a request into a proposal with rules
-  first; what they miss goes to Claude (structured output) or the on-device model, held to a GBNF
-  grammar (`GH.tailor.GRAMMAR`, passed as `grammar` to either engine) so it can only write the fields and
-  values the app reads. A muscle group ("more legs") puts that goal first; a single muscle ("calves",
-  "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and leans that group's
-  days toward it.
+  first. `parse()` marks the words it used; what's left over goes to Claude (structured output) or the
+  on-device model (`understand`), so two requests in one both count. `FIELDS` is the one list of what a model
+  may fill in: Claude's schema, the GBNF grammar (`GH.tailor.GRAMMAR`) and both asks are made from it. What
+  comes back is held to the words that were typed (`ground`) and to the profile (`valid`). "Today" in a
+  request is about today only. A muscle group ("more legs", "stronger arms") puts that goal first; a single
+  muscle ("calves", "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and
+  leans that group's days toward it.
 - **Downloads** run in Java (`ModelStore.java`, started by `AndroidBridge.modelDownload`): one at a
   time, only from Hugging Face, resumable from a `.part` file, optionally Wi-Fi only, after a free-space
   check. Every file is pinned in `PINS` in `src/llm.js`: the repo commit its URL points at, its exact
@@ -1564,7 +1623,8 @@ Both are the same llama.cpp release (b10663). Details:
   (on pushes to the AI code, or by hand) downloads the real models: `test/model-check.mjs` asks the
   in-app engine through `GH.deviceCoach.ask`, and `test/model-prompts.mjs` writes the app's exact
   prompts for `ghllm_ask` (the native core built for the runner) to answer with Fast and Balanced, then
-  prints each answer as the chat would show it:
+  prints each answer as the chat would show it. `test/model-questions.mjs` does the same with the coach's
+  question set (24 of them on a push, any number or all by hand) and prints its score:
 
   ```sh
   python3 -m venv build/venv && build/venv/bin/pip install gguf numpy
@@ -1679,9 +1739,10 @@ Today builds it), so the first launch of a day finds its session kept, as a laun
 day does.
 
 Age and health (`src/access.js`) adjust the plan through hooks the engine calls. Age bands: under 30,
-30 to 49, from 50 and from 65, plus two lines inside them: from 60 every leg day has one or two
-fast-up moves and muscles that aren't goals train twice a week, and from 75 (or with balance
-problems, or a doctor's "take it easy") the fast move is one sit to stand with the hands. Health
+30 to 49, from 50 and from 65, plus two lines inside them: from 60 the week's first two leg days
+have a fast-up move of their own (1.17: 2 sets of 5 or 6, `access.fastOwn`; before it every leg day's
+squat was the fast one) and muscles that aren't goals train twice a week, and from 75 (or with
+balance problems, or a doctor's "take it easy") the fast move is a sit to stand with the hands. Health
 conditions are `CONDITIONS`; two bring a question (`FOLLOW_UPS`, answered 'yes', 'no' or 'unsure',
 no answer counting as not sure): osteoporosis asks about breaks (`profile.fractures`; 'no' adds an
 impact block on most days), type 2 diabetes about eye disease (`profile.retinopathy`; not 'no'
@@ -1811,6 +1872,60 @@ person's facts; `optimizer.personalFacts` adds them when it's in. The four answe
 with consent version 3 (`GH.ai.train`), and a plan line that reads them follows the same rule
 (`person.engineFactOk`).
 
+**1.17's sessions.** They change what a plan holds and how it moves on, so they start from
+`S.sessionsFrom`: the Monday after 1.17 first loads a state (a migration in `src/optimizer.js`), a new
+state's first week. `brain.from17(S, day)` tells the weeks apart (no day: the new rules). Weeks before
+it are planned on a copy of the profile marked `plan16` (`brain.weekInputs`), the ladders `since: 17`
+stay out of them, and a set done in them moves its ladder as 1.16.1 did: `test/plansfixture.mjs`
+keeps what 1.16.1 planned for twelve people and said after each workout, and `test/plans.mjs`
+replays it. Titles and the other fixed words can change at once; a session's title is its own, so it
+waits too. What changes from then on:
+- **Moving on.** Doing what the set asks for, twice running at the top of the range, brings the next
+  step for every aim, at home, at a gym, for holds and for the intervals' ladder; 3 or more left does it
+  at once (`progress`, `progressGym`, `levelUp`). `topWords` and `effortWords` give the reason from the
+  answer given. A harder version keeps the weight where the last sets say it leaves enough reps. A next
+  weight that would leave too few reps waits while the reps go on to 20 (`st.ext[move]` 1), and the
+  hardest version someone can do goes on to 20 reps or a minute (`st.ext` 2), then lets the group's
+  others lead (`st.full`). Anything done for fewer reps than its level, in a core block, as fast reps or
+  in the first session back, is marked `it.capped` and never moves a ladder. A weight picked in the
+  player at home is where the ladder goes on from.
+- **Stalls.** Neither the weight nor the reps rising over three sessions at the same weight. The
+  history keeps both (`st.e1rm[move].hist`: day, estimate, weight, reps). `curl2G` and `tri2G` are the
+  arms' second exercises, so a swap never lands on the other one (`TWIN`).
+- **"+1 set a week"** is a what-if first (`addsSets` plans next week with the set and without) and is
+  only said when this week's sessions hold more than last week's did (`weekHolds`).
+- **Strength at a gym** in the top two goals, in sessions of 40 minutes or more (`heavyDay`): the main
+  lifts (`it.heavy`) come first and are never paired, rest about 2.5 minutes, take up to 5 sets from 45
+  minutes, and the first two have lighter sets on the way up (`it.ramp`, played as warm-up steps with
+  `lift`, the item's uid). No finisher unless conditioning is a goal, 8 minutes of cardio at most.
+- **Circuits.** Someone who looks forward to them (`kinds.dense`) does strength as one: `it.circuit` on
+  the items and `s.circuit` (`{ rest, round }`) on the session, three exercises or more, the heavy lifts
+  before it.
+- **What a week always holds**: a move that bends the knees and a pull, where the body and kit allow one
+  (`bendFirst`, `KNEES`; a set of their own for legs and back in `allocate`). At a gym its own exercises
+  (`GYM17`), never the household ones (`HOUSEHOLD`); a home move done there has a weight off its rack
+  (`rackStart`, `st.loads`). Ongoing back pain has side planks, bird dogs and dead bugs (`BACK_ABS`,
+  `access.backCare`). Second exercises turn by the week for someone who gets bored.
+- **Easing.** Very sore on its own takes a set off each exercise and the finisher (`readiness().sore`).
+  After more than 10 days off the first session is at 90%, after 4 weeks three are at 80, 87 and 94%,
+  weights and home reps alike, with a note (`comebackOf`, `easeBack`).
+- **Seated plans** start their ladders on the loaded rung, and everything that says walk says seated
+  cardio (`seatedPlan`, `seatedWalk`; the coach's own words are still to do).
+- **Walks** from Health Connect finish a walk day (`kinds.logWalk`) when they're 80% of it, 10 minutes
+  at least (`kinds.walkEnough`).
+- **One dumbbell or a pair**: `profile.equipment.pair`, false for one of each weight. Set-up takes a pair
+  unless told; someone from before has no answer, which counts as a pair, and is asked on the Equipment
+  page. `moves.PAIR` has the moves that need two; the rest have a version held in both hands
+  (`forPerson`'s `one`, which the figure draws), and `dbWord(move, eq)` has the word. The AI's plans
+  aren't told yet: that's something new about a person to send, and needs the consent's next version.
+`src/kindswhy.js` and `optimizer.personalFacts` say only what the week's sessions hold: `facts` passes
+them in, and each claim is checked against them. A line in a seated plan's words carries the field
+`conditions`, which keeps it on the phone (`person.engineFactOk`). `test/plans.mjs` has a check for
+each of these (every one fails on 1.16.1) and trains sixty people for twelve weeks, doing what's asked,
+falling short or missing workouts. `test/coachrules.mjs` is what a coach would check on reading a week
+(`readWeek`) and Why this plan line by line (`readWhy`), held over those weeks and over the whole grid
+of `test/combos.mjs`.
+
 **Reps left and rests.** Each set has an aim for the reps left in the tank (`effortFor` in
 `src/brain.js`, one rule for the hint, the progression and the coach): 2-3 on the 4-8 rep strength
 lifts (4 is fine too; not when a condition sets the lift's reps, `GH.access.repRange`), 1-2 for the
@@ -1823,7 +1938,7 @@ otherwise.
 `GH.access.setHint`) and in each log (`log.aim`). The player asks 0, 1-2, 3 or 4+ (`'0'`, `'12'`, `'3'`, `'4'`), and `effortStep` reads the
 answer against the aim: 0 holds, on the aim is the usual step, each rep past what it allows a bigger
 one, and 3 or more left at the top of the range brings the harder version (at the gym any answer but
-0 moves the weight up there). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
+0 moves the weight up there; in 1.17's weeks, on the aim twice running does it everywhere). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
 and it moves on as it did. The coach's effort summary, Claude's summary and custom plans read
 answers the same way; `RIR_NUM` counts 4+ as 4.5 in the one-rep max estimate. Rests: `restFor` gives
 90 s after big moves and 60 after others, and access.js adds 15 s from 50 (30 from 65), marked on each

@@ -263,17 +263,21 @@ check('rules read ahead (prepare) write nothing and leave the last answer\'s sta
 // (The in-app engine goes back to its last checkpoint, up to a batch before the rules end.)
 check('and the first question after them reads little more than its own turn', q35.primed.cachedTokens >= 300 && q35.primed.promptTokens < q35.primed.cachedTokens / 4, q35.primed);
 
-section('Held to a grammar (Tailor my plan)');
+section('Held to a grammar (Tailor my plan, and what someone wants done)');
 const tailored = await page.evaluate(async (bytes) => {
-  GH.llm.configure({ models: [{ id: 'tiny35', name: 'Tiny Qwen3.5', file: 'tiny-qwen35.gguf', url: 'https://huggingface.co/test/tiny/resolve/main/tiny-qwen35.gguf', bytes, minRamGB: 0, ctx: 2048, batch: 64, think: true, gen: { temperature: 0.8, top_p: 0.95, top_k: 40 } }] });
+  await GH.lazy('coachQa');
+  GH.llm.configure({ models: [{ id: 'tiny35', name: 'Tiny Qwen3.5', file: 'tiny-qwen35.gguf', url: 'https://huggingface.co/test/tiny/resolve/main/tiny-qwen35.gguf', bytes, minRamGB: 0, ctx: 8192, batch: 64, think: true, gen: { temperature: 0.8, top_p: 0.95, top_k: 40 } }] });
   await GH.llm.load('tiny35');
-  const out = [];
-  for (const q of ['More legs and 20 minute workouts', 'My knee hurts']) out.push(await GH.llm.chat(GH.tailor.messages(q), { grammar: GH.tailor.GRAMMAR, maxTokens: 240 }));
+  const out = { raw: [], read: [], acts: [], keys: GH.tailor.FIELDS.map((f) => f.k).concat('note') };
+  for (const q of ['More legs and 20 minute workouts', 'My knee hurts']) { const raw = await GH.llm.chat(GH.tailor.messages(q), { grammar: GH.tailor.GRAMMAR, maxTokens: 320 }); out.raw.push(raw); out.read.push(GH.tailor.read(raw)); }
+  for (const q of ['sort friday out for me', 'an hour on the bike']) out.acts.push(await GH.llm.chat(GH.coachActs.messages(q), { grammar: GH.coachActs.GRAMMAR, maxTokens: 80 }));
   await GH.llm.unload();
   return out;
 }, statSync(MODEL35).size);
-const parsed = tailored.map((x) => { try { return JSON.parse(x); } catch (e) { return null; } });
-check('random weights still write Tailor\'s JSON, field for field, under its grammar', parsed.every((o) => o && Array.isArray(o.focus) && Array.isArray(o.goals) && 'minutes' in o && Array.isArray(o.avoid_joints) && typeof o.note === 'string'), tailored);
+const parsed = tailored.raw.map((x) => { try { return JSON.parse(x); } catch (e) { return null; } });
+check('random weights still write Tailor\'s JSON under its grammar: only its fields, in their order, each of its type', parsed.every((o) => o && typeof o.note === 'string' && Object.keys(o).every((k, i, a) => tailored.keys.includes(k) && (!i || tailored.keys.indexOf(a[i - 1]) < tailored.keys.indexOf(k)))) && tailored.read.every((r) => r && Array.isArray(r.focus) && Array.isArray(r.avoid_joints)), tailored);
+const acts = tailored.acts.map((x) => { try { return JSON.parse(x); } catch (e) { return null; } });
+check('and an action, or none', acts.every((o) => o && ['none', 'shorter', 'easier', 'move', 'swap', 'start', 'protein', 'log', 'lighter'].includes(o.do)), tailored.acts);
 
 section('Held to a grammar (Build me a plan, Check my plan)');
 // The requests as the app makes them for the person the release was asked for (src/planbuild.js,

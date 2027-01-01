@@ -17,6 +17,7 @@ const WHO = {
   older: { goals: ['balance', 'mobility'], age: 70, experience: 'onoff', days: 5, minutes: 20, likes: ['flows'], breath: 'easy' },
 };
 const step = (S, r) => { const st = S.active.steps[S.active.idx]; B.completeStep(S, r || (st.kind === 'test' ? { value: 12 } : {})); if (st.askRir) B.setRir(S, st.item, '2'); };
+const trainOn = (S, d) => { B.startWorkout(S, d, { now: d * B.DAY_MS + 17 * 3600000 }); for (let g = 0; S.active.idx < S.active.steps.length && g < 900; g++) step(S); B.finishWorkout(S, { rating: 'right', now: d * B.DAY_MS + 18 * 3600000 }); };
 // Every session of two weeks for each of them, done day by day: each(S, day, session) as it starts.
 function walkThrough(each) {
   for (const [name, p] of Object.entries(WHO)) {
@@ -118,7 +119,7 @@ section('A light day, by what it holds');
   // (The workouts before it done, so the week stays where it was planned.)
   const S = person(WHO.flows);
   let d = MON;
-  for (; B.todayPlan(S, d).type !== 'light'; d++) { B.startWorkout(S, d, { now: d * B.DAY_MS + 17 * 3600000 }); for (let g = 0; S.active.idx < S.active.steps.length && g < 900; g++) step(S); B.finishWorkout(S, { rating: 'right', now: d * B.DAY_MS + 18 * 3600000 }); }
+  for (; B.todayPlan(S, d).type !== 'light'; d++) trainOn(S, d);
   const L = T.light(S, d), e = GH.planWeek(S, d).days[B.weekday(d)];
   check('its walk, its flow and its name are the plan\'s own, on Plan as on Today', L.title === 'Walk and a standing flow' && L.flowTitle === 'Standing flow' && e.light.plan.title === L.title && e.light.plan.walkTitle === L.walkTitle && e.light.plan.mins === L.mins, [L.title, L.walkTitle, L.flowTitle, e.light.plan.title]);
   const secs = B.mobilitySteps(S, d).reduce((a, st) => a + st.target, 0);
@@ -132,6 +133,23 @@ section('A light day, by what it holds');
   check('so does its widget', snap.days[0].kind === 'light' && snap.days[0].title === L.title && !snap.days[0].did, snap.days[0]);
   B.logLight(S, d, 'walk', true); B.logLight(S, d, 'mobility', true);
   check('which knows when both are done', GH.widget.snapshot(S, d * B.DAY_MS + 12 * 3600000).days[0].did === true);
+}
+
+section('A light day for someone who trains seated');
+{
+  // (Two workouts a week, so a light day comes soon; planned as before 1.16, and with the other kinds.)
+  for (const extra of [{}, { goals: ['mobility'], likes: ['flows'], breath: 'easy' }]) {
+    const S = person(Object.assign({ days: 2, conditions: ['seated'] }, extra));
+    if (!extra.likes) S.kindsFrom = null;
+    let d = MON;
+    for (; B.todayPlan(S, d).type !== 'light'; d++) trainOn(S, d);
+    const L = T.light(S, d), e = GH.planWeek(S, d).days[B.weekday(d)];
+    const words = [L.title, L.walkTitle, L.say, e.light.plan.title, e.light.plan.walkTitle].join(' | ');
+    check(`seated cardio, never a walk${extra.likes ? ', with the other kinds too' : ''}`, L.seated && !!L.kinds === !!extra.likes && !/walk/i.test(words) && /^Seated cardio and /.test(L.title) && /^Seated cardio \d+\+ min$/.test(L.walkTitle) && /^\d+ minutes of seated cardio and a/.test(L.say), words);
+    S.profile.prefs.notify = Object.assign({}, S.profile.prefs.notify, { on: true });
+    const nudge = GH.notify.plan(S, new Date(2026, 9, 19 + d - MON, 9, 0).getTime(), {}).find((x) => x.kind === 'move');
+    check('its notification and widget say so', nudge && nudge.title === 'Seated cardio today?' && !/walk/i.test(nudge.body) && GH.widget.snapshot(S, d * B.DAY_MS + 12 * 3600000).days[0].title === L.title, nudge);
+  }
 }
 
 section('Saved, and told');

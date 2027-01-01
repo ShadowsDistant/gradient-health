@@ -112,6 +112,11 @@ const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.rf-
 /* ------------------------------------------------------------------ Monday, five weeks in */
 section('The week strip (Monday, week 6)');
 let { ctx, page, settle } = await openApp('2026-10-19T08:10:00');
+{
+  // (1.17: the weeks in a row are on Today too, beside the days.)
+  const st = await page.evaluate(() => { const U = window.GH.ui, st = window.GH.brain.calendar(U.S, U.today()).streak; return { weekly: st.weekly, chip: (document.querySelector('#screen .td-streak') || { getAttribute: () => '', textContent: '' }).getAttribute('aria-label') }; });
+  check('Today says how many full weeks in a row', st.weekly > 1 && new RegExp(`${st.weekly} full weeks in a row`).test(st.chip), st);
+}
 await page.click('.rf-tab[data-tab="plan"]');
 await settle(900);
 let s = await state(page);

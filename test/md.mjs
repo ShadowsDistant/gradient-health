@@ -176,7 +176,8 @@ function person(o = {}) {
   const sk = E.data(S, D0, 'streak');
   check('the streak, with four weeks of days', sk.text === String(cal.streak.current) && sk.chart.days.length === 28);
   const lift = E.data(S, D0, 'lift:Push-ups');
-  check('a move by its ladder\'s name is the rung they\'re on, its best sets and level', lift && lift.open.arg === S.prog.push.rung && lift.unit === 'reps' && /^Level \d+ of \d+$/.test(lift.note) && lift.chart.points.length >= 2, lift);
+  // (Or the one just done, when they've moved on and not met the next yet, which it names.)
+  check('a move by its ladder\'s name is the rung they\'re on, its best sets and level', lift && lift.unit === 'reps' && lift.chart.points.length >= 2 && (lift.open.arg === S.prog.push.rung ? /^Level \d+ of \d+$/.test(lift.note) : lift.note === `Next: ${GH.moves.MOVES[S.prog.push.rung].name.toLowerCase()}`), lift);
   const curl = E.data(S, D0, `lift:${S.prog.curl.rung}`);
   check('at the same weight, a move\'s reps are its progress', curl && curl.unit === 'reps' && /^best set at 8 lb$/.test(curl.per), curl);
   check('one the app can\'t find is none; one with nothing logged says so', E.data(S, D0, 'lift:not a move') === null && /^No push-up logged/.test(E.data(S, D0, 'lift:push_std').empty));

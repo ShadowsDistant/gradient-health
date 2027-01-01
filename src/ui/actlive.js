@@ -190,7 +190,7 @@
   function walkGoal(S, type) {
     if (type !== 'walk' || S.active || S.profile.workouts === false) return null;
     const day = U.today(), plan = GH.brain.todayPlan(S, day);
-    if (plan.type === 'light') return plan.light && plan.light.walk ? null : GH.brain.lightPlan(S, day).walkMin;
+    if (plan.type === 'light') return (plan.light && plan.light.walk) || GH.brain.seatedPlan(S.profile) ? null : GH.brain.lightPlan(S, day).walkMin;
     if (plan.type !== 'workout') return null;
     const s = GH.brain.buildSession(S, day, plan.tpl, {});
     return s.kind === 'walk' ? s.estimateMin : null;

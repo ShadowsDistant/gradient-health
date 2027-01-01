@@ -14,8 +14,10 @@
 import { writeFileSync } from 'node:fs';
 import { load, check, section, done } from './lib.mjs';
 import { measure, p95, slowdown, against } from './pace.mjs';
+import { readWeek, readWhy } from './coachrules.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
+load('src/kindswhy.js');
 const B = GH.brain, M = GH.moves, AC = GH.access, CP = GH.customPlan, K = GH.kinds;
 const args = process.argv.slice(2);
 const FULL = args.includes('--full');
@@ -286,6 +288,7 @@ function build(S, day, tpl, o) {
 // The checks for a session of another kind (src/kinds.js): it has work, fits its minutes, holds
 // only moves this body is allowed, and keeps every "gentler version or none" gate of the research's
 // table A10 (GH.access.kindGate; test/kinds.mjs has a test for each row of it).
+const whySeen = { weeks: 0, lines: 0 };
 const kindSeen = { n: 0, byKind: {} };
 const kindFills = [];
 const trainedWeeks = (S, day) => new Set((S.log || []).filter((l) => l.type === 'workout' && l.day < B.weekStart(day)).map((l) => B.weekStart(l.day))).size;
@@ -445,6 +448,10 @@ function checkSession(S, s, label, o) {
     if (it.skill) { if (last > 0) bad('priority order', `${label}: balance after work`); continue; }
     const prev = s.items[i - 1];
     if (it.superset && prev && prev.superset && prev.superset[0] === it.superset[0]) continue;
+    // (1.17: a strength session's main lifts come before everything else, and a circuit goes from one
+    // muscle to another.)
+    if (it.heavy) { if (s.items.slice(0, i).some((x) => !x.skill && !x.heavy)) bad('priority order', `${label}: a main lift after other work`); continue; }
+    if (it.circuit) { if (prev && prev.circuit && prev.group === it.group && s.items.slice(i).some((x) => x.circuit && x.group !== it.group && !B.supersetConflict(prev, x))) bad('priority order', `${label}: two exercises for ${it.group} running in a circuit`); continue; }
     const r = GROUPS.includes(it.group) ? UNIT_PRI(prog, it.group) : 5;
     if (r < last) { bad('priority order', `${label}: ${s.items.map((x) => `${x.group}${x.superset ? `/${x.superset}` : ''}`).join(' ')}`); break; }
     last = r;
@@ -516,6 +523,15 @@ function checkWeek(S, ws, label, o) {
     console.log(`    plan ${wp.split.label}${wp.parity ? ' (taking turns)' : ''}: ${Object.entries(wp.perGroup).filter(([, v]) => v.trainable).map(([g, v]) => `${g} ${v.aim}/${v.target} floor ${v.floor} eff ${v.effective}`).join(', ')}`);
   }
   try { checkKindWeek(S, ws, label, live, built, kinds, week); } catch (e) { bad('no crash', `${label} kinds: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
+  // 1.17: the week as a coach reads it, and Why this plan against it (test/coachrules.mjs).
+  try {
+    const mine = built.concat(kinds), turns = !!(GH.optimizer && GH.optimizer.weekPlan(S, ws, { phase: week.phase }).parity);
+    readWeek(GH, S, ws, mine, label, bad, { turns });
+    const light = S.profile.lightDays === false ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => ws + i).filter((d) => !days.includes(d) && d >= (S.profile.startDay || 0)).map((day) => ({ day, plan: B.lightPlan(S, day) }));
+    const why = GH.optimizer.explain(S, Math.max(ws, S.profile.startDay || ws));
+    whySeen.weeks++; whySeen.lines += why.reasons.length;
+    readWhy(GH, S, ws, mine, [why.headline].concat(why.reasons), label, bad, light);
+  } catch (e) { bad('no crash', `${label} why: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
   if (!built.length) return null;
   // (The fitter goal's two-day week has one strength session and its second exposure as one hard
   // set each of a push, a pull and a leg move inside the interval session, src/kinds.js ROWS: one

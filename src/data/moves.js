@@ -2116,7 +2116,7 @@
   move('incline_walk', 'inclineWalk', { ...G_COND, name: 'Incline walk', req: ['treadmill'], range: [30, 60], start: 30, joints: ['ankle'],
     cues: ['Steep incline, brisk walking pace.', 'Stand tall and let your arms swing.', 'Hands off the rails.'], mistake: 'Holding the rails and leaning back.' });
   // Starting loads for the home moves the gym pools reuse (per dumbbell or kettlebell).
-  for (const [id, r] of Object.entries({ sq_goblet: 0.2, gl_thrust: 0.2, row_db: 0.12, rear_fly: 0.05, raise: 0.06, curl_std: 0.08 })) MOVES[id].ratio = r;
+  for (const [id, r] of Object.entries({ sq_goblet: 0.2, gl_thrust: 0.2, row_db: 0.12, rear_fly: 0.05, raise: 0.06, curl_std: 0.08, curl_hammer: 0.08, tri_oh: 0.12 })) MOVES[id].ratio = r;
 
   /* ------------------------------------------------------------------ ladders */
   // Rungs are listed easiest → hardest; each user only sees the rungs their equipment allows.
@@ -2143,7 +2143,7 @@
     finisher: { name: 'Finishers', group: 'conditioning', rungs: ['fin_march', 'fin_step_jacks', 'fin_pulse', 'fin_toss', 'fin_swing', 'fin_climbers', 'fin_squat_thrust', 'fin_jacks', 'fin_slam', 'fin_burpee', 'fin_swing1'] },
     // 1.15's second exercises for the arms (since: 15, as their moves): hammer curls beside curls
     // (the forearm and the muscle under the biceps), close-grip push-ups beside overhead extensions.
-    hammer: { name: 'Hammer curls', group: 'biceps', since: 15, rungs: ['curl_hammer', 'curl_hammer_slow'] },
+    hammer: { name: 'Hammer curls', group: 'biceps', since: 15, rungs: ['curl_hammer', 'curl_hammer_slow', 'curl_conc'] },
     triPush: { name: 'Close-grip push-ups', group: 'triceps', since: 15, rungs: ['tri_close_incline', 'tri_close_knee', 'tri_diamond'] },
     // Impact for bones: open only when a plan needs it (alt, src/access.js), gentlest first.
     impact: { name: 'Impact for bones', group: 'impact', alt: true, rungs: ['imp_heel', 'imp_stamp', 'imp_jog'] },
@@ -2167,6 +2167,12 @@
     raiseG: { name: 'Lateral raise', group: 'shoulders', gym: true, iso: true, rungs: ['raise_cable', 'raise'] },
     curlG: { name: 'Biceps', group: 'biceps', gym: true, rungs: ['curl_bb', 'curl_incline', 'curl_cable', 'curl_std'] },
     triG: { name: 'Triceps', group: 'triceps', gym: true, rungs: ['pushdown_cable', 'oh_ext_cable', 'skull_ez', 'cg_bench', 'dip_bar'] },
+    // 1.17's second exercises for the arms at a gym (since: 17, as the home ones are 15): a hammer curl
+    // beside the bar, and the overhead extension that grows the triceps' long head most (Maeo et al.
+    // 2023) beside the pushdown. Until then the second came from the home ladders: a towel hold, a
+    // chair dip.
+    curl2G: { name: 'Biceps, second exercise', group: 'biceps', gym: true, since: 17, rungs: ['curl_hammer', 'curl_cable', 'curl_incline'] },
+    tri2G: { name: 'Triceps, second exercise', group: 'triceps', gym: true, since: 17, rungs: ['oh_ext_cable', 'tri_oh', 'skull_ez', 'cg_bench'] },
     absG: { name: 'Core', group: 'abs', gym: true, rungs: ['cable_crunch', 'hang_knee', 'pallof'] },
     cardioG: { name: 'Cardio', group: 'conditioning', gym: true, rungs: ['rower_int', 'bike_int', 'incline_walk'] },
   });
@@ -2189,14 +2195,28 @@
   // deadlift. nameOf(m, eq) says it for a kit; a move's own name follows GH.moves.kit, the home kit
   // the brain last planned for (the person's own, in the app), so every screen says the same.
   const NAME_BY = { hg_deadlift: { db: 'Dumbbell deadlift' }, rear_high_pull: { db: 'Dumbbell high pull' } };
-  function nameOf(m, eq) {
+  // (key: what it's done with, where the brain has chosen between the two, src/brain.js keyOf.)
+  function nameOf(m, eq, load) {
     const by = NAME_BY[m.id];
-    const key = by && eq ? loadFor(m, eq) : null;
+    const key = by ? load || (eq ? loadFor(m, eq) : null) : null;
     return by ? (key && by[key]) || by.base : m.name;
   }
   for (const id of Object.keys(NAME_BY)) {
     NAME_BY[id].base = MOVES[id].name;
     Object.defineProperty(MOVES[id], 'name', { enumerable: true, configurable: true, get() { return nameOf(this, GH.moves.kit); } });
+  }
+
+  // 1.17: one dumbbell or a pair (equipment.pair, false for one). PAIR: the moves that need one in each
+  // hand; with one they give way to a one-arm version or another rung (src/brain.js rungs). The
+  // others that hold two (a goblet squat, a deadlift, a weighted crunch) are done with both hands on
+  // the one. dbWord(m, eq): "dumbbell" or "dumbbells", for a weight's label.
+  const PAIR = new Set(('curl_hammer curl_std curl_slow curl_half curl_hammer_slow tri_skull chest_press chest_press_slow chest_fly chest_press_half '
+    + 'row_db row_slow row_pause row_half rear_fly rear_fly_slow rear_fly_pause press_db press_db_slow raise raise_slow raise_half raise_pause').split(' '));
+  const DB_WORD = Object.create(null);
+  function dbWord(m, eq) {
+    if (!m || (eq && eq.pair === false) || m.two) return 'dumbbell';
+    if (DB_WORD[m.id] == null) { const e = (forPerson(m, { db: [1], kb: [] }).equip || []).find((x) => x.type === 'db'); DB_WORD[m.id] = e && e.hands === 'both' ? 'dumbbells' : 'dumbbell'; }
+    return DB_WORD[m.id];
   }
 
   // Warm-ups: `all` is every one (upper body first); the brain picks the ones that suit the day's
@@ -2272,9 +2292,15 @@
   }
   // A move with its drawn equipment (and props, e.g. a band on a door instead of a cable tower)
   // switched to what this person has.
-  function forPerson(m, eq) {
-    const load = loadFor(m, eq);
-    const equip = load && m.equipBy && m.equipBy[load];
+  // (key: the weight the brain chose where they have both, src/brain.js keyOf.)
+  function forPerson(m, eq, key) {
+    const load = key && m.load && m.load.split('|').includes(key) ? key : loadFor(m, eq);
+    let equip = load && m.equipBy && m.equipBy[load];
+    // (One dumbbell rather than a pair, held in both hands: the figure has the one, `one`.)
+    if (load === 'db' && eq && eq.pair === false && !PAIR.has(m.id)) {
+      const now = equip || m.equip || [];
+      if (now.some((e) => e.type === 'db' && e.hands === 'both')) equip = now.map((e) => (e.type === 'db' && e.hands === 'both' ? Object.assign({}, e, { one: true }) : e));
+    }
     const props = load && m.propsBy && m.propsBy[load];
     if (!equip && !props) return m;
     return Object.assign({}, m, equip ? { equip } : {}, props ? { props } : {}, { $flat: undefined, $tl: undefined });
@@ -2334,7 +2360,12 @@
   // A move's cues for the kit it's done with (load: 'db', 'kb', ...): a move whose figure holds a
   // dumbbell in each hand where it holds one kettlebell says so (cuesBy), so the words and the
   // picture agree.
-  const cuesFor = (m, load) => (!m ? [] : (load && m.cuesBy && m.cuesBy[load]) || m.cues || []);
+  // (eq: the kit, where there's one dumbbell rather than a pair: both hands hold it.)
+  const ONE_DB = [/(?:hold )?a dumbbell in each hand/i, 'Hold the dumbbell in both hands'];
+  const cuesFor = (m, load, eq) => {
+    const cues = !m ? [] : (load && m.cuesBy && m.cuesBy[load]) || m.cues || [];
+    return load === 'db' && eq && eq.pair === false ? cues.map((c) => c.replace(ONE_DB[0], ONE_DB[1])) : cues;
+  };
 
-  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, sideWords, countWords, cuesFor, nameOf, kit: null };
+  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, PAIR, dbWord, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, sideWords, countWords, cuesFor, nameOf, kit: null };
 })(typeof window !== 'undefined' ? window : globalThis);

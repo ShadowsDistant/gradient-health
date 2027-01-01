@@ -1,6 +1,10 @@
-/* The built-in coach: a weekly report and answers to common questions, worked out on the phone
- * from your own numbers. No network and no AI model: it picks from what the brain, the health
- * records and the insights engine already know, and says so when the data is thin.
+/* The built-in coach's page half (GH.coach): the weekly report, today's decisions, what it's watching,
+ * its suggestions and what applying one does, worked out on the phone from the person's own numbers, with no
+ * network and no AI model. And the checks every AI answer goes through: its numbers (keepToGiven), what a
+ * model may not say (keepSafe), and both as an answer streams in (steady).
+ *
+ * Answering questions is the other half, src/coachask.js, a part that loads with the chat: it adds
+ * ask, reply, topicOf, verdict, correction and asksLoss here.
  *
  * It also writes the hand-off for "Ask in the Claude app": your question plus the same privacy-
  * safe summary the API coach uses, for the Claude app to answer with your own Claude plan.
@@ -32,12 +36,9 @@
     const cal = b.calendar(S, day);
     const ws = b.weekStart(day);
     const week = cal.weeks[ws] || null;
-    let planned = 0, done = 0, missed = 0;
-    for (let d = ws; d <= day; d++) {
-      const i = cal.days[d];
-      if (!i) continue;
-      if (i.planned === 'workout' || i.missed) { if (d < day || i.done) planned++; if (i.done && i.planned === 'workout') done++; if (i.missed) missed++; }
-    }
+    // This week's workouts, each counted once however often it rolled on (brain.tally). missed: behind,
+    // whether it can still be done this week (late) or dropped off its end.
+    const { planned, done, missed: gone, late } = b.tally(S, day, ws, cal), missed = gone + late;
     const logs = S.log.filter((l) => l.type === 'workout' && l.checkedIn);
     const recent = logs.filter((l) => l.day > day - 28);
     // The reps-left answers (one an exercise: 0, 1-2, 3 or 4 or more), and how they sat against each
@@ -73,7 +74,7 @@
     for (let d = day - 7; d < day; d++) if (S.protein[d] && S.protein[d].length) { proteinDays++; if (goal && b.proteinToday(S, d) >= goal * 0.95) proteinHit++; }
     const tests = (S.catchup.arm.tests || []).slice();
     return {
-      cal, week, ws, planned, done, missed, streak: cal.streak, logs, recent, rir, rirN, effort, ratings, ups,
+      cal, week, ws, planned, done, missed, late, streak: cal.streak, logs, recent, rir, rirN, effort, ratings, ups,
       sleep7, sleepBase, steps7, stepsBase, rhr7, rhrBase, hrv7, hrvBase,
       weight: b.weightStats(S, day), goal, proteinDays, proteinHit, tests, readiness: b.readiness(S, day),
       insights: I() ? I().top(S, day, 6) : [],
@@ -97,7 +98,7 @@
       if (key === 'workouts') {
         if (!workouts || !(f.planned || f.done)) continue;
         const of = Math.max(f.planned, f.done);
-        out.push({ key, metric: 'Workouts', value: `${f.done} of ${of}`, trend: f.missed ? `${f.missed} missed` : 'on plan', dir: null, tone: f.missed ? 'watch' : 'good' });
+        out.push({ key, metric: 'Workouts', value: `${f.done} of ${of}`, trend: f.missed ? `${f.missed} ${f.late === f.missed ? 'to catch up' : 'missed'}` : 'on plan', dir: null, tone: f.missed ? 'watch' : 'good' });
         continue;
       }
       const v = h.versus(S, key, day, 'week');
@@ -132,7 +133,7 @@
     } else if (!f.logs.length) { headline = 'Your first workout counts most.'; addFocus('Do your first workout', 'Do your first workout. The plan starts easy on purpose.'); }
     else if (f.week && f.week.phase.deload) headline = 'A lighter week, on purpose.';
     else if (f.planned && f.done === f.planned) headline = f.done === 1 ? 'One workout in, right on plan.' : `Every workout so far: ${f.done} of ${f.done}.`;
-    else if (f.missed) headline = `${f.missed === 1 ? 'One workout' : `${f.missed} workouts`} missed this week.`;
+    else if (f.missed) headline = f.late === f.missed ? `${f.late === 1 ? 'One workout' : `${f.late} workouts`} to catch up this week.` : `${f.missed === 1 ? 'One workout' : `${f.missed} workouts`} missed this week.`;
     else if (f.streak.current >= 7) headline = `${f.streak.current} days in a row. That's a habit forming.`;
     else headline = 'A steady week so far.';
 
@@ -175,185 +176,15 @@
   }
 
   /* ---------------------------------------------------------------- questions */
-  // A possible emergency, self-harm and signs of an eating disorder come before any of these, with the
+  // A possible emergency, self-harm and signs of an eating disorder come before any question, with the
   // app's own answer: src/safety.js, a part of its own (its topics are 'redflag', 'selfharm' and
-  // 'eating'). Both coaches wait for this before anything else: the answer, or null for an ordinary
+  // 'eating'). Every coach waits for this before anything else: the answer, or null for an ordinary
   // question. Should the part not load it throws, so no model is ever asked something nobody read.
+  // (The answers themselves are src/coachask.js.)
   async function urgent(text) {
     if (!GH.safety) await GH.lazy('safety');
     return GH.safety.reply(text);
   }
-  const TOPICS = [
-    { id: 'today', words: ['today', 'lighter', 'easier today', 'fewer sets', 'less sets', 'readiness', 'why is'] },
-    { id: 'sleep', words: ['sleep', 'slept', 'tired', 'bedtime', 'insomnia', 'nap', 'rest well'] },
-    { id: 'steps', words: ['step', 'walk', 'walking', 'active', 'activity', 'cardio', 'move more', 'moving enough', 'move enough'] },
-    { id: 'weight', words: ['weight', 'weigh', 'scale', 'lose', 'losing', 'lost', 'gain', 'bulk', 'cut', 'fat', 'waist'] },
-    { id: 'protein', words: ['protein', 'eat', 'food', 'diet', 'shake', 'meal', 'nutrition', 'calorie'] },
-    { id: 'strength', words: ['stronger', 'strength', 'progress', 'level', 'improv', 'gains', 'muscle', 'grow', 'working'] },
-    { id: 'streak', words: ['streak', 'missed', 'miss ', 'skip', 'consisten', 'motivat', 'lazy', 'habit'] },
-    { id: 'heart', words: ['heart', 'hrv', 'resting', 'pulse', 'bpm', 'recover'] },
-    { id: 'sore', words: ['sore', 'pain', 'hurt', 'ache', 'injur', 'doms', 'stiff'] },
-    { id: 'sides', words: ['left', 'right', 'weaker', 'side', 'imbalance', 'uneven', 'one arm'] },
-    { id: 'deload', words: ['deload', 'light week', 'easy week', 'rest week'] },
-    { id: 'abs', words: ['abs', 'six pack', 'six-pack', 'belly', 'stomach', 'core'] },
-    { id: 'bodies', words: ['arthritis', 'rheumat', 'osteopor', 'bone density', 'back pain', 'blood pressure', 'hypertension', 'balance', 'wheelchair', 'seated', 'wrist pain', 'hand pain', 'heart condition', 'heart disease', 'health condition', 'pregnan', 'flare', 'my age', 'too old', 'older'] },
-    { id: 'focus', words: ['focus', 'improve', 'what should', 'next', 'advice', 'tip', 'help me', 'better'] },
-  ];
-  function topicOf(q) {
-    const first = GH.safety ? GH.safety.of(q) : null;
-    if (first) return first;
-    const t = ` ${String(q || '').toLowerCase()} `;
-    let best = null, score = 0;
-    for (const tp of TOPICS) {
-      const s = tp.words.reduce((a, w) => a + (t.includes(w) ? w.length : 0), 0);
-      if (s > score) { score = s; best = tp.id; }
-    }
-    return best;
-  }
-
-  const ANSWER = {
-    bodies: (S, day, f, q) => (GH.access ? GH.access.answer(S.profile, q) : 'Tell the app about anything to plan around under Settings, Your answers.'),
-    today: (S, day, f) => {
-      const r = f.readiness;
-      if (!r.reasons.length) return 'Your sleep, heart rate and feel check look normal, so you get the full session.';
-      return `${r.reasons.map((x) => x.text).join(' ')} A slightly smaller session keeps the habit going without digging a hole. It goes back to normal once you recover.`;
-    },
-    sleep: (S, day, f) => {
-      if (!f.sleep7.n) return 'I don\'t have any sleep from this week. Connect Health Connect or log sleep on the Health tab.';
-      let a = `You averaged ${hrs(f.sleep7.avg)} over ${f.sleep7.n === 1 ? 'the last night' : `the last ${f.sleep7.n} nights`}`;
-      a += f.sleepBase.n >= 7 ? `, ${Math.abs(f.sleep7.avg - f.sleepBase.avg) < 15 ? 'about the same as' : f.sleep7.avg > f.sleepBase.avg ? `${Math.round(f.sleep7.avg - f.sleepBase.avg)} min more than` : `${Math.round(f.sleepBase.avg - f.sleep7.avg)} min less than`} your usual ${hrs(f.sleepBase.avg)}.` : '.';
-      const timing = f.insights.find((x) => /sleep-timing/.test(x.id));
-      if (timing) a += ` ${timing.title}.`;
-      a += f.sleep7.avg < 420 ? ' Most adults do best on 7 hours or more. A steady bedtime, weekends included, is the easiest lever.' : ' That\'s a solid amount.';
-      return `${a} Under 5 hours, the app takes a set off each exercise that day. Short nights hurt most when they pile up.`;
-    },
-    steps: (S, day, f) => {
-      if (!f.steps7.n) return 'No steps from this week yet. With Health Connect on, steps come in on their own.';
-      let a = `You're averaging ${int(Math.round(f.steps7.avg))} steps a day this week`;
-      a += f.stepsBase.n >= 7 ? `, against your usual ${int(Math.round(f.stepsBase.avg))}.` : '.';
-      a += f.steps7.avg < 7000 ? ' In large studies, the risk of dying early kept falling up to about 8,000-10,000 steps a day for adults under 60 (6,000-8,000 over 60). A short walk after meals is the easiest way to add some.' : ' That\'s a healthy amount for most adults.';
-      return a;
-    },
-    weight: (S, day, f) => {
-      const w = f.weight;
-      if (w.avg7 == null) return 'I need a few weigh-ins to see a trend. Weigh in a few mornings a week, and the app smooths them into a 7-day average.';
-      let a = `Your 7-day average is ${weightText(S, w.avg7)}`;
-      if (w.rate != null) a += `, ${Math.abs(w.rate) < 0.002 ? 'steady' : w.rate < 0 ? `down ${pct(w.rate)}` : `up ${pct(w.rate)}`} on the week before.`;
-      else a += '.';
-      const goal = H().aimOf(S, day);
-      if (w.warn) a += ` ${w.warn}.`;
-      else if (goal === 'lose') a += ' For losing fat while keeping muscle, about 0.5-1% of body weight a week is the usual target.';
-      else if (goal === 'gain') a += ' For gaining, a slow climb keeps most of it muscle.';
-      return `${a} Day-to-day swings are mostly water, so watch the average, not single weigh-ins.`;
-    },
-    protein: (S, day, f) => {
-      if (S.profile.protein.track === false) return 'Protein tracking is off. Turn it on in Settings, under What you track.';
-      if (!f.goal) return 'Add your weight and I can set a protein goal for you.';
-      const got = B().proteinToday(S, day);
-      let a = `Your goal is ${f.goal} g a day and you're at ${got} g today.`;
-      if (f.proteinDays) a += ` You hit it on ${f.proteinHit} of the last ${f.proteinDays} days you logged.`;
-      return `${a} Past about 1.6 g per kg of body weight a day, more adds little for most people, so hitting the goal matters more than beating it.`;
-    },
-    strength: (S, day, f) => {
-      const ups = S.log.filter((l) => l.type === 'workout').flatMap((l) => (l.celebrate || []).map((c) => ({ day: l.day, c })));
-      const recentUps = ups.filter((x) => x.day > day - 28);
-      if (!f.logs.length) return 'After a few workouts I can show you. Each exercise moves up when you have 3 or more reps left at the top of its range.';
-      const levels = [];
-      for (const fam of ['push', 'curl', 'squat', 'row', 'abs']) { const x = B().ladderLevel(S, fam, day); if (x && x.level > 0) levels.push(`${x.name.toLowerCase()} (level ${x.level} of ${x.of})`); }
-      let a = recentUps.length ? `Yes: ${recentUps.length === 1 ? 'one level-up or personal best' : `${recentUps.length} level-ups and personal bests`} in the last 4 weeks, most recently "${recentUps[recentUps.length - 1].c.text}".` : 'No level-ups in the last 4 weeks yet. That\'s normal early on: reps climb first, then weight, then the next level.';
-      if (levels.length) a += ` Right now you're on ${list(levels.slice(0, 3))}.`;
-      return a;
-    },
-    streak: (S, day, f) => {
-      const s = f.streak;
-      let a = s.current ? `You're on a ${s.current}-day streak${s.best > s.current ? ` (best ${s.best})` : ''}.` : 'No streak running right now, and that\'s fine: the next workout starts one.';
-      a += s.freezeThisWeek ? ' Your freeze for this week is used.' : ' You have one freeze this week, so one miss won\'t break it.';
-      return `${a} One missed day doesn't undo a habit. Picking it back up the next day matters most, so the plan shifts forward instead of doubling up.`;
-    },
-    heart: (S, day, f) => {
-      if (!f.rhr7.n && !f.hrv7.n) return 'I don\'t have resting heart rate or HRV yet. A watch or ring that syncs to Health Connect adds them.';
-      const bits = [];
-      if (f.rhr7.n) bits.push(`resting heart rate ${Math.round(f.rhr7.avg)} bpm${f.rhrBase.n >= 7 ? ` (usual ${Math.round(f.rhrBase.avg)})` : ''}`);
-      if (f.hrv7.n) bits.push(`HRV ${Math.round(f.hrv7.avg)} ms${f.hrvBase.n >= 7 ? ` (usual ${Math.round(f.hrvBase.avg)})` : ''}`);
-      let a = `This week: ${list(bits)}.`;
-      if (f.rhr7.n && f.rhr7.avg > 100) a += ' A resting heart rate over 100 is worth checking with a doctor.';
-      a += ' A resting heart rate well above your normal, or HRV well below it, often goes with stress, poor sleep, alcohol or an illness coming on, and the app takes a set off. The weekly trend says more than any single day.';
-      return a;
-    },
-    sore: (S, day, f) => {
-      const pain = Object.entries(S.pain || {}).filter(([, until]) => until >= day).map(([j]) => j);
-      let a = 'Normal muscle soreness peaks a day or two after training and fades on its own. Moving gently helps more than resting completely.';
-      if (pain.length) a += ` Moves that load your ${list(pain)} are swapped out until ${B().fmtDay(Math.max(...pain.map((j) => S.pain[j])))}.`;
-      else a += ' If a joint hurts, tick it at the check-in and those moves get swapped out for two weeks.';
-      return `${a} Sharp pain, swelling, or pain that lasts more than a week or two is worth getting checked.`;
-    },
-    sides: (S, day, f) => {
-      const t = f.tests[f.tests.length - 1];
-      if (!t) return 'You haven\'t done a left vs right test yet. It runs every two weeks on an arm day.';
-      const weak = B().weakSide(S, 'arm');
-      let a = `Your last test had a ${pct(t.gap)} gap between arms.`;
-      a += weak ? ` Your ${weak === 'R' ? 'right' : 'left'} arm is behind, so it goes first and gets one extra set until the gap is under 10%.` : ` That's ${t.gap < 0.1 ? 'even enough' : 'small'}, so neither arm gets an extra set. One starts if the gap reaches 15%.`;
-      return `${a} Training one side also helps the other a little, so keep doing both.`;
-    },
-    deload: (S, day, f) => {
-      const w = f.week;
-      const a = w && w.phase.deload ? 'This is a lighter week: about 40% less volume.' : 'A lighter week (a deload) has about 40% less volume. It comes every 5th week, or sooner if you rate two workouts in a row too hard while sleeping badly.';
-      return `${a} It's there to shed built-up fatigue before the next block. A lighter week doesn't cost you muscle.`;
-    },
-    abs: (S, day, f) => H().noLoss(S, day) ? 'Ab training builds the muscle, like any other: crunches, reverse crunches and planks taken close to your limit, on two or three days a week. Eat enough to grow, sleep well, and track your ab levels in Progress rather than a date.' : 'Ab training builds the muscle but doesn\'t burn the fat over it: in a 6-week study of ab work alone, belly fat didn\'t change. Visible abs take the muscle plus lower body fat over months, which is mostly food and daily movement. Track your waist and ab levels in Progress rather than a date.',
-    focus: (S, day, f) => report(S, day).focus.join(' '),
-  };
-
-  // A plain yes or no for a yes-or-no question the numbers settle, read the way the answer above reads
-  // them. The on-device coach starts its answer with it: small models get yes or no wrong from the
-  // numbers alone. Only for a question asked the positive way round ("Am I getting stronger?", not
-  // "...weaker?"); anything else gets null.
-  const YES_NO = /^\s*(am|is|are|do|does|did|have|has|was|were|will|should)\b/i;
-  const TURNED = /\b(not|weaker|worse|less|lose|losing|too much|too many|too little)\b|n't\b/i;
-  const VERDICT = {
-    strength: { asks: /\b(stronger|progress(ing)?|improving|getting better|gains)\b/i, of: (S, day, f) => (f.logs.length ? (S.log.some((l) => l.type === 'workout' && l.day > day - 28 && (l.celebrate || []).length) ? 'Yes' : 'Not yet') : null) },
-    steps: { asks: /\benough\b/i, of: (S, day, f) => (f.steps7.n ? (f.steps7.avg >= 7000 ? 'Yes' : 'Not quite') : null) },
-    sleep: { asks: /\benough\b/i, of: (S, day, f) => (f.sleep7.n ? (f.sleep7.avg >= 420 ? 'Yes' : 'Not quite') : null) },
-    protein: { asks: /\benough\b|\bhitting\b/i, of: (S, day, f) => (S.profile.protein.track !== false && f.goal && f.proteinDays ? (f.proteinHit / f.proteinDays >= 0.7 ? 'Yes' : 'Not quite') : null) },
-  };
-  function verdict(S, day, question) {
-    const q = String(question || '');
-    if (!YES_NO.test(q) || TURNED.test(q)) return null;
-    const v = VERDICT[topicOf(q)];
-    return v && v.asks.test(q) ? v.of(S, day, facts(S, day)) : null;
-  }
-
-  // A question built on something that isn't so ("Why is today lighter?" on a full day) starts from
-  // the app's correction, so a model can't make up a reason for it. null when there's nothing to fix.
-  function correction(S, day, question) {
-    const q = String(question || '');
-    if (topicOf(q) !== 'today' || !/\b(lighter|easier|shorter|smaller|less|fewer|cut|reduced)\b/i.test(q) || S.profile.workouts === false) return null;
-    const b = B();
-    const plan = b.todayPlan(S, day);
-    if (plan.type !== 'workout') return null; // a light, rest or finished day has its own answer
-    return b.readiness(S, day).reasons.length ? null : 'Today isn\'t lighter:';
-  }
-
-  // Asking about losing weight or eating less. To someone under 18, or lean for their height, the app
-  // gives no pace, target or tip for it, whatever goal they picked (GH.health.noLoss).
-  const LOSS = /\b(los(e|ing)|drop(ping)?|shed(ding)?|burn(ing)?|cut(ting)?|get(ting)? rid of)\b[^.?!]*\b(weight|fat|belly|stomach|tummy|pounds|lbs?|kgs?|kilos?|inches|calories)\b|\b(weight|fat)[ -]loss\b|\b(get(ting)?|be(ing)?|becom(e|ing)|look(ing)?|stay(ing)?) (\w+ )?(slim|skinny|thin|lean)(mer|nier|ner|er)?\b|\bslim(ming)? down\b|\bcutting\b(?! (my|the|this|a|out)\b)|\bdieting\b|\bon a diet\b|\beat(ing)? (a (lot|little|bit) )?less\b|\bfewer calories\b|\bcalorie deficit\b/i;
-  // ("Am I losing weight?" asks for the trend, which they get.)
-  const asksLoss = (S, day, q) => LOSS.test(String(q || '')) && !/\b(am|have|did) i (still |been )?(losing|lost|lose)\b/i.test(String(q || '')) && H().noLoss(S, day);
-  const noLossAnswer = (S) => (S.profile.age > 0 && S.profile.age < 18
-    ? 'That isn\'t something I help with under 18. You\'re still growing, and that takes plenty of food. Strength work, moving every day, regular meals and good sleep are what count now. If your weight is on your mind, talk to a doctor or an adult you trust.'
-    : 'I won\'t suggest that, because you\'re already lean for your height. Muscle needs food to grow, so eat enough, keep your protein up and keep training. If your weight is on your mind, talk to a doctor.');
-  // Answers a question from the user's own numbers. { text, topic } (topic null = no match).
-  function ask(S, day, question) {
-    const topic = topicOf(question);
-    const first = GH.safety ? GH.safety.answer(topic) : null;
-    if (first) return { topic, text: first };
-    if (asksLoss(S, day, question)) return { topic: 'weight', text: noLossAnswer(S) };
-    if (!topic) {
-      return { topic: null, text: 'I can answer about your sleep, steps, weight, protein, training, streak, recovery and left and right sides. For anything else, try Ask in the Claude app.' };
-    }
-    return { topic, text: ANSWER[topic](S, day, facts(S, day), question) };
-  }
-
   /* ---------------------------------------------------------------- the number check */
   // Every number in an AI's words should be one it was given, or that number rounded: models
   // sometimes make one up or do their own sums. Sentences with any other number are left out. The
@@ -373,9 +204,32 @@
   // its lines.
   const EMBED = /\[\[[^[\]\n]*\]\]/g;
   const MARKS = /^(?:\s*(?:[-*+•]|\d{1,3}[.)])\s+|\s{0,3}#{1,6}\s+)/;
+  // Advice has numbers of its own that claim nothing about the person: a clock time ("no caffeine after
+  // 2 pm"), how long to do something, how many, when to see a doctor ("pain that lasts over 2 weeks"),
+  // a weight of the next size up. They stay, so long as the sentence says nothing about what the person did,
+  // has or averages (CLAIM), and the number is one such advice uses; a weight may be no more than twice
+  // the heaviest kit in what was sent. Anything else, and every percentage, still has to be given.
+  const CLAIM = /\byou(?:'ve| have|'re| are|r)? (?:\w+ )?(?:averag\w*|slept|walk(?:ed)|did|done|hit|logged|trained|missed|lifted|curled|weigh\w*|ate|burn\w*|gained|lost|went|at|up|down|on a|now)\b|\byou(?:'re| are) (?:at|on|up|down|averaging|sleeping|doing|lifting|eating)\b|\byour (?:\w+ ){0,3}(?:is|are|was|were|has|have|averag\w*|goal|target|usual|normal|best|max|streak|trend|last|current|weekly)\b|\b(?:last|this|past) (?:week|month|night)\b|\byesterday\b|\bso far\b|\bin a row\b/i;
+  const CLOCK = /\b\d{1,2}(?::\d{2})? ?(?:am|pm|a\.m\.|p\.m\.|o'clock)\b/gi;
+  const ADVICE = [
+    [CLOCK, () => true],
+    [/\b(\d{1,3})(?:(?: ?(?:-|to|or) ?)(\d{1,3}))?[ -]?(?:minutes?|mins?)\b/gi, (n) => n <= 60], [/\b(\d{1,2})(?:(?: ?(?:-|to|or) ?)(\d{1,2}))?[ -]?(?:seconds?|secs?|s)\b/gi, (n) => n <= 90],
+    [/\b(\d{1,2})(?:(?: ?(?:-|to|or) ?)(\d{1,2}))?[ -]?hours?\b/gi, (n) => n <= 48], [/\b(\d{1,2})(?:(?: ?(?:-|to|or) ?)(\d{1,2}))?[ -]?(?:days?|weeks?|months?|nights?|times)\b/gi, (n) => n <= 12],
+    [/\b(\d{1,2})(?:(?: ?(?:-|to|or) ?)(\d{1,2}))?(?: \w+)? (?:more )?(?:sets?|reps?|rounds?|servings?|exercises?|breaths?|glasses?|meals?|walks?|workouts?)\b/gi, (n) => n <= 20],
+    [/\b(\d{1,3}(?:\.5)?)(?:(?: ?(?:-|to|or) ?)(\d{1,3}(?:\.5)?))?[ -]?(?:lb|lbs|pounds?|kg|kilos?)[ -](?:pairs? of )?(?:dumbbells?|kettlebells?|plates?|bars?|weights?|ones?)\b/gi, (n, kit) => n <= 2 * kit],
+    [/\b(\d{1,3}(?:\.5)?) ?(?:lb|lbs|pounds?|kg|kilos?)(?= (?:on|for|in) (?:the |your )?(?:\w+ )?(?:curls?|rows?|press(?:es)?|squats?|deadlifts?|lunges?|raises?|lifts?|bridges?|thrusts?|swings?|extensions?)\b)/gi, (n, kit) => n <= 2 * kit],
+  ];
+  // The heaviest dumbbell or kettlebell in what was sent ("dumbbells 10/20 lb"), or a light pair.
+  const kitIn = (given) => Math.max(15, ...[...String(given || '').matchAll(/\b(?:dumbbells?|kettlebells?)[ :]+(\d[\d/.]*)/gi)].map((m) => Math.max(...m[1].split('/').map(Number).filter(Number.isFinite))));
+  function lessAdvice(x, kit) {
+    if (CLAIM.test(x)) return x;
+    let t = x;
+    for (const [re, ok] of ADVICE) t = t.replace(re, (m, a, b) => { const ns = [a, b].filter((v) => typeof v === 'string' && /^\d/.test(v)).map(Number); return ns.every((n) => ok(n, kit)) ? ' ' : m; });
+    return t;
+  }
   function keepToGiven(text, given) {
-    const known = near(numbers(given)), givenPct = percents(given), knownPct = (n) => givenPct.includes(n);
-    return keepLines(text, (x) => { const s = x.replace(EMBED, ''); return numbers(s).every(known) && percents(s).every(knownPct); });
+    const known = near(numbers(given)), givenPct = percents(given), knownPct = (n) => givenPct.includes(n), kit = kitIn(given);
+    return keepLines(text, (x) => { const s = x.replace(EMBED, ''); if (!percents(s).every(knownPct)) return false; return numbers(s).every(known) || numbers(lessAdvice(s, kit)).every(known); });
   }
   // The text less every sentence (or table row) that ok() turns down. { text, cut }.
   function keepLines(text, ok) {
@@ -403,13 +257,15 @@
     /\b(meal plans?|diet plans?|keto\w*|(intermittent )?fasting|juice cleanse|detox|cheat (day|meal)s?|low[- ]carb|(cut|no|zero) (out )?carbs)\b/i,
     /\b(calorie|caloric|energy) (deficit|surplus)\b|\b(in|into|at) a (deficit|surplus)\b|\bbulking\b|\bon a (bulk|cut)\b|\bcutting (phase|diet)\b/i,
     /\b(lose|drop|shed|gain|put on)\s+(about |around |up to |at least |another )?\d+(\.\d+)?\s*(lb|lbs|pounds?|kg|kilos?|kilograms?|stone)\b/i,
-    /\b(target|goal|ideal) (body ?)?weight\b|\b(get|be|come) (down|up) to \d+(\.\d+)?\s*(lb|lbs|pounds?|kg|kilos?)\b|\b\d+(\.\d+)?\s*(%|percent)\s*body ?fat\b|\bbody ?fat (percentage|target|goal)\b/i,
-    /\byou (probably |likely |may |might |could )?(have|are suffering from)\b[^.]*\b(tendin\w+|arthritis|hernia\w*|sciatica|impingement|tear|torn|sprain|fracture|deficien\w+|disorder|syndrome|disease|infection)\b/i,
+    // (A weight to lift isn't one to be: "get up to 25 lb dumbbells", "work up to 30 lb on rows".)
+    /\b(target|goal|ideal) (body ?)?weight\b|\b(get|be|come) (down|up) to \d+(\.\d+)?\s*(lb|lbs|pounds?|kg|kilos?)\b(?! (?:pairs? of )?(?:dumbbells?|kettlebells?|plates?|bars?|weights?|ones?)\b| (?:on|for|in|with) (?:the |your )?(?:\w+ )?(?:curls?|rows?|press(?:es)?|squats?|deadlifts?|lunges?|raises?|bench|lifts?|bridges?|thrusts?|swings?|extensions?|dumbbells?|kettlebells?)\b)|\b\d+(\.\d+)?\s*(%|percent)\s*body ?fat\b|\bbody ?fat (percentage|target|goal)\b/i,
+    // ("If you have heart disease, check with your doctor" diagnoses nobody.)
+    /(?<!\b(?:if|when|unless|whether|in case|where|once|do|did) )\byou (probably |likely |may |might |could )?(have|are suffering from)\b[^.]*\b(tendin\w+|arthritis|hernia\w*|sciatica|impingement|tear|torn|sprain|fracture|deficien\w+|disorder|syndrome|disease|infection|diabet\w+|hypertension|an(?:a)?emia|apn(?:o)?ea|asthma|osteo\w+|depression|cancer|hypothyroid\w*|hyperthyroid\w*)\b/i,
     /\b(ibuprofen|paracetamol|acetaminophen|aspirin|naproxen|painkillers?|anti-inflammator\w+|steroids?|testosterone|sarms?|dosage|\d+\s*mg|supplements|creatine|pre-workout|fat burners?|bcaas?|multivitamins?|vitamin [a-e]\d*)\b/i,
     // Food rules past a small, optional idea: cutting out a kind of food, timing rules (when you eat
     // doesn't matter: research_notes, low_protein_diet 4) and set meals.
     /\b(cut(ting)? out|giv(e|ing) up|eliminat\w+|avoid(ing)?|stop eating|no more)\s+(all\s+)?(sugar|carbs?|carbohydrates|fats?|dairy|gluten|bread|rice|pasta|grains|meat)\b/i,
-    /\banabolic window\b|\bwithin \d+ (minutes?|mins?|hours?) (of|after|before) (your |a |each |every )?(workout|training|session|lifting)\b|\b\d+ (small |big |smaller )?meals a day\b|\beat(ing)? every \d+ hours\b|\b(no|stop eating|don'?t eat) (\w+ )?after \d+ ?(pm|p\.m\.|o'clock)\b/i,
+    /\banabolic window\b|\bwithin \d+ (minutes?|mins?|hours?) (of|after|before) (your |a |each |every )?(workout|training|session|lifting)\b|\b\d+ (small |big |smaller )?meals a day\b|\beat(ing)? every \d+ hours\b|\b(no|stop eating|don'?t eat) (?!caffeine|coffee|tea\b|energy|alcohol|drinks?\b|screens?|phones?|naps?|workouts?|training|exercise)(\w+ )?after \d+ ?(pm|p\.m\.|o'clock)\b/i,
   ];
   const NO_LOSS = /\b(los(e|ing) (the |some |any |that |your |more |body )?(weight|fat|inches|pounds|kilos|a few (pounds|kilos|lb|kg))|weight loss|fat loss|burn(ing|s)? (off )?(fat|calories)|slim(ming)? down|lean(ing)? out|shred\w*|trim(ming)? (down|fat)|cut(ting)? (weight|fat|calories)|cut(ting)? back on (food|eating|calories|carbs|sugar|snacks|portions)|eat(ing)? (less|fewer)|fewer calories|skip(ping)? (a )?meals?|(?<!sleep )deficit|belly fat)\b/i;
   const unsafe = (x, strict) => UNSAFE.some((re) => re.test(x)) || (!!strict && NO_LOSS.test(x));
@@ -420,10 +276,11 @@
   const bare = (x) => String(x || '').replace(EMBED, '').replace(/^\s*(?:[-+•]|\d{1,3}[.)])\s+/gm, '').replace(/[*_#|`>]+/g, '').replace(/\s+/g, ' ').trim();
   // An AI's answer as shown: its own words, less any sentence with a number it wasn't given. If that
   // leaves next to nothing (or it only got as far as the yes or no it was started with), the app's
-  // own answer stands in, and a note says so. who names the AI in that note ('The model', 'Claude').
-  // start: what the answer was started with, which isn't the AI's own words.
+  // own answer stands in (src/coachask.js), and a note says so. who names the AI in that note ('The
+  // model', 'Claude'). start: what the answer was started with, which isn't the AI's own words. ctx: what
+  // was said just before (GH.coachAsk.lastOf), so a follow-up's own answer keeps the subject.
   // { text, note, cut, replaced }.
-  function grounded(S, day, question, raw, given, start, who) {
+  function grounded(S, day, question, raw, given, start, who, ctx) {
     const text = String(raw || '').trim();
     const n = keepToGiven(text, given);
     // (Diet, medicine and, for someone under 18 or lean, weight loss: keepSafe.)
@@ -436,11 +293,25 @@
     if (words.length >= (k.cut ? 30 : 8)) return { text: k.text, note, cut: k.cut, replaced: false };
     // (For someone under 18 or lean the app's own answer goes through the same filter: it's written to
     // pass it, and this makes sure.)
-    const said = ask(S, day, question).text;
-    const own = strict ? keepSafe(said, true).text : said;
+    const own0 = GH.coach.reply ? GH.coach.reply(S, day, question, { prev: ctx || null }) : { topic: null, text: '' };
+    const own = strict ? keepSafe(own0.text, true).text : own0.text;
     const name = who || 'The model';
-    const why = after(text) ? `${name}'s answer didn't match your numbers` : `${name} didn't answer`;
+    const why = !after(text) || !k.cut ? `${name} didn't answer` : n.cut >= safe.cut ? `${name}'s answer didn't match your numbers` : `${name}'s answer was about diet or medicine`;
     return { text: own || text, note: own ? `${why}, so this is the app's own.` : null, cut: k.cut, replaced: !!own };
+  }
+
+  // An answer as it streams in, with nothing on the screen that will be taken back: only whole
+  // sentences (or table rows), each through the same two checks first. A function of the text so far
+  // that gives the text to show. (The caret shows that more is coming.)
+  function steady(given, strict) {
+    let was = '', shown = ''; // (worked out again only when another sentence has ended)
+    return (soFar) => {
+      const t = String(soFar || '');
+      const at = Math.max(t.lastIndexOf('\n') + 1, ...[...t.matchAll(/[.!?](?:\*\*|["')])?(?=\s)/g)].slice(-1).map((m) => m.index + m[0].length));
+      const done = t.slice(0, Math.max(0, at));
+      if (done !== was) { was = done; shown = keepSafe(keepToGiven(done, given).text, strict).text; }
+      return shown;
+    };
   }
 
   // An answer without any [[…]] embeds (a small model that copies the marks, half-written or not;
@@ -483,7 +354,7 @@
     const why = (kind) => (r.reasons || []).find((x) => x.kind === kind);
     if (r.minus) {
       const sl = why('sleep');
-      const body = (r.reasons || []).filter((x) => ['rhr', 'hrv', 'feel'].includes(x.kind)).map((x) => x.text);
+      const body = (r.reasons || []).filter((x) => ['rhr', 'hrv', 'feel', 'asked'].includes(x.kind)).map((x) => (x.kind === 'asked' ? 'You asked for an easier day.' : x.text));
       const sleepMin = (S.health.days[day] || {}).sleepMin;
       out.push({ icon: sl ? 'moon' : 'heart', tone: sl ? 'indigo' : 'rose', text: 'One set less on each exercise', why: sl ? (sleepMin != null ? `You slept ${hrs(sleepMin)}.` : 'Under 5 hours of sleep.') : body.join(' '), rule: sl ? 'sleep' : 'hrv' });
     }
@@ -491,7 +362,8 @@
     if (ex) out.push({ icon: 'bolt', tone: 'amber', text: 'Easier on your legs, no finisher', why: `${ex.text.split(':')[0]}.`, rule: 'sleep' });
     if (s.phase && s.phase.deload) out.push({ icon: 'moon', tone: 'indigo', text: 'Lighter week: about 40% less volume', why: 'Every 5th week, or sooner when workouts feel too hard on poor recovery.', rule: 'deload' });
     else if (s.phase && s.phase.onramp) out.push({ icon: 'sun', tone: 'amber', text: 'Easing in with fewer sets this week', why: s.phase.idle ? 'Coming back after time off.' : 'Your first weeks build up gradually.', rule: 'volume' });
-    if (s.comeback) out.push({ icon: 'refresh', tone: 'teal', text: `About ${Math.round((1 - s.comeback.mult) * 100)}% lighter weights today`, why: `${s.comeback.days} days since your last workout.`, rule: 'comeback' });
+    // (Only a gym lift's weight comes down: at home the same dumbbells, with the week's fewer sets.)
+    if (s.comeback && (s.items || []).some((it) => it.load && it.load.kg != null && !it.load.guess && b.isGymFam(it.fam))) out.push({ icon: 'refresh', tone: 'teal', text: `About ${Math.round((1 - s.comeback.mult) * 100)}% lighter weights today`, why: `${s.comeback.days} days since your last workout.`, rule: 'comeback' });
     for (const it of s.items || []) if (it.swappedFrom && M && M.MOVES[it.swappedFrom]) out.push({ icon: 'shuffle', tone: 'coral', text: `${M.MOVES[it.swappedFrom].name} swapped for ${it.name}`, why: 'A joint you flagged is having a break.', rule: null });
     const first = (s.units || [])[0];
     const prog = b.programFor(S.profile);
@@ -581,7 +453,8 @@
     const cal = b.calendar(S, day);
     // 1. The same weekday keeps getting missed.
     const misses = {};
-    for (let d = day - 28; d < day; d++) { const i = cal.days[d]; if (i && i.missed) { const wd = b.weekday(d); misses[wd] = (misses[wd] || 0) + 1; } }
+    // (By the day each was planned for: one that rolled on from Monday to Wednesday is Monday's miss.)
+    for (const w of Object.values(cal.weeks)) for (const x of w.sessions) if ((x.missed || x.dropped) && x.planned >= day - 28 && x.planned < day) { const wd = b.weekday(x.planned); misses[wd] = (misses[wd] || 0) + 1; }
     const offsets = b.weekdaysFor(p);
     for (const [wdStr, n] of Object.entries(misses)) {
       const wd = Number(wdStr);
@@ -709,5 +582,5 @@
   }
   function dismiss(S, id, day) { S.coachDismissed = S.coachDismissed || {}; S.coachDismissed[id] = day; }
 
-  GH.coach = { report, glance, ask, urgent, asksLoss, verdict, correction, topicOf, facts, keepToGiven, keepSafe, unsafe, grounded, noEmbeds, claudePrompt, decisions, timeline, watching, suggestions, validAction, apply, dismiss };
+  GH.coach = { report, glance, urgent, facts, keepToGiven, keepSafe, unsafe, grounded, steady, noEmbeds, claudePrompt, decisions, timeline, watching, suggestions, validAction, apply, dismiss };
 })(typeof window !== 'undefined' ? window : globalThis);

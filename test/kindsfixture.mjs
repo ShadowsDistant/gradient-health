@@ -8,6 +8,8 @@
 // round his head, so arm circles lead his warm-ups where the kettlebell halo did. Safety rules apply
 // at once, to every week.)
 
+import { before17 } from './lib.mjs';
+
 export const HOME = { db: [], kb: [], ball: false, ballLb: null, ballSlam: false, band: false, bar: false, chair: true, wall: true, towel: true, table: false, door: false };
 export const PEOPLE = {
   fat3x20: { sex: 'female', weightKg: 74, goals: ['fat'], experience: 'never', days: 3, minutes: 20, equipment: HOME },
@@ -27,10 +29,12 @@ export const PEOPLE = {
 // prep(S) runs on the new state before its first day (test/kinds.mjs takes 1.16's S.kindsFrom off
 // there, as a state saved by 1.15 has none); at(S, day) runs at the start of each day played, before
 // that day's plan is read (an answer given on Wednesday, say).
-export function run(GH, name, prep, at) {
+// (old: a state from before 1.17's sessions, test/lib.mjs before17: what 1.15 planned is what 1.16.1
+// replays, and 1.17 after it.)
+export function run(GH, name, prep, at, old) {
   const B = GH.brain;
   const D0 = B.dayFromStr('2026-09-28');
-  const S = B.newState(Object.assign({ units: 'lb' }, PEOPLE[name]), null, D0 - 14);
+  const S = old ? before17(B, Object.assign({ units: 'lb' }, PEOPLE[name]), null, D0 - 14) : B.newState(Object.assign({ units: 'lb' }, PEOPLE[name]), null, D0 - 14);
   if (prep) prep(S);
   for (let d = D0 - 14; d < D0 + 2; d++) {
     if (at) at(S, d);

@@ -134,6 +134,7 @@
 .ob-more-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: 2px 14px 16px; }
 .ob-more[open] .ob-more-body { animation: ob-drop 340ms var(--ease-out-soft); }
 .ob-more .rf-list { background-color: color-mix(in srgb, var(--bg-raised) 55%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--ob-line); }
+.ob-pair { display: grid; gap: var(--space-3); padding-block: var(--space-2); }
 .ob-more-label { margin: var(--space-1) var(--space-1) -4px; font-size: .8125rem; font-weight: 650; color: var(--label-secondary); }
 /* Another weight: its own field (the box is the field's), with Add beside it. */
 .ob-add .rf-field-control { flex: 1; min-width: 0; min-block-size: 40px; }

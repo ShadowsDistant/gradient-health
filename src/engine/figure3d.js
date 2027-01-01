@@ -2133,7 +2133,7 @@ class Equipment {
       const it = { e, parts: {} };
       const hs = hands(e);
       if (e.type === 'db') {
-        for (const s of hs) it.parts[s] = this.db(E, M);
+        for (const s of e.one ? ['N'] : hs) it.parts[s] = this.db(E, M); // (one: a single dumbbell in both hands)
       } else if (e.type === 'kb') {
         it.parts.kb = this.kb(E, M);
       } else if (e.type === 'ball') {
@@ -2256,9 +2256,10 @@ class Equipment {
         g.position.copy(arch('N').lerp(arch('F'), 0.5));
         g.quaternion.copy(frameQ(V3(0, 1, 0), V3().crossVectors(J.lat, V3(0, 1, 0))));
       } else if (e.type === 'db') {
-        for (const s of hs) {
+        for (const s of e.one ? ['N'] : hs) {
           const g = it.parts[s];
           g.position.copy(this.gripPoint(J, s));
+          if (e.one) g.position.lerp(this.gripPoint(J, 'F'), 0.5);
           // Local X of the bell = the hand's thumb axis (X).
           g.quaternion.copy(J.hand[s].q);
         }
@@ -4203,6 +4204,7 @@ GH.figure3d = {
         let d = null;
         const onSeg = (g, a0, a1) => { const ab = a1.clone().sub(a0); const k = clamp(gp.clone().sub(a0).dot(ab) / ab.lengthSq(), 0, 1); return gp.distanceTo(a0.clone().addScaledVector(ab, k)); };
         const local = (g, x, y, z) => V3(x, y, z).applyQuaternion(g.quaternion).add(g.position);
+        if (e.type === 'db' && e.one) continue; // (between the hands)
         if (e.type === 'db') { const g = it.parts[s]; d = onSeg(g, local(g, -6.7, 0, 0), local(g, 6.7, 0, 0)); }
         else if (e.type === 'bb' || e.type === 'ez' || e.type === 'latbar') { const g = it.parts.bar, L = e.r === 0 ? 27 : 60; d = onSeg(g, local(g, -L, 0, 0), local(g, L, 0, 0)); }
         else if (e.type === 'kb') {

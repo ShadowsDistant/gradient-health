@@ -231,7 +231,7 @@
   function streakCard(st) {
     const foot = st.current || st.best
       ? `${st.weekly ? `${U.plural(st.weekly, 'full week')} in a row · ` : ''}${st.freezeThisWeek ? 'Freeze used this week' : '1&nbsp;freeze left this week'}${st.best > st.current ? ` · best ${st.best}` : ''}. A freeze covers one missed workout a week.`
-      : 'It starts with your first workout. A light day\'s walk and mobility count too.';
+      : `It starts with your first workout. A light day's ${B().seatedPlan(U.S.profile) ? 'seated cardio' : 'walk'} and mobility count too.`;
     return `<div class="card streak" data-key="streak">
       <div class="streak-main"><span class="streak-n">${U.roll(st.current, 't-large-title')}<span class="t-callout rf-muted">day streak</span></span>${st.current ? `<span class="streak-tally">${tallies(st.current)}</span>` : ''}</div>
       <p class="t-footnote rf-muted">${foot}</p></div>`;

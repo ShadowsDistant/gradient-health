@@ -158,6 +158,10 @@
     return null;
   }
   const moveOk = (p, id, day) => !why(p, M().MOVES[id], day);
+  // Ongoing low back pain, or osteoarthritis there: abs work is side planks, bird dogs and dead bugs,
+  // as its line in CONDITIONS says, and no crunches (1.17: src/brain.js weak17, angles17). Exercise
+  // helps whatever kind it is (Hayden et al. 2021); these are the ones that ask least of a sore back.
+  const backCare = (p) => { const r = rulesOf(p); return r.c.has('back') || r.oa.has('back'); };
 
   /* ================================================================== program */
   function program(p, prog) {
@@ -190,9 +194,15 @@
     lungeG: 'legSeat', legCurlG: 'hipAlt', legExtG: 'legSeat', calfG: 'legSeat',
   };
   // Gentler ladders used even when the usual one has rungs left.
-  function prefer(p) {
+  // (S, day: 1.17. Seated, the arms' usual ladders still had one rung left, a towel held tight, so
+  // the seated curls with a weight or a band never opened.)
+  function prefer(p, S, day) {
     const r = rulesOf(p);
     const out = {};
+    if (r.seated && S && B().from17(S, day)) {
+      const eq = B().eqFor(S, day);
+      if ((eq.db && eq.db.length && eq.pair !== false) || eq.band) { out.curl = 'curlAlt'; out.hammer = 'curlAlt'; }
+    }
     if (r.c.has('back') || r.oa.has('back')) out.coreRot = 'coreAlt';
     if (['heart', 'balance', 'seated', 'ra'].some((x) => r.c.has(x))) { out.finisher = 'finGentle'; out.cardioG = 'finGentle'; }
     return out;
@@ -202,7 +212,7 @@
     if (fam === 'balance') return balancePerWeek(p) > 0;
     if (fam === 'getup') return getupOn(p);
     if (fam === 'impact') return impactOn(p) && newRules(S, day);
-    const pref = prefer(p);
+    const pref = prefer(p, S, day);
     if (Object.values(pref).includes(fam)) return true;
     const gym = B().placeOf(S, day) === 'gym';
     for (const [main, alt] of Object.entries(STAND_IN)) {
@@ -237,7 +247,7 @@
   }
   function famFor(S, fam, day) {
     const p = S.profile;
-    const pref = prefer(p)[fam];
+    const pref = prefer(p, S, day)[fam];
     if (pref && B().rungs(S, pref, day).length) return pref;
     if (!ruledOut(S, fam, day) && !bare(S, fam, day)) return fam;
     const alt = STAND_IN[fam];
@@ -377,6 +387,28 @@
     const near = lad.slice(0, at + 1).reverse().map(fastOf).filter(Boolean);
     const id = (B().placeOf(S, day) === 'gym' ? ['leg_press_power'] : []).concat(near, ['sq_goblet_power', 'sq_stepup_power', 'sq_bw_power', 'sq_sts_power', SAFEST]).find(usable);
     return id ? powerItem(S, s, id, day) : null;
+  }
+  // 1.17: the fast reps are an exercise of their own, 2 sets of 5 or 6, and the day's squats and presses
+  // stay at their usual pace and move on beside them. Turning the squat itself into the fast one left
+  // some people with nothing but quick bodyweight reps for their legs, and a ladder that only ever
+  // counted those. Fast reps are for how quickly the legs push, the slower, heavier ones for strength
+  // and muscle; older bodies need both (Balachandran et al. 2022; Fragala et al. 2019). Loads are as
+  // addPower's: the squat level they're on or the nearest below, or a light leg press at a gym.
+  function fastOwn(S, s, day, plan, first) {
+    if (S.complexity > 0) return null;
+    // (Under 20 minutes there's no time for both: the squat itself is the fast one on the week's first
+    // leg day, and at its usual pace on the others.)
+    if (B().budgetAt(S, day) < 20) return first ? addPower(S, s, day, Object.assign({}, plan, { max: 1 }), false) : null;
+    if (!s.items.some((it) => !it.skill && it.kind === 'move' && it.group === 'legs')) return null;
+    const p = S.profile, eq = B().eqFor(S, day), avoid = sore(S, day);
+    const usable = (id) => !!id && !!M().MOVES[id] && M().allowed(M().MOVES[id], eq) && moveOk(p, id, day) && !B().notFor(S, id, day) && spares(M().MOVES[id], avoid);
+    const lad = M().LADDERS.squat.rungs;
+    const at = S.prog.squat ? lad.indexOf(S.prog.squat.rung) : -1;
+    const near = lad.slice(0, at + 1).reverse().map(fastOf).filter(Boolean);
+    const id = (plan.safest ? [SAFEST] : (B().placeOf(S, day) === 'gym' ? ['leg_press_power'] : []).concat(near, ['sq_goblet_power', 'sq_stepup_power', 'sq_bw_power', 'sq_sts_power', SAFEST])).find(usable);
+    if (!id) return null;
+    const it = powerItem(S, s, id, day);
+    return Object.assign(it, { target: M().MOVES[id].uni ? 5 : 6, rest: 45, capped: true });
   }
   // A fast move of its own: 2 sets (1 on a short day) after the warm-up practice, of the move's
   // fewest reps, or your usual reps when it's the fast version of the level you're on (it counts as
@@ -528,9 +560,11 @@
   }
 
   const FLOW = (k) => ((M().FLOWS || {})[k] || []);
-  function warmupIds(p) {
+  // (day: 1.17's sessions, when given: with ongoing back pain the warm-up ends with bird dogs.)
+  function warmupIds(p, now) {
     const r = rulesOf(p);
     if (r.seated) return FLOW('warmSeat');
+    if (now && backCare(p) && !r.noFloor) return FLOW('warmGentle').concat('co_birddog');
     if (from50(p) || ['ra', 'oa', 'balance', 'heart', 'osteo', 'back'].some((x) => r.c.has(x))) return FLOW('warmGentle');
     return null;
   }
@@ -598,9 +632,10 @@
     const c = ctx || {};
     if (flareOn(S, day)) return flareSession(S, s, day);
     // Warm-up: gentle and a little longer from 50 and with most conditions, seated when seated.
-    const wu = warmupIds(p);
+    const now17 = B().from17(S, day);
+    const wu = warmupIds(p, now17 && !c.custom);
     if (wu) {
-      const list = flowItems(S, 'warmup', wu, day, { short: s.short, long: r.band === 'senior' });
+      const list = flowItems(S, 'warmup', wu, day, { short: s.short, long: r.band === 'senior' }).filter((w) => !/birddog/.test(w.moveId) || !s.items.some((it) => /birddog/.test(it.moveId)));
       // Plus one of the day's own warm-up moves (leg swings before a leg day, say) that suits this body.
       const own = !r.seated && (s.warmup || []).find((w) => !list.some((x) => x.moveId === w.moveId) && moveOk(p, w.moveId, day));
       if (own) list.push(Object.assign({}, own, { extra: true })); // the first thing to go when time is short
@@ -646,14 +681,18 @@
     // Power from 60: every session that trains legs (addPower), its own fast move after the warm-up
     // practice when none of the day's leg moves has a fast version (not in simpler sessions).
     const pp = c.custom ? null : powerPlan(p);
-    const every = !!(pp && pp.every && fresh);
+    // (1.17: from 50 too, on the week's first leg day, the fast reps are a short exercise of their own
+    // and the squat keeps its usual pace: own17, below.)
+    // From 60 they come on the week's first two leg days.
+    const own17 = !!(pp && now17 && fresh && (pp.every ? c.legOcc == null || c.legOcc < 2 : c.tplIdx === c.legIdx));
+    const every = !!(pp && (now17 ? own17 : pp.every && fresh));
     if (every) {
-      const own = addPower(S, s, day, pp, !(S.complexity > 0));
+      const own = now17 ? fastOwn(S, s, day, pp, c.tplIdx === c.legIdx) : addPower(S, s, day, pp, !(S.complexity > 0));
       if (own) { const at = s.items.findIndex((x) => !x.skill); s.items.splice(at < 0 ? s.items.length : at, 0, own); }
     }
     // Power from 50 (and in weeks planned before 1.13): on the first leg day of the week, the squat
     // is fast on the way up.
-    if (pp && !every && c.tplIdx === c.legIdx) {
+    if (pp && !every && !now17 && c.tplIdx === c.legIdx) {
       for (const it of s.items) {
         if (it.fam !== 'squat' || !FAST_BEFORE.includes(it.moveId)) continue;
         const pw = Object.values(M().MOVES).find((m) => m.powerOf === it.moveId);
@@ -663,7 +702,10 @@
     // A little more rest from 50 (auto rest only), marked on each move (agePlus): when a session is
     // short of time its sets come first, and this is the first thing to go (src/optimizer.js fit).
     const plus = restPlus(p);
-    if (plus && !c.custom && (B().autoRest ? B().autoRest(S) : p.prefs && (p.prefs.rest === 'auto' || p.prefs.rest == null))) for (const it of s.items.concat(s.extras || [])) if (!it.skill) { it.rest += plus; it.agePlus = plus; }
+    if (plus && !c.custom && (B().autoRest ? B().autoRest(S) : p.prefs && (p.prefs.rest === 'auto' || p.prefs.rest == null))) {
+      for (const it of s.items.concat(s.extras || [])) if (!it.skill && !it.circuit && !it.heavy) { it.rest += plus; it.agePlus = plus; } // (a strength session's main lifts rest 2.5 minutes as it is)
+      if (s.circuit) s.circuit.round += plus; // (between rounds, where a circuit's rest is)
+    }
     // Cool-down: every session from 65, seated, and with rheumatoid arthritis. It's stretches for the
     // muscles the day worked when at least two suit this body; seated plans and rheumatoid arthritis
     // (range of motion, wrists included) have one of their own.
@@ -732,8 +774,8 @@
     const jumps = r.noImpact || p.gentle ? '' : p.jumpsOk ? '' : ' Jumping stays off unless you turn it on.';
     if (b === 'young') out.push({ kind: 'age', text: 'Under 30: reps climb a little faster and finishers change more often.' });
     if (b === 'older' && !from60(p)) out.push({ kind: 'age', text: `From 50: longer warm-ups, a little more rest, balance twice a week and fast sit-to-stands or squats once a week.${jumps}` });
-    if (b === 'older' && from60(p)) out.push({ kind: 'age', text: `From 60: longer warm-ups, a little more rest, balance twice a week${pp ? ', fast reps on every leg day' : ''} and muscles that aren't goals trained twice a week.${jumps}` });
-    if (b === 'senior') out.push({ kind: 'age', text: `From 65: balance practice every session, chair-supported moves first, low impact and a cool-down every time. ${!pp ? '' : pp.safest ? 'Every leg day has fast sit-to-stands, hands on the seat. ' : 'Every leg day has fast reps. '}Muscles that aren't goals train twice a week, and strength keeps progressing.${getupOn(p) ? ' Once a week you practise getting down to the floor and up, with a chair.' : ''}` });
+    if (b === 'older' && from60(p)) out.push({ kind: 'age', text: `From 60: longer warm-ups, a little more rest, balance twice a week${pp ? ', fast reps on up to two leg days a week' : ''} and muscles that aren't goals trained twice a week.${jumps}` });
+    if (b === 'senior') out.push({ kind: 'age', text: `From 65: balance practice every session, chair-supported moves first, low impact and a cool-down every time. ${!pp ? '' : pp.safest ? 'Up to two leg days a week have fast sit-to-stands, hands on the seat. ' : 'Up to two leg days a week have fast reps. '}Muscles that aren't goals train twice a week, and strength keeps progressing.${getupOn(p) ? ' Once a week you practise getting down to the floor and up, with a chair.' : ''}` });
     for (const id of conditions(p)) {
       const c = BY_ID[id];
       let text = c.plan;
@@ -789,7 +831,7 @@
     if (items.some((it) => it.group === 'posture')) out.push({ icon: 'person', tone: 'violet', text: 'Back extensions for posture', why: 'Twice a week, for the muscles that hold your back straight.', rule: 'bones' });
     if (items.some((it) => it.power)) {
       out.push(from60(p) && newRules(S, s.day)
-        ? { icon: 'bolt', tone: 'amber', text: 'Fast on the way up today', why: 'From 60, every leg day has fast reps: up quick, down slow, stopping while they\'re still quick.', rule: 'power' }
+        ? { icon: 'bolt', tone: 'amber', text: items.some((it) => it.power && it.capped) ? 'A few fast reps first today' : 'Fast on the way up today', why: 'From 60, up to two leg days a week have fast reps: up quick, down slow, stopping while they\'re still quick.', rule: 'power' }
         : { icon: 'bolt', tone: 'amber', text: 'Squats fast on the way up today', why: 'Power fades faster than strength from 50. Up fast, down slow.', rule: 'power' });
     }
     const stand = items.filter((it) => { const m = M().MOVES[it.moveId]; return m && M().LADDERS[m.family] && M().LADDERS[m.family].alt && m.family !== 'balance' && m.family !== 'getup' && m.family !== 'impact'; });
@@ -960,7 +1002,7 @@
   // 1.13: the questions a condition brings, when the new rules start, power, bones, rep ranges and
   // strength days (boneLoad is what the reps-left target asks).
   // 1.16: who gets a gentler version of a kind of session, or none (the research's table A10).
-  Object.assign(GH.access, { kindGate, KIND_ROWS, PREGNANCY, backEarly, sore, spares });
+  Object.assign(GH.access, { kindGate, KIND_ROWS, PREGNANCY, backEarly, backCare, sore, spares });
   Object.assign(GH.access, {
     FOLLOW_UPS, ANSWERS, ageOf, oldRules, newRules, rulesKey, powerPlan, impactOn, impactCount, postureOn, rampedUp, repRange, strengthDays, boneLoad, afterFit,
   });

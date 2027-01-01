@@ -41,7 +41,7 @@
   // The top-level fields the app knows, by type ('?': or null). A field of the wrong type goes, and
   // migrate() puts back its default.
   const TOP = {
-    v: 'number', createdAt: 'number', updatedAt: 'number', complexity: 'number', noStreak: 'number', hardStreak: 'number', rulesFrom: 'number', personalFrom: 'number',
+    v: 'number', createdAt: 'number', updatedAt: 'number', complexity: 'number', noStreak: 'number', hardStreak: 'number', rulesFrom: 'number', personalFrom: 'number', sessionsFrom: 'number',
     profile: 'object', vol: 'object', prog: 'object', pain: 'object', catchup: 'object', protein: 'object', health: 'object', feel: 'object',
     sleepChip: 'object', celebrated: 'object', insightsDismissed: 'object', insightsShown: 'object', ai: 'object', seen: 'object', place: 'object',
     planProg: 'object', food: 'object', coachDismissed: 'object',
@@ -137,7 +137,7 @@
     const eq = p.equipment;
     if (eq) {
       for (const k of ['db', 'kb']) if (own(eq, k)) eq[k] = Array.isArray(eq[k]) ? [...new Set(eq[k].filter((x) => isNum(x) && x > 0 && x <= 500))].slice(0, 40) : [];
-      for (const k of ['ball', 'ballSlam', 'band', 'bar', 'chair', 'wall', 'towel', 'table', 'door']) bool(eq, k);
+      for (const k of ['ball', 'ballSlam', 'band', 'bar', 'chair', 'wall', 'towel', 'table', 'door', 'pair']) bool(eq, k);
       orNull(eq, 'ballLb', 1, 100);
     }
     if (p.gym) {
@@ -201,6 +201,7 @@
         return e.wd == null || (Array.isArray(e.wd) && e.wd.length === e.n && e.wd.every((x) => Number.isInteger(x) && x >= 0 && x <= 6) && new Set(e.wd).size === e.n);
       case 'move': return isDay(e.from) && isDay(e.to) && isDay(e.at);
       case 'deloadNext': return isDay(e.day);
+      case 'today': return isDay(e.day) && (e.minutes == null || (isNum(e.minutes) && e.minutes >= 5 && e.minutes <= 60));
       default: return true;
     }
   }
@@ -325,14 +326,26 @@
           for (const k of ['started', 'used']) if (!isNum(c[k])) c[k] = 0;
           c.msgs = listOf(c.msgs, (m) => isObj(m) && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string', 60);
           for (const m of c.msgs) {
-            if (own(m, 'engine') && m.engine !== 'api' && m.engine !== 'device') delete m.engine;
+            if (own(m, 'engine') && !['api', 'device', 'app'].includes(m.engine)) delete m.engine;
+            // The changes it offered (src/coachacts.js checks one again before it's made), and what it was about.
+            if (own(m, 'acts')) {
+              m.acts = listOf(m.acts, (x) => isObj(x) && typeof x.kind === 'string' && isObj(x.args) && typeof x.title === 'string', 4);
+              for (const x of m.acts) {
+                x.lines = listOf(x.lines, (l) => isObj(l) && typeof l.text === 'string' && ['icon', 'sub', 'tone'].every((k) => !own(l, k) || typeof l[k] === 'string'), 12);
+                for (const k of ['yes', 'say', 'state', 'done', 'why']) if (own(x, k) && typeof x[k] !== 'string') delete x[k];
+                if (own(x, 'undo') && !isObj(x.undo)) delete x.undo;
+              }
+            }
+            if (own(m, 'ctx') && !isObj(m.ctx)) delete m.ctx;
+            if (own(m, 'need') && !isObj(m.need)) delete m.need;
+            for (const k of ['note', 'instead', 'model']) if (own(m, k) && typeof m[k] !== 'string') delete m[k];
             for (const k of ['facts', 'embeds']) if (own(m, k)) m[k] = Array.isArray(m[k]) ? m[k].filter((x) => typeof x === 'string').slice(0, 12) : [];
           }
         }
       }
       if (own(ai, 'chatId') && ai.chatId !== null && typeof ai.chatId !== 'string') ai.chatId = null;
       if (own(ai, 'enabled') && typeof ai.enabled !== 'boolean') ai.enabled = false;
-      if (own(ai, 'mode') && ai.mode !== 'api' && ai.mode !== 'device') delete ai.mode;
+      if (own(ai, 'mode') && !['api', 'device', 'app'].includes(ai.mode)) delete ai.mode;
       // Claude's model and limits (src/spend.js makes the rest whole), and what it has cost: sums in
       // millionths of a dollar by day and by month, and the last few requests.
       for (const k of ['claude', 'budget']) if (own(ai, k) && !isObj(ai[k])) delete ai[k];
@@ -389,7 +402,7 @@
     if (ai.enabled == null) ai.enabled = false;
     // 1.2 round 3: the chat is the on-device model or Claude. The built-in coach's chat ('local') is
     // gone (it still writes the weekly report and grounds the on-device answers), and so is its log.
-    if (ai.mode !== 'api' && ai.mode !== 'device') ai.mode = ai.enabled ? 'api' : 'device';
+    if (!['api', 'device', 'app'].includes(ai.mode)) ai.mode = ai.enabled ? 'api' : 'device';
     delete S.coachChat;
     if (!Array.isArray(ai.reports)) ai.reports = [];
     // 1.11: chat history (src/chats.js, whose migration turns the two logs from before into

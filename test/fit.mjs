@@ -3,7 +3,7 @@
 // down with balance trouble, no heavy bell round the head, no deep bends on careful knees. Each
 // person is played for 12 weeks, every set done as asked, and everything they're given is looked at.
 // What a weight or a move is allowed to be is written out here, not asked of the app.
-import { load, check, section, done } from './lib.mjs';
+import { before17, load, check, section, done } from './lib.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/store.js', 'src/customplan.js', 'src/planbuild.js', 'src/person.js');
 const B = GH.brain, M = GH.moves.MOVES, C = GH.customPlan;
@@ -11,7 +11,7 @@ const MON = B.dayFromStr('2027-01-04');
 const LB = B.LB_PER_KG;
 const KIT = { db: [], kb: [], band: false, ball: false, ballLb: null, ballSlam: false, bar: false, chair: true, wall: true, towel: true, table: false, door: false };
 const kit = (o) => Object.assign({}, KIT, o);
-const person = (o) => B.newState(Object.assign({ units: 'lb', days: 3, minutes: 30, age: 32, sex: 'female', weightKg: 62, goals: ['strength'], experience: 'never', recentActivity: 'none', equipment: kit({}) }, JSON.parse(JSON.stringify(o))), null, MON);
+const person = (o, old) => (old ? (p, b, d) => before17(B, p, b, d) : B.newState)(Object.assign({ units: 'lb', days: 3, minutes: 30, age: 32, sex: 'female', weightKg: 62, goals: ['strength'], experience: 'never', recentActivity: 'none', equipment: kit({}) }, JSON.parse(JSON.stringify(o))), null, MON);
 const gym = (name) => B.gymPreset(name, 'lb');
 const GARAGE = Object.assign(B.defaultGym(), { bar: false, bb: true, rack: true, bench: true, dbMax: 0 });
 
@@ -205,7 +205,8 @@ section('People whose weights fit keep the plan they had');
     },
   };
   for (const [who, [o]] of Object.entries(KEPT)) {
-    const days = play(person(o), 12);
+    // (As 1.16.1 had them, for someone it set up: 1.17's sessions start the Monday after the update.)
+    const days = play(person(o, true), 12);
     const got = { 1: line(days, 1), 12: line(days, 12) };
     if (process.argv.includes('--keep')) { console.log(JSON.stringify(who) + ': ' + JSON.stringify(got) + ','); continue; }
     check(`${who}: weeks 1 and 12 are the ones 1.16.0 planned`, JSON.stringify(got) === JSON.stringify(WANT[who]), got);

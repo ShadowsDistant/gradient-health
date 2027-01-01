@@ -74,7 +74,7 @@
   function pill(e, day, focusDay) {
     const sel = e.day === view.day;
     const k = markKind(e);
-    const what = e.kind === 'light' && e.light && e.light.done ? 'light day, done' : e.kind === 'today' || e.kind === 'workout' || e.kind === 'done' ? `${KIND_WORDS[e.kind]}: ${e.title}` : KIND_WORDS[e.kind];
+    const what = e.kind === 'light' && e.light && e.light.done ? 'light day, done' : e.kind === 'today' || e.kind === 'workout' || e.kind === 'done' ? `${KIND_WORDS[e.kind]}: ${e.about || e.title}` : KIND_WORDS[e.kind];
     const label = `${e.wdLong}, ${e.short}${e.isToday ? ', today' : ''}: ${what}`;
     return `<li class="pw-day" role="presentation" data-key="d${e.day}" data-kind="${e.kind}"${e.isToday ? ' data-today' : ''}${e.isPast ? ' data-past' : ''}>
       <button type="button" class="pw-pill" role="tab" aria-selected="${sel}" tabindex="${e.day === focusDay ? 0 : -1}" data-act="planPick" data-arg="${e.day}"${e.canMove ? ' data-drag' : ''} aria-label="${U.esc(label)}">
@@ -132,7 +132,7 @@
     const extra = (x) => exRow({ key: `x-${x.uid || x.moveId}`, move: x.moveId, name: x.name, meta: `Extra set, ${U.esc(U.side(x.leadOnly || lead).toLowerCase())} side only · ${U.esc(U.target(x))}`, cls: 'is-lead' });
     for (const it of s.items) {
       const load = it.load && it.load.label ? `&nbsp;· ${U.nb(it.load.label.replace(/ (dumbbells?|kettlebell)$/, ''))}` : '';
-      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: U.pairLabel(s, it), meta: `${U.esc(GH.tally.itemText(s, it))}${it.uni ? ' each side' : ''}${load}${it.swappedFrom ? ' · swapped' : ''}` }));
+      rows.push(exRow({ key: `${it.uid || ''}-${it.moveId}`, move: it.moveId, name: it.name, tag: U.pairLabel(s, it), meta: `${U.esc(GH.tally.itemText(s, it))}${it.uni ? ' each side' : ''}${load}${U.rampText(it)}${it.swappedFrom ? ' · swapped' : ''}` }));
       for (const x of s.extras || []) if (x.fam === it.fam) rows.push(extra(x));
     }
     for (const x of s.extras || []) if (!s.items.some((it) => it.fam === x.fam)) rows.push(extra(x));
@@ -140,8 +140,8 @@
     // The cool-down: stretches held for seconds, and the easy cardio block (its target is in seconds
     // too, but it runs for minutes).
     for (const mb of s.mobility || []) rows.push(exRow({ key: `mob-${mb.moveId}`, move: mb.moveId, name: mb.name, meta: mb.cardio ? `Easy cardio · ${Math.max(1, Math.round(mb.target / 60))} min` : `Cool-down · ${mb.target} s` }));
-    const ss = s.items.some((it) => it.superset);
-    return `<ul class="pw-ex-list">${rows.join('')}</ul>${ss ? `<p class="t-footnote rf-muted pw-note">${U.PAIR_NOTE}</p>` : ''}`;
+    const ss = U.pairNote(s);
+    return `<ul class="pw-ex-list">${rows.join('')}</ul>${ss ? `<p class="t-footnote rf-muted pw-note">${ss}</p>` : ''}`;
   }
   // A saved workout's exercises, with what was done.
   function logList(l) {
@@ -226,7 +226,7 @@
     const today = e.isToday;
     const h = today ? (S.health && S.health.days && S.health.days[day]) || {} : {};
     const walkSub = L.walk ? (L.walkSrc === 'health-steps' ? 'Ticked from your steps' : L.walkSrc === 'health-walk' ? 'Ticked from Health Connect' : 'Done')
-      : today && h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
+      : P.seated ? 'Any pace: seated marches, boxing, or a push outside.' : today && h.steps != null ? `${U.num(h.steps)} steps so far today` : 'Any pace. Outside if you can.';
     const flow = P.flow;
     const check = (done, icon, title, sub, btn, extra, key) => `<li class="pw-check${done ? ' is-done' : ''}" data-key="${key}">
         <span class="pw-check-mark" data-key="${key}-${done ? 'y' : 'n'}"${done ? ' role="img" aria-label="Done"' : ' aria-hidden="true"'}>${U.icon(done ? 'check' : icon)}</span>
@@ -239,7 +239,7 @@
       <h2 class="t-title-2 pw-title">${U.esc(P.title)}</h2>
       <p class="t-callout rf-muted">${U.esc(lead)}</p>
       <ul class="pw-checks">
-        ${check(L.walk, 'navigate', P.walkTitle, walkSub, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log walk</button>' : '', '', 'walk')}
+        ${check(L.walk, P.seated ? 'heart' : 'navigate', P.walkTitle, walkSub, today ? `<button type="button" class="rf-btn" data-size="sm" data-act="logWalk">Log ${P.seated ? 'it' : 'walk'}</button>` : '', '', 'walk')}
         ${check(L.mobility, 'leaf', P.flowTitle, `${U.plural(P.moves, 'move')}, about ${P.mins} min`, today ? '<button type="button" class="rf-btn" data-size="sm" data-act="startMobility">Start</button>' : '', mob, 'mob')}
       </ul>
       ${today && w.trainToday ? `<button type="button" class="rf-btn pw-train" data-variant="plain" data-act="planTrainToday">${U.icon('bolt')}Train today instead: ${U.esc(w.trainToday.title.toLowerCase())}</button>` : ''}`;
@@ -818,7 +818,7 @@
       onramp: `Your first weeks have about ${ph.pct}% of the usual sets while your body adjusts.${ph.fullFrom ? ` Every set is back in week ${ph.fullFrom}.` : ''}`,
       comeback: `After over a week off, this week has about ${ph.pct}% of the sets. Strength comes back quickly.`,
     }[ph.key];
-    const key = [['work', 'A workout'], ['done', 'Done'], ['light', 'Light day: a walk and a short mobility flow'], ['missed', 'Missed: the rest of the week moves a day'], ['frozen', 'Freeze used: missed, streak kept (one a week)']];
+    const key = [['work', 'A workout'], ['done', 'Done'], ['light', `Light day: ${B().seatedPlan(U.S.profile) ? 'seated cardio' : 'a walk'} and a short mobility flow`], ['missed', 'Missed: the rest of the week moves a day'], ['frozen', 'Freeze used: missed, streak kept (one a week)']];
     const why = ph.key === 'comeback' ? ['comeback', 'How coming back works'] : ['deload', 'How lighter weeks work'];
     U.sheet({
       title: PHASE[ph.key], size: 'fit',
