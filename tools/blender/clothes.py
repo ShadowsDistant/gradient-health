@@ -6,8 +6,7 @@ where there should be cloth, and a top that's spiked, stands off his neck or is 
 
 It sets up each picture just as render.py does (the same body, drape and camera) and looks at it from the
 clip's own camera, so what it counts is what the picture's skin mask will hold. Where a move's clothes are
-already worked out (<frames>/<name>/drape.npz) it goes through every picture (and looks with the camera's
-eyes at one in EVERY); otherwise at a few poses across
+already worked out (<frames>/<name>/drape.npz) it looks at every picture; otherwise at a few poses across
 the rep, which finds what's wrong with a pose but not every picture of it. Run it before a move's pictures
 are rendered: the clothes cost a tenth of them. It looks for
 
@@ -46,7 +45,6 @@ CORNER = 145  # degrees: a straight outline is 180
 COLLAR, SPIKE, FOLDED = 13, 30, 15
 W, H, STEP = 960, 720, 2  # the clip's picture, and how many of its pixels apart the looks at it are
 EDGE = 0.006  # skin this close to an edge of the cloth may show at it (m)
-EVERY = 3  # with a whole rep's clothes at hand, the camera's looks are at one picture in so many: a tenth of a second
 THROUGH = 0.04  # shorts this near in front of the top have come through it; a thigh is further (m)
 
 
@@ -95,8 +93,10 @@ class Top:
         # The bottom hem and the two sleeves' (the neck's edge is the one within reach of from_neck).
         self.hems = [lp for lp in openings(m) if not np.isin(lp, self.neck).all()]
 
-    def measure(self, X, bvh):
-        """X: the top's points, ironed; bvh: his whole skin under it."""
+    def measure(self, X, bvh, side=None):
+        """X: the top's points, ironed; bvh: his whole skin under it; side: below 0 for what of it is
+        folded in under the shorts, so that nobody sees it (garments.meet())."""
+        seen = np.ones(len(X), bool) if side is None else side > -0.3
         L = np.linalg.norm(X[self.E[:, 0]] - X[self.E[:, 1]], axis=1)
         # Only the part of a long stitch that's outside him shows: in the crease of a deep bend the cloth
         # folds in between belly and thigh.
@@ -105,18 +105,16 @@ class Top:
             a, b = X[self.E[k]]
             hits = [(p, *bvh.find_nearest(Vector(p))[:2]) for p in a + (b - a) * np.linspace(0, 1, 9)[:, None]]
             L[k] *= np.mean([(Vector(p) - at).dot(n) > -0.003 for p, at, n in hits])
-        c = X[self.neck].mean(0)
-        gap = []
-        for p in X[self.neck][self.back]:
-            hit = bvh.ray_cast(Vector(p), Vector(unit(c - p)), 0.3)[3]
-            gap.append(0.3 if hit is None else hit)
+        # (To the nearest skin: with his neck bent, straight in across the collar runs along it instead.)
+        gap = [bvh.find_nearest(Vector(p))[3] for p in X[self.neck][self.back]]
         sharp = 180.0
         for hem in self.hems:
             P = X[hem]
             arc = np.r_[0, np.cumsum(np.linalg.norm(np.roll(P, -1, 0) - P, axis=1))]
             at = lambda s: np.stack([np.interp(s % arc[-1], arc, np.r_[P[:, k], P[:1, k]]) for k in range(3)], 1)
             a, b = unit(at(arc[:-1] - 0.025) - P), unit(at(arc[:-1] + 0.025) - P)
-            sharp = min(sharp, float(np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1))).min()))
+            turn = np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1)))[seen[hem]]
+            sharp = min(sharp, float(turn.min()) if len(turn) else 180.0)
         loose = L / self.L > 1.8
         N = unit(self.m.normals(X))
         over = 1 - (N * unit(self.m.smooth(N, 10))).sum(1)
@@ -124,7 +122,7 @@ class Top:
         return {
             'torn': float(L.max() * 1000), 'hidden': float(whole * 1000), 'loose': int((loose & ~self.sleeves).sum()), 'sleeve': int((loose & self.sleeves).sum()),
             'collar': float(np.percentile(gap, 90) * 1000),
-            'spike': sharp, 'folded': int((over > 1).sum()),
+            'spike': sharp, 'folded': int((over[seen] > 1).sum()),
         }
 
 
@@ -231,13 +229,16 @@ class Look:
             first = min((h[3] for h in hits if h[0] is not None), default=1e9)
             if at is not None and far < first:
                 kind[i] = 1
+                if st.lying and at.z < 0.002:  # (pressed into the mat)
+                    continue
                 for k in (0, 1):
                     if under[k][f] > EDGE and not any((at - mid).dot(n) > -EDGE and (at - mid).length < r for mid, n, r in outs[k]):
                         through = fans[k].ray_cast(o, d, far)[0]
                         bare[i] |= through is None
             elif first < 1e9:
                 top, k = hits[0], 0 if hits[0][0] is not None and hits[0][3] == first else 1
-                kind[i] = 2 + k
+                # (What's seen of the top in through a leg of the shorts isn't the top round a gap in it.)
+                kind[i] = 4 if k == 0 and fans[1].ray_cast(o, d, first)[0] is not None else 2 + k
                 lining[i] = hits[k][1].dot(d) > 0 and fans[k].ray_cast(o, d, first)[0] is None
                 if top[0] is not None:
                     edge[i] = self.hem[top[2]]
@@ -310,20 +311,21 @@ def rows(blend, src, names, frames=None, poses=4):
             picks = range(len(d['unique']))
         else:
             picks = list(dict.fromkeys(order[int(j * (len(order) - 1) / max(poses - 1 + ring, 1))] for j in range(poses)))
-        worst, at = {}, {}
+        worst, at, bad_at = {}, {}, []
         for i in picks:
             st.pose(i)
             bpy.context.view_layer.update()
             P, _, _ = st.body_now()
-            r = top.measure(character.verts(st.shirt.data), BVHTree.FromPolygons(P.tolist(), skin_faces(st)))
-            if len(picks) <= poses or i % EVERY == 0:
-                r.update(look.see())
+            r = top.measure(character.verts(st.shirt.data), BVHTree.FromPolygons(P.tolist(), skin_faces(st)), st.cloth[i].get('side'))
+            r.update(look.see())
+            if faults({**r, 'at': dict.fromkeys(r, i)}):
+                bad_at.append(i)
             for key, v in r.items():
                 bad = -v if key in ('spike', 'corner') else v
                 if key not in worst or bad > worst[key]:
                     worst[key], at[key] = bad, i
         worst['spike'], worst['corner'] = -worst['spike'], -worst['corner']
-        yield name, {**worst, 'at': at, 'pictures': len(picks)}
+        yield name, {**worst, 'at': at, 'pictures': len(picks), 'failing': bad_at}
 
 
 def main(argv):
@@ -335,7 +337,8 @@ def main(argv):
         got[name] = r
         bad = faults(r)
         if bad or 'all' in opt:
-            print(f"{name:<24}{'; '.join(bad) or 'fine'}", *([{k: round(v) for k, v in r.items() if k not in ('at', 'pictures')}] if 'all' in opt else []), flush=True)
+            often = f" ({len(r['failing'])} of {r['pictures']} pictures)" if bad else ''
+            print(f"{name:<24}{'; '.join(bad) or 'fine'}{often}", *([{k: round(r[k]) for k in MEASURES}] if 'all' in opt else []), flush=True)
         if 'json' in opt:
             json.dump(got, open(opt['json'], 'w'), indent=1)
     bad = sum(bool(faults(r)) for r in got.values())

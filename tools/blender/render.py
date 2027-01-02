@@ -35,6 +35,7 @@ import resting  # noqa: E402
 CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
+SINK = 0.020  # shorts further out than this over the top are on a leg folded up against it, not bunched under it (m)
 PIT = 0.022  # bare skin this far back past a sleeve's hem is inside the sleeve (m)
 
 
@@ -450,7 +451,7 @@ class Stage:
             character.pose_rig(self.rig, {n: Matrix.Identity(4) for n in self.B.names})
             bpy.context.view_layer.update()
             P, F, W = self.body_now()
-            self.wardrobe = garments.Wardrobe(P, self.shirt, self.shorts, self.names, W, F, self.B.R.hip_mid)
+            self.wardrobe = garments.Wardrobe(P, self.shirt, self.shorts, self.names, W, F, self.B.R)
             character.pose_rig(self.rig, S)
             bpy.context.view_layer.update()
         P, _, _ = self.body_now()
@@ -471,7 +472,13 @@ class Stage:
             if not c.get('ironed'):
                 if not hasattr(self, 'top'):
                     self.top = garments.Mesh(garments.polys(self.shirt.data), len(c['shirt']))
-                c = self.cloth[i] = {**c, 'shirt': iron(self.top, c['shirt']), 'ironed': True}
+                    self.under = garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
+                    e, w = (character.read(self.shirt.data, k) for k in ('from_hem', 'arm'))
+                    self.skirt = (e < 0.32) & (w < 0.3)
+                    self.band = character.read(self.shorts.data, 'from_waist')
+                    self.off = (self.under.rim | (self.band < 0.11))[self.under.tri].any(1)
+                x, side = garments.meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off)
+                c = self.cloth[i] = {**c, 'shirt': x, 'side': side, 'ironed': True}
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
             self.tuck(c)
@@ -500,6 +507,9 @@ class Stage:
             self.trunk = np.union1d(self.trunk, np.concatenate([cuff for *_, cuff in self.pits.values()]))
         bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
 
+        # Which of the two is outside where they meet (garments.meet()).
+        side = np.array([c['side'][list(f)].mean() for f in self.faces])
+
         def above(P, N, near, always=None, within=False, far=False, cuff=None):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
@@ -512,12 +522,11 @@ class Stage:
                 way |= always
             if cuff is not None:  # (right up to the hem of a sleeve, if there's cloth over it and not just near it)
                 within = within | cuff & (np.linalg.norm(P - loc - h[:, None] * nor, axis=1) < 0.001)
-            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0)
-        m = self.wardrobe.cloths['shorts'][0].m if self.wardrobe else garments.Mesh(garments.polys(self.shorts.data), len(c['shorts']))
-        P = c['shorts'].copy()
-        band = character.read(self.shorts.data, 'from_waist')
+            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0), f
+        m, P, band = self.under, c['shorts'].copy(), self.band
         for _ in range(3):
-            loc, nor, k = above(P, m.normals(P), band < 0.30, band < 0.105, far=band > 0.135)
+            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135)
+            k = k * np.where(band < 0.105, 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
             if not k.any():
                 break
             # Its neighbors give a little too, so the band goes under as a whole.
@@ -540,7 +549,7 @@ class Stage:
             deep = past < np.where(near, -PIT / 3, -PIT)
             g.add([int(v) for v in skin[deep]], 1.0, 'REPLACE')
             g.add([int(v) for v in skin[~deep]], 0.0, 'REPLACE')
-        _, _, k = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk], cuff=cuffs[self.trunk])
+        _, _, k, _ = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk], cuff=cuffs[self.trunk])
         g = self.body.vertex_groups['tuck']
         g.remove(range(len(self.body.data.vertices)))
         for v, w in zip(self.trunk, k):
