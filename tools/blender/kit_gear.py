@@ -504,14 +504,38 @@ class Gear:
     def hold_db(self, e):
         """Beside him, not in him: his legs are thicker than the app's figure's, so a hand at his side
         is moved out until its dumbbell is clear."""
-        if e.get('hold') in ('feet', 'hip', 'chest'):
+        if e.get('hold') == 'feet':
+            return self.between_feet(e)
+        if e.get('hold') in ('hip', 'chest'):
             return None if e.get('hands') else self.lie(e, [[k, 0, 0] for k in (-11, -8, -4, 0, 4, 8, 11)], [6.2, 6.2, 1.7, 1.7, 1.7, 6.2, 6.2])
         for s in self.who(e):
             X = [[p + R[:, 0] * k for k in (-11, -8, -4, 0, 4, 8, 11)] for p, R in (self.grips[i][s] for i in range(self.n))]
             self.shift(s, self.way_round(X, [5.5, 5.5, 1.7, 1.7, 1.7, 5.5, 5.5], self.out(s)))
 
+    def between_feet(self, e):
+        """A dumbbell he squeezes between his feet: along his shins, its handle between the insteps, one head
+        against his soles and the other in front of his ankles."""
+        F, sole, out = [], [], []
+        for i in range(self.n):
+            an, kn = (np.mean([self.joint(i, k + s) for s in 'NF'], 0) * (1, 1, 0) for k in ('an', 'kn'))
+            P, u = self.body(i), unit(kn - an)
+            t = (P[self.skin.foot].mean(0) - an) * (1, 1, 0)
+            t = unit(t - u * (t @ u))
+            F.append((an, u, t))
+            Q = (P[self.skin.foot | self.skin.leg] - an) @ np.stack([u, t, Z], 1)
+            q = Q[(np.abs(Q[:, 1] - 8) < 5) & (np.abs(Q[:, 2]) < 9) & (Q[:, 0] < 4)]
+            sole.append(float(q[:, 0].min()))
+            # How far toward his toes the head by his ankles has to be to clear them.
+            q = Q[(Q[:, 0] > sole[-1] + 12.5) & (Q[:, 0] < sole[-1] + 18.5) & (np.abs(Q[:, 2]) < 5.8)]
+            out.append(float((q[:, 1] + np.sqrt(5.8 ** 2 - q[:, 2] ** 2)).max()) if len(q) else 6.0)
+        h, k = float(np.median(sole)) + 6.4, float(np.max(out))
+        for i, (an, u, t) in enumerate(F):
+            x = next(x for x in self.d['unique'][i]['j']['eq'] if x['type'] == e['type'])
+            q = mat3(np.stack([u, t, np.cross(u, t)], 1)).to_quaternion()
+            x['p'], x['q'] = [float(v) for v in an + u * h + t * k], [q.x, q.y, q.z, q.w]
+
     def lie(self, e, X, r):
-        """A weight that lies on him (or between his feet) and isn't held: on him, not in him."""
+        """A weight that lies on him and isn't held: on him, not in him."""
         eq = [[x for x in u['j']['eq'] if x['type'] == e['type']] for u in self.d['unique']]
         for k in range(len(eq[0])):
             at = [np.array(q['p'], float) + np.array(X, float) @ np.array(Quaternion((q['q'][3], *q['q'][:3])).to_matrix()).T for q in (x[k] for x in eq)]
