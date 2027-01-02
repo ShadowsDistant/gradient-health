@@ -70,6 +70,8 @@ Everything stays on your phone except what you choose to send: a summary for Cla
 2. Open it on your phone. You may need to allow installs from your browser or file manager.
 3. From then on the app updates itself and keeps your data.
 
+**On a Samsung phone**, Auto Blocker stops apps that don't come from a store, and many newer Galaxy phones have it on from the start. Go to **Settings > Security and privacy > Auto Blocker**, switch it off, install the app, then switch it back on. If it blocks an update later, do the same again.
+
 It needs Android 8.0 or newer. Health Connect needs Android 14 or newer; on older phones, log sleep and weight by hand.
 
 > Gradient Health gives general guidance, not medical advice. If you have a health condition or an injury, check with your doctor before you start.

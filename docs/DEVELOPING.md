@@ -3126,10 +3126,15 @@ SHA-256.
 
 ### Android developer verification
 
-From Sep 30, 2026 (Brazil, Indonesia, Singapore and Thailand first, then everywhere), certified
-Android phones only install apps from verified developers, including apps from APKPure or a direct
-download. In the Android Developer Console (or Play Console, if the account is there), verify your
-identity, then register the package name `com.shadowsdistant.gradienthealth` with the release key's
+Certified Android phones are starting to install apps from verified developers only. Since Sep 30, 2026
+that covers the taking-part stores in Brazil, Indonesia, Singapore and Thailand; during 2027 it comes
+to every country and every source, a direct download from GitHub too
+([Google's page](https://developer.android.com/developer-verification), no date for each country). After
+that, an app that isn't registered needs a setting on the phone (developer mode, a restart and a day's
+wait), and its updates fail without it.
+
+In the Android Developer Console (or Play Console, if the account is there), verify your identity. Full
+distribution costs $25 once; a free account reaches 50 devices that each say yes. Then register the package name `com.shadowsdistant.gradienthealth` with the release key's
 certificate SHA-256 (from `keytool -list -v -keystore gradient-health-release.jks`, or printed by
 each build).
 
