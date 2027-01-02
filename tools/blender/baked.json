@@ -990,7 +990,7 @@
  },
  "fig4": {
   "hash": "cwmp1km5yp",
-  "inputs": "k1sn2uvioa",
+  "inputs": "9trwzrfuph",
   "form": "fig4",
   "moves": [
    "mob_fig4"
@@ -1000,7 +1000,7 @@
    0.03,
    0.8
   ],
-  "bytes": 170
+  "bytes": 183
  },
  "floorFly": {
   "hash": "rol7c78wfu",
@@ -2985,8 +2985,8 @@
   "bytes": 196
  },
  "seatFig4": {
-  "hash": "1si4914f3u8",
-  "inputs": "1gydm7xndym",
+  "hash": "1bu3ffp73p6",
+  "inputs": "ml3it7uxhr",
   "form": "seatFig4",
   "moves": [
    "mob_seat_fig4"
@@ -2994,9 +2994,9 @@
   "keys": "a>b:2 b>b2:2",
   "off": [
    0.03,
-   0.9
+   0.8
   ],
-  "bytes": 248
+  "bytes": 283
  },
  "seatHamStretch": {
   "hash": "25y3e4vaze8",

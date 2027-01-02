@@ -124,5 +124,7 @@
   "revFlyMachine": [135, 16],
   "seatPullApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"],
   "pullApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"],
+  "fig4": [52, 24],
+  "seatFig4": [45, 14, "people copy the crossed leg: from the front, where the ankle on the other knee shows, though the glutes only show from behind"],
   "towelApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"]
 }

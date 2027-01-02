@@ -210,7 +210,7 @@
   // Seated figure-four: one ankle on the other knee (that shin turned toward you, so drawn short),
   // sitting tall, then leaning forward from the hips with a flat back.
   const SIT = { joint: 'hip', at: [0, -54] }, CHAIR = { type: 'chair', x: -26, w: 42, h: 45, back: -1 };
-  const sit4 = (t) => ({ t, n: 0, aN: { s: 30 + t * 0.6, e: 40 }, lN: { h: 92 + t, k: 76, flat: false, a: 0 }, lF: { flat: true }, sc: { shN: 0.4 }, ik: { anF: [42, -8] } });
+  const sit4 = (t) => ({ t, n: 0, lN: { h: 92 + t, k: 76, flat: false, a: 0 }, lF: { flat: true }, sc: { shN: 0.4 }, ik: { anF: [42, -8], hdN: [36, -68], hdF: [36, -68] } });
   F.seatFig4 = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
     poses: { a: sit4(0), b: sit4(26), b2: sit4(29) },
