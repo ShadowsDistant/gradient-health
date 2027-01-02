@@ -37,8 +37,8 @@ check('the way back shares the way there\'s pictures', unique < loop * 0.6, `${u
 section('How the back bends');
 const LIMIT = { pelvis: 40, ribs: 40, side: 35, nod: 30, chin: 6, arms: 90, elbows: 60, lift: 10, drop: 8 };
 for (const [form, s] of Object.entries(sp)) {
-  const e = forms.get(form);
-  ok(e, `spine/${form}: no such family`);
+  const e = forms.get(form) || all.find((x) => x.name === form);
+  ok(e, `spine/${form}: no such family or entry`);
   if (!e) continue;
   ok((s.source || '').length > 20, `spine/${form}: no source`);
   for (const [pose, v] of Object.entries(s.poses || {})) {
@@ -48,6 +48,15 @@ for (const [form, s] of Object.entries(sp)) {
   ok(!s.free || s.free === 'shoulders', `spine/${form}: free "${s.free}"`);
 }
 sum('every spine source names a real family and its poses, says where it\'s from, and stays in human ranges');
+
+section('His hands on himself');
+const ON = { thigh: 1, shin: 1, leg: 1, foot: 1, arm: 1, hand: 1, head: 0, 'back of head': 0, trunk: 0, belly: 0 }; // own.py's, and whether a side goes with it
+for (const [n, on] of Object.entries(JSON.parse(readFileSync(join(root, 'tools/blender/own.json'), 'utf8')))) {
+  ok(forms.get(n) || all.some((x) => x.name === n), `own.json: ${n} is no family or entry`);
+  ok(Object.keys(on).length, `own.json: ${n} names no hand`);
+  for (const [s, [part, side, why]] of Object.entries(on)) ok(/^[NF]$/.test(s) && part in ON && (ON[part] ? /^[NF]$/ : /^$/).test(side) && (why === undefined || why.length > 20), `own.json: ${n}.${s} ${part} ${side}`);
+}
+sum('every hand own.json puts on him is a real move\'s, on a part of him own.py knows, and an exception says why');
 const views = JSON.parse(readFileSync(join(root, 'tools/blender/views.json'), 'utf8'));
 for (const k of Object.keys(views)) ok(k[0] === '$' || ((forms.has(k) || all.some((e) => fileName(e.name) === k)) && views[k].slice(0, 2).every(Number.isFinite) && views[k].length <= 3 && typeof (views[k][2] ?? '') === 'string'), `views.json: "${k}" isn't a family or a move with [azimuth, elevation, why]`);
 
@@ -88,7 +97,7 @@ for (const f of readdirSync(join(root, 'tools/blender')).filter((n) => n.endsWit
 const checks = [...py('gates.py').split('Writes {')[0].matchAll(/^ {2}([a-z]+) {2,}/gm)].map((m) => m[1]);
 const listed = report(null, {}, { a: {} }).match(/^- \w+(?=: \d)/gm).map((l) => l.slice(2));
 ok(checks.includes('floor') && checks.includes('jump') && checks.join() === listed.join(), `gates.py checks ${checks}, the report lists ${listed}`);
-for (const g of checks) ok(py('gates.py').includes(`'${g}'`), `gates.py says it checks ${g} and doesn't`);
+for (const g of checks) ok(py('gates.py').split(`'${g}'`).length > 2, `gates.py says it checks ${g}, and doesn't or doesn't count it`);
 sum('every check poses him as the renders do, and the report has a line for each');
 
 section('One clip, every look');

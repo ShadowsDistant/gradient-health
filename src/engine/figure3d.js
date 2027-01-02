@@ -839,6 +839,7 @@ const HINTS = {
   // Arms crossed: each hand on the other side of the trunk, the elbows at its sides.
   seatBrace: { handZ: { N: -7, F: -7 }, flare: { N: 12, F: 12 } },
   seatLean: { handZ: { N: -8, F: -8 }, flare: { N: 12, F: 12 } }, seatHinge: { handZ: { N: -8, F: -8 }, flare: { N: 12, F: 12 } },
+  standKneeCrunch: { handZ: { N: -7, F: -7 }, flare: { N: 12, F: 12 } },
   // Pushing against your own hand: the working palm up for a curl (the other hand on top of the
   // wrist), down for a triceps press (the other hand under it).
   seatSelfCurl: { palm: { N: 'up', F: 'down' } }, seatSelfPress: { palm: { N: 'down', F: 'up' } },

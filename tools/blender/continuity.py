@@ -37,7 +37,7 @@ LOOKED = {
     'march': (74, 'he stamps: the foot hits the floor at speed and stops dead there, and it comes toward the camera'),
     'heelDig': (24, 'a quick step: the knee that unlocks starts at once, three points of a phone in its first picture'),
     'heelToe': (24, 'the knee that unlocks starts at once, three points of a phone in its first picture, and goes on as fast'),
-    'slam': (24, 'he reaches back with the ball and settles 2 cm forward as he stops, then throws it down'),
+    'slam': (14, 'his arms stop with the ball as it stops on the floor, a millimetre more than shows'),
     'thruster': (27, 'the fingertips start down from overhead with the hands, which turn over as they go'),
     'hamWalk': (20, 'small quick steps on the heels: each foot stops where it lands'),
     'sitStandHands:sq_sts_hands_power': (18, 'he pushes off the seat fast, and the thumbs leave it last'),

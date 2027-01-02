@@ -90,8 +90,9 @@ bake keeps them, `test/form.mjs` checks them).
 
 - `rules`: the form, measurable: a measure of `form.mjs` (`MEASURES`, `.N` or `.F` for a side)
   between `lo` and `hi`, in every frame (`when` left out), at a pose (`"when": "b"`), or as its
-  `range`, `max` or `min` over the rep. Angles in degrees, lengths in cm. `source` names the
-  coaching reference the rules come from.
+  `range`, `max` or `min` over the rep. Angles in degrees, lengths in cm. `"for": "imp_stamp"` keeps a
+  rule to the one move of the family that's done that way. `source` names the coaching reference the
+  rules come from.
 - `rig.edits`: corrections to the family's key poses before the general pass (`edits.py` lists
   them: `aim`, `bend`, `wrist`, `ankle`, `turn`, `copy`, `hold`, `lean`, `head`, `move`, `sit`,
   `feet`, `reach`). `rig.free`: hands or feet never planted. `rig.smooth`: limb parts eased
@@ -103,6 +104,12 @@ bake keeps them, `test/form.mjs` checks them).
   family still breaks, which `test/form.mjs` allows until it's fixed.
 
 Where a move breaks a rule, fix the motion here (an edit, or the general pass), not the rule.
+
+`test/poses.mjs` holds the bakes to the drawings as well: a joint that moves more than 10 cm in the
+drawing moves at least 45% as far in the bake, and at every hold no joint is more than 22 cm from
+where the drawing has it. What a drawing says only with foreshortening (`sc`) doesn't reach the bake, so
+a knee that should drop to the floor can stay up with every other rule kept. Say it with an edit here.
+Where the bake is right and the drawing can't show it, name the joints there with the reason.
 
 ## Looking at it
 
@@ -161,7 +168,9 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   kneeling feet that lie flat, and fingers that close on a handle until they touch it.
 - **`spine/*.json`** says how the back moves in a family: `pelvis` and `ribs` curl away from the bake's
   straight trunk at each pose (`floor.json` explains every number), a hand can rest on a chair
-  (`hold`, `kit`). A family without one keeps a natural straight back.
+  (`hold`, `kit`), or stay where the bake has it and only take a shape (`hold` with just a `hand`, as
+  round his own leg) or go on his hip (`"on": "hips"`). A source under an entry's own name (`kbBridge@db`) is for
+  that entry alone. A family without one keeps a natural straight back.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
   Every picture's cloth is settled by itself and then eased along the rep: settled on from the picture
@@ -194,6 +203,12 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     looked at picture by picture and doesn't show goes in `LOOKED`, with how much it may change and why.
   - **`resting.py`'s `sunk` and `over`**: the moves where more than 1.5 cm of him is under the floor, or what
     should rest on it is more than 1.5 cm over it.
+  - **`own.py figure.blend in [name …]`**: his hands on himself. `own.json` names every move where a hand rests
+    on or holds his own body, and what it's on (his thigh, his head, his other arm): wherever the rep stops it
+    has to be within 3 cm of that skin, with at most a quarter of it more than 1 cm in him. On the back of his
+    head it's his fingers that count: with his hand under his chin, the heel of it is near enough. A move whose
+    cue puts a hand on him belongs in there. A third value excuses a hand and says why. `--all` measures every
+    hand of every move, those that only hang or swing too.
   - **`visible.py figure.blend in [name …]`**: the moves whose camera hides the muscle they're for, behind
     him or his kit, with a better camera to put in `views.json`; and those where his head comes within 3% of
     the top of the picture, or any of him within 1% of another edge.
@@ -305,9 +320,9 @@ started by pushing a change to `render-set.json` on a `claude/**` branch. `rende
 settings: which moves to check, which to render, how many samples, how many machines (20 at most).
 
 1. **prep** builds the figure once, so every machine draws the same one, and runs `gates.py` on the moves
-   to render: is their kit modelled and properly in his hands, is he on the floor, not in it or over it, does
-   anything jump, does the camera show the muscle. A move that fails is skipped and listed, unless `force`
-   names it. The rest are shared out by how long they should take.
+   to render: is their kit modelled and properly in his hands, are his hands on him where they should be, is he
+   on the floor, not in it or over it, does anything jump, does the camera show the muscle. A move that fails
+   is skipped and listed, unless `force` names it. The rest are shared out by how long they should take.
 2. **render**: each machine takes its moves one at a time (`render_entry.py`): the clothes first, checked
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
    `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,

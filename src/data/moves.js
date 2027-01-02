@@ -776,16 +776,21 @@
     },
     rep: ce('a', 'b', { con: 800, ecc: 1300 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],
   };
-  // Slam: the ball held overhead (free 0: in the hands) is thrown down, leading the hands to the
-  // floor (r: in the air), and picked up again from a deep squat, hands on its sides.
+  // Slam: the ball held overhead (free 0: in the hands) is swung over and let go on its way down (d:
+  // in the air), speeding up until it stops on the floor; picked up again from a deep squat, hands
+  // on its sides, and lifted in front of him (u, v).
   F.slam = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
       a: { t: -4, aN: { s: 176, e: 12 }, lN: { h: 0, k: 0, flat: false, a: 18 }, ball: [4, -212], free: 0 },
-      r: { t: 30, n: -12, aN: { s: 70, e: 6 }, lN: { h: 50, k: 46 }, ball: [56, -52] },
+      r: { t: 18, n: -6, lN: { h: 30, k: 27 }, ik: { hdN: [56, -146], hdF: [56, -146] }, ball: [57, -146], free: 0 },
+      d: { t: 58, n: -24, lN: { h: 112, k: 105 }, ik: { hdN: [54, -36], hdF: [54, -36] }, ball: [51, -25] },
       b: { t: 66, n: -28, aN: { s: 69, e: 3 }, lN: { h: 131, k: 124 }, ball: [46, -10], free: 0 },
+      u: { t: 32, n: -14, lN: { h: 64, k: 62 }, ik: { hdN: [63, -98], hdF: [63, -98] }, ball: [64, -99], free: 0 },
+      v: { t: 6, n: -2, lN: { h: 15, k: 13 }, ik: { hdN: [47, -176], hdF: [47, -176] }, ball: [47, -176], free: 0 },
     },
-    rep: [{ to: 'r', ms: 220, hold: 0, ph: 'con' }, { to: 'b', ms: 200, hold: 250, ph: 'con' }, { to: 'a', ms: 900, hold: 250, ph: 'move' }],
+    rep: [{ to: 'r', ms: 240, hold: 0, ph: 'con', through: true }, { to: 'd', ms: 120, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 60, hold: 250, ph: 'con' },
+      { to: 'u', ms: 400, hold: 0, ph: 'move', through: true }, { to: 'v', ms: 260, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 260, hold: 250, ph: 'move' }],
     muscles: ['abs', 'lats'],
   };
   F.toss = {
@@ -829,6 +834,11 @@
     poses: { b: { lN: { k: 4 }, sc: { thN: 0.5, shN: 0.92 } }, c: { lF: { k: 4 }, sc: { thF: 0.5, shF: 0.92 } } },
     rep: cyc(['b', 'a', 'c', 'a'], 650, 250),
   });
+  // Marching with empty hands: elbows bent, each arm swinging forward as the other knee comes up. (Seen
+  // from the front, so the third number is how far in front of him a hand is.)
+  const freeArms = (n, f) => ({ ik: { hdN: n, hdF: [-f[0], f[1], f[2]] }, pole: { hdN: [0.2, 0.2, -1], hdF: [0.2, 0.2, -1] } });
+  const ARM_FWD = [17, -123, 42], ARM_MID = [17, -110, 33], ARM_BACK = [17, -100, 19];
+  const MARCH_FREE = merge(F.march.poses, { a: freeArms(ARM_MID, ARM_MID), b: freeArms(ARM_BACK, ARM_FWD), c: freeArms(ARM_FWD, ARM_BACK) });
 
   // Conditioning (bodyweight) -------------------------------------------------------------
   F.jacks = {
@@ -1035,9 +1045,9 @@
   F.hips9090 = {
     view: 'front', pin: SEATED_FRONT, key: 'l', armLayer: 'back', legLayer: 'front',
     poses: {
-      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
+      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
     },
     bend: { anN: [1, 0], anF: [1, 0] },
     rep: [{ to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'r', ms: 1100, hold: 900, ph: 'iso' }, { to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'l', ms: 1100, hold: 900, ph: 'iso' }],
@@ -1048,8 +1058,8 @@
   F.hamFloss = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
     poses: {
-      a: sup({ n: 8, lN: { h: 90, k: 95, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
-      b: sup({ n: 8, lN: { h: 90, k: 6, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
+      a: sup({ n: 8, lN: { h: 100, k: 100, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
+      b: sup({ n: 8, lN: { h: 100, k: 14, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['hamstrings', 'calves'], uni: true, leadLimbs: ['lN'],
   };
@@ -1063,12 +1073,13 @@
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
-  // Ankle rocks: half kneeling, the front foot flat; the knee rocks forward over the toes, heel down.
+  // Ankle rocks: half kneeling, the front foot flat, both hands on that thigh; the knee rocks forward
+  // over the toes, heel down.
   F.ankleRock = {
     view: 'side', pin: { joint: 'anN', at: [34, -8] }, key: 'b',
     poses: {
-      a: { t: 2, aN: { s: 30, e: 70 }, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
-      b: { t: 4, aN: { s: 30, e: 70 }, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
+      a: { t: 2, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [21, -62] } },
+      b: { t: 4, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [40, -60] } },
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
@@ -1439,6 +1450,7 @@
       m: { t: -6, lN: { flat: true }, sc: { uaN: 0.85, uaF: 0.85 }, ik: { anN: [46, -8], hdN: [5.5, -135] } },
       b: { t: -6, lN: { flat: true }, sc: { uaN: 1, uaF: 1 }, ik: { anN: [46, -8], hdN: [-1, -158] } },
     },
+    bend: { hdN: -1, hdF: -1 }, // elbows under the hands, a little in front
     rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con' }, { to: 'b', ms: 500, hold: 250, ph: 'con' }, { to: 'm', ms: 1000, hold: 0, ph: 'ecc' }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
     muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
@@ -1983,11 +1995,11 @@
     cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Hands on the wall, rise onto the balls of your feet.', 'Let your heels drop to the floor with a firm thud.'],
     mistake: 'Landing on stiff, locked knees.',
     rep: [{ to: 'b', ms: 600, hold: 150, ph: 'con' }, { to: 'a', ms: 160, hold: 450, ph: 'ecc' }] });
-  move('imp_stamp', 'march', { ...IMPACT, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
+  move('imp_stamp', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
     cues: ['10 stamps, then walk 15 seconds. Repeat.', 'Lift one knee, then stamp that foot down firmly.', 'Swap feet each time and stand tall.'],
     mistake: 'Stamping so hard it jars your back.',
     rep: [{ to: 'b', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }, { to: 'c', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }] });
-  move('imp_jog', 'march', { ...IMPACT, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
+  move('imp_jog', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
     cues: ['20 jogging steps, then walk 15 seconds. Repeat.', 'Light, quick steps on the balls of your feet.', 'Let each heel touch down, arms relaxed.'],
     mistake: 'Leaning forward as you speed up.',
     rep: cyc(['b', 'a', 'c', 'a'], 190, 30) });

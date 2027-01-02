@@ -4,6 +4,7 @@
 
   kit      all the kit it uses is modelled (equipment.py)
   hold     his hands are on what they hold, his feet on something, and no kit is in him (kit_check.py)
+  own      a hand on his own body is on it and not in it (own.py, for the moves own.json names)
   floor    he rests on the floor, not in it or over it (resting.py)
   jump     nothing of him jumps from one picture to the next (continuity.py)
   camera   the camera shows the muscle the move is for, and all of him (visible.py)
@@ -28,11 +29,12 @@ def check(blend, src, names, clothes_too, numbers):
     import clothes
     import continuity
     import kit_gear
+    import own
     import render
     import resting
     import visible
     out = {n: {} for n in names}
-    fig, views = visible.Figure(blend), visible.load_views()
+    fig, views, hands = visible.Figure(blend), visible.load_views(), own.load_own()
     tips = continuity.ends(fig.B)
     for n in names:
         d = json.load(open(os.path.join(src, n + '.json')))
@@ -47,6 +49,9 @@ def check(blend, src, names, clothes_too, numbers):
         wrong, _ = fig.kit.look(d, g)
         if wrong:
             out[n]['hold'] = '; '.join(wrong.values())
+        said = own.wrong(d, g, fig.kit.skin, hands)
+        if said:
+            out[n]['own'] = said
         seen = visible.row(fig, d, g, views)
         if seen and visible.hidden(seen):
             out[n]['camera'] = visible.hidden(seen)
@@ -96,7 +101,7 @@ def main(argv):
         json.dump({n: got[n] for n in names}, f, indent=1)
     if jobs > 1 or 'jobs' not in opt:
         bad = {n: g for n, g in got.items() if g}
-        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'hold', 'jump', 'camera', 'clothes')))
+        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'hold', 'own', 'floor', 'jump', 'camera', 'clothes')))
 
 
 if __name__ == '__main__':

@@ -128,6 +128,7 @@ export const MEASURES = {
   wristOverElbow: (B, s) => len(level(sub(B.j['wr' + s], B.j['el' + s]))),
   wristOverShoulder: (B, s) => len(level(sub(B.j['wr' + s], B.j['sh' + s]))),
   handsApart: (B) => dist(B.j.wrN, B.j.wrF),
+  elbowsApart: (B) => dist(B.j.elN, B.j.elF),
   // What a closed hand holds (a bar runs through here: figure3d's HAND_GRIP): where it is along the
   // floor (a side view's left to right), how far down the trunk from the shoulders, and how far in
   // front of the trunk's line.
@@ -151,6 +152,7 @@ export const MEASURES = {
   kneeHeight: (B, s) => B.j['kn' + s][1],
   kneeOverAnkle: (B, s) => len(level(sub(B.j['kn' + s], B.j['an' + s]))),
   feetApart: (B) => dist(B.j.anN, B.j.anF),
+  feetAcross: (B) => { const f = facing(B), at = (s) => B.j.sole[s].reduce((a, p) => add(a, p, 1 / B.j.sole[s].length), [0, 0, 0]), d = sub(at('N'), at('F')); return Math.abs(d[0] * f[2] - d[2] * f[0]); }, // the soles' middles, side to side only: 0 on one line
   kneesApart: (B) => dist(B.j.knN, B.j.knF),
   // Lines through the body: how far from straight the hip (or knee, or shoulder) is.
   hipLine: (B, s) => 180 - ang(sub(B.j['sh' + s], B.j['hp' + s]), sub(B.j['kn' + s], B.j['hp' + s])),
@@ -190,6 +192,7 @@ export function check(GH, entry, spec, played) {
   const P = played || frames(GH, move);
   const out = [];
   for (const r of spec.rules || []) {
+    if (r.for && !entry.moves.includes(r.for)) continue; // only as this move does it
     const when = r.when || 'all';
     let fr = P.frames;
     if (!['all', 'range', 'max', 'min'].includes(when)) {

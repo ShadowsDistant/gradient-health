@@ -84,7 +84,9 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // The rendered clips add 2,000: what picks a clip, the live figure or the flat one for a box, and the
 // pictures' way from a clip to a tile (src/ui/player.js, stills.js). Their player is a part of its own
 // (figclip), and the clips are files beside the page.
-const BUDGET = 2271300;
+// The corrected poses take 800: where the hands hold or rest on him, and two more for the slam, one on
+// its way down and one on its way back up. The move library is what the engine plans and draws from.
+const BUDGET = 2272100;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

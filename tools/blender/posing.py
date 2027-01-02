@@ -475,15 +475,16 @@ class Body:
                 Rua, Rhd = sw @ Rua, sw @ fl @ Rhd
             hold = (spine or {}).get('hold', {}).get(n)
             if hold and hold.get('on') == 'hips':
-                # A hand on his hip, where the pelvis takes it; the elbow out to the side and back.
+                # A hand on his hip, where the pelvis takes it; the elbow out to the side and back, or
+                # where the source says (out, up him, forward: lying down, back is the floor).
                 Q = SP @ F['pelvis']
                 side3 = lambda v: Q.to_3x3() @ Vector((v[0] * sg, v[1], v[2]))
                 p_wr = Q @ (Vector((HIP_HAND[0] * sg, HIP_HAND[1], HIP_HAND[2])) * CM)
                 Rhd = frame(side3((-0.24, -0.36, 0.90)), side3((-0.93, -0.20, -0.32)))
-                e2 = self._mid(p_sh, p_sh + side3((0.55, -0.55, -0.42)), p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
+                e2 = self._mid(p_sh, p_sh + side3(hold.get('elbow', (0.55, -0.55, -0.42))), p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
                 Rua = frame(e2 - p_sh, (p_wr - e2) - (e2 - p_sh) * ((p_wr - e2).dot(e2 - p_sh) / (e2 - p_sh).length_squared))
                 p_el = e2
-            elif hold:
+            elif hold and 'at' in hold:
                 # This hand rests on something that stays put (a chair's back): wrist, fingers, palm.
                 was, p_wr = p_wr, _pb(hold['at'])
                 Rhd = C3 @ frame(hold['fingers'], hold['palm'])

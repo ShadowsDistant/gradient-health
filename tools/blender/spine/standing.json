@@ -72,6 +72,25 @@
     },
     "notes": "The bake's arms hang; hands on hips is how the unloaded move is taught, and they show the hips staying level. He also sinks until the back knee is about 3 cm off the floor (drop)."
   },
+  "lunge": {
+    "source": "ACE Exercise Library: Reverse lunge (bodyweight: hands on the hips, so the trunk stays tall)",
+    "poses": {},
+    "hold": {
+      "N": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      },
+      "F": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      }
+    },
+    "notes": "As the split squat: its cue says hands on your hips, and the bake's arms hang."
+  },
   "thrust1": {
     "source": "ACE Exercise Library: Hip thrust, single leg, no weight (upper back on the bench, the hands on the hips to feel them stay level)",
     "poses": {},
@@ -90,6 +109,24 @@
       }
     },
     "notes": "The weighted thrust's hands hold the weight over the hips; with none they hung in the air beside them."
+  },
+  "kbBridge@db": {
+    "source": "ACE Exercise Library: Glute bridge with a dumbbell on the hips (one hand steadies it)",
+    "poses": {},
+    "hold": {
+      "F": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        },
+        "elbow": [
+          0.9,
+          -0.5,
+          0.1
+        ]
+      }
+    },
+    "notes": "One dumbbell in the near hand; the other hand was open in the air beside his hip. Only this entry: with a kettlebell both hands are on it. The elbow goes out to the side: back is the floor."
   },
   "latRaise1": {
     "source": "NSCA Exercise Technique Manual for Resistance Training 4th ed.: Dumbbell lateral raise, one arm, the other hand braced against an upright or a wall",
@@ -117,5 +154,60 @@
       }
     },
     "notes": "The bake's free hand hung down the wall from its wrist; the move's first cue is to hold the wall."
+  },
+  "seatHamStretch": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: seated hamstring stretch",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      },
+      "F": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      }
+    },
+    "notes": "Both hands rest on the straight leg, the fingers round it."
+  },
+  "seatFig4": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: piriformis stretch, sitting",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      },
+      "F": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      }
+    },
+    "notes": "Both hands rest on the crossed shin, the fingers over it."
+  },
+  "fig4": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: piriformis stretch, lying",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "loose": 1
+        }
+      },
+      "F": {
+        "hand": {
+          "loose": 1
+        }
+      }
+    },
+    "notes": "Both hands hold behind the thigh, the fingers round it."
   }
 }
