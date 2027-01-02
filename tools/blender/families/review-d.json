@@ -2245,5 +2245,209 @@
     },
     "reviewed": "2027-01-01: the whole rep from the side and behind it, before and after, on the rendered figure",
     "notes": "He tipped over his front foot with his hips still over it and held the weights half a metre out in front; the bake kept him from falling by sliding him 13 cm sideways and back, 10 cm of it in one frame, and his weight still ended 13 cm outside his feet. Now it's the Romanian deadlift's hinge (hips back, weights down the front leg) on a staggered stance."
+  },
+  "situp": {
+    "source": "ACE Exercise Library: Sit-up (knees bent, feet held down; the trunk rolls up until he sits tall, and back down with control); the weight held on the chest as in the weighted crunch",
+    "rules": [
+      {
+        "say": "The weight stays at the chest: the arms don't move it",
+        "m": "elbowFlex.N",
+        "when": "range",
+        "hi": 4
+      },
+      {
+        "say": "Hold it at the chest, not at the belly",
+        "m": "gripDown.N",
+        "hi": 8
+      },
+      {
+        "say": "Lie back flat",
+        "m": "trunkRise",
+        "when": "a",
+        "hi": 3
+      },
+      {
+        "say": "Sit all the way up",
+        "m": "trunkRise",
+        "when": "b",
+        "lo": 70
+      },
+      {
+        "say": "The hips stay where they are",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The feet stay under the couch's edge",
+        "m": "footHeight.N",
+        "hi": 1
+      },
+      {
+        "say": "Knees bent",
+        "m": "kneeFlex.N",
+        "lo": 70
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "ankle",
+          "side": "*",
+          "deg": -28,
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "He held the weight out in front at belly height, so at the top it came up against the couch."
+  },
+  "climbers": {
+    "source": "ACE Exercise Library: Mountain climbers (the push-up's top position, palms flat under the shoulders; one knee driven toward the chest while the other leg is long behind, then switched; the hips low and the trunk still)",
+    "rules": [
+      {
+        "say": "Palms flat on the floor",
+        "m": "wristHeight.N",
+        "hi": 4
+      },
+      {
+        "say": "Arms long",
+        "m": "elbowFlex.N",
+        "hi": 18
+      },
+      {
+        "say": "Shoulders over the hands",
+        "m": "shoulderOverWrist.N",
+        "hi": 10
+      },
+      {
+        "say": "One leg long behind",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 14
+      },
+      {
+        "say": "The other knee comes toward the chest",
+        "m": "hipFlex.N",
+        "when": "a",
+        "lo": 85
+      },
+      {
+        "say": "The hips stay low",
+        "m": "hipHeight",
+        "hi": 54
+      },
+      {
+        "say": "The head stays in line with the trunk",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands hung 5 cm over the floor on their fingertips; now it's the push-up's top position."
+  },
+  "legCurlDB": {
+    "source": "ACSM / NSCA Exercise Technique Manual for Resistance Training 4th ed.: Lying leg curl, with a dumbbell held between the feet (face down on a bench, knees just past its end; the dumbbell squeezed between the insteps; the heels curled toward the hips, and lowered with control)",
+    "rules": [
+      {
+        "say": "The feet close on the dumbbell",
+        "m": "feetApart",
+        "lo": 9,
+        "hi": 15
+      },
+      {
+        "say": "Legs long at the bottom",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 12
+      },
+      {
+        "say": "Curl past a right angle",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 95
+      },
+      {
+        "say": "The hips stay on the bench",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The trunk lies still",
+        "m": "trunkTilt",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "th*",
+          "dir": [
+            0,
+            -1,
+            -0.03
+          ],
+          "pose": "*"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            0,
+            -1,
+            -0.035
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "sn*",
+          "dir": [
+            -0.966,
+            0.259,
+            -0.035
+          ],
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His ankles were 26 cm apart, so the dumbbell hung between his shoes."
+  },
+  "thrust1": {
+    "source": "ACE Exercise Library: Hip thrust, single leg (upper back on the bench, one foot planted, the other leg held up as the hips rise until the trunk and the planted thigh are level)",
+    "rules": [
+      {
+        "say": "The free leg points up at the top, not back over him",
+        "m": "hipFlex.F",
+        "when": "b",
+        "lo": 70,
+        "hi": 95
+      },
+      {
+        "say": "The free leg stays straight",
+        "m": "kneeFlex.F",
+        "hi": 10
+      },
+      {
+        "say": "The hips come all the way up, level with the planted thigh",
+        "m": "hipFlex.N",
+        "when": "b",
+        "lo": -8,
+        "hi": 12
+      },
+      {
+        "say": "The planted shin is upright at the top",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 100
+      }
+    ],
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "At the top the free leg swung back over his head, past what a hip can do with the knee straight."
   }
 }

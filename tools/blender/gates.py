@@ -4,7 +4,7 @@
 
   kit      all the kit it uses is modelled (equipment.py)
   hold     his hands are on what they hold, his feet on something, and no kit is in him (kit_check.py)
-  floor    he rests on the floor and not in it (resting.py)
+  floor    he rests on the floor, not in it or over it (resting.py)
   jump     nothing of him jumps from one picture to the next (continuity.py)
   camera   the camera shows the muscle the move is for, and all of him (visible.py)
   clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
@@ -40,7 +40,7 @@ def check(blend, src, names, clothes_too, numbers):
             out[n]['kit'] = 'not modelled: ' + ', '.join(missing)
             continue
         g = kit_gear.alone(d, fig.B, fig.kit.skin)  # (worked out once for all of them)
-        for gate, said in (('floor', resting.sunk(g)), ('jump', continuity.jump(g, tips))):
+        for gate, said in (('floor', resting.sunk(g) or resting.over(g)), ('jump', continuity.jump(g, tips))):
             if said:
                 out[n][gate] = said
         wrong, _ = fig.kit.look(d, g)

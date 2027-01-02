@@ -33,6 +33,7 @@ SEEN_SMALL = 16.0
 SMALL = ('thumb', 'index', 'middle', 'ring', 'pinky', 'toe')
 # {move: (mm, why)}: moves that may change by that much, and no more.
 LOOKED = {
+    'birdDog': (13, 'the arm stops a picture sooner than the leg at the top, less than two points of a phone'),
     'march': (74, 'he stamps: the foot hits the floor at speed and stops dead there, and it comes toward the camera'),
     'heelDig': (24, 'a quick step: the knee that unlocks starts at once, three points of a phone in its first picture'),
     'heelToe': (24, 'the knee that unlocks starts at once, three points of a phone in its first picture, and goes on as fast'),

@@ -892,7 +892,7 @@ tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `
 checks what gets rendered, that all its kit is modelled, that sum, and that no check lets through more
 than shows, without Blender. His kit is made in code (`kit_gear.py` fits it to him for every picture,
 `kit_check.py` measures the fit). Before a move is rendered `gates.py` poses it all through: kit in his
-hands, him on the floor and not in it, no limb that jumps, a camera that shows the muscle
+hands, him on the floor, not in it or over it, no limb that jumps, a camera that shows the muscle
 (`views.json`). One that fails isn't rendered. The clip's layout, the sum, its timing and
 its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app plays
 them where a build has them (Rendered clips, below), and draws the live figure for a move that has none.
