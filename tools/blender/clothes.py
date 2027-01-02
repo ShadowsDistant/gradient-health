@@ -15,7 +15,8 @@ them. It looks for
            and isn't seen past an edge of them or in through one, or pressed into the mat. (A leg of the
            shorts rides up as the hip bends, as real ones do: bare thigh right past its hem, up to SLID, is
            the hem being a little higher, not a hole. Nobody can tell it in the picture. It's counted by
-           itself, as hem, and isn't held against the move.)
+           itself, as hem, and isn't held against the move. Only where it goes on from the rest of his leg,
+           though: a patch with cloth all round it is a hole.)
   hole     more than HOLE pixels where skin should show and isn't drawn (character.hide_covered), which is
            black: in through a leg of the shorts that stands off a bent thigh
   gray     more than GRAY pixels of the shorts showing through the top, in a gap with the top all round it
@@ -41,7 +42,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from scipy.ndimage import binary_closing, convolve, label
+from scipy.ndimage import binary_closing, binary_dilation, convolve, label
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import character  # noqa: E402
@@ -248,38 +249,52 @@ class Look:
         o = Vector(self.eye)
         bare, gray, lining, hem, hole = (np.zeros(gx.size, bool) for _ in range(5))
         leg = BVHTree.FromPolygons(P, [f for f, q in zip(F, legs) if q])  # (the shorts come last)
-        kind, edge = np.zeros(gx.size, int), np.zeros(gx.size)
+        kind, edge, worn, outer = np.zeros(gx.size, int), np.zeros(gx.size), np.zeros(gx.size, bool), np.zeros(gx.size, bool)
         for i, d in enumerate(self.rays(gx.ravel(), gy.ravel()).tolist()):
             d = Vector(d)
             at, _, f, far = body.ray_cast(o, d)
             hits = [c.ray_cast(o, d) for c in cloth]
             first = min((h[3] for h in hits if h[0] is not None), default=1e9)
-            # Skin that isn't drawn (character.hide_covered), with nothing in front of it: a black patch. (Up a
-            # sleeve it's dark anyway.)
+            # Skin under the shorts that isn't drawn (character.hide_covered), with nothing in front of it: a
+            # black patch. (Up a sleeve it's dark anyway.)
             in_w, _, _, far_w = whole.ray_cast(o, d)
-            if in_w is not None and far_w < min(first, far if at is not None else 1e9) - 0.002 and cloth[1].find_nearest(in_w)[3] < cloth[0].find_nearest(in_w)[3]:
+            if in_w is not None and far_w < min(first, far if at is not None else 1e9) - 0.002 and cloth[1].find_nearest(in_w)[3] < min(0.06, cloth[0].find_nearest(in_w)[3]):
                 hole[i] = min(((h[3], h[1].dot(d) > 0) for h in hits if h[0] is not None), default=(0, True))[1]
             if at is not None and far < first:
                 kind[i] = 1
                 if st.lying and at.z < 0.002:  # (pressed into the mat)
                     continue
+                worn[i] = under[1][f] > EDGE
                 for k in (0, 1):
                     if under[k][f] > EDGE and not any((at - mid).dot(n) > -EDGE and (at - mid).length < r for mid, n, r in outs[k]):
                         through = fans[k].ray_cast(o, d, far)[0] or leg.ray_cast(o, d, far)[0]
                         if through is None:
                             _, _, g, off = cloth[1].find_nearest(at)
-                            hem[i] = off < SLID and self.leg[g] < EDGE
-                            through = hem[i] or None
+                            hem[i] |= off < SLID and self.leg[g] < EDGE
                         bare[i] |= through is None
             elif first < 1e9:
                 top, k = hits[0], 0 if hits[0][0] is not None and hits[0][3] == first else 1
                 # (What's seen of the top in through a leg of the shorts isn't the top round a gap in it.)
                 kind[i] = 4 if k == 0 and leg.ray_cast(o, d, first)[0] is not None else 2 + k
+                outer[i] = hits[k][1].dot(d) < 0
                 lining[i] = hits[k][1].dot(d) > 0 and fans[k].ray_cast(o, d, first)[0] is None
                 if top[0] is not None:
                     edge[i] = self.hem[self.drawn[top[2]]]
                 # Shorts with the outside of the top just behind them, well in from its edge.
                 gray[i] = k == 1 and top[0] is not None and top[3] - first < THROUGH and top[1].dot(d) < 0 and edge[i] > 0.025
+        # Past the hem is where it goes on from the rest of his leg. A patch of its own is a hole.
+        n, _ = label((kind == 1).reshape(gx.shape), np.ones((3, 3)))
+        n = n.ravel()
+        # (And so is a patch of what the shorts cover with the outside of cloth all round it, whatever opening
+        # is behind it.)
+        grid = lambda a: a.reshape(gx.shape)
+        for q in np.nonzero(np.bincount(n, worn) > 0.9 * np.maximum(np.bincount(n), 1))[0]:
+            if q:
+                round_ = binary_dilation(grid(n == q), np.ones((3, 3))) & ~grid(n == q)
+                if grid(outer)[round_].mean() > 0.9:
+                    bare |= n == q
+        hem &= bare & (np.bincount(n, ~bare)[n] * STEP * STEP > 4 * SKIN)
+        bare &= ~hem
         kind, edge = (np.pad(a.reshape(gx.shape), 8) for a in (kind, edge))
         y, x = np.mgrid[-7:8, -7:8]
         # (In a slit or a notch of the top: a thigh that comes up against it is in front of it too.)

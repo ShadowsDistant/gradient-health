@@ -37,27 +37,41 @@ VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
 LINE, SMOOTH = 0.006, 60  # the top is this far over or under the shorts either side of the line it goes in along (m), and that is eased this long
 FOLDED_IN = -0.5  # from here in (meet()'s side) the top is well under the shorts
+SLEEVE = 0.02  # how far a fold of a sleeve may turn before it's ironed (1 - cos)
+ON_THIGH = 0.007  # with his hip bent the leg of the shorts stands off the front of his thigh no more than this (m)
 SINK = 0.020  # shorts further out than this over the top are on a leg folded up against it, not bunched under it (m)
 APART = 0.12  # parts of the top and the shorts further apart than this as he stands never cover each other (m)
 PIT = 0.022  # bare skin this far back past a sleeve's hem is inside the sleeve (m)
 
 
-def iron(m, X, passes=4):
+def iron(m, X, waist=None, sleeves=None, passes=8):
     """Cloth that folded over on itself, opened out: a fold tighter than the points can draw is a dark
     nick with what's under it showing through. Only there, and more the tighter it is, so the folds that
-    can be drawn stay as they fell. m: the garment's garments.Mesh; X: its points."""
+    can be drawn stay as they fell. Over the waistband of the shorts behind him (waist, 0..1 a point) even
+    a low step goes: the band keeps flat to him, and the top runs on over it without a ridge. So do the
+    small folds of a sleeve (sleeves, 0..1), which at the edge of his arm are notches. m: the garment's garments.Mesh; X: its points."""
     unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
     X = X.copy()
+    least = 0.35 if sleeves is None else 0.35 - (0.35 - SLEEVE) * sleeves
     for _ in range(passes):
         N = unit(m.normals(X))
         over = 1 - (N * unit(m.smooth(N, 10))).sum(1)
         over[m.rim] = 0
-        if over.max() < 0.35:
+        k = np.clip((over - least) / (least + 0.15), 0, 1)
+        if not k.any():
             break
-        k = np.clip((over - 0.35) / 0.5, 0, 1)
         k = np.clip(2.2 * m.smooth(k, 5), 0, 1)[:, None]
         for _ in range(12):
             X += 0.5 * k * (m.mean(X) - X)
+    if waist is not None:
+        for _ in range(passes):
+            N = unit(m.normals(X))
+            k = waist * np.clip(((1 - (N * unit(m.smooth(N, 24))).sum(1)) - 0.015) / 0.05, 0, 1)
+            if not k.any():
+                break
+            k = np.minimum(waist, np.clip(2.5 * m.smooth(k, 10), 0, 1))[:, None]
+            for _ in range(20):
+                X += 0.5 * k * (m.mean(X) - X)
     return X
 
 
@@ -534,8 +548,21 @@ class Stage:
                     Z = Y[self.under.tri].mean(1)
                     self.apart = lambda j, f: np.linalg.norm(X[j] - Z[f], axis=1)
                     self.through = lambda f: back[f] & (np.linalg.norm(Y - mid[f], axis=1) > APART)
+                    # Where the top crosses the waistband behind him and at his sides.
+                    at = Y[(self.band < 0.02) & (Y[:, 1] > 0.05), 2].mean()
+                    self.waist = np.exp(-((X[:, 2] - at) / 0.05) ** 2) * np.clip((X[:, 1] + 0.01) / 0.03, 0, 1) * (w < 0.3) * np.clip(e / 0.03, 0, 1)
+                    self.waist = np.where(self.waist < 0.05, 0, self.waist)
+                    self.sleeves = np.clip((w - 0.4) / 0.2, 0, 1)
+                    # The front of each leg of the shorts down by its hem, and the thigh it goes on.
+                    front = np.clip((0.02 - Y[:, 1]) / 0.05, 0, 1) * np.clip(1.5 - character.read(self.shorts.data, 'from_hem') / 0.06, 0, 1)
+                    self.thigh = {}
+                    for s, sign in (('L', 1), ('R', -1)):
+                        on = {g.index for g in self.body.vertex_groups if g.name in (f'th1.{s}', f'th2.{s}', f'sn.{s}')}
+                        w = np.array([sum(g.weight for g in v.groups if g.group in on) for v in self.body.data.vertices])
+                        self.thigh[s] = front * (Y[:, 0] * sign > 0), [tuple(p.vertices) for p in self.body.data.polygons if w[list(p.vertices)].mean() > 0.5]
                     self.off = (self.under.rim | (self.band < 0.11))[self.under.tri].any(1)
-                x, side = meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off, self.apart)
+                c = {**c, 'shorts': self.lay_legs(iron(self.under, c['shorts']), S)}
+                x, side = meet(self.top, iron(self.top, c['shirt'], self.waist, self.sleeves), self.skirt, self.under, c['shorts'], self.off, self.apart)
                 c = self.cloth[i] = {**c, 'shirt': x, 'side': side, 'ironed': True}
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
@@ -552,6 +579,22 @@ class Stage:
         for update in self.moving:
             update(self, i)
         return S
+
+    def lay_legs(self, X, S):
+        """The leg of the shorts lies on the front of a thigh that's up against him, where it would stand up
+        in the fold of his hip as a corner over his top."""
+        bent = {s: np.clip((a - 70) / 30, 0, 1) for s, a in garments.bends(S)[0].items()}
+        if not max(bent.values()):
+            return X
+        B, pull = self.body_now()[0].tolist(), np.zeros_like(X)
+        for s, (k, faces) in self.thigh.items():
+            j = np.nonzero(k * bent[s] > 0)[0]
+            if len(j):
+                at, n, _ = garments.nearest(BVHTree.FromPolygons(B, faces), X[j])
+                d = X[j] - at
+                far = np.linalg.norm(d, axis=1)
+                pull[j] = (bent[s] * k[j] * ((d * n).sum(1) > 0) * np.maximum(0, far - ON_THIGH) / np.maximum(far, 1e-9))[:, None] * d
+        return X - self.under.smooth(pull, 4)
 
     def fold_away(self, gone):
         """What of the top is folded in under the shorts isn't drawn: it can't come out through them, or
@@ -593,18 +636,22 @@ class Stage:
             way = (nor * N).sum(1) > 0.25
             if always is not None:
                 way |= always
-            reach = 0.032
+            reach, out, on = 0.032, None, -0.013
             if shorts:  # (bunched in the fold of his hips, their front can come right out through his back)
-                out = self.through(f)
+                # (Where his thigh's well out there too, pulled up beside him, they only go as far as that.)
+                out, on = self.through(f), np.full(len(P), -0.013)
+                thigh = ((garments.nearest(skin, P[out])[0] - loc[out]) * nor[out]).sum(1)
+                on[out] = np.maximum(-0.013, np.minimum(thigh, 2.75 * (thigh - 0.008) - 0.013))
                 way, near = way | out, near | out
                 reach = np.where(out, 0.05, reach)
             if cuff is not None:  # (right up to the hem of a sleeve, if there's cloth over it and not just near it)
                 within = within | cuff & (np.linalg.norm(P - loc - h[:, None] * nor, axis=1) < 0.001)
-            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < reach) & (h > -0.007) & way, h + 0.009, 0), f
+            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < reach) & (h > -0.007) & way, np.maximum(0, h - on - 0.004), 0), f, out
         m, P, band = self.under, c['shorts'].copy(), self.band
+        skin = BVHTree.FromPolygons(self.body_now()[0].tolist(), [tuple(p.vertices) for p in self.body.data.polygons])
         for _ in range(3):
-            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135, shorts=True)
-            k = k * np.where((band < 0.105) | self.through(f), 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
+            loc, nor, k, f, out = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135, shorts=True)
+            k = k * np.where((band < 0.105) | out, 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
             if not k.any():
                 break
             # Its neighbors give a little too, so the band goes under as a whole.
@@ -627,7 +674,7 @@ class Stage:
             deep = past < np.where(near, -PIT / 3, -PIT)
             g.add([int(v) for v in skin[deep]], 1.0, 'REPLACE')
             g.add([int(v) for v in skin[~deep]], 0.0, 'REPLACE')
-        _, _, k, _ = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk], cuff=cuffs[self.trunk])
+        _, _, k, *_ = above(B[self.trunk], N[self.trunk], np.ones(len(self.trunk), bool), within[self.trunk], within[self.trunk], cuff=cuffs[self.trunk])
         g = self.body.vertex_groups['tuck']
         g.remove(range(len(self.body.data.vertices)))
         for v, w in zip(self.trunk, k):

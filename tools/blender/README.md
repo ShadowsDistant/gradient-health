@@ -166,12 +166,18 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
   Every picture's cloth is settled by itself and then eased along the rep: settled on from the picture
   before, one bad fold is handed on to the rest.
-  Skin more than `UNDER` inside an edge of the clothes isn't drawn (`character.hide_covered`), and with an
-  arm up `render.py` hides what of the bare arm folds back under the sleeve, whose hem stays a ring round
-  it and never stands further off it than `SNUG`. In the fold of the hip the top lies over whatever is only just above it (`into_crease`), and where it
-  does go in under the shorts the two meet along an even line (`meet`, done for each picture as it's posed).
-  Past that line the top isn't drawn (`fold_away`). Parts of the two that are more than `APART` from each other
-  as he stands never count as covering each other: folded double, the front of his shorts comes near his back.
+  Skin more than `UNDER` inside an edge of the clothes isn't drawn (`character.hide_covered`; up the legs of
+  the shorts, `UP_LEG`), and with an arm up `render.py` hides what of the bare arm folds back under the
+  sleeve, whose hem stays a ring round it and never stands further off it than `SNUG`.
+  In the fold of the hip the top lies over whatever is only just above it (`into_crease`).
+- **What `render.py` does to the cloth of each picture as it's posed** (so a change here doesn't cost a new
+  drape): folds too tight to draw are opened out, in the sleeves (`SLEEVE`) and where the top crosses the
+  waistband behind him sooner than elsewhere (`iron`); the leg of the shorts lies on a thigh that's up against
+  him instead of standing up in the fold as a corner (`lay_legs`, `ON_THIGH`); where the top goes in under
+  the shorts the two meet along an even line (`meet`), and past that line it isn't drawn (`fold_away`); and
+  shorts or skin that come out through the top go back under it (`tuck`), the shorts only as far as his thigh.
+  Parts of the two that are more than `APART` from each other as he stands never count as covering each
+  other: folded double, the front of his shorts comes near his back.
 - **`render.py`'s `ease_joints`** gets one move's joints ready for him, for everything that poses him (the
   checks and the kit too). The bakes' limbs snap: one that locks straight stops dead a few pictures before
   the body, a foot lands from 10 cm up in one picture. Each joint is eased over 45 ms along the way the body
@@ -197,9 +203,10 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     **The hem rule** (`SLID`): bare thigh within 3 cm of the hem of a leg of the shorts doesn't count as skin
     through the cloth. A leg of the shorts rides up as the hip bends, as real ones do, so what's bare there
     is a hem that sits a little higher, and in the picture that's all it looks like. It's still counted by
-    itself, as `hem`, and `gates.py` prints it. Skin with no hem near it is a hole, and has the same limit as
-    ever. **A hole** is the other way round: skin that should show in at the leg of the shorts and isn't
-    drawn (`character.hide_covered`, `UP_LEG`), which leaves a black notch at the hem.
+    itself, as `hem`, and `gates.py` prints it. It has to go on from the skin of his leg in the picture: a
+    patch of its own with cloth all round it, or with no hem near it, is skin through the cloth, and has the
+    same limit as ever. **A hole** is the other way round: skin that should show in at the leg of the shorts
+    and isn't drawn (`UP_LEG`), which leaves a black notch at the hem.
 - **`views.json`**: `"family or move": [azimuth, elevation, "why"]`. 0 is in front of a front-view move and
   his right side in a side-view one (90 his front, -90 his back). Alike moves get alike cameras. The third
   value is only for a camera that can't show the muscle and shouldn't try (a step-touch works the side of
