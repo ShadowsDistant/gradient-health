@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { root, check, section, done } from './lib.mjs';
+import { root, check, section, done, load } from './lib.mjs';
 import { changelog, entry, markdown, version, STORE_MAX } from '../scripts/release-notes.mjs';
 
 const script = join(root, 'scripts/release-notes.mjs');
@@ -54,6 +54,12 @@ const short = block('Short description');
 check('the short description is one line of 80 characters at most', !!short && !short.includes('\n') && short.length <= 80, short);
 const full = block('Full description');
 check('the full description is 4,000 characters at most', !!full && full.length <= 4000, full && full.length);
+// The number of exercises, wherever it's told (the README said 344, the listing 302 and a picture 296).
+const moves = Object.keys(load('src/data/moves.js', 'src/data/moves-access.js', 'src/data/moves-kinds.js').moves.MOVES).length;
+for (const f of ['README.md', 'docs/store/LISTING.md', 'scripts/store-assets.mjs']) {
+  const said = [...readFileSync(join(root, f), 'utf8').matchAll(/\b(\d{3}) (?:exercises|moves)\b/g)].map((m) => +m[1]);
+  check(`${f} tells the number of exercises there are (${moves})`, said.length > 0 && said.every((n) => n === moves), said);
+}
 const news = block('What\'s new');
 check(`the What's new block is ${v}'s store text`, news === e.store && listing.includes(`This is ${v}'s.`), news);
 const ci = readFileSync(join(root, '.github/workflows/android.yml'), 'utf8');

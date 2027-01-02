@@ -149,6 +149,8 @@ await page.waitForSelector('#screen[data-view="today"] .session');
 await page.waitForTimeout(1600);
 check('Look around first: Today, and no tour before the first workout', await page.evaluate(() => !document.querySelector('dialog.tour-sheet[open]')));
 check('the page draws edge to edge with the shell\'s insets', await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sat').trim() === '32px'));
+const blank = await page.evaluate(() => [...new Set(window.GH.CHANGELOG.flatMap((e) => e.items.map(([icon]) => icon)))].filter((icon) => !/<(path|circle|rect|line)/.test(window.GH.ui.icon(icon))));
+check('every note in What\'s new has an icon that draws', blank.length === 0, blank);
 check('status bar icons follow the page theme', await page.evaluate((d) => window.__bars === d, dark));
 
 section('Today');
@@ -344,7 +346,7 @@ await page.click('.rf-tab[data-tab="health"]');
 await page.waitForSelector('#screen[data-view="health"] .hl-tr', { timeout: 5000 }).catch(async (e) => { console.log('errors so far:', errors); await shot(page, 'fail-health'); throw e; });
 await page.waitForTimeout(300);
 const healthText = await page.locator('#screen').innerText();
-check('Health shows today\'s numbers from Health Connect', /Resting HR/.test(healthText) && /\d+ bpm/.test(healthText));
+check('Health shows today\'s numbers from Health Connect', /Resting HR/.test(healthText) && /\d+\s+bpm/.test(healthText)); // (the number and its unit are boxes of their own)
 check('trend sparklines drew', (await page.locator('#screen .hl-tr .sp-svg').count()) >= 4);
 await shot(page, '10-health');
 await page.locator('#screen .hl-tr').first().click();
@@ -362,7 +364,7 @@ check('the coach button sits at the top left', await page.locator('#topbar .rf-n
 await page.click('#topbar .coach-btn');
 await page.waitForSelector('dialog.chat-sheet[open] .chat-pill');
 await page.waitForTimeout(600);
-check('the chat says who answers: the on-device coach', /On this phone/.test(await page.locator('dialog.chat-sheet .chat-pill').innerText()));
+check('the chat says who answers: the built-in coach, with no model on the phone', /Built-in coach/.test(await page.locator('dialog.chat-sheet .chat-pill').innerText()));
 const grounding = await page.evaluate(() => window.GH.deviceCoach.facts(window.GH.ui.S, window.GH.ui.today(), 'How is my sleep?').join('\n'));
 check('the on-device coach gets the app\'s own answer from the data', /What the app worked out: You averaged \d+ h/.test(grounding), grounding.slice(0, 160));
 await shot(page, '10b-coach');

@@ -179,7 +179,7 @@ section('Rest and light days');
   workout(S, MON); workout(S, MON + 1);
   const w = W.snapshot(S, at(MON + 2, 9)).days[0];
   const rr = (() => { workout(R, MON); workout(R, MON + 1); return W.snapshot(R, at(MON + 2, 9)).days[0]; })();
-  check('on a light day: no workout today, tomorrow\'s named', w.kind === 'light' && w.title == null && w.next && w.next.in === 1 && w.week === 'ddlwwll', w);
+  check('on a light day: what it holds, and tomorrow\'s workout named', w.kind === 'light' && w.title === 'Walk and mobility' && !w.did && w.next && w.next.in === 1 && w.week === 'ddlwwll', w);
   check('on a rest day the same, as rest', rr.kind === 'rest' && rr.next && rr.next.in === 1 && rr.week === 'ddrwwrr', rr);
   // Friday done: the next workout is Monday's, three days on.
   workout(S, MON + 3); workout(S, MON + 4);
@@ -308,7 +308,7 @@ if (!has('javac') || !has('java')) {
       if (r.status !== 0) throw new Error((r.stderr || '').split('\n').filter((l) => !/^Picked up/.test(l)).slice(0, 10).join('\n'));
       return r.stdout.split('\n').slice(0, -1);
     };
-    const snapLines = (s) => (s ? [`snap\t${s.state}\t${s.from}\t${s.roll}\t${s.look}\t${s.days.length}`].concat(s.days.map((d) => [d.kind, d.title || '', d.min || 0, d.active ? 1 : 0, d.next ? d.next.in : 0, d.next ? d.next.title : '', d.next ? d.next.min : 0, d.streak, d.week].join('\t'))) : ['snap\tnone\t0\t4\tfrosted\t0']);
+    const snapLines = (s) => (s ? [`snap\t${s.state}\t${s.from}\t${s.roll}\t${s.look}\t${s.days.length}`].concat(s.days.map((d) => [d.kind, d.title || '', d.min || 0, d.active ? 1 : 0, d.next ? d.next.in : 0, d.next ? d.next.title : '', d.next ? d.next.min : 0, d.streak, d.week, d.did ? 1 : 0].join('\t'))) : ['snap\tnone\t0\t4\tfrosted\t0']);
     const nextOf = (line) => { const [state, label, title, detail, start, resume, streak, say, message] = line.split('\t'); return { state: Number(state), label, title, detail, start: start === '1', resume: resume === '1', streak: Number(streak), say, message: message === '1' }; };
     const weekOf = (line) => { const [state, marks, today, streak, doneN, planned, title, say] = line.split('\t'); return { state: Number(state), marks, today: Number(today), streak: Number(streak), done: Number(doneN), planned: Number(planned), title, say }; };
     // The zone this test runs in, for times made with at().
@@ -377,11 +377,16 @@ if (!has('javac') || !has('java')) {
       workout(S, MON + 1);
       const sWed = W.snapshot(S, at(MON + 2, 9));
       const wed = say(sWed, at(MON + 2, 9));
-      check('a light day: "Tomorrow" and its minutes, over tomorrow\'s workout', wed.state === 0 && wed.label === `Tomorrow · ${sWed.days[0].next.min} min` && wed.title === sWed.days[0].next.title && wed.detail === '' && !wed.start, wed);
+      check('a light day: what it holds, with Start, and tomorrow\'s workout after it', wed.state === 0 && wed.label === 'Light day today' && wed.title === 'Walk and mobility' && wed.detail === `Then tomorrow · ${sWed.days[0].next.title}` && wed.start && !wed.resume && wed.say.startsWith('Light day today: Walk and mobility. Next workout: Tomorrow, '), wed);
+      B.logLight(S, MON + 2, 'walk', true); B.logLight(S, MON + 2, 'mobility', true);
+      const sWed2 = W.snapshot(S, at(MON + 2, 19)), wed2 = say(sWed2, at(MON + 2, 19));
+      check('once both are done: "Done today" and what\'s next, as after a workout', wed2.state === 1 && wed2.label === 'Done today' && wed2.title === `Tomorrow · ${sWed2.days[0].next.title}` && !wed2.start, wed2);
       workout(S, MON + 3); workout(S, MON + 4);
       const sSat = W.snapshot(S, at(MON + 5, 9));
       const sat = say(sSat, at(MON + 5, 9));
-      check('on Saturday, Monday\'s by its weekday', sat.label === `Mon · ${sSat.days[0].next.min} min` && sat.title === sSat.days[0].next.title && sat.streak === sSat.days[0].streak && sat.say.startsWith('Next workout: Mon, '), sat);
+      check('on Saturday, Monday\'s by its weekday', sat.detail === `Then Mon · ${sSat.days[0].next.title}` && sat.streak === sSat.days[0].streak && sat.say.includes(' Next workout: Mon, '), sat);
+      const rest = (() => { const P = person({ profile: { lightDays: false } }); workout(P, MON); workout(P, MON + 1); const s = W.snapshot(P, at(MON + 2, 9)); return [say(s, at(MON + 2, 9)), s.days[0]]; })();
+      check('a rest day: "Tomorrow" and its minutes, over tomorrow\'s workout, nothing to start', rest[0].label === `Tomorrow · ${rest[1].next.min} min` && rest[0].title === rest[1].next.title && rest[0].detail === '' && !rest[0].start, rest);
       const tue = (() => { const P = person(); workout(P, MON); return say(W.snapshot(P, at(MON + 1, 9)), at(MON + 1, 9)); })();
       check('and on Tuesday, what comes after is two days on: "Then Thu"', tue.label.startsWith('Today · ') && tue.detail.startsWith('Then Thu · '), tue);
 

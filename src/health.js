@@ -819,7 +819,10 @@
     if (l.planned && !l.doneSets && !l.min) return null; // nothing of it done
     const start = l.startedAt, end = l.activeMs > 0 ? start + Math.max(60000, l.activeMs) : Math.max(l.endedAt, start + 60000);
     if (end - start > 4 * 3600000) return null; // (from before 1.16.1) checked in much later: no honest end time
-    return { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: hcType(l), title: l.title || 'Workout', notes: l.kind ? `${l.min || 0} min in Gradient Health` : `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
+    const rec = { id: recordId(l.day), start, end, version: Math.round(l.endedAt / 1000), type: hcType(l), title: l.title || 'Workout', notes: l.kind ? `${l.min || 0} min in Gradient Health` : `${l.doneSets || 0} of ${l.planned || 0} sets in Gradient Health` };
+    // (Heart rate read live goes along; Android saves it only where that's allowed.)
+    if (l.hr && l.hr.live && l.hr.pts) rec.hr = l.hr.pts.map(([s, b]) => [start + s * 1000, b]);
+    return rec;
   }
   const pendingWrites = {};
   const writeListeners = [];
@@ -919,10 +922,13 @@
     return want.filter((t) => !g.includes(t));
   }
 
-  // Light days: a walk from Health Connect ticks itself.
+  // Light days: a walk from Health Connect ticks itself. And a day whose session is a walk (or, for a
+  // seated plan, steady cardio in the chair: a wheelchair session) is done by one, once most of its
+  // minutes are (1.17, src/kinds.js logWalk).
   function afterSync(S, day) {
     const plan = B().todayPlan(S, day);
     if (plan.type === 'light' && !(plan.light && plan.light.walk)) return B().autoWalk(S, day);
+    if (plan.type === 'workout' && GH.kinds && GH.kinds.owns(plan.tpl) && B().from17(S, day)) return GH.kinds.logWalk(S, day, B().walkedMin(S, day), 'health-walk') || false;
     return false;
   }
 

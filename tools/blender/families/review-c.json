@@ -4,10 +4,15 @@
     "source": "Otago Exercise Programme (balance retraining exercises): tandem stance with support (stand with one foot directly in front of the other, heel touching toes, holding a firm support, stand tall and look ahead; hold, then swap feet); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: neuromotor exercise (static balance with a narrowed base)",
     "rules": [
       {
-        "say": "Heel to toe: the front heel meets the back toes on one line",
+        "say": "One foot right in front of the other: the heel meets the back toes",
         "m": "feetApart",
-        "lo": 25,
-        "hi": 27.5
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "both on one line",
+        "m": "feetAcross",
+        "hi": 1
       },
       {
         "say": "Both feet flat on the floor",
@@ -64,17 +69,8 @@
         "hi": 0.5
       }
     ],
-    "rig": {
-      "edits": [
-        {
-          "op": "feet",
-          "width": 1,
-          "toes": 3
-        }
-      ]
-    },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
-    "notes": "Heel to toe on one line: the ankles 26 cm apart and 2 cm across (were 20 apart and 6 across, the feet overlapping side by side), toes straight ahead; the hips raised half a centimetre so the knees are soft at 6 to 12 degrees (were bent 19). Hands stay on the wall; the small sway of the hold is kept."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Heel to toe on one line, one shoe length apart (the feet were 7 cm side by side). Hands stay on the wall; the small sway of the hold is kept."
   },
   "wallCalf": {
     "source": "ACE Exercise Library: Standing calf stretch (facing a wall, hands on it at shoulder height; one foot stepped back, its knee straight and heel on the floor, toes forward; lean in, bending the front knee, until the calf stretches, without forcing); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: static stretching to the point of mild tightness",
@@ -214,12 +210,25 @@
       {
         "say": "Fingertips behind the head: the hands up by it",
         "m": "wristHeight.N-shoulderHeight.N",
-        "lo": 8
+        "lo": 8,
+        "hi": 22
       },
       {
-        "say": "and close together behind it",
+        "say": "Close together behind it",
         "m": "handsApart",
         "hi": 32
+      },
+      {
+        "say": "They stay there as the elbows come forward",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 3
+      },
+      {
+        "say": "They stay there as the elbows come forward",
+        "m": "handsApart",
+        "when": "range",
+        "hi": 3
       },
       {
         "say": "Elbows up, level with the head",
@@ -271,11 +280,227 @@
       "edits": [
         {
           "op": "sit"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.647,
+            0.76,
+            -0.061
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -15.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.943,
+            -0.321,
+            -0.089
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -3.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.858,
+            0.101,
+            -0.504
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -3.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.676,
+            0.735,
+            -0.056
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 13.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.976,
+            -0.197,
+            -0.095
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 4.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.858,
+            0.101,
+            -0.504
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 2.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.495,
+            0.813,
+            0.307
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -60.4,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.766,
+            -0.383,
+            -0.516
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -2.6,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.858,
+            0.101,
+            -0.504
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 2.9,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.526,
+            0.785,
+            0.327
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 59.9,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.803,
+            -0.254,
+            -0.54
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 1.2,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.858,
+            0.101,
+            -0.504
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -2.1,
+          "pose": "a2"
         }
       ]
     },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
-    "notes": "Seated properly: thighs along the seat and shins upright with the feet flat under the knees (the shins sloped 58 degrees back under the chair, the ankles 21 past their range). The ease-off brings the elbows 24 degrees forward instead of 42, as the cue's \"a little\" says; open, they're in line with the shoulders."
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Seated properly: thighs along the seat and shins upright with the feet flat under the knees (the shins sloped 58 degrees back under the chair, the ankles 21 past their range). The ease-off brings the elbows 24 degrees forward instead of 42, as the cue's \"a little\" says; open, they're in line with the shoulders. His hands came round under his chin as the elbows came forward; they stay behind his head."
   },
   "quadStretchWall": {
     "source": "ACE Exercise Library: Standing quadriceps stretch (standing tall with a hand on a wall for balance; bend one knee and hold that foot or ankle behind you with the same-side hand, the heel toward the seat; knees together, the bent knee pointing at the floor, the low back not arched)",
@@ -404,13 +629,248 @@
         "say": "The trunk stays upright",
         "m": "trunkTilt",
         "hi": 8
+      },
+      {
+        "say": "Both hands rest on the front thigh",
+        "m": "wristHeight.N",
+        "lo": 54,
+        "hi": 70
+      },
+      {
+        "say": "The hands side by side on it",
+        "m": "handsApart",
+        "hi": 14
       }
     ],
     "open": {
       "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
     },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
-    "notes": "Half kneeling with the front foot flat; the front shin goes from upright to 25 degrees forward, the knee to just past the toes in line with them, the heel down. No change needed after the general pass. Open: the balance rule counts only the soles, not a knee on the floor, so the kneeling figure reads as standing on its front foot alone (the weight sits between that foot and the back knee, as it should)."
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Half kneeling with the front foot flat; the front shin goes from upright to 25 degrees forward, the knee to just past the toes in line with them, the heel down. No change needed after the general pass. Open: the balance rule counts only the soles, not a knee on the floor, so the kneeling figure reads as standing on its front foot alone (the weight sits between that foot and the back knee, as it should). His hands hung in the air in front of him; they rest on the front thigh now.",
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.031,
+            -0.984,
+            0.173
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -15.5,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.91,
+            -0.276,
+            -0.308
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -49.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.977,
+            -0.208,
+            0.049
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 5.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.451,
+            -0.892,
+            0.033
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 78.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.271,
+            -0.385,
+            0.882
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 42.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.977,
+            -0.208,
+            0.049
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -44.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.035,
+            -0.985,
+            0.17
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -15.8,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.888,
+            -0.347,
+            -0.302
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -47.7,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.958,
+            -0.283,
+            0.052
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 4.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.416,
+            -0.907,
+            0.058
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 77.8,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.284,
+            -0.433,
+            0.856
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 35.5,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.958,
+            -0.283,
+            0.052
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -40.0,
+          "pose": "b"
+        }
+      ]
+    }
   },
   "seatBoxing": {
     "source": "ACE Exercise Library: Jab and cross (guard with the fists up by the chin; each punch straight out at shoulder height, the elbow not locked, and straight back to the guard), done seated as ACSM's Guidelines for Exercise Testing and Prescription 11th ed. describes seated aerobic exercise (sitting tall, feet flat)",

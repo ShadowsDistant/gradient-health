@@ -81,6 +81,9 @@
   const foodModeOf = (p) => U.answers.foodMode(p || Q);
 
   let Q = null;       // the draft answers
+  // (A seated plan's days off hold cardio in the chair, never a walk.)
+  const seatedQ = () => B().seatedPlan(Q || (U.S && U.S.profile));
+  const walkWord = () => (seatedQ() ? 'seated cardio' : 'walk');
   let mode = 'new';   // 'new' set-up, 'edit' (every screen), 'one' (a single screen with Save)
   let only = null;    // the screen 'one' mode edits
   let cur = null;     // the screen showing (by id, so the list can change under it)
@@ -134,6 +137,8 @@
     p.heightCm = lb ? (Q._hft > 0 ? Math.round((Q._hft * 12 + (Q._hin || 0)) * 2.54) : null) : (Q._hcm > 0 ? Math.round(Q._hcm) : null);
     const weaker = (s) => (s === 'R' ? 'L' : s === 'L' ? 'R' : null);
     p.lead = { arm: weaker(Q._strongArm), leg: weaker(Q._strongLeg) };
+    // (Set-up's dumbbells are a pair of each unless it's told otherwise.)
+    if (mode === 'new' && p.equipment && (p.equipment.db || []).length && p.equipment.pair == null) p.equipment = Object.assign({}, p.equipment, { pair: true });
     p.weekdays = Q.weekdays.length >= 2 ? Q.weekdays.slice().sort((a, b) => a - b) : null;
     if (p.weekdays) p.days = p.weekdays.length;
     // A first run with no days picked: the usual spread, turned so today is a workout day.
@@ -842,6 +847,7 @@
       return `<p class="ob-more-label">${name}</p><div class="ob-chips">${list.map((w) => listChip(`equipment.${k}`, w, `${w} ${u}`, (eq[k] || []).includes(w), 'num', true)).join('')}</div>
         ${addRow(k, u)}`;
     };
+    const pair = has.db ? `<div class="ob-pair">${pairRow(eq)}</div>` : '';
     const exact = has.db || has.kb ? more('weights', 'Exact weights', `${unitsSeg()}${has.db ? weights('db', 'Dumbbells') : ''}${has.kb ? weights('kb', 'Kettlebells') : ''}`, false, [has.db ? `Dumbbells: ${eq.db.slice().sort((a, b) => a - b).join(', ')} ${u}` : '', has.kb ? `Kettlebells: ${eq.kb.slice().sort((a, b) => a - b).join(', ')} ${u}` : ''].filter(Boolean).join(' · ')) : '';
     const house = more('house', 'Around the house', `<ul class="rf-list">
         ${U.sw('Chair or couch', eq.chair !== false, bind('equipment.chair'))}
@@ -851,8 +857,13 @@
         ${eq.band ? U.sw('Door anchor for the band', eq.door, bind('equipment.door')) : ''}
         ${eq.ball ? U.sw('It\'s OK to slam the ball', eq.ballSlam, bind('equipment.ballSlam')) : ''}
       </ul>`, false, 'A chair, a wall, a towel: used if you have them');
-    return group(both ? 'At home' : 'What do you have?', `${chips}${exact}${house}`);
+    return group(both ? 'At home' : 'What do you have?', `${chips}${pair}${exact}${house}`);
   }
+  // 1.17: one dumbbell of each weight, or two (equipment.pair): the moves that hold one in each hand
+  // need a pair. Set-up takes a pair unless told; someone from before is asked here, with neither
+  // picked, and until then their plan stays as it was.
+  const pairRow = (eq) => `<p class="ob-more-label">${eq.pair == null && mode !== 'new' ? 'Do you have a pair of each dumbbell?' : 'Dumbbells'}</p>${U.seg('pair', [['two', 'A pair of each'], ['one', 'Just one of each']], eq.pair === false ? 'one' : eq.pair || mode === 'new' ? 'two' : '', 'A pair of each dumbbell, or one', ' data-on="obPair"')}`;
+  U.on.obPair = (el, ev, v) => { if (!Q) return; Q.equipment.pair = v === 'two'; U.haptic('select'); draw(); };
   function gymKit(both) {
     const pick = Q._preset || null;
     const cards = Object.entries(B().GYM_PRESETS).map(([id, pr]) => opt({ act: 'obPreset', arg: id, icon: id === 'full' ? 'dumbbell' : id === 'basic' ? 'bolt' : 'home', tone: id === 'full' ? 'violet' : id === 'basic' ? 'indigo' : 'teal', title: pr.name, sub: PRESET_SUB[id], on: pick === id, cls: 'is-compact' })).join('');
@@ -1015,7 +1026,7 @@
   // The last screen of each path says reminders come on (src/ui/notify.js), over the button that
   // finishes: Android may ask about them next.
   const withReminders = (a) => {
-    const h = U.notifySetupHint ? U.notifySetupHint(workoutsOn()) : '';
+    const h = U.notifySetupHint ? U.notifySetupHint(workoutsOn(), seatedQ()) : '';
     return h ? Object.assign({ hint: h }, a) : a;
   };
   AFTER.reveal = (el) => {
@@ -1100,7 +1111,7 @@
     // (A session of another kind shows its own glyph: intervals, a walk, a flow, core, balance.)
     const KIND_ICON = { I: 'conditioning', W: 'mobility', F: 'mobility', C: 'abs', B: 'balance' };
     const dot = (d) => (d.kind !== 'work' ? (d.kind === 'light' ? U.icon('leaf') : '') : d.k === 'W' ? U.icon('act-walk') : d.k ? U.groupIcon(KIND_ICON[d.k]) : U.icon('dumbbell'));
-    const dayCell = (d) => `<li class="rv-day is-${d.kind}${d.today ? ' is-today' : ''}" aria-label="${U.esc(`${d.today ? 'Today' : DAY_NAMES[d.wd]}: ${d.kind === 'work' ? d.title : d.kind === 'light' ? 'walk and stretch' : 'rest'}`)}"><span class="rv-wd">${d.today ? 'Today' : DAYS[d.wd]}</span><span class="rv-dot">${dot(d)}</span></li>`;
+    const dayCell = (d) => `<li class="rv-day is-${d.kind}${d.today ? ' is-today' : ''}" aria-label="${U.esc(`${d.today ? 'Today' : DAY_NAMES[d.wd]}: ${d.kind === 'work' ? d.title : d.kind === 'light' ? `${walkWord()} and stretch` : 'rest'}`)}"><span class="rv-wd">${d.today ? 'Today' : DAYS[d.wd]}</span><span class="rv-dot">${dot(d)}</span></li>`;
     return `<div class="ob-reveal" data-key="reveal" data-ready>
       <div class="rv-hero">
         <span class="rv-badge" aria-hidden="true">${U.icon('check')}</span>
@@ -1109,7 +1120,7 @@
         <p class="rv-sub">${U.esc(lean)}</p>
       </div>
       <div class="rv-week-box"><ol class="rv-week" aria-label="Your next 7 days">${r.days.map(dayCell).join('')}</ol>
-        <p class="rv-week-foot">${U.esc(`Next 7 days: ${U.plural(n, 'workout')}${rest ? ', with a walk and a stretch on the days between' : ''}. Miss one and the week moves forward.`)}</p></div>
+        <p class="rv-week-foot">${U.esc(`Next 7 days: ${U.plural(n, 'workout')}${rest ? `, with ${seatedQ() ? 'seated cardio' : 'a walk'} and a stretch on the days between` : ''}. Miss one and the week moves forward.`)}</p></div>
       ${firstCard(r)}
       ${whyBlock(r)}
       ${kindsBlock(r)}
@@ -1497,7 +1508,7 @@
       + group('Workouts a week', `<div class="ob-pad ob-center">${U.stepper('obDays', Q.days, 2, 6, 'Workouts a week', bind('days', 'num', true))}</div>`)
       + group('Which days (optional)', `<div class="ob-chips">${DAYS.map((d, i) => listChip('weekdays', i, d, Q.weekdays.includes(i), 'num', true)).join('')}</div>`, hint)
       + group('Minutes per workout', `<div class="ob-pad"><div class="ob-slider-value t-title-2 rf-num" id="obMin">${Q.minutes} min</div><div class="rf-slider"><div class="rf-slider-control"><input class="rf-slider-input" type="range" min="10" max="60" step="5" value="${Q.minutes}" aria-label="Minutes per workout" aria-valuetext="${Q.minutes} minutes" ${bind('minutes', 'num')}></div></div></div>`, 'Short on time? A 12 to 15 minute version is a tap away.')
-      + group('', `<ul class="rf-list">${U.sw('Walk-and-stretch days', Q.lightDays !== false, bind('lightDays'), 'A walk and 5 minutes of stretching on days off. They count for your streak.')}</ul>`);
+      + group('', `<ul class="rf-list">${U.sw(seatedQ() ? 'Seated cardio and stretch days' : 'Walk-and-stretch days', Q.lightDays !== false, bind('lightDays'), `${seatedQ() ? 'Seated cardio' : 'A walk'} and 5 minutes of stretching on days off. They count for your streak.`)}</ul>`);
   };
   AFTER.schedule = (el) => {
     const r = el.querySelector('input[type="range"]');
@@ -1542,10 +1553,10 @@
     const eq = Q.equipment;
     const weights = (k) => {
       const list = [...new Set(WEIGHTS[k][u].concat(eq[k] || []))].sort((a, b) => a - b);
-      return `<div class="ob-chips">${list.map((w) => listChip(`equipment.${k}`, w, `${w} ${u}`, (eq[k] || []).includes(w), 'num')).join('')}</div>
+      return `<div class="ob-chips">${list.map((w) => listChip(`equipment.${k}`, w, `${w} ${u}`, (eq[k] || []).includes(w), 'num', k === 'db')).join('')}</div>
         ${addRow(k, u)}`;
     };
-    return group('Dumbbells', weights('db'), 'Tap each weight you own, pairs or singles.')
+    return group('Dumbbells', weights('db') + ((eq.db || []).length ? `<div class="ob-pair">${pairRow(eq)}</div>` : ''), (eq.db || []).length ? 'With one of each, your plan uses one-arm versions and moves you hold in both hands.' : 'Tap each weight you own.')
       + group('Kettlebells', weights('kb'))
       + group('Other equipment', `<ul class="rf-list">
           ${U.sw('Small ball or medicine ball', eq.ball, bind('equipment.ball', '', true))}
@@ -1641,7 +1652,7 @@
     const rows = [];
     for (let wd = 0; wd < 7; wd++) {
       const t = tpl.find((x) => x.offset === wd);
-      rows.push(U.row({ title: DAYS[wd], detail: t ? U.esc(B().templateTitle(t.units)) : p.lightDays !== false ? 'Walk and stretch' : 'Rest', cls: t ? 'plan-day-work' : 'plan-day-light' }));
+      rows.push(U.row({ title: DAYS[wd], detail: t ? U.esc(B().templateTitle(t.units)) : p.lightDays !== false ? `${U.cap(walkWord())} and stretch` : 'Rest', cls: t ? 'plan-day-work' : 'plan-day-light' }));
     }
     const kg = p.weightKg;
     const proteinG = kg && p.protein.track !== false ? Math.round(p.protein.perLb * kg * B().LB_PER_KG) : null;

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { root, check, section, done } from './lib.mjs';
 import { seedBridge } from './fixtures.mjs';
+import { actBridge } from './actfixture.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -23,6 +24,7 @@ async function open(make, arg) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.clock.install({ time: new Date('2026-10-21T08:10:00') });
   await page.addInitScript(seedBridge);
+  await page.addInitScript(actBridge);
   await page.goto('file://' + join(root, 'dist/gradient-health.html'));
   await page.waitForSelector('.onboard:not([hidden])');
   await page.evaluate(make, arg);
@@ -182,6 +184,123 @@ section('A walk stopped early, and an interval session skipped through');
     check('and it\'s saved so: no sets, no hard minutes, no streak day', log.kind === 'intervals' && log.sets === 0 && log.hard === 0 && !log.done, log);
     await ctx.close();
   }
+}
+
+section('Counted and named the same everywhere (src/tally.js)');
+const quiet = () => { const U = window.GH.ui; U.S.profile.prefs.figure = 'flat'; U.S.seen.howto = Object.fromEntries(Object.keys(window.GH.moves.MOVES).map((id) => [id, 1])); window.GH.store.save(U.S); };
+const textOf = (page, sel) => page.evaluate((s) => { const el = document.querySelector(s); return el && !el.closest('[hidden]') ? el.innerText.replace(/\s+/g, ' ').trim() : null; }, sel);
+{
+  const { ctx, page } = await open(play, { weeks: 0, p: { goals: ['fat'], experience: '1to3', recentActivity: 'some', days: 3, minutes: 20, likes: ['auto'], breath: 'bursts', blocker: 'new', sure: 'fairly' } });
+  await page.evaluate(quiet);
+  const card = await textOf(page, '#screen .session');
+  check('Today: "About 20 min · 5 moves", and See the moves', /About \d+ min · \d+ moves/.test(card) && /See the moves/.test(card) && !/exercise/i.test(card), card);
+  // Started from Plan, and tucked away there: the way back shows at once, on that tab.
+  await page.click('.rf-tab[data-tab="plan"]');
+  await page.clock.runFor(900); await page.waitForTimeout(500);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('#screen .pw-ex-meta')].map((x) => x.textContent.trim()));
+  check('Plan\'s rows: "3 × 20 s", the easy walk "2 min"', rows.includes('3 × 20 s') && rows.includes('2 min') && !rows.some((t) => /^1 × |\d{3} s/.test(t)), rows);
+  await page.evaluate(() => { const U = window.GH.ui; U.act.startWorkout(); for (let i = 0; i < 9; i++) window.GH.brain.completeStep(U.S, {}); });
+  await page.clock.runFor(900); await page.waitForTimeout(400);
+  await page.evaluate(() => window.__gh.back());
+  await page.clock.runFor(700); await page.waitForTimeout(300);
+  await page.click('dialog.leave-sheet [data-act="plKeep"]');
+  await page.clock.runFor(1200); await page.waitForTimeout(400);
+  const cap = await page.evaluate(() => { const a = document.getElementById('accessory'); return { hidden: a.hidden, text: a.innerText.replace(/\s+/g, ' '), tab: window.GH.ui.route.tab, label: a.querySelector('[data-act="resumeWorkout"]') && a.querySelector('[data-act="resumeWorkout"]').getAttribute('aria-label') }; });
+  check('the workout capsule comes up on the tab it was started from, with its minutes', !cap.hidden && cap.tab === 'plan' && /Intervals \d+ of 20 min/.test(cap.text) && /\d+ of 20 minutes done/.test(cap.label), cap);
+  const pw = await textOf(page, '#screen .pw-prog');
+  check('and Plan says the same', pw && cap.text.includes(pw) && /of 20 min$/.test(pw), [pw, cap.text]);
+  await ctx.close();
+}
+{
+  // A mobility goal: a flow's one-sided stretches say Switch sides, and the other side starts by itself.
+  const { ctx, page } = await open(play, { weeks: 0, p: { goals: ['mobility'], experience: 'lt1', days: 3, minutes: 25, likes: ['flows'], breath: 'easy', blocker: 'new', sure: 'fairly' } });
+  await page.evaluate(quiet);
+  const ok = await page.evaluate(() => {
+    const U = window.GH.ui, S = U.S;
+    U.act.startWorkout();
+    return S.active && S.active.session.kind;
+  });
+  check('(a flow today)', ok === 'flow', ok);
+  // To the first one-sided stretch.
+  await page.evaluate(() => { const U = window.GH.ui, A = U.S.active; while (!A.steps[A.idx].side) window.GH.brain.completeStep(U.S, {}); U.openMobility(); U.openPlayer(); });
+  await page.clock.runFor(800); await page.waitForTimeout(300);
+  const first = await textOf(page, '#player .pl-side'), eye = await textOf(page, '#player .pl-eyebrow');
+  check('the first side says so, and the block counts its moves', /^(Left|Right) leg first/.test(first || '') && /· move \d+ of \d+$/.test(eye || ''), [first, eye]);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  await page.click('#player [data-act="plStartTimer"]');
+  const secs = await page.evaluate(() => { const A = window.GH.ui.S.active; return A.steps[A.idx].work; });
+  for (let i = 0; i < secs + 4; i++) await page.clock.fastForward(1000);
+  await page.waitForTimeout(200);
+  const second = await page.evaluate(() => ({ side: (document.querySelector('#player .pl-side') || {}).innerText, eye: (document.querySelector('#player .pl-eyebrow') || {}).innerText, go: !!document.querySelector('#player [data-act="plGo"]'), count: (document.querySelector('#player .pl-count') || {}).textContent }));
+  check('then "Switch sides" with the other, after a changeover that starts by itself', /Switch sides/.test(second.side || '') && second.go, second);
+  check('the same move of the flow still', second.eye === eye, [second.eye, eye]);
+  await page.screenshot({ path: join(root, 'build', `ui-kinds-switch${dark ? '-dark' : ''}.png`) }).catch(() => {});
+  await ctx.close();
+}
+
+section('A planned walk: the GPS recorder, or the timer indoors');
+{
+  const who = { weeks: 0, p: { goals: ['fat'], experience: '1to3', recentActivity: 'some', days: 3, minutes: 25, likes: ['auto'], breath: 'easy', blocker: 'new', sure: 'fairly' } };
+  const { ctx, page } = await open(play, who);
+  await page.evaluate(quiet);
+  const float = await textOf(page, '#float'), card = await textOf(page, '#screen .session');
+  check('Today\'s button is Start walk, the timer a quiet choice beside it', float === 'Start walk' && /Indoors\? Use the timer/.test(card) && /About \d+ min(?! ·)/.test(card), [float, card]);
+  await page.click('#float [data-act="startWalk"]');
+  await page.clock.runFor(900); await page.waitForTimeout(400);
+  const ask = await page.evaluate(() => { const d = document.querySelector('dialog.at-sheet[open]'); return d ? d.innerText.replace(/\s+/g, ' ') : null; });
+  check('location is asked for with its reasons first', ask && /To track your walk/.test(ask) && /Precise location/.test(ask), ask);
+  await page.click('dialog.at-sheet [data-act="actPerm"]');
+  await page.clock.runFor(1500); await page.waitForTimeout(400);
+  check('then the recorder is up, looking for GPS', await page.evaluate(() => { const S = window.GH.ui.S; return !document.getElementById('actlive').hidden && S.actLive && S.actLive.type === 'walk' && !S.active; }));
+  for (let i = 0; i < 12 && !(await page.evaluate(() => window.GH.ui.S.actLive && window.GH.ui.S.actLive.goAt)); i++) { await page.clock.runFor(1000); await page.evaluate(() => { const b = document.querySelector('#actlive [data-act="alGo"]'); if (b) b.click(); }); await page.waitForTimeout(60); }
+  await page.clock.runFor(5000); await page.waitForTimeout(200);
+  const capt = await textOf(page, '#actlive [data-live="cap"]');
+  check('it counts toward the plan\'s minutes', /^of \d+ min planned$/i.test(capt || ''), capt);
+  await page.screenshot({ path: join(root, 'build', `ui-kinds-gps${dark ? '-dark' : ''}.png`) }).catch(() => {});
+  await page.clock.fastForward(26 * 60000); await page.clock.runFor(4000); await page.waitForTimeout(400);
+  const over = await textOf(page, '#actlive [data-live="cap"]');
+  check('and says when they\'re walked', /Today's walk done/i.test(over || ''), over);
+  await page.evaluate(() => window.__act.stopOutside && window.__act.stopOutside());
+  await page.evaluate(() => window.GH.ui.actResume(false, true));
+  await page.clock.runFor(1500); await page.waitForTimeout(500);
+  const end = await page.evaluate(() => { const U = window.GH.ui, S = U.S, l = S.log[S.log.length - 1]; return { view: U.route.view, kind: l.kind, src: l.src, min: l.min, done: window.GH.brain.calendar(S, U.today()).days[U.today()].done, toast: document.querySelector('.rf-toast') ? document.querySelector('.rf-toast').innerText : '' }; });
+  check('finishing it completes the day: the walk logged once, with its summary open', end.view === 'activity' && end.kind === 'walk' && end.src === 'activity' && end.min >= 25 && end.done, end);
+  await ctx.close();
+}
+{
+  const who = { weeks: 0, p: { goals: ['fat'], experience: '1to3', recentActivity: 'some', days: 3, minutes: 25, likes: ['auto'], breath: 'easy', blocker: 'new', sure: 'fairly' } };
+  const { ctx, page } = await open(play, who);
+  await page.evaluate(quiet);
+  await page.click('#screen [data-act="startWorkout"]');
+  await page.waitForSelector('.player:not([hidden]) .pl-name', { timeout: 8000 });
+  await page.clock.runFor(700); await page.waitForTimeout(200);
+  check('the timer is the plan\'s own, in parts: "Walk · part 1 of 3"', await textOf(page, '#player .pl-eyebrow') === 'Walk · part 1 of 3', await textOf(page, '#player .pl-eyebrow'));
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  const run = async (n) => { for (let i = 0; i < n; i++) await page.clock.fastForward(1000); await page.waitForTimeout(80); };
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(3 + 120 + 3 + 300 + 1);
+  // Kept for later five minutes into the long part: that part goes on from there.
+  await page.evaluate(() => window.__gh.back());
+  await page.clock.fastForward(600); await page.waitForTimeout(200);
+  await page.click('dialog.leave-sheet [data-act="plKeep"]');
+  await page.clock.fastForward(900); await page.waitForTimeout(200);
+  await page.clock.fastForward(40 * 60000);
+  await page.click('#float [data-act="resumeWorkout"]');
+  await page.clock.fastForward(900); await page.waitForTimeout(300);
+  const back = await page.evaluate(() => ({ amount: document.querySelector('#player .pl-amount').innerText.replace(/\s+/g, ' '), btn: document.querySelector('#player .pl-actions .rf-btn').textContent.trim(), cut: window.GH.ui.S.active.cut, of: window.GH.ui.S.active.steps[1].work }));
+  const left = back.of - back.cut;
+  check('kept for later in the middle of a walk, the part goes on from there: what\'s left, and Carry on', back.cut >= 298 && back.cut <= 302 && back.amount.startsWith(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`.replace(/:00$/, '')) && /left of 21 minutes/.test(back.amount) && back.btn === 'Carry on', back);
+  await page.click('#player [data-act="plStartTimer"]');
+  await run(5);
+  const clock = await textOf(page, '#player .pl-count');
+  const secs = (t) => t.split(':').reduce((a, x) => a * 60 + Number(x), 0);
+  check('and the clock with it', Math.abs(secs(clock) - (left - 2)) <= 2, [clock, left]);
+  await run(60);
+  await page.click('#player [data-act="plStopEarly"]');
+  await page.clock.fastForward(700); await page.waitForTimeout(300);
+  const ck = await textOf(page, '#player .pl-pad');
+  check('stopped a minute later: 8 minutes walked (2, 5 and 1), none of them lost or counted twice', /^8 of 2\d minutes done/.test(ck || ''), ck);
+  await ctx.close();
 }
 
 section('Nothing logged an error');

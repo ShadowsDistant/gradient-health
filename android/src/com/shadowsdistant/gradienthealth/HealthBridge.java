@@ -160,6 +160,8 @@ final class HealthBridge {
     static final String WRITE_ROUTE = "android.permission.health.WRITE_EXERCISE_ROUTE";
     static final String WRITE_DISTANCE = "android.permission.health.WRITE_DISTANCE";
     static final String WRITE_ACTIVE_CALORIES = "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED";
+    // [hr] The heart rate read live during a workout or an activity (HeartRate), saved with it.
+    static final String WRITE_HEART_RATE = "android.permission.health.WRITE_HEART_RATE";
     private static final String[][] EXTRA = {
             {"writeExercise", WRITE_EXERCISE},
             {"writeNutrition", WRITE_NUTRITION},
@@ -167,6 +169,7 @@ final class HealthBridge {
             {"writeRoute", WRITE_ROUTE},
             {"writeDistance", WRITE_DISTANCE},
             {"writeActiveKcal", WRITE_ACTIVE_CALORIES},
+            {"writeHeartRate", WRITE_HEART_RATE},
     };
 
     private static ScheduledExecutorService executor;
@@ -303,8 +306,9 @@ final class HealthBridge {
     /**
      * Saves one finished workout as an exercise session and answers once with
      * window.__gh.onHealthWrite({id, ok, error?}). {@code json} is
-     * {id, start, end (epoch ms), type (an EXERCISE_NAMES entry), title, notes?}. The id becomes the
-     * record's clientRecordId, so saving the same workout again updates it instead of adding a copy.
+     * {id, start, end (epoch ms), type (an EXERCISE_NAMES entry), title, notes?, hr?: [[t, bpm], ...]}.
+     * The id becomes the record's clientRecordId, so saving the same workout again updates it instead
+     * of adding a copy. hr (read live by the app) is saved beside it when that's allowed.
      */
     static void writeWorkout(final MainActivity activity, final String json) {
         executor().execute(new Runnable() {
@@ -357,6 +361,7 @@ final class HealthBridge {
                     }
                     List<Record> records = new ArrayList<Record>();
                     records.add(builder.build());
+                    addHeartRate(activity, records, in.optJSONArray("hr"), clientId, in.optLong("version", 1L), start, end, startOffset, endOffset);
                     manager.insertRecords(records, executor(),
                             new OutcomeReceiver<InsertRecordsResponse, HealthConnectException>() {
                                 @Override
@@ -537,7 +542,8 @@ final class HealthBridge {
      * its route when the route permission is granted, plus a distance and an active-calories record
      * when the page passes them (it only does when no watch recorded them). {@code json} is
      * {id, type (walk, run, hike, cycle, other), title, start, end (epoch ms), distanceM|null,
-     * activeKcal|null, route: [[t, lat, lon, alt|null], ...]}. The record ids come from the id, so
+     * activeKcal|null, route: [[t, lat, lon, alt|null], ...], hr?: [[t, bpm], ...] (read live by the
+     * app)}. The record ids come from the id, so
      * saving again updates the records instead of adding copies, and a distance or calorie record from
      * an earlier save is deleted when a later save leaves it out (a watch's data arrived since).
      * Answers once with {id, ok, error?, route, distance, activeKcal}: the last three say what was written.
@@ -619,6 +625,8 @@ final class HealthBridge {
                         stale.add(RecordIdFilter.fromClientRecordId(ActiveCaloriesBurnedRecord.class, base + "-kcal"));
                     }
 
+                    addHeartRate(context, records, in.optJSONArray("hr"), base, now, start, end, startOffset, endOffset);
+
                     final String clientId = id;
                     final boolean routeWritten = withRoute;
                     manager.insertRecords(records, executor(),
@@ -673,6 +681,35 @@ final class HealthBridge {
             o.put("activeKcal", kcal);
             callback.done(o.toString());
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * [hr] The heart rate the app read live, [[t, bpm], ...], as a record of its own beside the
+     * session's, when the person allowed saving heart rate. Times outside the session and rates no
+     * heart has are left out.
+     */
+    private static void addHeartRate(Context context, List<Record> records, JSONArray in, String clientId, long version,
+                                     Instant start, Instant end, ZoneOffset startOffset, ZoneOffset endOffset) {
+        if (in == null || in.length() == 0 || !isGranted(context, WRITE_HEART_RATE)) {
+            return;
+        }
+        List<HeartRateRecord.HeartRateSample> samples = new ArrayList<HeartRateRecord.HeartRateSample>();
+        long last = 0L;
+        for (int i = 0; i < in.length() && samples.size() < 5000; i++) {
+            JSONArray p = in.optJSONArray(i);
+            long t = p == null ? 0L : p.optLong(0, 0L);
+            long bpm = p == null ? 0L : p.optLong(1, 0L);
+            if (t <= last || t < start.toEpochMilli() || t > end.toEpochMilli()
+                    || bpm < HeartRateLogic.MIN_BPM || bpm > HeartRateLogic.MAX_BPM) {
+                continue;
+            }
+            last = t;
+            samples.add(new HeartRateRecord.HeartRateSample(bpm, Instant.ofEpochMilli(t)));
+        }
+        if (!samples.isEmpty()) {
+            records.add(new HeartRateRecord.Builder(activityMetadata(clientId + "-hr", version), start, end, samples)
+                    .setStartZoneOffset(startOffset).setEndZoneOffset(endOffset).build());
         }
     }
 

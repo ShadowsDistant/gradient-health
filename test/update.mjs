@@ -48,6 +48,17 @@ section('The automatic check: once a day at most');
   check('it waits a few seconds after the app opens or comes back', UP.AUTO_DELAY >= 3000 && UP.AUTO_DELAY <= 10000, UP.AUTO_DELAY);
 }
 
+section('What downloads by itself');
+{
+  const g = GH.update.getting, H = 36e5, T = 1.8e12;
+  const st = { phase: 'available', installed: { versionName: '1.16.1', versionCode: 10 }, latest: { versionName: '1.17.0', versionCode: 11 } };
+  check('a new version found, with the daily check on, on Wi-Fi', g({ auto: true }, st, T, true) === true);
+  check('not on a counted network, nor with the check off or not asked yet', !g({ auto: true }, st, T, false) && !g({ auto: false }, st, T, true) && !g({ auto: null }, st, T, true));
+  check('not one put away with Not now, nor a newer build of the same version', !g({ auto: true, dismissed: '1.17.0' }, st, T, true) && !g({ auto: true }, Object.assign({}, st, { latest: { versionName: '1.16.1', versionCode: 11 } }), T, true));
+  check('one that stopped: again after six hours', !g({ auto: true, triedAt: T - 5 * H }, Object.assign({}, st, { phase: 'failed', step: 'download' }), T, true) && g({ auto: true, triedAt: T - 7 * H }, Object.assign({}, st, { phase: 'failed', step: 'download' }), T, true));
+  check('nothing to do while it downloads or once it\'s here', ['downloading', 'verifying', 'ready', 'installing', 'checking'].every((phase) => !g({ auto: true }, Object.assign({}, st, { phase }), T, true)));
+}
+
 section('Today\'s card, and Not now');
 {
   const st = (name, code) => ({ phase: 'available', installed: INSTALLED, latest: { versionName: name, versionCode: code, size: 4.8e7, notes: '' } });

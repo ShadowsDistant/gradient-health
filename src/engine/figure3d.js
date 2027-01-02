@@ -21,6 +21,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { trackFor, poseAt, useBakes, hashOf } from './motion.js';
+import { phaseAt, glowFor } from './phase.js';
 
 const G = typeof window !== 'undefined' ? window : globalThis;
 const GH = G.GH || (G.GH = {});
@@ -838,6 +839,7 @@ const HINTS = {
   // Arms crossed: each hand on the other side of the trunk, the elbows at its sides.
   seatBrace: { handZ: { N: -7, F: -7 }, flare: { N: 12, F: 12 } },
   seatLean: { handZ: { N: -8, F: -8 }, flare: { N: 12, F: 12 } }, seatHinge: { handZ: { N: -8, F: -8 }, flare: { N: 12, F: 12 } },
+  standKneeCrunch: { handZ: { N: -7, F: -7 }, flare: { N: 12, F: 12 } },
   // Pushing against your own hand: the working palm up for a curl (the other hand on top of the
   // wrist), down for a triceps press (the other hand under it).
   seatSelfCurl: { palm: { N: 'up', F: 'down' } }, seatSelfPress: { palm: { N: 'down', F: 'up' } },
@@ -2133,7 +2135,7 @@ class Equipment {
       const it = { e, parts: {} };
       const hs = hands(e);
       if (e.type === 'db') {
-        for (const s of hs) it.parts[s] = this.db(E, M);
+        for (const s of e.one ? ['N'] : hs) it.parts[s] = this.db(E, M); // (one: a single dumbbell in both hands)
       } else if (e.type === 'kb') {
         it.parts.kb = this.kb(E, M);
       } else if (e.type === 'ball') {
@@ -2256,9 +2258,10 @@ class Equipment {
         g.position.copy(arch('N').lerp(arch('F'), 0.5));
         g.quaternion.copy(frameQ(V3(0, 1, 0), V3().crossVectors(J.lat, V3(0, 1, 0))));
       } else if (e.type === 'db') {
-        for (const s of hs) {
+        for (const s of e.one ? ['N'] : hs) {
           const g = it.parts[s];
           g.position.copy(this.gripPoint(J, s));
+          if (e.one) g.position.lerp(this.gripPoint(J, 'F'), 0.5);
           // Local X of the bell = the hand's thumb axis (X).
           g.quaternion.copy(J.hand[s].q);
         }
@@ -2996,6 +2999,7 @@ class View {
     if (A.view === 'side' && A.props.some((p) => (p.type === 'wall' || p.type === 'door') && p.x > A.keyPts.hip[0] + 8)) this.base.az = -32 * D2R;
     // A baked move can say where its camera stands (the angle that shows the movement best).
     if (A.bake && A.bake.cam) this.base = { az: A.bake.cam[0] * D2R, el: A.bake.cam[1] * D2R };
+    if (o.cam) this.base = { az: o.cam.az * D2R, el: o.cam.el * D2R };
     if (o.mirrored) this.base.az = -this.base.az;
     this.base0 = Object.assign({}, this.base);
     this.bounds();
@@ -3100,6 +3104,7 @@ class View {
   // the direction itself stays exact, so the camera still moves smoothly.
   frame(az, el, aspect) {
     const cam = this.camera;
+    if (this.o.cam) { this.frameAs(this.o.cam, az, el); return; }
     cam.aspect = aspect;
     const f = this.fitFor(az, el, aspect);
     const ce = Math.cos(el);
@@ -3109,6 +3114,20 @@ class View {
     cam.near = f.near;
     cam.far = f.far;
     cam.updateProjectionMatrix();
+    this.fig.camPos = cam.position;
+  }
+
+  // Standing in for a rendered clip (figclip.js): from exactly where its camera stood, so he's the same
+  // size in the same place. at, D: what it looks at and from how far (cm); fov: its height in degrees;
+  // view(): the part of its picture the box shows, [x, y, w, h] in 0..1; aspect: the picture's.
+  frameAs(c, az, el) {
+    const cam = this.camera, m = this.o.mirrored ? -1 : 1, ce = Math.cos(el), v = c.view(), x = m * c.at[0];
+    cam.fov = c.fov; cam.aspect = c.aspect;
+    cam.position.set(x + Math.sin(az) * ce * c.D, c.at[1] + Math.sin(el) * c.D, c.at[2] + Math.cos(az) * ce * c.D);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(x, c.at[1], c.at[2]);
+    cam.near = Math.max(10, c.D - 300); cam.far = c.D + 400;
+    cam.setViewOffset(c.aspect, 1, (m < 0 ? 1 - v[0] - v[2] : v[0]) * c.aspect, v[1], v[2] * c.aspect, v[3]);
     this.fig.camPos = cam.position;
   }
 
@@ -3361,41 +3380,6 @@ function draw(view, ctx, w, h) {
   return true;
 }
 
-/* ---------------------------------------------------------------- phases */
-// Where time t sits in the rep: ph is 'con' (lifting), 'ecc' (lowering) or 'hold'. A via point (a
-// `through` step with no hold) and the step it leads on to in the same phase are one stretch of it:
-// t runs over both and i names the step it ends at, so the glow doesn't start over at the via.
-function phaseAt(move, t) {
-  const tl = move.$tl || PZ().timeline(move);
-  let r = ((t % tl.total) + tl.total) % tl.total;
-  const n = tl.steps.length;
-  const phOf = (i) => (move.rep[i] && move.rep[i].ph) || 'move';
-  const joined = (i) => i + 1 < n && tl.steps[i].through && !tl.steps[i].hold && phOf(i + 1) === phOf(i);
-  for (let i = 0; i < n; i++) {
-    const s = tl.steps[i];
-    const raw = phOf(i);
-    if (r < s.ms) {
-      let j = i, before = 0, all = s.ms;
-      for (let q = i - 1; q >= 0 && joined(q); q--) { before += tl.steps[q].ms; all += tl.steps[q].ms; }
-      while (joined(j)) { j++; all += tl.steps[j].ms; }
-      return { ph: raw === 'ecc' ? 'ecc' : raw === 'iso' ? 'hold' : 'con', step: raw, i: j, t: all ? (before + r) / all : 1 };
-    }
-    r -= s.ms;
-    if (r < s.hold) return { ph: 'hold', step: raw, i, t: s.hold ? r / s.hold : 1, after: raw };
-    r -= s.hold;
-  }
-  return { ph: 'hold', step: 'iso', i: 0, t: 0 };
-}
-// Glow strength for a phase: bright while lifting, dim while lowering.
-function glowFor(p, T) {
-  if (p.step === 'iso') return 0.62 + 0.14 * Math.sin((T / 900) * Math.PI);
-  if (p.ph === 'con') return p.step === 'move' ? 0.55 : 0.5 + 0.5 * smooth(0, 0.6, p.t);
-  if (p.ph === 'ecc') return 0.72 - 0.34 * smooth(0, 0.8, p.t);
-  if (p.after === 'con') return 0.95 + 0.05 * Math.sin((T / 180) * Math.PI);
-  if (p.after === 'ecc') return 0.38;
-  return 0.55;
-}
-
 /* ---------------------------------------------------------------- mount */
 const DEFAULT_SHIRT = '#3b5bdb';
 function optsOf(o) {
@@ -3404,7 +3388,7 @@ function optsOf(o) {
     reducedMotion: !!o.reducedMotion, static: !!o.static, mirrored: !!o.mirrored, lead: !!o.lead,
     dark: !!o.dark, skin: o.skin || 'sand', shirt: o.shirt || DEFAULT_SHIRT, glow: o.glow || '#ff9f43',
     onFallback: typeof o.onFallback === 'function' ? o.onFallback : null, onReady: typeof o.onReady === 'function' ? o.onReady : null,
-    fps: o.fps || 30, label: o.label, focus: o.focus,
+    fps: o.fps || 30, label: o.label, focus: o.focus, cam: o.cam || null, // (figclip.js's camera: frameAs)
   };
 }
 
@@ -3547,7 +3531,7 @@ function mount(host, move, opts) {
     }
     // Camera: idle orbit while playing, drag, easing back, animated view changes.
     // (From where it started playing, so its first frame matches a still of the same moment.)
-    if (playing && !o.reducedMotion) {
+    if (playing && !o.reducedMotion && !o.cam) {
       if (!orbit0) orbit0 = now;
       cam.orbit = Math.sin(((now - orbit0) / 9000) * Math.PI * 2) * 7 * D2R;
       busy = true;
@@ -3647,6 +3631,7 @@ function mount(host, move, opts) {
       kick();
     },
     phase() { return phaseAt(move, clock); },
+    time() { return clock; },
     _view: view, // internal: tests and debugging
     // Show time t (ms into the rep) now; used by tests and for scrubbing. T: the clock (ms) to pose
     // with, so frames sought in time order ease their corrections as when playing; none takes each
@@ -4100,7 +4085,8 @@ function preload(opts) {
   const onReady = opts && typeof opts.ready === 'function' ? opts.ready : null;
   if (onReady) { if (stillsReady || warmed) Promise.resolve().then(onReady); else readyFns.push(onReady); }
   if (preloading) return preloading;
-  const when = opts && typeof opts.when === 'function' ? opts.when : idle;
+  const soon = opts && typeof opts.when === 'function' ? opts.when : idle;
+  const when = (fn) => soon((d) => (GH.figclip ? GH.figclip.between(fn, d) : fn(d))); // (never in the middle of a clip's move)
   const busy = opts && typeof opts.busy === 'function' ? opts.busy : null;
   const steps = [
     () => (renderer() ? true : null), // null: no 3D here
@@ -4203,6 +4189,7 @@ GH.figure3d = {
         let d = null;
         const onSeg = (g, a0, a1) => { const ab = a1.clone().sub(a0); const k = clamp(gp.clone().sub(a0).dot(ab) / ab.lengthSq(), 0, 1); return gp.distanceTo(a0.clone().addScaledVector(ab, k)); };
         const local = (g, x, y, z) => V3(x, y, z).applyQuaternion(g.quaternion).add(g.position);
+        if (e.type === 'db' && e.one) continue; // (between the hands)
         if (e.type === 'db') { const g = it.parts[s]; d = onSeg(g, local(g, -6.7, 0, 0), local(g, 6.7, 0, 0)); }
         else if (e.type === 'bb' || e.type === 'ez' || e.type === 'latbar') { const g = it.parts.bar, L = e.r === 0 ? 27 : 60; d = onSeg(g, local(g, -L, 0, 0), local(g, L, 0, 0)); }
         else if (e.type === 'kb') {

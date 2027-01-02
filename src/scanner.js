@@ -62,6 +62,7 @@
         <p class="sc-msg t-callout" role="status">${msg}</p></div>
       <div class="btn-row sc-tools">
         <button type="button" class="rf-btn" data-variant="gray" data-act="scanTorch" aria-pressed="false" hidden>${U().icon('flashlight')}Light</button>
+        <button type="button" class="rf-btn" data-variant="filled" data-act="scanSettings" hidden>${U().icon('settings')}Open settings</button>
         <button type="button" class="rf-btn" data-variant="gray" data-act="scanType">${U().icon('keyboard')}${qr ? 'Type the code instead' : 'Type the number'}</button>
       </div>
       <form class="sc-type" hidden>${qr
@@ -115,6 +116,7 @@
 
   async function start(a) {
     const nav = G.navigator;
+    a.denied = false;
     const instead = a.qr ? 'type the code' : 'type the number';
     if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) { a.off(); a.say(`The camera isn't available here. ${a.qr ? 'Type the code' : 'Type the number'} instead.`); showType(); return; }
     // The reader loads while the camera starts.
@@ -129,10 +131,15 @@
       if (a.stopped) return;
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       a.off();
-      a.say(denied ? `Camera access is off. Allow it in the app's Android settings, or ${instead}.` : `Couldn't start the camera. ${a.qr ? 'Type the code' : 'Type the number'} instead.`);
+      // (In the app, a button to where it's allowed; back from there, the camera is tried again.)
+      const P = GH.platform, set = denied && P && P.canAppSettings && P.canAppSettings() ? a.sheet.el.querySelector('[data-act="scanSettings"]') : null;
+      if (set) { set.hidden = false; a.denied = true; }
+      a.say(denied ? `Camera access is off. ${set ? 'Allow it in Android\'s settings, under Permissions' : 'Allow it in the app\'s Android settings'}, or ${instead}.` : `Couldn't start the camera. ${a.qr ? 'Type the code' : 'Type the number'} instead.`);
       showType();
       return;
     }
+    // (Allowed since it was asked for: the picture's box again, and no more need of the settings.)
+    { const v = a.sheet.el.querySelector('.sc-view'), set = a.sheet.el.querySelector('[data-act="scanSettings"]'); if (v) v.removeAttribute('data-off'); if (set) set.hidden = true; }
     // Closed while the camera was starting: turn it straight off again.
     if (a.stopped) { for (const t of stream.getTracks()) { try { t.stop(); } catch (e) { /* ignore */ } } return; }
     a.stream = stream;
@@ -163,11 +170,13 @@
   GH.scanner = { scan, stop, checksumOk, expandUpcE, normalise, stats: () => (last ? Object.assign({}, last) : null) };
 
   if (doc) {
-    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden' && active) { const f = active.finish; if (f) f(null); } });
+    doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden' && active && !active.denied) { const f = active.finish; if (f) f(null); } });
     const A = () => (GH.ui && GH.ui.act) || null;
     const bind = () => {
       const act = A();
       if (!act) return false;
+      act.scanSettings = () => { if (U().haptic) U().haptic('tap'); GH.platform.appSettings(); };
+      if (GH.platform && GH.platform.on) GH.platform.on('resume', () => { if (active && active.denied && !active.stopped) start(active); });
       act.scanType = () => { if (U().haptic) U().haptic('tap'); showType(); };
       act.scanTorch = async (el) => {
         const a = active;

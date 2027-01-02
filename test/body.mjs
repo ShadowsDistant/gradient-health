@@ -4,6 +4,7 @@
 // (outcomes, new bests, levels, weights, reps and estimated maxes) with readable lines. Also an
 // empty history, and a real five-week simulation end to end.
 import { load, check, section, done } from './lib.mjs';
+import { measure, slowdown, against } from './pace.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/body.js');
 const B = GH.brain, M = GH.moves, Y = GH.body;
@@ -202,9 +203,9 @@ check('every logged set is accounted for (weights 1 and 0.5 only)', Y.MUSCLES.ev
 check('improved: lines for the exercises that went up, all readable', imp.lines.length >= 5 && imp.lines.every((l) => /→/.test(l.text) && /^[+−]/.test(l.delta)), imp.lines.map((l) => `${l.text} (${l.delta})`));
 check('and the goal muscles lead', ['biceps', 'triceps', 'chest', 'abs', 'quads', 'glutes'].includes(imp.most[0]), [imp.most, imp.score]);
 check('the log is untouched', S.log.filter((l) => l.type === 'workout').every((l) => l.items.every((it) => !('muscles' in it))));
-let t0 = Date.now();
-for (let i = 0; i < 20; i++) { Y.trained(S, D, 12); Y.improved(S, D, 12); }
-const ms = (Date.now() - t0) / 20;
-check(`fast: trained + improved in ${ms.toFixed(1)} ms`, ms < 25, ms);
+// (Timed against the machine it runs on, test/pace.mjs. In ms, as a phone's budget, and against what it took before.)
+const base = 0.6, took = measure(() => () => { Y.trained(S, D, 12); Y.improved(S, D, 12); }, { base }), slow = slowdown(), was = against(took, base);
+check(`fast: trained + improved in ${took.ms.toFixed(1)} ms (25 or less, on a machine ${slow.toFixed(1)} times slower)`, took.ms <= 25 * slow, took);
+check(`and no slower than it was: ${was.text}`, was.ok, took);
 
 done();

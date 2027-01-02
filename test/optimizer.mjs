@@ -3,6 +3,7 @@
 // and timing.
 // Usage: node test/optimizer.mjs
 import { load, check, section, done } from './lib.mjs';
+import { measure, p95, slowdown, against } from './pace.mjs';
 
 const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/brain.js', 'src/access.js', 'src/customplan.js');
 const B = GH.brain, M = GH.moves, O = GH.optimizer, I = O._internal;
@@ -847,33 +848,37 @@ section('Kept across launches: the plan in the state');
 /* ------------------------------------------------------------------ timing */
 section('Timing');
 {
-  // Warm up, then time a week's plan for many new states (each a different person or a state after a
-  // workout) and many sessions with their week planned.
+  // A week's plan for many new states (each a different person, as after a workout: a new state, the
+  // split already known) and their sessions with the week planned, against the machine it runs on
+  // (test/pace.mjs): in ms, as a phone's budget, and against what it took before.
   const plans = [], builds = [];
   const kits = [HOUSE, Object.assign({}, HOUSE, { db: [10, 20] }), Object.assign({}, HOUSE, { band: true, door: true })];
+  const WK = D0 + 14, phaseOf = (S) => B.calendar(S, WK).weeks[WK].phase;
   let k = 0;
   for (const goals of [['abs', 'arms'], ['strength'], ['legs', 'chest'], ['fat', 'consistency'], ['back', 'shoulders', 'legs']]) {
     for (let days = 2; days <= 6; days++) {
       for (const minutes of [15, 30, 45, 60]) {
         const S = person({ goals, days, minutes, equipment: kits[k++ % kits.length] });
-        const cal = B.calendar(S, D0 + 14);
-        O.weekPlan(S, D0 + 14, { phase: cal.weeks[D0 + 14].phase });
-        S.vol[B.GROUPS[k % 7]] += 1; // as after a workout: a new state, the split already known
-        const cal2 = B.calendar(S, D0 + 14);
-        const t0 = performance.now();
-        O.weekPlan(S, D0 + 14, { phase: cal2.weeks[D0 + 14].phase });
-        plans.push(performance.now() - t0);
-        for (const x of cal2.weeks[D0 + 14].sessions) {
-          const t1 = performance.now();
-          B.buildSession(S, x.day, x.tpl, { cal: cal2 });
-          builds.push(performance.now() - t1);
-        }
+        O.weekPlan(S, WK, { phase: phaseOf(S) });
+        S.vol[B.GROUPS[k % 7]] += 1;
+        plans.push(() => { const c = structuredClone(S), phase = phaseOf(c); return () => O.weekPlan(c, WK, { phase }); });
+        const n = B.calendar(S, WK).weeks[WK].sessions.length;
+        for (let i = k % 3; i < n; i += 3) builds.push(() => { const c = structuredClone(S), cal = B.calendar(c, WK); O.weekPlan(c, WK, { phase: cal.weeks[WK].phase }); const x = cal.weeks[WK].sessions[i]; return () => B.buildSession(c, x.day, x.tpl, { cal }); });
       }
     }
   }
-  const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))];
-  check(`a week's plan for a new state takes 50 ms or less (${plans.length} plans, p95 ${q(plans, 0.95).toFixed(1)} ms, max ${Math.max(...plans).toFixed(1)} ms)`, q(plans, 0.95) <= 50);
-  check(`buildSession p95 is 3 ms or less with its week planned (${builds.length} builds, ${q(builds, 0.95).toFixed(2)} ms)`, q(builds, 0.95) <= 3);
+  const turns = (list) => { let i = 0; return () => list[(i += 7) % list.length](); }; // (one after another, spread over all of them)
+  const slow = slowdown(), n0 = O.stats.weeks;
+  const plan = measure(turns(plans)), planTop = p95(plans, { turns: 5 });
+  check('each plan was worked out, none read back from what\'s kept', O.stats.weeks - n0 >= 300, O.stats.weeks - n0);
+  const made = measure(turns(builds)), madeTop = p95(builds, { turns: 5 });
+  check(`a week's plan for a new state takes 50 ms or less (${plans.length} plans, p95 ${planTop.ms.toFixed(1)} ms, on a machine ${slow.toFixed(1)} times slower)`, planTop.ms <= 50 * slow, planTop);
+  check(`buildSession p95 is 3 ms or less with its week planned (${builds.length} builds, ${madeTop.ms.toFixed(2)} ms)`, madeTop.ms <= 3 * slow, madeTop);
+  // (8.9 and 0.73 before 1.17's sessions: lighter sets on the way up, circuits, a knee bend and a pull
+  // in every week.)
+  const was = [against(plan, 10.4), against(made, 0.84)];
+  check(`a plan is no slower to make than it was: ${was[0].text}`, was[0].ok, plan);
+  check(`nor a session: ${was[1].text}`, was[1].ok, made);
 }
 
 done();

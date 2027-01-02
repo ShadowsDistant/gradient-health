@@ -101,7 +101,7 @@
     if (timer) { clearInterval(timer); timer = null; }
     plat().keepAwake(false);
     sayClose();
-    const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); };
+    const done = () => { closing = null; folding = []; el.hidden = true; el.removeAttribute('data-closing'); el.innerHTML = ''; dropFig(); scene = null; if (U.steadyLight) U.steadyLight(); if (U.renderAccessory) U.renderAccessory(); }; // (the way back, on any tab: the page drew while the player still showed)
     const cancel = how === 'cancel';
     if (el.hidden || !el.animate || (U.reduced() && !cancel)) { done(); return Promise.resolve(); }
     // Fading out: the page shows through again, so its bars come back now (src/styles/perf.css).
@@ -140,20 +140,18 @@
   };
   // (The check-in's own button puts it away; Android's Back goes back to the workout from there.)
   U.act.plMin = () => { if (P && P.phase === 'checkin') { U.haptic('dismiss'); minimize(); } else U.playerBack(); };
-  const setsDone = (a) => a.steps.slice(0, a.idx).filter((s) => s.kind === 'set' && !s.skipped).length;
-  // How much is done, in words: sets, or the minutes of a session of another kind (a walk, intervals).
-  const doneWords = (a, d) => (a.session.kind ? `${d.min} of ${U.plural(d.of, 'minute')} done.` : `${d.doneSets} of ${d.planned} sets done.`);
+  // How much is done, in words: sets, or the minutes of a session of another kind (src/tally.js, which
+  // Today, Plan and the capsule say it by too).
+  const doneWords = (a) => `${GH.tally.done(a, cutSecs()).say} done.`;
   function leaveSheet() {
     const a = A();
     const top = U.topSheet();
     if (!a || (top && top.el.classList.contains('leave-sheet'))) return;
-    const sets = setsDone(a), d = B().doneOf(a, cutSecs());
-    const done = a.session.kind ? d.pct > 0 : sets > 0;
-    const total = a.steps.filter((s) => s.kind === 'set').length;
+    const t = GH.tally.done(a, cutSecs()), done = t.pct > 0;
     U.sheet({
       title: 'Leave the workout?', size: 'fit', cls: 'leave-sheet',
       body: `<div class="sheet-pad leave">
-        <p class="t-callout rf-muted">${a.session.kind ? doneWords(a, d) : done ? `${sets} of ${total} sets done.` : 'No sets done yet.'}</p>
+        <p class="t-callout rf-muted">${done || t.unit !== 'set' ? doneWords(a) : 'No sets done yet.'}</p>
         <div class="leave-actions">
           <button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="plKeep">${U.icon('pause')}Keep it for later</button>
           ${done ? `<button type="button" class="rf-btn" data-variant="soft" data-size="lg" data-act="plFinishNow">${U.icon('flag')}Finish now and check in</button>` : ''}
@@ -188,9 +186,9 @@
   async function cancelWorkout() {
     const a = A();
     if (!a) return false;
-    const sets = setsDone(a), done = sets || (a.session.kind && B().doneOf(a, cutSecs()).pct > 0);
+    const t = GH.tally.done(a, cutSecs()), done = t.pct > 0;
     // The question's Cancel workout plays the cancel haptic as it's tapped (core.js, dialogHaptic).
-    if (done && !(await U.cancelDialog('Cancel this workout?', `${sets ? `The ${U.plural(sets, 'set')} you did` : 'What you did'} won't be saved or count for your streak.`, 'Cancel workout', 'close'))) return false;
+    if (done && !(await U.cancelDialog('Cancel this workout?', `${t.unit === 'set' ? `The ${U.plural(t.done, 'set')} you did` : 'What you did'} won't be saved or count for your streak.`, 'Cancel workout', 'close'))) return false;
     if (A() !== a) return false;
     if (!done) U.haptic('cancel');
     const S = U.S;
@@ -218,9 +216,10 @@
   U.act.cancelWorkout = () => cancelWorkout();
 
   /* ---------------------------------------------------------------- figures */
-  // The 3D figure (a lazy three.js chunk) when the phone has WebGL and it's picked in Settings, else
-  // the flat one. Callers hold a controller that swaps its figure underneath. Once 3D is warm a new
-  // figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
+  // The rendered clip of the move (the figclip chunk, where the build has clips: GH.CLIPS) when the phone
+  // has WebGL and the 3D figure is picked in Settings; for a move without one, or if it can't be
+  // played, the live 3D figure (a lazy three.js chunk); else the flat one. Callers hold a controller
+  // that swaps its figure underneath. Once 3D is warm a new figure is 3D from its first frame. Until then the box shows a 3D still of the figure's first
   // frame if one was drawn before (kept across launches for the day's moves), else the flat figure;
   // the 3D one mounts out of sight on top once the chunk is loaded and the GPU is warmed up, and
   // takes over when its first frame is drawn, so the box is never empty. If 3D hasn't drawn within
@@ -230,9 +229,25 @@
     if (!want3d() || !GH.lazy) return Promise.resolve(null);
     return GH.lazy('figure3d').catch(() => null);
   }
-  // Loading only fetches the chunk; preloading also warms up the GPU, in idle slices.
+  // Loading only fetches the chunk; preloading also warms up the GPU, in idle slices. With clips, what
+  // comes ahead is their player, their list and the files of the workout's first moves.
   U.loadFigure = () => load3d();
-  U.preloadFigure = () => load3d().then((f) => (f && f.preload ? f.preload() : false));
+  const loadClips = () => (GH.CLIPS && want3d() && GH.lazy ? GH.lazy('figclip').then((f) => f.load().then((m) => (m ? f : null))) : Promise.resolve(null)).catch(() => null);
+  U.loadClips = loadClips;
+  // Whether a move's figure is a clip: undefined until the list of them is in.
+  const hasClip = (m) => (!GH.CLIPS || !want3d() || clipFails >= 3 ? false : GH.figclip ? GH.figclip.has(m) : undefined);
+  // With reduced motion a move that has a clip holds its key pose until its Play is pressed.
+  U.figHolds = (m) => U.reduced() && hasClip(m) !== false;
+  U.preloadFigure = () => loadClips().then((c) => {
+    const next = c ? c.ahead(nextMoves()) : [];
+    return c && next.every(c.has) ? true : load3d().then((f) => (f && f.preload ? f.preload() : false));
+  });
+  // The moves coming up in the workout that's on, or the ones on screen, as they're done here.
+  function nextMoves() {
+    const act = U.S && U.S.active;
+    const steps = act && act.steps ? act.steps.slice(act.idx || 0) : Array.from(document.querySelectorAll('[data-act="moveInfo"][data-arg]'), (b) => ({ item: { moveId: b.dataset.arg } }));
+    return steps.filter((st) => st.item && M().MOVES[st.item.moveId]).map((st) => figOpts(st, M().MOVES[st.item.moveId]).m);
+  }
   // Whether 3D can be drawn here: asks the chunk once it's loaded, else checks for WebGL 2 itself
   // (once per app version on this phone: the answer is kept with the stills, since making a test
   // context can take a noticeable moment right when a sheet opens).
@@ -315,7 +330,7 @@
   // A kept still for this figure in a w×h box: the same move, kit, side and look, drawn at the same
   // shape (the camera frames the move by the box's shape, so it lines up with the live figure).
   function stillFor(m, o, w, h) {
-    if (!(w > 16 && h > 16)) return null;
+    if (!(w > 16 && h > 16) || hasClip(m) !== false) return null; // (a clip is there nearly as soon)
     const k = stillKey(m, o, look()), a = w / h;
     let best = null;
     for (const it of stills().items) {
@@ -409,7 +424,7 @@
         const m0 = M().MOVES[j.id];
         const { m, o } = figOpts({ side: j.side, item: { moveId: j.id } }, m0);
         const [w, h] = stills().sizes[j.kind] || boxGuess(j.kind);
-        if (stillFor(m, o, w, h)) continue;
+        if (hasClip(m) || stillFor(m, o, w, h)) continue;
         // 1.5 pixels a point: sharp enough for the moment it shows, small enough to keep. Drawn
         // now, encoded in the background (stillAsync), kept once it's back.
         const t0 = Date.now();
@@ -428,17 +443,19 @@
   // Tests: draw the stills now (again after a slow one, too).
   U.figureStills = (again) => { if (again) { stillsSlow = false; stillsDrawn = 0; } stillsForToday(); };
   // A still standing in for a figure: the figure's first frame (the live figure takes over from the
-  // start of the rep, so the two line up).
+  // start of the rep, so the two line up). No url: nothing there yet.
   function stillFig(at, m, url, o) {
     const el = document.createElement('div');
     el.className = 'fig3d fig-still';
     el.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden';
-    const img = document.createElement('img');
-    img.alt = (o && o.label) || m.name || 'Exercise diagram';
-    img.decoding = 'sync';
-    img.src = url;
-    img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
-    el.appendChild(img);
+    if (url) {
+      const img = document.createElement('img');
+      img.alt = (o && o.label) || m.name || 'Exercise diagram';
+      img.decoding = 'sync';
+      img.src = url;
+      img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+      el.appendChild(img);
+    }
     if (at) at.appendChild(el);
     return { el, still: true, duration: (m.$tl || GH.pose.timeline(m)).total, play() {}, pause() {}, time: () => 0, destroy() { el.remove(); } };
   }
@@ -460,10 +477,13 @@
   }
   U.warmFigure = () => { if (G.document && G.requestAnimationFrame) warmSoon(0); };
 
+  let clipFails = 0; // clips that couldn't be played: at 3, the live figure for this launch
   let chunkFails = 0; // the chunk didn't load: tried again a couple of times, then left flat
   function figure(host, m, o) {
     let inner = null, pending = null, at = host, playing = false, dead = false, is3d = false;
     let view = null, giveUp = 0, retries = 0, busy = false, flatShown = false, stayFlat = false;
+    let clips = hasClip(m) !== false; // the rendered clip is tried first, and the live figure if it can't play
+    let held = U.figHolds(m); // still, until its Play is pressed
     const ctl = {
       get el() { return inner.el; },
       get duration() { return inner.duration; },
@@ -476,18 +496,20 @@
         wake();
         upgrade();
       },
-      play() { playing = true; inner.play(); if (pending) pending.play(); upgrade(); },
+      // (now: its Play was pressed, for one that holds still with reduced motion.)
+      play(now) { playing = true; if (now) held = false; for (const f of [inner, pending]) if (f) start(f); upgrade(); },
       pause() { playing = false; inner.pause(); if (pending) pending.pause(); },
       playOnce() { if (inner.playOnce) inner.playOnce(); },
       setView(v) { view = v; if (is3d && inner.setView) inner.setView(v); },
       destroy() { dead = true; whenShownFns.delete(retry); dropPending(); inner.destroy(); },
     };
+    const start = (f) => { if (!held) f.play(true); else if (f.clip) f.play(); };
     const wake = () => { for (const f of [inner, pending]) if (f && f.wake) f.wake(); };
     const retry = () => { if (!dead) { stayFlat = false; upgrade(); } };
     const flat = () => {
       is3d = false;
       inner = GH.pose.mount(at, m, o);
-      if (playing) inner.play();
+      if (playing) start(inner);
       flatShown = false;
       G.requestAnimationFrame(() => { flatShown = true; }); // on screen from the next paint
     };
@@ -505,13 +527,20 @@
       rememberBox(host);
       if (boxKind(host) && m.id) noteRecent(m.id);
       const f = GH.figure3d;
-      if (want3d() && GH.lazy && chunkFails < 3 && !(f && f.warm && f.warm()) && !(f && !f.supported())) {
+      if (want3d() && GH.lazy && (clips || (chunkFails < 3 && !(f && f.warm && f.warm()))) && !(f && !f.supported())) {
         const st = stillFor(m, o, host.clientWidth, host.clientHeight);
         if (st) {
           is3d = false;
           inner = stillFig(at, m, st.url, o);
           flatShown = false;
           G.requestAnimationFrame(() => { flatShown = true; });
+          return;
+        }
+        // (A clip is there in a moment, its first picture first: the flat figure only if it isn't.)
+        if (clips) {
+          inner = stillFig(at, m, '', o);
+          setTimeout(() => { flatShown = true; }, 120);
+          setTimeout(() => { if (!dead) stillToFlat(); }, 900);
           return;
         }
       }
@@ -535,7 +564,7 @@
       p.onPhase = (ph) => { if (!dead && ctl.onPhase) ctl.onPhase(ph); };
       if (ctl.onPhase && p.phase) ctl.onPhase(p.phase());
       if (view && p.setView) p.setView(view, true);
-      if (playing) p.play(); else p.pause();
+      if (playing) start(p); else p.pause();
       p.el.removeAttribute('aria-hidden');
       p.el.classList.remove('fig-pending');
       if (!flatShown || U.reduced() || !p.el.animate) { old.destroy(); return; }
@@ -545,25 +574,35 @@
     function onFail(p, info) {
       try { p.destroy(); } catch (e) { /* already gone */ }
       if (dead) return;
+      const again = info && info.reason === 'lost' && info.hidden && retries < 2;
+      // The clip can't play (or there's none of this move): the live figure, from the same moment.
+      if (p.clip && !again) {
+        if (!info || info.reason !== 'no clip') clipFails++;
+        clips = false;
+        if (p === pending) { dropPending(); stillToFlat(); upgrade(); return; }
+      }
       if (p === pending) { dropPending(); stillToFlat(); } // never shown: the flat figure stays, or takes over from a still
       else if (p === inner) { // it was showing: back to flat
         flat();
         fadeIn(inner.el);
         if (ctl.onPhase) ctl.onPhase(null);
       } else return;
-      if (info && info.reason === 'lost' && info.hidden && retries < 2) { retries++; whenShown(retry); }
+      if (again) { retries++; whenShown(retry); } else if (p.clip) upgrade();
     }
-    // Mount the 3D figure out of sight once the chunk is here and the GPU is warm.
+    // Mount the clip, or the 3D figure once the chunk is here and the GPU is warm, out of sight.
     function upgrade() {
-      if (dead || is3d || pending || busy || stayFlat || chunkFails >= 3 || !want3d() || !GH.lazy) return;
+      if (dead || is3d || pending || busy || stayFlat || (!clips && chunkFails >= 3) || !want3d() || !GH.lazy) return;
       if (!at || !at.isConnected) return; // tried again on the next attach() or play()
       busy = true;
-      load3d().then((f) => {
+      const clip = clips;
+      (clip ? loadClips() : load3d()).then((f) => {
+        if (clip) { if (!f) clips = false; return f; }
         if (!f) { if (++chunkFails < 3) setTimeout(retry, 10000); return null; }
         if (!f.supported()) return null;
         return f.warm && !f.warm() && f.preload ? f.preload().then(() => f) : f;
       }).then((f) => {
         busy = false;
+        if (clip && !f) { upgrade(); return; }
         if (!dead && (!f || !f.supported())) stillToFlat(); // no 3D coming: a still gives way to the flat figure
         if (!f || dead || is3d || pending || !f.supported() || !at.isConnected) return;
         if (document.hidden) { whenShown(retry); return; }
@@ -572,14 +611,16 @@
           onFallback: (c, info) => onFail(c, info),
         }));
         pending = p;
+        p.clip = clip;
         p.el.classList.add('fig-pending');
         p.el.setAttribute('aria-hidden', 'true');
-        if (playing) p.play();
+        if (playing) start(p);
         // Only time in front counts: a hidden app gets a fresh 3 s once it's back.
         const check = () => {
           giveUp = 0;
           if (pending !== p) return;
           if (document.hidden) whenShown(() => { if (pending === p) giveUp = setTimeout(check, 3000); });
+          else if (clip) onFail(p);
           else { dropPending(); stayFlat = true; stillToFlat(); } // this figure stays flat
         };
         giveUp = setTimeout(check, 3000);
@@ -616,12 +657,13 @@
   function figOpts(st, m0) {
     // The kit where this workout happens: a goblet squat shows a dumbbell at the gym.
     const S = U.S;
-    const m = M().forPerson(m0, B().eqFor(S, S.active ? S.active.day : U.today()));
+    const kit = B().eqFor(S, S.active ? S.active.day : U.today()), load = st.item && st.item.load && st.item.load.key;
+    const m = M().forPerson(m0, kit, load);
     const side = st.side || null;
     const o = { reducedMotion: U.reduced() };
     if (m.uni && side) { o.mirrored = M().mirrorFor(m, side); o.lead = side === B().weakSide(S, st.item && st.item.moveId === m0.id ? st.item : { moveId: m0.id }); }
     const lk = look();
-    return { m, o, key: `${m0.id}:${side}:${o.mirrored}:${o.lead ? 1 : 0}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
+    return { m, o, key: `${m0.id}:${load || ''}:${side}:${o.mirrored}:${o.lead ? 1 : 0}:${want3d()}:${lk.dark}:${lk.skin}:${lk.shirt}` };
   }
   function mountFig(host, st, playing) {
     const m0 = st && st.item && M().MOVES[st.item.moveId];
@@ -637,6 +679,7 @@
         return;
       }
       fadeIn(host);
+      loadClips().then((c) => { if (c) c.ahead(nextMoves()); }); // (the next exercise's, before its turn)
     }
     tempoSync(fig.ctl, host.parentNode);
     if (playing && !covered) fig.ctl.play(); else fig.ctl.pause();
@@ -664,9 +707,9 @@
   // picks it): quick to put in, so a sheet puts it in with its first frame (src/ui/moves.js).
   U.figureStillFirst = (host, moveId, side) => {
     const m0 = M().MOVES[moveId], f = GH.figure3d;
-    if (!m0 || !GH.pose || !want3d() || !GH.lazy || chunkFails >= 3 || (f && f.warm && f.warm()) || (f && !f.supported())) return false;
+    if (!m0 || !GH.pose || !want3d() || !GH.lazy || (f && !f.supported())) return false;
     const { m, o } = figOpts({ side, item: { moveId } }, m0);
-    return !!stillFor(m, o, host.clientWidth, host.clientHeight);
+    return chunkFails < 3 && !(f && f.warm && f.warm()) && !!stillFor(m, o, host.clientWidth, host.clientHeight);
   };
 
   /* ---------------------------------------------------------------- live events */
@@ -692,12 +735,12 @@
     const w = st.kind === 'set' ? weightOf(it) : null;
     const load = w ? w.label : it.load && it.load.label && st.kind !== 'test' ? it.load.label : '';
     const nx = stepsLeft()[0];
-    const counted = st.kind === 'set' || st.kind === 'interval';
+    const at = st.kind === 'set' ? { n: st.set + 1, of: st.of } : st.kind === 'interval' ? placeOf(st) : null;
     return {
       i, kind: st.kind, name: it.name, side: st.side || null,
       reps: timed || st.kind === 'test' ? null : st.kind === 'set' ? B().currentTarget(A(), st, U.S) : Number(st.target || it.target) || null,
-      secs: timed ? durationOf(st) : null,
-      set: st.kind === 'set' ? st.set + 1 : st.kind === 'interval' ? st.round + 1 : null, of: counted ? st.of : null,
+      secs: timed ? durationOf(st) - walked(st) : null,
+      set: at ? at.n : null, of: at ? at.of : null, word: (at && at.word) || null, label: (at && at.label) || null,
       load: load ? (/^[\d.]+ \S+/.exec(load) || [load])[0] : null,
       cue: screenCue(st), first: !met(it.moveId), next: nx ? nx.item.name : null,
     };
@@ -723,8 +766,9 @@
   // A one-sided step's side in words: { label: "Left leg", note: "the one in front" } (src/data/moves.js).
   const sideOf = (st) => M().sideWords(M().MOVES[st.item.moveId], st.side, B().sideKind(st.item));
   // Whether `next` is the same move's other side, straight after `st`.
+  // (In a flow, a core or a balance session each side is a round of its own, src/kinds.js steps.)
   const otherSideNext = (st, next) => !!(st && next && st.side && next.side && st.side !== next.side && st.first === true && next.first === false
-    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round));
+    && next.item === st.item && next.kind === st.kind && (st.set == null || st.set === next.set) && (st.round == null || st.round === next.round || st.item.kind === 'kind'));
   // In a superset, the step that follows this one with only a breath between: its partner's set of
   // the same round. (Said in words: "Then straight into …". The plan's A1 and A2 stay off the screen.)
   const pairOf = (a, b) => !!(a && b && a.kind === 'set' && b.kind === 'set' && a.item !== b.item && a.item.superset && b.item.superset && a.item.superset[0] === b.item.superset[0] && a.set === b.set);
@@ -733,13 +777,17 @@
     const nx = otherSideNext(st, list[0]) ? list[1] : list[0];
     return pairOf(st, nx) ? nx : null;
   }
+  // A timed round's place in its block: "round 2 of 15", "part 2 of 3" of a walk, "move 4 of 10" of a
+  // flow (src/tally.js).
+  const placeOf = (st) => GH.tally.place(A().steps, st);
+  const placeText = (st) => { const p = placeOf(st); return p.of > 1 ? `${p.word} ${p.n} of ${p.of}` : ''; };
   // Where this step is in the workout.
   function eyebrow(st) {
     const it = st.item;
     if (st.kind === 'warmup') return 'Warm-up';
     if (st.kind === 'test') return 'Left vs right test';
     // [kinds] (A session of another kind names its block: "Intervals · round 2 of 8".)
-    if (st.kind === 'interval') return `${st.item.kind === 'kind' ? st.label || 'Round' : 'Finisher'} · round ${st.round + 1} of ${st.of}`;
+    if (st.kind === 'interval') return [placeOf(st).label, placeText(st)].filter(Boolean).join(' · ');
     if (st.kind === 'cooldown') return P.mode === 'mobility' ? `Mobility · ${P.mob.idx + 1} of ${P.mob.steps.length}` : it.cardio ? 'Easy cardio' : 'Cool-down';
     if (st.leadOnly) return `Extra ${U.side(st.side).toLowerCase()} set`;
     return `${B().GROUP_NAME[it.group] || ''} · set ${st.set + 1} of ${st.of}`;
@@ -772,7 +820,7 @@
   // asked for simpler workouts keeps the first.
   function cueOf(st) {
     // (In the words for the kit it's done with: "a dumbbell in each hand" where the figure holds two.)
-    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key);
+    const cues = M().cuesFor(M().MOVES[st.item.moveId], st.item.load && st.item.load.key, B().eqFor(U.S, A() ? A().day : U.today()));
     if (!cues.length || st.kind === 'test') return '';
     const n = U.S.complexity > 0 ? 0 : st.kind === 'set' ? st.set : st.kind === 'interval' ? st.round : 0;
     return cues[(n || 0) % cues.length];
@@ -792,13 +840,15 @@
     if (st.kind !== 'set' || st.leadOnly || st.of <= 1) return '';
     return `<div class="pl-dots" aria-label="Set ${st.set + 1} of ${st.of}">${Array.from({ length: st.of }, (_, i) => `<i class="${i < st.set ? 'done' : i === st.set ? 'now' : ''}"></i>`).join('')}</div>`;
   }
-  // The weight for a gym exercise (what the person picked this session, else the planned load), or
-  // null for moves without a tracked weight.
+  // The weight for an exercise (what the person picked this session, else the planned load), or null
+  // for moves without one (a band, a ball, body weight). At home too, where there's more than one to
+  // pick from: the weights they own (brain.js loadChoices).
   function weightOf(it) {
-    if (!it || !it.load || it.load.kg == null || !B().isGymFam(it.fam)) return null;
+    if (!it || !it.load || it.load.kg == null) return null;
+    if (!B().isGymFam(it.fam) && it.curLoad == null && B().loadChoices(U.S, it, A() ? A().day : U.today()).length < 2) return null;
     const kg = it.curLoad != null ? it.curLoad : it.load.kg;
     const m = M().MOVES[it.moveId];
-    return { kg, label: B().fmtLoad(U.S, kg, it.load.key, m), first: !!it.load.guess && it.curLoad == null };
+    return { kg, label: B().fmtLoad(U.S, kg, it.load.key, m, B().eqFor(U.S, A() ? A().day : U.today())), first: !!it.load.guess && it.curLoad == null };
   }
   // What's next, for the rest: its name, how much and which side, where it is, and its instruction,
   // so getting into place happens before the clock runs out (R23). into: it follows straight on.
@@ -808,7 +858,7 @@
     const w = st.kind === 'set' ? weightOf(it) : null;
     const amount = st.kind === 'test' ? 'max reps' : isTimed(st) ? amountText(durationOf(st), true) : amountText(st.kind === 'set' ? B().currentTarget(A(), st, U.S) : st.target || it.target, false);
     const side = st.side ? sideOf(st).label.toLowerCase() : M().countWords(M().MOVES[it.moveId]);
-    const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? `round ${st.round + 1} of ${st.of}` : eyebrow(st).toLowerCase();
+    const where = st.kind === 'set' ? (st.leadOnly ? 'extra set' : `set ${st.set + 1} of ${st.of}`) : st.kind === 'interval' ? placeText(st) : eyebrow(st).toLowerCase();
     const cue = cueOf(st);
     return `<div class="pl-next"><span class="t-caption rf-muted">${into ? 'Then straight into' : 'Up next'}</span><span class="t-headline">${U.esc(it.name)}</span><span class="t-footnote rf-muted">${U.nb([amount + (w ? ` at ${w.label}` : ''), side, where].filter(Boolean).join(' · '))}</span>${cue ? `<span class="t-footnote pl-next-cue">${U.esc(cue)}</span>` : ''}</div>`;
   }
@@ -927,6 +977,9 @@
     if (acts && acts.animate) acts.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 60, easing: 'ease-out', fill: 'backwards' });
   }
 
+  // Where the live heart rate goes, laid over the figure's card or the rest's ring (src/ui/hr.js, once
+  // a device is connected). It takes no room.
+  const hrSlot = (where) => (U.hrSlot ? U.hrSlot(where) : '');
   // The player's main button (one a screen), and the quiet one that can sit above it.
   const mainBtn = (act, label, icon) => `<button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="${act}">${icon ? U.icon(icon) : ''}${label}</button>`;
   const quietBtn = (act, label, more) => `<div class="pl-adjust"><button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="${act}">${label}</button>${more || ''}</div>`;
@@ -970,8 +1023,9 @@
       target = `<div class="pl-target"><span class="pl-unit">Max reps</span></div><div class="pl-adjust">${U.stepper('plTest', def, 0, 200, 'Reps done')}</div>`;
       actions = mainBtn('plSaveTest', 'Save');
     } else if (timed) {
-      target = amountHtml(durationOf(st), true);
-      actions = mainBtn('plStartTimer', 'Start', 'play');
+      const had = walked(st);
+      target = had ? `${amountHtml(durationOf(st) - had, true)}<p class="pl-left t-footnote rf-muted">left of ${amountText(durationOf(st), true)}</p>` : amountHtml(durationOf(st), true);
+      actions = mainBtn('plStartTimer', had ? 'Carry on' : 'Start', 'play');
     } else if (st.kind === 'set') {
       const t = B().currentTarget(A(), st, U.S), key = `${A().idx}:${it.moveId}:${t}`;
       if (P.repsFor !== key) { P.repsFor = key; P.reps = t; } // (reps picked stay picked through a redraw)
@@ -992,7 +1046,7 @@
       <div class="pl-main">
         <p class="pl-eyebrow t-footnote rf-muted">${U.esc(eyebrow(st))}</p>
         <h1 class="pl-name">${U.esc(it.name)}</h1>
-        <button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}<span class="pl-howto t-footnote">${U.icon('info', 'sm')}How to</span></button>
+        ${hrSlot('step')}<button type="button" class="pl-fig-card" data-act="plHowTo" aria-label="How to do ${U.esc(it.name)}"><div class="pl-fig" data-morph="keep"></div>${U.tempoHtml(m)}<span class="pl-howto t-footnote">${U.icon('info', 'sm')}How to</span></button>
         <div class="pl-amount">${target}${sideLine(st)}${weight}</div>
         ${cue ? `<p class="pl-cue${st.kind === 'test' ? ' is-quiet' : ''}">${U.esc(cue)}</p>` : ''}
         ${effort ? `<p class="pl-hint t-footnote rf-muted">${U.esc(effort)}</p>` : ''}
@@ -1039,7 +1093,7 @@
       : P.paused ? '<p class="t-headline pl-rest-over">Paused</p><button type="button" class="rf-btn" data-act="plResume">Resume</button>'
         : '<button type="button" class="rf-btn" data-act="plMore">+15 s</button><button type="button" class="rf-btn" data-act="plSkipRest">Skip rest</button>';
     const timerBlock = P.restEnd || over
-      ? `<div class="pl-timer${over ? ' is-over' : ''}">${U.ring(over ? 0 : left / Math.max(1, P.restTotal), over ? 'Rest over' : 'Rest left', `<span class="pl-count rf-num">${U.fmtDur(left)}</span>`, 'lg', 'sky')}</div>
+      ? `<div class="pl-timer${over ? ' is-over' : ''}">${U.ring(over ? 0 : left / Math.max(1, P.restTotal), over ? 'Rest over' : 'Rest left', `<span class="pl-count rf-num">${U.fmtDur(left)}</span>`, 'lg', 'sky')}${hrSlot('rest')}</div>
          <div class="pl-rest-btns">${btns}</div>`
       : '';
     const needCont = !P.restEnd && (P.askRir || !P.restTotal);
@@ -1052,7 +1106,7 @@
         ${timerBlock}
         ${logged}
         ${rirQ}
-        ${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next, into)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
+        ${hrSlot('note')}${next ? `<button type="button" class="pl-next-row" data-act="plHowTo" aria-label="Up next, ${U.esc(next.item.name)}: how to do it"><div class="pl-fig pl-fig-sm" data-morph="keep"></div>${upNext(next, into)}<span class="pl-next-go" aria-hidden="true">${U.icon('chevron-right', 'sm')}</span></button>` : ''}
       </div>
       <div class="pl-actions">${needCont || !next ? mainBtn('plContinue', next ? 'Continue' : 'Finish') : hold}</div>`;
   }
@@ -1060,7 +1114,7 @@
     const log = A().logs[A().session.items.concat(A().session.extras).indexOf(st.item)];
     const last = log && log.sets[log.sets.length - 1];
     if (!last) return '';
-    const at = last.load != null && st.item.load ? ` at ${B().fmtLoad(U.S, last.load, st.item.load.key, M().MOVES[st.item.moveId])}` : '';
+    const at = last.load != null && st.item.load ? ` at ${B().fmtLoad(U.S, last.load, st.item.load.key, M().MOVES[st.item.moveId], B().eqFor(U.S, A().day))}` : '';
     return `<p class="pl-logged t-footnote rf-muted">Logged ${U.esc(amountText(last.amount, !!st.item.timed) + at)}${st.side ? ` (${U.esc(sideOf(st).label.toLowerCase())})` : ''} <button type="button" class="rf-btn" data-variant="plain" data-size="sm" data-act="plAmend">Change</button></p>`;
   }
 
@@ -1096,7 +1150,7 @@
       // (A changeover's first seconds are quiet: its last three are the 3-2-1.)
       if (s > 0 && s !== P.lastCue) { if (s <= 3) plat().cue('countdown'); P.lastCue = s; setCount(String(Math.max(1, s))); if (s <= 3) beat(); }
       if (P.switching) sayCount(s, P.cd, false);
-      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now; P.endAt = now + P.dur * 1000; P.lastCue = null; P.told = null; draw(); return; }
+      if (now >= P.goAt) { plat().cue('go'); P.phase = 'running'; P.startAt = now - (P.had || 0) * 1000; P.endAt = P.startAt + P.dur * 1000; P.lastCue = null; P.told = null; draw(); return; }
       setCount(String(Math.max(1, s)));
       setRing(1);
     } else if (P.phase === 'running') {
@@ -1140,6 +1194,7 @@
     if (!sw && needHow(st)) { P.phase = 'howto'; P.thenStart = true; draw(); return; }
     const m = M().MOVES[st.item.moveId] || {};
     P.dur = durationOf(st);
+    P.had = walked(st);
     P.phase = 'countdown';
     P.switching = !!sw;
     P.cd = sw ? B().switchSecs(st.item) : 3;
@@ -1170,8 +1225,13 @@
   // Kept with the workout as it's finished or put away, so a check-in done tomorrow still has the
   // minutes of a walk left today.
   const keepCut = () => { const secs = cutSecs(); if (secs) A().cut = secs; U.save(); };
+  // (The app left with a clock running: Android may close it before it's back.)
+  if (GH.platform && GH.platform.on) GH.platform.on('pause', () => { if (cutSecs()) keepCut(); });
   // A part of a walk (an easy, brisk or fast one).
   const walkPart = (st) => !!(st && st.kind === 'interval' && st.item.cardio);
+  // Seconds already walked of the part on screen, when the workout was kept for later in the middle of
+  // it (or the phone closed the app): it goes on from there. (A round of a few seconds starts again.)
+  const walked = (st) => { const c = P && P.mode === 'workout' && walkPart(st) ? Number(A().cut) || 0 : 0; return c > 0 && c < durationOf(st) - 2 ? Math.floor(c) : 0; };
   // byTimer: the timer ran out, and its cue already buzzed (so nothing more here to cut it short);
   // also a skip, whose haptic comes after (Skip, below). skipped: passed over after `secs` of it, so
   // it isn't a round done.
@@ -1506,7 +1566,6 @@
     P.phase = from === 'running' || from === 'rest' ? from : 'step';
     draw();
   };
-  U.act.plDiscard = U.act.plCancel; // 1.2's name for it
 
   /* ---------------------------------------------------------------- check-in */
   function viewCheckin() {
@@ -1518,7 +1577,7 @@
     return `${top('Check-in')}
       <div class="pl-scroll">
         <h1 class="rf-large-title">Check-in</h1>
-        <p class="t-callout rf-muted pl-pad">${flare ? (d.pct ? 'A gentle day done. It counts for your streak.' : 'Not enough of it done to count for your streak.') : `${doneWords(A(), d)}${d.pct < 0.5 ? ' Under half, so it\'s saved but won\'t count for your streak.' : ''}`}</p>
+        <p class="t-callout rf-muted pl-pad">${flare ? (d.pct ? 'A gentle day done. It counts for your streak.' : 'Not enough of it done to count for your streak.') : `${doneWords(A())}${d.pct < 0.5 ? ' Under half, so it\'s saved but won\'t count for your streak.' : ''}`}</p>
         ${flare ? '' : `<div class="ob-group"><h3 class="rf-list-header">How was it?</h3><div class="ob-pad">${U.seg('ckRating', [['easy', 'Too easy'], ['right', 'About right'], ['hard', 'Too hard']], ck.rating, 'How was it', ' data-on="ckRating"')}</div></div>
         <div class="ob-group"><h3 class="rf-list-header">Too complicated?</h3><div class="ob-pad">${U.seg('ckComplicated', [['false', 'No'], ['true', 'Yes, simpler please']], String(ck.complicated), 'Too complicated', ' data-on="ckComplicated"')}</div></div>`}
         <div class="ob-group"><h3 class="rf-list-header">Anything hurt?</h3><div class="ob-chips">${JOINTS.map(([id, t]) => U.chip(t, ck.pain.includes(id), `data-on="ckPain" data-v="${id}"`)).join('')}</div><p class="rf-list-footer">Moves that load it get swapped out for two weeks.</p></div>
@@ -1570,6 +1629,13 @@
     if (fresh.length && U.badgeSpring) U.badgeSpring(el);
   };
 
+  // What the workout brought, a card each; three new bests or more share one.
+  function celebrations(list) {
+    const icon = (c) => U.icon(c.kind === 'pr' ? 'star' : c.kind === 'weight' ? 'bolt' : 'sparkle');
+    const bests = list.filter((c) => c.kind === 'pr'), many = bests.length > 2;
+    return (many ? `<div class="card celebrate is-many">${icon(bests[0])}<div><p class="t-headline">${bests.length} new bests</p><ul class="t-callout">${bests.map((c) => `<li>${U.nb(c.text.replace(/^New best: /, ''))}</li>`).join('')}</ul></div></div>` : '')
+      + list.filter((c) => !many || c.kind !== 'pr').map((c) => `<div class="card celebrate">${icon(c)}<span class="t-headline">${U.esc(c.text)}</span></div>`).join('');
+  }
   function viewNext() {
     const res = P.result || { lines: [], celebrate: [], done: true };
     const S = U.S;
@@ -1579,7 +1645,7 @@
       <div class="pl-scroll">
         <h1 class="rf-large-title">Next time</h1>
         ${res.done ? `<p class="t-callout pl-pad">Streak <span class="streak-roll rf-num t-headline" data-from="${P.streakFrom || 0}" data-to="${streak}">${streak}</span> ${streak === 1 ? 'day' : 'days'}</p>` : `<p class="t-callout rf-muted pl-pad">Saved. Under half ${res.entry && (res.entry.kind || !res.entry.planned) ? 'of it' : 'the sets'}, so it doesn't count for your streak.</p>`}
-        ${res.celebrate.map((c) => `<div class="card celebrate">${U.icon(c.kind === 'pr' ? 'star' : c.kind === 'weight' ? 'bolt' : 'sparkle')}<span class="t-headline">${U.esc(c.text)}</span></div>`).join('')}
+        ${celebrations(res.celebrate)}
         ${U.badgeCard ? U.badgeCard(P.ach) : ''}
         ${U.hcInvite ? U.hcInvite(S) : ''}
         ${lines.length ? `<ul class="rf-list next-lines">${lines.map((l) => U.row({ title: U.nb(l.text), sub: l.why ? U.esc(U.cap(l.why)) : '', icon: l.buy ? 'bag' : /Deload|less/.test(l.text) ? 'moon' : 'arrow-up-right', tone: l.buy ? 'amber' : /Deload|less|Eat/.test(l.text) ? 'indigo' : 'green' })).join('')}</ul>` : '<p class="t-callout rf-muted pl-pad">Same targets next time. Keep it up.</p>'}
@@ -1625,7 +1691,7 @@
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
     return `${top('Mobility')}
       <div class="pl-scroll"><h1 class="rf-large-title">Mobility done</h1>
-        <p class="t-callout pl-pad">${P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>
+        <p class="t-callout pl-pad">${B().seatedPlan(U.S.profile) ? (P.lightDone ? 'Seated cardio and mobility both done: today counts for your streak.' : 'Add your seated cardio to make today count for your streak.') : P.lightDone ? 'Walk and mobility both done: today counts for your streak.' : 'Add a walk to make today count for your streak.'}</p></div>
       <div class="pl-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="xl" data-act="plClose">Done</button></div>`;
   }
 
@@ -1633,6 +1699,8 @@
   // button does now: done with the set, start, skip the rest, got it), 'pause' and 'resume'. False
   // when it doesn't apply (no player on screen, a check-in or the finish, nothing to pause).
   U.player = {
+    // (Drawn again for a part that came in after it did.)
+    redraw() { if (P && !root().hidden) draw(); },
     command(name) {
       if (!P || root().hidden || covered) return false;
       if (name === 'pause') return pause();

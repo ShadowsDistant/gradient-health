@@ -75,7 +75,7 @@ const sheet = await page.evaluate(() => {
 check('tapping the chest opens the Chest sheet', sheet && sheet.title === 'Chest', sheet);
 check('with its sets, share of training and times it went up', sheet && sheet.facts.length === 3 && /sets in the last 4 weeks/.test(sheet.facts[0]) && /of your training/.test(sheet.facts[1]) && /went up/.test(sheet.facts[2]), sheet && sheet.facts);
 check('twelve weekly bars, this week read out', sheet && sheet.bars === 12 && /^This week: /.test(sheet.tip), sheet && [sheet.bars, sheet.tip]);
-check('the exercises that trained it, push-ups first', sheet && sheet.moves.length >= 2 && /Push-up/.test(sheet.moves[0]), sheet && sheet.moves);
+check('the exercises that trained it, push-ups and the floor press first', sheet && sheet.moves.length >= 2 && sheet.moves.slice(0, 2).some((t) => /^(Incline |Paused )?[Pp]ush-up/.test(t)) && sheet.moves.slice(0, 2).every((t) => /[Pp]ush-up|[Ff]loor press/.test(t)), sheet && sheet.moves);
 check('progress lines with how much', sheet && sheet.lines.length >= 1 && sheet.lines.every((t) => /^[+−]/.test(t)), sheet && sheet.lines);
 check('its figure lights just that muscle', sheet && sheet.lit === 1);
 check('the tap gives one haptic, the sheet\'s as it rises', sheet && sheet.haptic);
@@ -164,6 +164,44 @@ section('Left vs right');
   check('15 each: no arm marked, no extra set', even.sides.join() === 'Left15,Right15' && /No extra set for either arm/.test(even.text), even);
   await page.evaluate((x) => { window.GH.ui.S.catchup = JSON.parse(x); window.GH.ui.render(); }, was);
   await settle(300);
+}
+
+section('A day tapped in the calendar');
+{
+  const today = await page.evaluate(() => window.GH.ui.today());
+  const logs = await page.evaluate(() => { const S = window.GH.ui.S; const w = [...S.log].reverse().filter((l) => l.type === 'workout'), l = [...S.log].reverse().find((x) => x.type === 'light'); return { day: w[0].day, title: w[0].title, moves: w[0].items.filter((x) => x.sets.length).length, light: l.day, start: S.profile.startDay }; });
+  await page.evaluate(() => document.querySelector('#screen .hm').scrollIntoView({ block: 'center' }));
+  await settle(400);
+  const cells = await page.evaluate(() => [...document.querySelectorAll('#screen .hm-grid .hm-cell')].map((c) => ({ day: Number(c.dataset.arg), btn: c.tagName === 'BUTTON', label: c.getAttribute('aria-label') })));
+  const btns = cells.filter((c) => c.btn).map((c) => c.day);
+  check('a button for each day since the plan began, to today, and no other', cells.length === 84 && Math.min(...btns) === logs.start && Math.max(...btns) === today && btns.length === today - logs.start + 1 && cells.every((c) => c.label), { n: btns.length, from: Math.min(...btns), start: logs.start });
+  const sheet = () => page.evaluate(() => { const d = document.querySelector('dialog.day[open]'); return d ? { text: d.innerText.replace(/\s+/g, ' '), rows: d.querySelectorAll('.pw-ex').length, day: d.querySelector('.fd-day').textContent, next: !d.querySelector('[data-act="dayStep"][data-arg="1"]').disabled } : null; });
+  await page.click(`#screen .hm-cell[data-arg="${logs.day}"]`);
+  await settle(1200); await settle(600);
+  const w = await sheet();
+  check('a workout\'s day: its name, minutes, sets and each exercise', w && w.text.includes(logs.title) && /\d+ min/.test(w.text) && /\d+ of \d+ sets/.test(w.text) && w.rows === logs.moves, w);
+  await page.evaluate((d) => window.GH.ui.closeSheets(), 0);
+  await settle(700);
+  await page.click(`#screen .hm-cell[data-arg="${logs.light}"]`);
+  await settle(1200);
+  const l = await sheet();
+  check('a light day: its walk and mobility', l && /Light day done/.test(l.text) && /Walk done · mobility done/.test(l.text), l);
+  await page.click('dialog.day [data-act="dayStep"][data-arg="-1"]');
+  await settle(600);
+  const before = await sheet();
+  check('the arrows go a day at a time', before.day !== l.day, [l.day, before.day]);
+  for (let i = 0; i < 10 && (await sheet()).next; i++) { await page.click('dialog.day [data-act="dayStep"][data-arg="1"]'); await settle(300); }
+  const end = await sheet();
+  check('up to today, and no further', end.day === 'Today' && !end.next && /Today's workout is still to do/.test(end.text), end);
+  // An activity recorded that day is a row that opens its summary; a heart rate has its graph.
+  await page.evaluate((d) => { const S = window.GH.ui.S, l = S.log.find((x) => x.type === 'workout' && x.day === d); l.hr = { avg: 120, max: 150, live: true, pts: Array.from({ length: 30 }, (_, i) => [i * 40, 110 + (i % 9) * 3]), zones: [100, 300, 400, 200, 0], hrMax: 190 }; }, logs.day);
+  await page.evaluate(() => window.GH.ui.closeSheets());
+  await settle(700);
+  await page.click(`#screen .hm-cell[data-arg="${logs.day}"]`);
+  await settle(1500); await settle(900);
+  check('with its heart rate graph when there is one', await page.evaluate(() => !!document.querySelector('dialog.day[open] .hr-svg')));
+  await page.evaluate(() => window.GH.ui.closeSheets());
+  await settle(700);
 }
 
 section('Nobody trained yet');

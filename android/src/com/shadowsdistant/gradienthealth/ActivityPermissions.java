@@ -69,7 +69,8 @@ final class ActivityPermissions {
         }
     }
 
-    private static String state(Activity activity, String permission) {
+    /** "granted", "ask" or "denied" for one permission (HeartRate asks with the same memory of a no). */
+    static String state(Activity activity, String permission) {
         if (granted(activity, permission)) {
             return "granted";
         }

@@ -65,7 +65,30 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // the plan's own safety rules, in the engine the calendar plans with at launch, 7,941: which weights
 // are too heavy for a person, the moves that aren't for them yet, the weaker side and saved tests read
 // again, and the order groups take turns in when a week is short.
-const BUDGET = 2255600;
+// 1.17: live heart rate adds 3,200: half is the privacy policy's words, and the rest its places in the
+// player, an activity and Plan, and the stand-ins for its part (src/hr.js and src/ui/hr.js, 27 KB,
+// load only for someone with a watch or strap connected).
+// 1.17's polish adds 4,562 more: one way to count and name every kind of session (src/tally.js, which
+// Today and the capsule draw from), walks that start in the recorder and go on where they stopped, a
+// new version fetched on Wi-Fi (and the privacy policy's words for it), the badge that's closest and
+// the voice coach's one offer on a workout's finish. The old achievements and six unused actions are
+// gone; a day from Progress's calendar, the week of food, the photos' lock and a route's post are in
+// parts of their own.
+// 1.17's sessions add 27,400: what a week holds and how it moves on (a knee bend and a pull every week,
+// strength sessions with their own rests and lighter sets on the way up, strength as a circuit, a gym's
+// own exercises, one dumbbell or a pair, easing back after a break), beside 1.16.1's rules, which the
+// weeks before S.sessionsFrom still plan by. It's all in the engine the calendar plans today with, so
+// it can't wait for a part of its own; the words behind it (src/kindswhy.js, science, set-up) are in
+// theirs. The coach's answers moved out to a part that loads with the chat (coachQa), which took 22,600
+// off. The Smith presses' bars going straight up and down took 300.
+// The rendered clips add 2,000: what picks a clip, the live figure or the flat one for a box, and the
+// pictures' way from a clip to a tile (src/ui/player.js, stills.js). Their player is a part of its own
+// (figclip), and the clips are files beside the page.
+// The corrected poses take 800: where the hands hold or rest on him, and two more for the slam, one on
+// its way down and one on its way back up. The move library is what the engine plans and draws from.
+// Steps that lift the foot and land it take 360: in the lunges and kneeling down the back foot has a pose
+// where it has landed, before he goes down, and both knees have one more on the way.
+const BUDGET = 2272460;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

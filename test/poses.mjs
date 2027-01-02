@@ -457,6 +457,63 @@ section('One and a half reps');
   check('a press that starts at the top lowers first', MV.chest_press_half.rep[0].ph === 'ecc' && MV.chest_press_half.rep[3].ph === 'con', MV.chest_press_half.rep);
 }
 
+section('The bakes do what the drawings do');
+{
+  // The 3D figure plays the bakes (tools/blender). What a drawing says only with foreshortening (sc) can
+  // get lost on the way: knees that should drop stay up, a crossed ankle hangs beside the other leg.
+  const { engine, entries } = await import('../tools/blender/lib.mjs');
+  const G = await engine(), all = entries(G), JOINTS = ['head', 'neck', 'hip', 'elN', 'wrN', 'elF', 'wrF', 'knN', 'anN', 'knF', 'anF'];
+  const baked = (m, t) => G.figure3d._joints(m, t, null);
+  // Each exception names its joints and says why the bake is right.
+  const TRAVEL = {
+    bandGM: [/^el/, 'his hands hold the band at his shoulders all the way down, so his elbows only tip with his trunk'],
+    pulldown: [/^head/, 'his head stays level while the trunk leans back a little; the drawing nods it'],
+  };
+  const PLACE = {
+    openBook: [/^wrF$/, 'closed, his top hand lies on the floor on the other one; the drawing shortens that arm to point it at you'],
+    sidePlank: [/^(el|wr)F$/, 'his top arm goes straight up, as its cue says; the drawing bends it'],
+    russianUp: [/^an/, 'his shins are held level toward you, clear of the floor; the drawing lets the feet hang'],
+  };
+  const span = (L) => Math.hypot(...L[0].map((_, i) => Math.max(...L.map((v) => v[i])) - Math.min(...L.map((v) => v[i]))));
+  const still = [], misplaced = [], used = new Set();
+  const excused = (list, name, k) => { const x = list[name]; if (!x || !x[0].test(k)) return false; used.add(list === TRAVEL ? 'travel ' + name : 'place ' + name); return true; };
+  for (const e of all) {
+    const m = e.move, tl = G.pose.timeline(m), A = {}, B = {};
+    for (let i = 0; i < 60; i++) {
+      const p = G.pose.frameAt(m, (i / 60) * tl.total), j = baked(m, (i / 60) * tl.total);
+      for (const k of JOINTS) { (A[k] = A[k] || []).push(p[k]); (B[k] = B[k] || []).push(j[k]); }
+    }
+    for (const k of JOINTS) {
+      const a = span(A[k]), b = span(B[k]);
+      if (a > 10 && b < 0.45 * a && !excused(TRAVEL, e.name, k)) still.push(`${e.name}: ${k} goes ${a.toFixed(0)} cm in the drawing and ${b.toFixed(0)} in the bake`);
+    }
+    // At each hold, from the side the drawing is seen from (whichever way round fits best).
+    const holds = [];
+    let t = 0;
+    for (const s of tl.steps) { t += s.ms; holds.push(t + s.hold / 2 - 1); t += s.hold; }
+    let best = null;
+    for (const [ax, sg] of [[0, 1], [0, -1], [2, 1], [2, -1]]) for (const swap of [false, true]) {
+      const off = {};
+      let sum = 0, n = 0;
+      for (const at of holds) {
+        const p = G.pose.frameAt(m, at), j = baked(m, at);
+        for (const k of JOINTS) {
+          const q = j[swap && /[NF]$/.test(k) ? k.slice(0, -1) + (k.endsWith('N') ? 'F' : 'N') : k];
+          const b = m.view === 'top' ? [-sg * (q[2] - j.hip[2]), j.hip[0] - q[0]] : [sg * (q[ax] - j.hip[ax]), j.hip[1] - q[1]];
+          const d = Math.hypot(p[k][0] - p.hip[0] - b[0], p[k][1] - p.hip[1] - b[1]);
+          sum += Math.min(d, 40); n++; off[k] = Math.max(off[k] || 0, d);
+        }
+      }
+      if (!best || sum / n < best.avg) best = { avg: sum / n, off };
+    }
+    for (const [k, d] of Object.entries(best.off)) if (d > 22 && !excused(PLACE, e.name, k)) misplaced.push(`${e.name}: ${k} is ${d.toFixed(0)} cm from where the drawing has it at a hold`);
+  }
+  check(`what moves in the drawing moves in the bake (${all.length} entries)`, !still.length, still);
+  check('at every hold, each joint is about where the drawing has it', !misplaced.length, misplaced);
+  const idle = [...Object.keys(TRAVEL).map((n) => 'travel ' + n), ...Object.keys(PLACE).map((n) => 'place ' + n)].filter((n) => !used.has(n));
+  check('every named exception is still needed', !idle.length, idle);
+}
+
 section('Shared data');
 check('drawing every move leaves the library as it was (moves share their forms\' poses and steps)', libraryJson() === libraryBefore);
 

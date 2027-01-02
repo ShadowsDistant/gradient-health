@@ -16,6 +16,9 @@ src/data/changelog.js    What's new, newest first
 src/data/privacy.js      the privacy policy (the in-app page and docs/PRIVACY.md come from it)
 src/data/brand.js        the logo as a data URI
 src/engine/pose.js       2D skeleton (FK + IK), timing from tempo, SVG figures, gym props
+src/engine/figclip.js    the rendered exercise clips' player and their stills (GH.figclip, a lazy chunk):
+                         figlook.js puts the look on a picture (WebGL), figplan.js says which picture
+                         shows when, mp4.js reads the file (see Rendered clips)
 src/engine/medal3d.js    the badges' 3D medals (GH.medal3d): stills and the live medal, in the 3D chunk
                          with the figure (src/engine/chunk3d.js brings both, and src/ui/badges3d.js)
 src/brain.js             program, sessions, gym loads, adaptation, calendar replay, streaks, readiness
@@ -25,6 +28,8 @@ src/access.js            age and health (GH.access): the age bands, the health c
                          questions they bring, what each changes in the plan, and its words
 src/kinds.js             1.16's other kinds of session (GH.kinds): the week predicted from set-up's
                          answers, intervals, walks, flows, core, balance, snacks, and the re-plan
+src/tally.js             how much a session is and what each part of it is called (GH.tally), one way for
+                         every screen, the widgets, posts and notifications
 src/kindswhy.js          the answer behind each of those choices, in words (GH.kindsWhy, lazy)
 src/data/moves-kinds.js  the moves those sessions need (circuits, flows, Pilates-style mat, balance)
 src/achievements.js      the badges (GH.achievements): what each takes, earned for good with a date,
@@ -37,6 +42,10 @@ src/widget.js            home-screen widgets' page side (GH.widget, a lazy chunk
 src/live.js              while you train (GH.live, a lazy chunk with src/ui/live.js): what the voice coach
                          says and when, and what the lock-screen notification shows, from the workout
                          player's events; src/ui/live.js speaks and shows it through the Android shell
+src/hr.js                live heart rate (GH.hr, a lazy chunk with src/ui/hr.js): the number from a watch's
+                         or strap's readings, zones and hints, a session's line, and a workout's heart
+                         rate from Health Connect; src/ui/hr.js shows it and connects the device
+src/ui/day.js            a day tapped in Progress's calendar, in a sheet (the `day` part)
 src/planweek.js          one week of the plan for the Plan tab (GH.planWeek), cached
 src/body.js              weighted sets per muscle, how training splits, what improved (GH.body)
 src/health.js            Health Connect client (read and write), hand logs, per-day records
@@ -53,7 +62,11 @@ src/ui/activity.js       an activity's summary, the history and records, the map
 src/insights.js          on-device insights
 src/safety.js            what isn't a coaching question (GH.safety, a lazy part): an emergency, self-harm,
                          signs of an eating disorder, and the app's own answers to them
-src/coach.js             the built-in coach: report, answers, today's decisions, suggestions, and the
+src/coachask.js          the built-in coach's answers: topics, follow-ups, how lifts have gone (GH.coachAsk)
+src/coachacts.js         what the coach can change from the chat: checked, done, undone (GH.coachActs)
+src/coachweek.js         today, this week and next in words (GH.coachWeek)
+src/coachwords.js        slang and typing slips put right, for every rule that reads what's typed
+src/coach.js             the built-in coach on the page: report, today's decisions, suggestions, and the
                          checks every AI answer goes through: its numbers (keepToGiven, grounded) and
                          what a model may not say (keepSafe)
 src/person.js            who this is, for a model (GH.person, a lazy part): what the app knows about
@@ -111,6 +124,7 @@ src/ui/md.js             the answers' Markdown, drawn safely: escaped first, a f
 src/ui/embeds.js         the data cards an answer can hold ([[sleep]], [[lift:<move>]] …), drawn from
                          the app's own numbers, never the model's (GH.embeds)
 src/ui/tailor.js         the Tailor my plan sheet
+src/ui/chatacts.js       the coach's offers as cards: Confirm, Not now, Undo
 src/ui/customplan.js     Your plans: the list of plans, the plan builder's stand-ins until its part loads,
                          and what both share (the tiles' pictures, U.cpKit)
 src/ui/planbuilder.js    the plan builder, a part of its own (planUi, loaded on a finger-down on a way in
@@ -144,6 +158,8 @@ android/src/…/Notif*.java          notifications: the schedule the page plans,
 android/src/…/Widget*.java, NextWidget, WeekWidget   the home-screen widgets (see Widgets)
 android/src/…/LiveService.java     while you train: the voice coach's voice, and the workout's notification
                                    with the lock-screen controls (a foreground service, see While you train)
+android/src/…/HeartRate*.java      live heart rate over Bluetooth: HeartRate does it, HeartRateLogic (no Android
+                                   in it) reads the measurements and says when to connect and try again
 android/src/…/PhotoStore.java      progress photos as files in the app's no-backup folder, and a picture
                                    saved to the gallery
 android/jni/             the on-device coach's native engine (C++ over llama.cpp) and its host test
@@ -151,11 +167,14 @@ scripts/build-native.sh  builds android/jni for arm64 (or --host, and tests it)
 scripts/build.mjs        inlines everything into dist/gradient-health.html, minified (MINIFY=0 to read
                          it); lazy chunks go to dist/lazy/
 scripts/build-apk.sh     builds and signs the APK without Gradle
+scripts/figure-media.mjs makes media/figure (the clips, their stills and the list of them) from the renders
 scripts/check-widgets.sh draws the home-screen widgets with Android's own code (see Widgets)
 scripts/make-icons.mjs   the launcher icons, the Play icon and the in-app logo from art/logo.png
 scripts/screenshots.mjs  renders docs/screenshots/ from the built page (the activity is a walk along
                          Venice Beach, on OpenFreeMap's map when it can be reached from where it runs)
 scripts/frame-shots.mjs  puts the README's screenshots in a phone, in docs/screenshots/framed/
+scripts/social-assets.mjs  the pictures for sharing in docs/social/: LinkedIn (wide and square), GitHub's preview,
+                         and site/ for the project's own page, from the framed screenshots and the athlete
 scripts/store-assets.mjs   the store images in docs/store/ from docs/screenshots/: the feature graphic,
                            the icon and five captioned screenshots, in scripts/store-style.mjs's look
 scripts/store-3d.mjs     the 3D figure and medal renders the store images and the video use
@@ -175,7 +194,8 @@ npm test          # simulations, insights, AI (mocked API), what a model is told
                   # before a release), badges, haptics, the controls' gesture rules, the calendar
                   # (dates: clock changes, the turn of the year, time zones), widgets (with their Java
                   # on this machine's JVM), notifications, the voice coach and lock-screen controls
-                  # (live), progress photos and posts, security, the build
+                  # (live), live heart rate (hr, with its Java on the JVM), progress photos and posts,
+                  # security, the build
 npm run build     # dist/gradient-health.html, dist/lazy/ and docs/PRIVACY.md
 npm run smoke     # end-to-end run in Chromium (needs Playwright); add --dark for dark mode
 npm run test:ui   # layout regressions, food flows, the coach chat, the 3D figure, your plans, the
@@ -190,13 +210,21 @@ GH_DIST=<dir> node test/ui-<name>.mjs   # a screen suite on a copy of dist/ (cp 
 node test/ui-scroll.mjs --measure [--vs=<dir>] [--ablate=<part>]   # scrolling every main screen: frames
                   # dropped, the GPU's draw time; A/B against another build, or with one part switched off
 npm run test:llm  # on-device AI runtime in Chromium with a tiny model (see On-device AI)
+GH_MEDIA=<dir> npm run build   # with the exercise clips in another folder than media/figure
+GH_CLIPS=1 node test/ui-<name>.mjs   # a screen suite with the build's clips left in (without it they're
+                  # left out, so the suites about the figure drawn on the phone go on testing that one;
+                  # ui-figure is about nothing else, so it can't pass with them in)
+node test/media.mjs [--strict] [<dir>]   # the exercise clips: a folder of them, and every move has one
+node test/pace.mjs   # shows what the timing checks do on this machine now: as it is, and 30% slower
+GH_SLOW=1.3 node test/<suite>.mjs   # a timing suite with what it measures slowed 30%, which fails
 node test/sweep.mjs [--quick]   # every screen at 360-600 px, light/dark, 100%/130% text, overflow checks
 node test/ui-sheetsize.mjs [--all] [--shots] [--dark]   # every sheet: sized to its content, nothing cut
                   # off, its header in line
 node test/ui-icons.mjs [--shots]   # every icon name draws, the warm-up's sun, the muscle groups' glyphs
 npm run apk       # build/gradient-health.apk (see below)
 bash scripts/check-widgets.sh [26 31 34]   # the home-screen widgets drawn by Android's own code, on
-                  # this machine (Robolectric; needs Maven and the framework jars, see Widgets)
+                  # this machine (Robolectric; needs Maven and the framework jars, see Widgets), and
+                  # live heart rate's Bluetooth side on it too
 node scripts/screenshots.mjs          # docs/screenshots/, light and dark
 node scripts/frame-shots.mjs [name …] # the README's copies of them, in a phone
 node test/contact-sheet.mjs [filter,…] [--dark]   # every move's keyframes, to build/
@@ -619,9 +647,16 @@ its feature already lives, not on Today.
   included, and its search finds them. New rows from other parts go on the page of what they change:
   how a workout runs on Workouts (its list of controls), what shows outside the app (widgets) on
   General or a page of its own in the second group.
+- **Health** (`src/ui/healthtab.js`) has each number once: Your numbers, a row for each with today's
+  value, its last 28 days as a line and how it compares, in place of a grid of today's numbers over a
+  grid of trends. Health Connect is one row with its state, which opens its page in Settings (Last
+  synced with Sync now, the background sync, what couldn't be read, Privacy).
 - **Progress** has the streak's card, this week's sets by muscle and, for long lists, the newest few
   rows with the rest behind `U.more` (levels, moments). A row for something new about the body
-  (photos) goes in a list of its own after Totals.
+  (photos) goes in a list of its own after Totals. A day tapped in its calendar opens in a sheet
+  (`U.act.dayOpen`, `src/ui/day.js`): the workout as Plan's card for a day done shows it
+  (`U.dayLog`), its heart rate graph, activities (each opens its summary), a light day's walk and
+  flow, and its steps and sleep. Arrows go a day either way, since a square is small for a finger.
 - **Coach notes** (`src/ui/coachpage.js`) opens from Today's row: today's changes, suggestions, what
   it's watching, and recent changes (three days in sight, earlier ones behind `U.more`).
 
@@ -847,7 +882,22 @@ family's source can set its default camera (`cam`). Rebake with
 `npm run bake` after changing a move's poses, rep timing of a flowing rep, kit or props, a family's
 source or the bake's code: `test/form.mjs` (in `npm test`) fails until you do, and holds every bake
 to the general rules and every family to its form rules (from the coaching source named beside
-them). Everything is procedural: no textures, fonts or models.
+them). `test/poses.mjs` compares each bake with its drawing: what moves in one moves in the other, and
+at every hold each joint is about where the drawing has it (exceptions are named there, with a reason).
+Everything is procedural: no textures, fonts or models.
+
+**Rendered figure.** The same bakes also drive a realistic athlete rendered in Blender
+(`tools/blender/character.py`, `render.py` and the files beside them; its README has the commands and
+`ASSETS.md` every asset and licence). Each clip holds the neutral color beside its masks (outline and
+shadow, skin, shirt, working muscles, shine), so one set of clips covers light and dark, every skin
+tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `test/figureclip.mjs`
+checks what gets rendered, that all its kit is modelled, that sum, and that no check lets through more
+than shows, without Blender. His kit is made in code (`kit_gear.py` fits it to him for every picture,
+`kit_check.py` measures the fit). Before a move is rendered `gates.py` poses it all through: kit in his
+hands, his hands on himself where the move puts them (`own.json`), him on the floor, not in it or over
+it, no limb that jumps, a camera that shows the muscle (`views.json`). One that fails isn't rendered. The clip's layout, the sum, its timing and
+its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app plays
+them where a build has them (Rendered clips, below), and draws the live figure for a move that has none.
 
 All figures share one WebGL renderer. It draws at most 30 frames a second (60 while you drag) and
 stops while a figure is off screen, covered by the how-to sheet or the page is hidden. With no figure
@@ -858,8 +908,10 @@ context is lost, the figure frees everything it held, its canvas is removed and
 Two losses while figures are on screen keep that session on the flat figure.
 
 In the app, `figure()` in `src/ui/player.js` hands the player and move sheets one
-controller that swaps what's underneath it: the flat figure while the chunk is still loading, 3D once
-it's there, and flat again if `onFallback` fires. Set-up fetches the chunk. The GPU warm-up
+controller that swaps what's underneath it: the move's rendered clip if it has one; else the flat
+figure while the chunk is still loading, 3D once it's there, and flat again if `onFallback` fires. (A
+clip that can't play gives way to the live 3D figure, from the same moment of the rep, and after three
+of those the live figure is used for the rest of the launch.) Set-up fetches the chunk. The GPU warm-up
 (`U.warmFigure`) runs about 8 seconds after launch only when today is a workout day (once it's calm,
 `U.calm()`: not in the middle of a scroll or a touch), or at once when a finger lands on something
 that opens a figure. `GH.figure3d.warm()` turns true when the warm-up has finished compiling its
@@ -870,7 +922,64 @@ is on screen. Settings keeps the choice in `profile.prefs.figure` (`'3d'` or `'f
 `figSkin` and `figShirt` for the look. The tempo strip under a figure comes from the move's `rep`
 steps and lights up from `onPhase`.
 
-**Stills kept on the phone.** With the 3D figure picked, Plan's tiles, the plan builder's, set-up's
+### Rendered clips
+
+`media/figure` holds the clips, their stills and `manifest.json`, the one place that says what's in
+them (sizes, steps, cameras; its fields are described at the top of `scripts/figure-media.mjs`). The
+build copies them to `dist/media/figure` and puts their id in the page (`GH.CLIPS`); with no such
+folder there's no id, and the app draws every figure itself. `build-apk.sh` packs them as
+`assets/media`, `build-aab.sh` takes its assets from there, and `MainActivity` serves `/media/` as it
+does `/lazy/`. Files are read whole, so nothing asks for byte ranges.
+
+**Making them.** `node scripts/figure-media.mjs <folder>` takes what `tools/blender/render_entry.py`
+leaves (one folder per move: `master.mp4`, `scene.json`, and `entry.json` and `meta.json` if they're
+there), a few moves at a time if need be: what's in `media/figure` stays, and a move is encoded again
+only when its master or the settings changed. It turns away a render whose move has changed since. A clip
+holds each distinct picture of the rep once, in an order that moves as little as possible, and the
+manifest's `f` says which picture each place of the rep shows; that's 59% of the whole rep's bytes. The
+first picture is the only key frame, because the player never seeks. H.264 at crf 28 (`CRF`) with 4
+references, which keeps a 1920x1080 picture within level 4.0. The two stills (the start of the rep, and the
+pose the move is known by) are a third of the size, for lists.
+
+**Playing them.** `GH.lazy('figclip')` sets `GH.figclip`; `mount(el, move, opts)` has the live figure's
+controls. A move finds its clip by the hash of what its motion is drawn from, the same as its bake
+(`source.js`), so a kit swap has its own. Every picture is decoded once (WebCodecs, or a `<video>` out of
+sight with `requestVideoFrameCallback` where that's missing or gives up) and kept on the GPU as three
+small textures; then the decoder closes, and the move's own clock (`phaseAt` in `phase.js`, the live
+figure's too) picks the picture for each frame. So a phase lasts exactly as long as the move says at any
+tempo, a pause is exact, and the loop has no seam. Seeking a looped clip instead took 350 ms a picture
+in the tests' software decoder, and `playbackRate` by phase was off by up to 33 ms a phase. `figlook.js` has the
+one WebGL context and the sum (compose.mjs's `shade`, line by line), and the look is put on as a picture
+is drawn: skin, shirt, theme, the muscles' glow. One clip keeps 110 MB of pictures at most (40 MB on a
+phone with under 4 GB); past that they're kept smaller. Two decoders run at most. One that gives
+nothing for five seconds has failed.
+
+- The clip's first picture is there in a moment; the small still holds its place if it takes over 200 ms.
+- The first rep holds its starting pose until the pictures, at the rate they're coming, will keep ahead of
+  it (8 seconds at most). Each step of the live figure's warm-up asks `GH.figclip.between` first: it runs
+  once the clip's pictures are all in and it holds a position or is paused (or after 20 seconds, for a
+  move that never holds still). Both used to fall in the first reps, and a 1 s phase took up to 2.9 s.
+- Dragging sideways mounts the live figure over it with the clip's own camera at the same moment of the
+  rep and hands it the finger; left alone for 3.4 seconds, or tapped twice, it gives way to the clip.
+  Side and Front are the live figure for as long as they're picked.
+- With reduced motion a clip holds the move's key pose until its Play button is pressed.
+- In the background the clock stops and a decoder halfway is closed; back in front it goes on. If the
+  phone takes the GPU context back, the pictures are decoded again and the clip plays on from where it
+  was. (Three times in a minute in front of someone, and it's the live figure.)
+- The context is handed back a minute after the last clip or still, or 3 seconds after the app is hidden.
+
+`test/media.mjs` (in `npm test`) checks the folder: each clip is a move's as it is now, is whole, has the
+picture its rep needs at every moment, the files match the list, and all of it is under 48 MB. It says how
+many moves have no clip; `--strict` makes that fail, for once the full set is in (it reads
+the files' own headers, so it needs no `ffmpeg`; the script decodes each clip as it makes it). With no
+`media/figure` it checks the tests' own small set, `test/figure` (six moves at a quarter of the size,
+made with `--shrink=4`). `test/ui-figclip.mjs` plays those in the app: the pixels against compose.mjs, the
+tempo, pausing, turning it, what falls back to what, coming back from the background, a lost GPU, and
+what's held after opening and closing things 30 times.
+
+### Stills kept on the phone
+
+With the 3D figure picked, Plan's tiles, the plan builder's, set-up's
 reveal and Settings' preview show the 3D figure's stills of the moves; the flat figure shows only
 when it's the setting, or where a still can't be drawn (no WebGL 2, the chunk didn't load, a still
 that failed). `src/ui/stills.js` (`U.stills`) keeps them across launches in IndexedDB (`gh-stills`),
@@ -902,7 +1011,9 @@ once it's calm too. A still shows as soon as its picture is encoded (an object U
 a data URL made in the background. Up to 300 are kept; past that the oldest that this week and next
 don't show go. The plan builder's large tiles (a plan's exercises) are drawn as they come near the
 screen and kept apart (IndexedDB `gh-stills-big`, up to 400, read in only when one first asks); the
-picker's rows use Plan's size. No still begins while a page slides (`U.motion.recent`) or a sheet's
+picker's rows use Plan's size. A move with a rendered clip needs no 3D figure for its still: it's the
+clip's own small picture in the person's look (`figclip.still`), up to three on their way at a time, so
+the 3D figure is warmed up only for the moves without one. No still begins while a page slides (`U.motion.recent`) or a sheet's
 content scrolls. Reset everything deletes them. `ui-plan`
 checks that no tile ever holds the flat figure while 3D is picked, the drawing ahead, Plan's first
 render after a relaunch, a new look and the flat setting; `ui-figure` Settings' preview after a
@@ -1049,7 +1160,8 @@ instead (R23, R25). Got it goes on to the step. It never comes by itself twice (
   move should be felt, from its muscles. A new move needs nothing here if its cues are a set-up, a
   move and a finish; `test/howto.mjs` reads every move and says what's missing.
 - The stills are the figure at `GH.howto.times(move)`: the start, the far end of the rep (the move's
-  `key` pose), and the start again. `U.howTo.stills` draws the flat figure at once and puts the 3D
+  `key` pose), and the start again. They're cut from the move's rendered clip if it has one; else
+  `U.howTo.stills` draws the flat figure at once and puts the 3D
   figure's still over it (`figure3d.stillAsync` with `t`, cropped to the figure) when 3D is the
   setting.
 - The How to sheet (`U.moveSheet`, `src/ui/moves.js`) has the moving figure with its angles, the
@@ -1126,7 +1238,9 @@ password is public: builds signed with it are for trying the app only, never for
 **Edge to edge.** The app draws behind the status and navigation bars. `MainActivity` sends the bar
 and keyboard insets to the page (`__gh.setInsets`), which pads itself with `--sat`, `--sab`, `--sal`
 and `--sar`. The page reports its theme back (`AndroidBridge.setSystemBars`) so the bar icons stay
-readable when the app's theme differs from the phone's.
+readable when the app's theme differs from the phone's, and says when a tall sheet has set the page back
+(`setStatusOverDark`): the status bar is over the dark around it then, so its icons go light in the
+light theme too.
 
 **Haptics.** `AndroidBridge.haptic(kind)` plays one of its kinds, in five groups: touch (`tap`,
 `press`, `select`, `tick`, `edge`, `toggleOn`, `toggleOff`, `detent`, `hold` for a long press that
@@ -1165,7 +1279,8 @@ when the app opens or comes back (at most once a minute), every 15 minutes while
 workout and on pull-to-refresh. The first read covers 90 days; later reads cover the gap since the
 last one plus two days. With the app closed, the background sync below reads every 15 minutes.
 1.4 adds, for outdoor activities, reading total calories and writing exercise routes, distance and
-active calories; the permission request asks for them along with the rest.
+active calories; the permission request asks for them along with the rest. 1.17 adds writing heart
+rate, for what was read live (see Live heart rate).
 
 **Background sync.** `HealthSyncJob` is a periodic JobScheduler job (15 minutes, Android's minimum,
 with 5 minutes of flex; Doze can space runs out), persisted across reboots (`RECEIVE_BOOT_COMPLETED`)
@@ -1299,7 +1414,8 @@ in plain text by an older version is encrypted on first read, and one that can't
 restored backup, a reset Keystore) is dropped so the person enters it again. Background reads,
 activity tracks and models are in `noBackupFilesDir`, so backups never include them, and the backup
 rules leave out notifications' preferences (`notify.xml`: the schedule, what was posted, the last
-night's sleep) and what the widgets show (`widgets.xml`), which are for this phone only.
+night's sleep), what the widgets show (`widgets.xml`) and the watch or strap connected
+(`heart_rate.xml`), which are for this phone only.
 
 **The bridge.** `AndroidBridge` only answers the app's own page: `MainActivity` follows the main
 frame's address and sets `pageTrusted` only for `https://appassets.androidplatform.net/`, and every
@@ -1308,22 +1424,64 @@ model checks it first. Only the app's own pages load in the WebView. Another htt
 the browser, a frame never loads one, `javascript:`, `data:`, `blob:`, `intent:` and `file:`
 navigations are blocked, and the WebView never opens a second window.
 
+## The coach
+
+The chat (`src/ui/chat.js`) always answers, by whichever of three coaches is picked: built-in (the app's
+own answers, no model), the on-device model, or Claude. While the one picked isn't set up, or can't answer
+(no connection, an error, a spending limit), the built-in coach does, and the answer says so, with Retry.
+Everything below is in the `coachQa` part, loaded as the chat is about to open.
+
+- **Reading a question** (`src/coachwords.js`, `src/coachask.js`). Slang is written out and a slip put right
+  to the nearest word the coach listens for, unless it's a real word. `TOPICS` are patterns with points; the
+  topic with the most answers. A short follow-up ("and last month?", "why?", "what about legs") keeps the last
+  answer's subject, span and exercise, kept on the message as `ctx`. Safety comes first (see Claude, What
+  isn't a coaching question).
+- **Answers** (`ANSWER`). Each is a function of the state: the answer first with its number in bold, then a
+  sentence or two, only from what the phone knows. `lifts()` compares each lift's best in the last two weeks
+  with about a month before (estimated max for a gym lift, else reps, seconds or a harder version), so "am I
+  getting stronger" can be no. `brain.tally()` counts workouts once however often they rolled on; everything
+  that says "12 of 16" uses it.
+- **Their week** (`src/coachweek.js`): today, the days left, next week, active minutes and the feel check, in
+  words for the built-in coach and a line each for the two models.
+- **Changes** (`src/coachacts.js`). One list: shorter or easier today, move a workout, swap an exercise, start,
+  log protein or exercise, a lighter week, and anything Tailor can do. `find()` reads a request with rules,
+  the on-device model writes one under `GRAMMAR` when the rules read nothing in it, and Claude calls the
+  `offer_` tools (`tools()`; the same for everyone, so they stay cached). Each is only a proposal: `check()` holds
+  it to what the plan allows, or says why not; the card (`src/ui/chatacts.js`) shows what would change; `run()`
+  checks it again when Confirm is tapped, and `undo()` takes it back. Claude isn't sent a tool result: what
+  became of an offer goes with the next question, in plain words. A shorter or easier day is an event of type
+  `today` (`brain.askDay`), so it's gone tomorrow.
+- **Checks on a model's words.** `GH.coach.steady` shows a streaming answer a whole sentence at a time, each
+  through the number check and `keepSafe` first, so nothing is painted and then taken back.
+- **The score.** `test/coachfixture.mjs` has the people and about 390 questions, each with what it's about, what
+  the answer must and mustn't say, or the change it should offer. `test/coach-quality.mjs` scores the coach on
+  them and holds it there: add how someone asked to the fixture first, see it fail, then fix it.
+  `node test/coach-quality.mjs --all` prints every answer. `test/coachacts.mjs` does each change and undoes it,
+  `test/ui-coach.mjs` the chat itself (`--dark --width=360 --big --shots=<dir>` for pictures).
+
 ## Claude
 
 Claude runs on the person's own Anthropic API key, after they've allowed it on a screen that lists
 what's sent (`U.claudeConsent`). Adding a key leads straight to `U.claudeSetup`: a model and a monthly
-budget, with the defaults picked (Claude Opus 5.5, $10 a month).
+budget, with the defaults picked (Claude Opus 5.6, $10 a month).
 
 **Model and thinking** (`src/spend.js` `MODELS`, `LEVELS`, `FEATURES`). The person picks the model
-(Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5, or an older Opus 5, Sonnet 5 or Opus 4.8) and the thinking
+(Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, or an older one under Older models) and the thinking
 level, and every Claude feature uses both; nothing is picked by the app any more. `shape(S, feature)`
 turns the level into the request: Auto is each feature's own (medium for questions, the weekly report,
 plan checks and plans built; low for suggestions and Tailor); a level picked is used for all of them;
 Off is `thinking: {type: "disabled"}`, or `{type: "between_tools"}` on Sonnet 5.5 (where `disabled` is
-a 400), always at an effort of high or below, and it isn't offered on Fable 5.1 or Opus 5.5, which
-always think. The output limit (`max_tokens`, thinking included) comes from the feature and the level.
+a 400), always at an effort of high or below, and it isn't offered on the models that always think
+(`off: null`: every Fable 5, Opus 5.6 and 5.5, Sonnet 5.6). The output limit (`max_tokens`, thinking included) comes from the feature and the level.
 The model table holds each model's prices; check them against Anthropic's pricing page when a model is
-added, since the limits depend on them.
+added, since the limits depend on them. A model with a price missing, or one the table doesn't know, is
+counted at the dearest there is.
+
+**How long Anthropic keeps it** (`keeps` in `MODELS`, `GH.spend.may`). Anthropic requires 30 days' retention
+for Opus 5.6 and every Fable 5 model. The consent sheet and the privacy policy say so since consent version
+4, and such a model answers only someone who allowed that version: picking one under an older OK shows
+the new list first, and until it's allowed `GH.spend.model` is Opus 5.5 whatever was picked. Someone who
+already used Claude keeps the model they had.
 
 **Spending limits** (`GH.spend.limits`, `allow`). A monthly budget, a daily limit (Auto: what's left of
 the month this morning, spread evenly over the days left, so it lasts to the end of the month and
@@ -1354,6 +1512,14 @@ back at a fraction of the price), and so is the plan builder's; the requests tha
 cache-write premium. `node test/ai.mjs` checks the shapes, and a short script in the PR measured the
 sizes before and after.
 
+**How an answer ends** (`src/claude.js` `send`, `structured`, `explain`). `stop_reason` is read before
+anything else: a refusal and an answer cut short say so; one the API couldn't hold to its schema
+(`schema_enforcement_failed`) is thrown away and asked for once more; tool calls count only when it's
+`tool_use`. An error that comes while an answer streams has no HTTP status, so the API's own error type
+decides the message, and credit, the account's own limit and the retention rule each have one. What the
+request had cost goes with the error (`cost`), and the chat keeps the whole sentences that came, says what
+happened and offers Retry. When nothing came, the built-in coach answers instead (see The coach).
+
 **Who this is** (`src/person.js`, `GH.person`, the `person` part). Every model job is told who the
 person is by one function, so a plan a model builds, a check and an answer are about this person:
 `facts(S, day, o)` gives a list of `{ id, label, value }` in plain words (`lines` for a model, `shown`
@@ -1381,7 +1547,9 @@ what it named, and Settings (Let Claude know more about you) and the build sheet
 one (`U.claudeConsent(true)`); saying no there changes nothing. Something new in the summary means a
 new version, a line in the consent sheet (`src/ui/settings.js`) and the privacy policy
 (`src/data/privacy.js`), and `wide`-gating it in `person.js`. `test/person.mjs` checks both lists
-and that no request holds what never goes.
+and that no request holds what never goes. Version 3 (1.16) added how they like to train (`train`), and 4
+(1.17, `GH.ai.week`) their week (`src/coachweek.js`), what became of a change Claude offered, and the 30
+days above.
 
 **No health condition reaches Claude**, and nothing that gives one away. The consent screen promises it,
 and `test/private.mjs` holds it: 1.16's weeks for a person with each condition the app knows, every
@@ -1478,7 +1646,7 @@ Both are the same llama.cpp release (b10663). Details:
   only its own turn. The in-app engine gets the same from llama.cpp's server code (`cache_prompt`, and
   checkpoints one batch apart, hence `batch: 64` there; the native engine reads in batches of 256).
 - **Grounding.** `src/devicecoach.js` doesn't make a small model reason from raw numbers. Each question
-  goes in with FACTS: what the built-in coach (`src/coach.js`) works out for its topic, the How it works
+  goes in with FACTS: what the built-in coach (`src/coachask.js`) works out for its topic, the How it works
   rule behind it (`src/data/science.js`) and, for today, what the plan changed and why. The chat shows
   them under each answer ("What it used"). Emergencies, self-harm and signs of an eating disorder get
   the app's own answer instead (see Claude, What isn't a coaching question).
@@ -1504,11 +1672,13 @@ Both are the same llama.cpp release (b10663). Details:
 - **Self-test.** Settings, Check the on-device AI (`GH.llm.selfTest`): which engine ran, start-up, time
   to the first word, words a second, the WebView version and the log, to copy or attach to an issue.
 - **Tailor my plan** (`src/tailor.js`, `src/ui/tailor.js`) turns a request into a proposal with rules
-  first; what they miss goes to Claude (structured output) or the on-device model, held to a GBNF
-  grammar (`GH.tailor.GRAMMAR`, passed as `grammar` to either engine) so it can only write the fields and
-  values the app reads. A muscle group ("more legs") puts that goal first; a single muscle ("calves",
-  "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and leans that group's
-  days toward it.
+  first. `parse()` marks the words it used; what's left over goes to Claude (structured output) or the
+  on-device model (`understand`), so two requests in one both count. `FIELDS` is the one list of what a model
+  may fill in: Claude's schema, the GBNF grammar (`GH.tailor.GRAMMAR`) and both asks are made from it. What
+  comes back is held to the words that were typed (`ground`) and to the profile (`valid`). "Today" in a
+  request is about today only. A muscle group ("more legs", "stronger arms") puts that goal first; a single
+  muscle ("calves", "rear delts") goes into `profile.focus` (up to 4), which lifts its group a tier and
+  leans that group's days toward it.
 - **Downloads** run in Java (`ModelStore.java`, started by `AndroidBridge.modelDownload`): one at a
   time, only from Hugging Face, resumable from a `.part` file, optionally Wi-Fi only, after a free-space
   check. Every file is pinned in `PINS` in `src/llm.js`: the repo commit its URL points at, its exact
@@ -1541,7 +1711,8 @@ Both are the same llama.cpp release (b10663). Details:
   (on pushes to the AI code, or by hand) downloads the real models: `test/model-check.mjs` asks the
   in-app engine through `GH.deviceCoach.ask`, and `test/model-prompts.mjs` writes the app's exact
   prompts for `ghllm_ask` (the native core built for the runner) to answer with Fast and Balanced, then
-  prints each answer as the chat would show it:
+  prints each answer as the chat would show it. `test/model-questions.mjs` does the same with the coach's
+  question set (24 of them on a push, any number or all by hand) and prints its score:
 
   ```sh
   python3 -m venv build/venv && build/venv/bin/pip install gguf numpy
@@ -1549,6 +1720,22 @@ Both are the same llama.cpp release (b10663). Details:
   bash scripts/build-native.sh --host    # the native core, built and tested on this computer
   bash scripts/build-native.sh           # the arm64 libraries (needs the NDK)
   ```
+
+## Counting a session
+
+A session is strength sets, or one of the other kinds (an interval walk, a flow, core, balance),
+whose parts aren't sets. `GH.tally` (`src/tally.js`) is the one place that counts and names them:
+`amount(session)` ("8 sets", "20 min", "12 moves"), `done(active)` (how far along one is: "3 of 8
+sets", "9 of 21 min", "move 3 of 20"), `itemText` ("5 × 3 min"), `logged(log)` for one that's saved,
+and `light(S, day)` for a light day's walk and flow by their own names. Today, Plan, the workout
+capsule, the player, the week view, posts, notifications and the widgets all ask it, so a new kind
+of session is counted in one place (`test/tally.mjs`).
+
+**Walks.** A planned steady walk starts in the activity recorder (`U.todayStart`, `U.act.startWalk`),
+which shows how far along the planned minutes it is and ticks the day off when they're walked;
+"Indoors? Use the timer" is the player's own walk. An interval walk keeps the timer, which calls
+each part, with the recorder as its other way. Keep it for later in the middle of a walk keeps where
+that part's clock was (`A.cut`), and Carry on goes on from there.
 
 ## Food
 
@@ -1609,6 +1796,13 @@ Every food and scanner style is in `src/styles/food.css`; `test/ui-food.mjs` che
     conditions for Chromium's fake camera and scans them; `--measure` gives the read rates and times
     (`--vs=<dir> --vs-res=720` with another build alongside, trial by trial, so both meet the same
     load). `test/scan.mjs` checks the rules.
+- **The week.** The Food page's Day and Week: `GH.food.week(S, ws, today)` is seven days' calories and
+  protein against their targets with the averages over the days logged (today isn't in them until it's
+  over), and a day tapped opens that day. Fibre is shown where the foods say it, against 14 g for each
+  1,000 kcal (`fibreFor`).
+- **A camera that's off.** Once Android won't ask any more, the scanner and the photo camera offer Open
+  settings (`GH.platform.appSettings`, `AndroidBridge.actOpenSettings`) and try again as the person
+  comes back.
 - **Health Connect**: meals are written as `NutritionRecord`s with the entry id as the client record id
   and a version that grows with each edit, so edits replace the record; deletes delete it. Food other
   apps logged comes back as per-day totals. The nutrition permissions are only requested when calorie
@@ -1633,9 +1827,10 @@ Today builds it), so the first launch of a day finds its session kept, as a laun
 day does.
 
 Age and health (`src/access.js`) adjust the plan through hooks the engine calls. Age bands: under 30,
-30 to 49, from 50 and from 65, plus two lines inside them: from 60 every leg day has one or two
-fast-up moves and muscles that aren't goals train twice a week, and from 75 (or with balance
-problems, or a doctor's "take it easy") the fast move is one sit to stand with the hands. Health
+30 to 49, from 50 and from 65, plus two lines inside them: from 60 the week's first two leg days
+have a fast-up move of their own (1.17: 2 sets of 5 or 6, `access.fastOwn`; before it every leg day's
+squat was the fast one) and muscles that aren't goals train twice a week, and from 75 (or with
+balance problems, or a doctor's "take it easy") the fast move is a sit to stand with the hands. Health
 conditions are `CONDITIONS`; two bring a question (`FOLLOW_UPS`, answered 'yes', 'no' or 'unsure',
 no answer counting as not sure): osteoporosis asks about breaks (`profile.fractures`; 'no' adds an
 impact block on most days), type 2 diabetes about eye disease (`profile.retinopathy`; not 'no'
@@ -1765,6 +1960,60 @@ person's facts; `optimizer.personalFacts` adds them when it's in. The four answe
 with consent version 3 (`GH.ai.train`), and a plan line that reads them follows the same rule
 (`person.engineFactOk`).
 
+**1.17's sessions.** They change what a plan holds and how it moves on, so they start from
+`S.sessionsFrom`: the Monday after 1.17 first loads a state (a migration in `src/optimizer.js`), a new
+state's first week. `brain.from17(S, day)` tells the weeks apart (no day: the new rules). Weeks before
+it are planned on a copy of the profile marked `plan16` (`brain.weekInputs`), the ladders `since: 17`
+stay out of them, and a set done in them moves its ladder as 1.16.1 did: `test/plansfixture.mjs`
+keeps what 1.16.1 planned for twelve people and said after each workout, and `test/plans.mjs`
+replays it. Titles and the other fixed words can change at once; a session's title is its own, so it
+waits too. What changes from then on:
+- **Moving on.** Doing what the set asks for, twice running at the top of the range, brings the next
+  step for every aim, at home, at a gym, for holds and for the intervals' ladder; 3 or more left does it
+  at once (`progress`, `progressGym`, `levelUp`). `topWords` and `effortWords` give the reason from the
+  answer given. A harder version keeps the weight where the last sets say it leaves enough reps. A next
+  weight that would leave too few reps waits while the reps go on to 20 (`st.ext[move]` 1), and the
+  hardest version someone can do goes on to 20 reps or a minute (`st.ext` 2), then lets the group's
+  others lead (`st.full`). Anything done for fewer reps than its level, in a core block, as fast reps or
+  in the first session back, is marked `it.capped` and never moves a ladder. A weight picked in the
+  player at home is where the ladder goes on from.
+- **Stalls.** Neither the weight nor the reps rising over three sessions at the same weight. The
+  history keeps both (`st.e1rm[move].hist`: day, estimate, weight, reps). `curl2G` and `tri2G` are the
+  arms' second exercises, so a swap never lands on the other one (`TWIN`).
+- **"+1 set a week"** is a what-if first (`addsSets` plans next week with the set and without) and is
+  only said when this week's sessions hold more than last week's did (`weekHolds`).
+- **Strength at a gym** in the top two goals, in sessions of 40 minutes or more (`heavyDay`): the main
+  lifts (`it.heavy`) come first and are never paired, rest about 2.5 minutes, take up to 5 sets from 45
+  minutes, and the first two have lighter sets on the way up (`it.ramp`, played as warm-up steps with
+  `lift`, the item's uid). No finisher unless conditioning is a goal, 8 minutes of cardio at most.
+- **Circuits.** Someone who looks forward to them (`kinds.dense`) does strength as one: `it.circuit` on
+  the items and `s.circuit` (`{ rest, round }`) on the session, three exercises or more, the heavy lifts
+  before it.
+- **What a week always holds**: a move that bends the knees and a pull, where the body and kit allow one
+  (`bendFirst`, `KNEES`; a set of their own for legs and back in `allocate`). At a gym its own exercises
+  (`GYM17`), never the household ones (`HOUSEHOLD`); a home move done there has a weight off its rack
+  (`rackStart`, `st.loads`). Ongoing back pain has side planks, bird dogs and dead bugs (`BACK_ABS`,
+  `access.backCare`). Second exercises turn by the week for someone who gets bored.
+- **Easing.** Very sore on its own takes a set off each exercise and the finisher (`readiness().sore`).
+  After more than 10 days off the first session is at 90%, after 4 weeks three are at 80, 87 and 94%,
+  weights and home reps alike, with a note (`comebackOf`, `easeBack`).
+- **Seated plans** start their ladders on the loaded rung, and everything that says walk says seated
+  cardio (`seatedPlan`, `seatedWalk`; the coach's own words are still to do).
+- **Walks** from Health Connect finish a walk day (`kinds.logWalk`) when they're 80% of it, 10 minutes
+  at least (`kinds.walkEnough`).
+- **One dumbbell or a pair**: `profile.equipment.pair`, false for one of each weight. Set-up takes a pair
+  unless told; someone from before has no answer, which counts as a pair, and is asked on the Equipment
+  page. `moves.PAIR` has the moves that need two; the rest have a version held in both hands
+  (`forPerson`'s `one`, which the figure draws), and `dbWord(move, eq)` has the word. The AI's plans
+  aren't told yet: that's something new about a person to send, and needs the consent's next version.
+`src/kindswhy.js` and `optimizer.personalFacts` say only what the week's sessions hold: `facts` passes
+them in, and each claim is checked against them. A line in a seated plan's words carries the field
+`conditions`, which keeps it on the phone (`person.engineFactOk`). `test/plans.mjs` has a check for
+each of these (every one fails on 1.16.1) and trains sixty people for twelve weeks, doing what's asked,
+falling short or missing workouts. `test/coachrules.mjs` is what a coach would check on reading a week
+(`readWeek`) and Why this plan line by line (`readWhy`), held over those weeks and over the whole grid
+of `test/combos.mjs`.
+
 **Reps left and rests.** Each set has an aim for the reps left in the tank (`effortFor` in
 `src/brain.js`, one rule for the hint, the progression and the coach): 2-3 on the 4-8 rep strength
 lifts (4 is fine too; not when a condition sets the lift's reps, `GH.access.repRange`), 1-2 for the
@@ -1777,7 +2026,7 @@ otherwise.
 `GH.access.setHint`) and in each log (`log.aim`). The player asks 0, 1-2, 3 or 4+ (`'0'`, `'12'`, `'3'`, `'4'`), and `effortStep` reads the
 answer against the aim: 0 holds, on the aim is the usual step, each rep past what it allows a bigger
 one, and 3 or more left at the top of the range brings the harder version (at the gym any answer but
-0 moves the weight up there). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
+0 moves the weight up there; in 1.17's weeks, on the aim twice running does it everywhere). A log without an aim is from before 1.13: its `'3'` meant 3 or more,
 and it moves on as it did. The coach's effort summary, Claude's summary and custom plans read
 answers the same way; `RIR_NUM` counts 4+ as 4.5 in the one-rep max estimate. Rests: `restFor` gives
 90 s after big moves and 60 after others, and access.js adds 15 s from 50 (30 from 65), marked on each
@@ -1922,7 +2171,7 @@ beyond the code itself in `src/planshare.js` (the planUi part too; `test/customp
     [{ "move", "sets", "reps" | "secs", "rest"? }] }] }`.
 - **Sharing one.** The share sheet (`shareSheet` in `planbuilder.js`) opens on the plan and one main
   button, Share: Android's share sheet with a short message (`message()` in `planshare.js`: who and
-  what, "Copy this message, then tap Paste in Gradient Health, under Your plans.", and the code on a
+  what, "Share this message to Gradient Health, or copy it and tap Paste in Your plans.", and the code on a
   line of its own). The quieter two are Show QR code, for someone next to you (the QR code, with the
   code written out under it to read aloud or type), and Copy code. Show my name sets the message's
   first words and whether the QR code holds the first name. A day's menu has Share this workout, the
@@ -2109,13 +2358,17 @@ that's the back-off, with no page running. The rules (`test/notify.mjs`, in any 
 plain ids, known kinds and screens, short texts, times ahead and within two months), keeps it in the
 `notify` preferences (out of backups) and sets one alarm, for the soonest item: `setWindow`, inexact,
 so no exact-alarm permission, and while the phone dozes it waits for it to wake. It's set again after
-each item, a restart and an update. At its time an item is dropped if one went out today, it's quiet
+each item, a restart and an update. In another time zone every item moves to the same time on the clock
+there (`NotifyTime.sameClock`, on `TIMEZONE_CHANGED`, with the zone they were planned in kept beside
+them), without the app being opened. At its time an item is dropped if one went out today, it's quiet
 hours, the app is on screen, an activity records (a walk also waits for a day with none recorded), or
 Android has its kind off (a channel per kind) or it's two hours late. One notification shows at a
 time, and each goes once it's out of date. `POST_NOTIFICATIONS` (Android 13+) is asked for at the end
 of set-up and when they're turned on (`notifyRequest`, answered with `__gh.onNotifyPermission`);
 after a no, Settings opens Android's settings for them. A tap opens its screen the way a plan link
-does: `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
+does (a workout's Start opens it the way the widget's does, and In an hour, which isn't there when
+that would be after 9:30 pm, puts it off once: it comes back whatever else went out today, unless the
+workout has been started or done): `notifyTap()` for the one the app was started from, `__gh.onNotifyTap` while it runs. A badge's
 opens Badges with what's still sealed coming up over it, ready to be opened (`openRoute` in
 `src/ui/core.js`). The workout's own notification, with the lock-screen controls, isn't one of
 these: it's `LiveService`'s, on a channel of its own (see While you train).
@@ -2256,7 +2509,9 @@ opened by itself at launch is put away; otherwise it's Today.
 Two things a workout can do with the phone on the floor, both off until the person turns them on
 (Settings, While you train, or the workout player's menu): a **voice coach** that says each move,
 counts reps and holds and says when to switch sides, and **lock-screen controls**, a notification
-with the move, its timer and Done and Pause. Nothing leaves the phone.
+with the move, its timer and Done and Pause. Nothing leaves the phone. They're offered once, as two
+switches on the finish screen of the first workout after they came (`seen.liveAsk`, `src/ui/lazy.js`),
+and never again, whatever the answer.
 
 **The events (the contract with the player).** The player doesn't know either exists. At each
 moment it calls `U.live(type, data)`, and it takes `U.player.command(name)`:
@@ -2362,9 +2617,11 @@ when the lock-screen controls are turned on (`notifyRequest`, as reminders ask).
   through immutable PendingIntents that name the class; a tap on the notification opens the app as
   it is. What the page sends is checked (4 KB, 80-character texts, known button words, an end at
   most two hours ahead).
-- *Staying alive.* It's a foreground service, started (`startForegroundService`, then
-  `startForeground` at once) while the app is in front, which is the only time Android 12 and newer
-  allow, and the only time a workout opens. From Android 14 a foreground service has to name a type
+- *Staying alive.* It's a foreground service, started (`startService`, then `startForeground` at once)
+  while the app is in front, which is the only time Android 12 and newer allow, and the only time a
+  workout opens. It isn't `startForegroundService` (nor is `ActivityService`): that's a promise to
+  reach `startForeground`, and a service Android refuses, or that's stopped on its way up, breaks it,
+  for which Android ends the app. Refused, the notification shows without the service. From Android 14 a foreground service has to name a type
   the app declares, and each type has its own permission and, for some, a runtime permission that
   must already be granted:
 
@@ -2412,6 +2669,79 @@ The player's calls are the lines marked `[live]` in `src/ui/player.js` (with `li
 sides, so it never sends `pause`, `resume` or `switch`, and answers false to a `pause` from the
 notification (whose button then goes).
 
+### Live heart rate
+
+A watch or chest strap that shares its heart rate over Bluetooth shows it in the workout player and on
+an activity's live screen, and the workout or activity keeps its graph. The person connects one in
+Settings, While you train; from then on it connects by itself when a workout or an activity opens and
+lets go when it ends. Without one nothing of this loads, and nothing is asked for.
+
+**What it speaks.** Bluetooth's standard Heart Rate service (0x180D) and its measurement (0x2A37:
+8 or 16 bits, with the skin contact bits; energy and RR intervals aren't used), plus the battery
+level (0x180F) where there is one. That's what Pixel Watch 2 and newer (Connected Fitness in Quick
+Settings), Garmin, Polar, COROS and some Huawei watches send once their sharing is on, and most
+straps always. Galaxy Watch doesn't seem to send it by itself, so it needs a watch app that does.
+
+**Android.** `HeartRateLogic.java` has no Android in it: reading a measurement, making a device's name
+safe to show, the readings kept while the page sleeps (six hours at one a second), and the connection
+as a state machine (`Link`: events and times in, what to do out). `HeartRate.java` does the Bluetooth
+with the framework's own API. The states are `off`, `blocked` (Bluetooth off or not allowed),
+`connecting`, `looking`, `live` and `waiting` (for the next try: 1, 2, 4, 8, 15, 30, then 60 s apart
+for as long as it's wanted). It tries the address it knows, then looks for the device, then leaves a
+connection open to Android (`autoConnect`) and looks again in turn. A watch can change its address:
+where the remembered one is of that kind, the only device around with the same name is taken for it,
+and two with the name never are. A connection silent for 45 s is made again.
+- The bridge (`[hr]`, all behind `trusted()`): `hrState()`, `hrPaired()`, `hrRequest()` (the
+  permissions), `hrBluetooth()` (Android asks to turn it on), `hrLook(on)` and `hrChoose(n)` (the list
+  to pick from: devices go by a number, their address never reaches the page), `hrRun(on)` (a
+  connection is wanted), `hrReadings(since)` (`[[t, bpm, contact], …]`) and `hrForget()`. Every
+  change, and each reading, comes as `window.__gh.onHr(state)`, only while the app is in front.
+- Permissions: `BLUETOOTH_SCAN` (`neverForLocation`) and `BLUETOOTH_CONNECT` from Android 12; before
+  that `BLUETOOTH`, `BLUETOOTH_ADMIN` and location, which those versions need to find a Bluetooth
+  device (and location switched on). Asked for only when Connect is tapped.
+- It has no service of its own. With the screen off the connection lasts while `ActivityService`
+  (recording) or `LiveService` (the lock-screen controls) keeps the app running; their notifications
+  show the number too (`HeartRate.note()`). It's let go when the page is gone with nothing recording,
+  or after 45 minutes without a word from the page.
+- `heart_rate.xml` (the device's address and name) is out of every backup.
+
+**The page.** `src/hr.js` is the logic, with no page and no phone in it (`test/hr.mjs`):
+- `monitor()`: rates under 30 or over 230, with no skin contact, or further off than a heart can jump
+  aren't taken (three in a row that agree are); the number is the mean of the last 4 s; after 10 s
+  without a reading there's none ("No signal").
+- `recorder()` keeps a session as means of 5 s (wider past an hour), saved with it as it goes
+  (`S.active.hrs`, `S.actLive.hrs`); `stats()` makes `{ avg, max, hrMax, zones, pts, live: true }` of
+  it with `GH.activity.hrStats`, 120 points at most, a gap counting for nothing. It goes on the
+  workout's log as `hr` (the newest 60 keep `pts`) or the activity's.
+- Zones are `zoneOf` of `hrMaxFor(age)`: none without an age, or when `GH.access.hrZones` says a
+  condition or its medicine changes the heart rate (a heart condition, high blood pressure, type 2
+  diabetes, a seated plan). Those people see the number alone: no zones, no hints, here and on an
+  activity's summary.
+- A hint is held against the session's own target: `aim` on a kind's rounds (`src/kinds.js`: `walk`,
+  `easy`, `moderate`, `hard`, `brisk`, `fast`), with the shares in `AIM`. "Ease off a little" after
+  15 s over it, "Go quicker if you can" after 40 s under a brisk or fast part. Strength sets have none.
+- 13 or more over the estimated maximum, 20 s into a rest and for 10 s: one calm line (`REST_LINE`).
+  Never an alarm.
+
+`src/ui/hr.js` draws it. The player gives it three slots (`U.hrSlot('step' | 'rest' | 'note')`), which
+are laid over its screen and take no room; it follows the player's events (`U.hrEvent`, from `U.live`).
+`U.hrTile()` is an activity's tile, `U.hrDone(act, live)` adds the heart rate to a saved one,
+`U.hrLog(day)` is a workout's graph (in its day on Plan) and `U.hrPage(S, k)` Settings' rows.
+`src/ui/lazy.js` has the stand-ins that load the part.
+
+**From Health Connect.** A workout of the last day with no heart rate is looked up there when the app
+opens or comes back, and when its day is opened on Plan (`due`, `fill`: 8 times at most, 3 minutes
+apart), for the time Health Connect is told it took (`workoutRecord`). Strength and every other kind
+of session: that's how a Galaxy Watch's heart rate gets in, if Samsung Health recorded it. Heart rate
+read live is saved to Health Connect with its workout or activity only with `WRITE_HEART_RATE` allowed
+(asked for in Settings, While you train, or with the rest).
+
+Heart rate is never part of what a model is told: `test/hr.mjs` compares what Claude is sent about the
+same person with it and without, and reads the files that write to a model. `test/ui-hr.mjs` runs the
+screens against a scripted watch (`test/hrfixture.mjs`), and `scripts/check-widgets.sh` runs
+`HeartRate.java` on Android's own classes (`test/java/HeartRateTest.java`). None has a radio: finding, pairing, range and
+battery need a phone and a real device.
+
 ## Badges
 
 About 60 badges in ten categories and four tiers (bronze to platinum, Common to Very rare).
@@ -2428,7 +2758,7 @@ the categories it touched.
   its category's shape with a rounded rim (beaded from silver up), its enamel over a guilloché, the
   glyph and the number traced from a canvas into bevelled relief, its tier's metal (platinum with a
   pearly film), and an engraved back (tier, name, the day, the app). A locked one is the unminted
-  blank: the same shape in dark, frosted metal, its design only faintly there. Everything is made
+  blank: the same shape in grey, frosted metal, its design in a lighter one (readable at 68 px in both themes). Everything is made
   there, lit by a studio drawn into an environment map; it has a WebGL renderer of its own, which it
   hands back a few seconds after the last medal it drew.
 - **Stills everywhere else.** The shelf, the gallery, Next up, the player's card and a sheet's medal
@@ -2479,7 +2809,8 @@ the categories it touched.
   cracks of light and light leaking round it (`crack`); the third bursts it at its seam: the halves
   fly apart, light floods out, and the medal springs out with its burst (14 beads) and the `badge`
   haptic, then its name, tier, what it took, Share and Done rise in. It's opened, and saved, the
-  moment it bursts. Several page as before, each sealed, with Open all: the page showing bursts, the
+  moment it bursts. Several page as before, each sealed (and open at the second tap, not the third), with
+  Open all: the page showing bursts, the
   rest spring in as their pages show. What a sealed page says and what it will say sit in the same
   place, so the sheet keeps its height as it opens. Reduced motion: one tap, and a fade. Increased
   contrast and reduced transparency (and Flat): the glass is a solid fill.
@@ -2533,6 +2864,14 @@ at and whenever the app is left. Gallery is a file input: Android's own picker f
 (`onShowFileChooser` in `MainActivity.java`, `ACTION_GET_CONTENT`, no storage permission), brought
 down to size on a canvas, with the day it's from to change.
 
+**The lock** (Lock photos, a switch on the page, off until asked for). `PhotoLock.java` asks for the phone's own
+unlock (`BiometricPrompt` with the PIN as its other way on Android 11 and newer, the PIN screen
+before that), and until it says yes `photoRead` answers nothing, so no screen, compare or post can
+show one. While they're open the window is `FLAG_SECURE`: nothing of it in screenshots or Recents.
+They lock again as the page is left (`U.screens.photos.left`, a hook `core.js` calls for any screen
+that has one) and a minute after the app is. Without a PIN or a fingerprint on the phone there's
+nothing to lock with, and the switch says so. In a browser there's no lock.
+
 **Seeing change.** The page is one pose's timeline, newest first. A photo's sheet has the weight
 and measurements nearest its day (`GH.photos.facts`: a weigh-in within 3 days, each measurement
 within a week), Compare, Save a copy and Delete. Compare is two dates of a pose side by side or
@@ -2546,8 +2885,12 @@ more than fit, so the sheet itself never does; each re-render scrolls the picked
 each exercise with its sets and reps, a streak line), a week (workouts done of those planned, a
 mark for each day, minutes, sets, the streak), a milestone (a personal best, a level up, a
 heavier weight) and a before and after (two photos, how far apart). `defaults()` is what shows
-unless switched: the weights lifted and the date are on; body weight, measurements and the name
-are off, and a model made with one off doesn't hold that fact at all. `GH.postCard.draw` draws a
+unless switched (and a route: an activity's line, distance, time and pace, from its summary's Share):
+the weights lifted and the date are on; body weight, measurements and the name
+are off, and a model made with one off doesn't hold that fact at all. A route can show where someone
+lives, so its model holds no coordinates, only the line's shape in a box (`GH.posts.shape`), there's
+never a map, its first and last 200 m are left off and a name the person gave it (it may be a place)
+isn't used, until they switch either. `GH.postCard.draw` draws a
 model square (1080 × 1080) or as a story (1080 × 1920, its words clear of the top 250 and the
 bottom 270 px that story apps cover), light or dark, with the badge card's pieces
 (`GH.shareCard.kit`). Every word goes through one pen (`tools().line`) that fits it to the width
@@ -2596,6 +2939,10 @@ doesn't wait for a store. Play's bundle doesn't: Play updates it.
   workout or while an activity records. The Check for updates row there checks by hand any time. A new version puts a card on Today, and Not now waits for
   the next one; a newer build of the same version is offered in Settings only. What the phone chose
   is kept in localStorage (`gh.v1.update`).
+- **By itself on Wi-Fi.** With the daily check on, a new version it finds downloads by itself on a
+  network that isn't counted (`AndroidBridge.updateWifi`, `GH.update.getting`), so the card says it's
+  ready to install. Not one put away with Not now, nor within six hours of a download that stopped. It
+  makes no sound and opens nothing, and installing still takes Install and Android's own screen.
 - **Download and install.** Update reads version.json again, then downloads the APK to the cache
   (progress through `__gh.onUpdate`, Cancel, a cut-short download resumes with a Range request; 150
   MB at most). It's kept only at version.json's size and SHA-256, as this app at that versionCode,
@@ -2663,7 +3010,7 @@ the tests and the web build, then `build-apk.sh` and `build-aab.sh` signed with 
 and attaches both to the run as an artifact (kept 14 days) without publishing anything. Only on
 `main`, the `release` job then builds the page again, with the parts that load on demand
 (`dist/lazy/`, which isn't committed; `build-apk.sh` stops without it, and its log counts the files
-it packed), checks it against the committed page, and builds both packages with the release key and
+it packed, and the exercise clips, which a build can do without), checks it against the committed page, and builds both packages with the release key and
 one shared versionCode (minutes since 1970, so it only grows). Then it replaces the "latest" GitHub
 release. So only merged,
 reviewed code is ever release-signed. The `.apk` is for APKPure and direct installs; the `.aab`
@@ -2686,12 +3033,16 @@ SHA-256.
    with the same key as the APKPure build, so people can move between the two without reinstalling.
    The same key uploads the bundles.
 4. **Health apps declaration** (App content). Pick the features: activity and fitness, nutrition and
-   weight management, sleep. Describe the optional Claude transfer: it only happens after the person
+   weight management, sleep. Live heart rate is part of activity and fitness: the app shows it and
+   diagnoses nothing, so it isn't a medical device feature. Describe the optional Claude transfer: it only happens after the person
    allows it on a screen that lists what's sent (`U.claudeConsent`).
 5. **Health Connect permissions declaration.** One justification per data type, with the reasons the
    privacy page gives: reads of steps, sleep, weight, height, body fat, heart rate, resting heart
    rate, HRV, exercise, active and total calories burned, distance and nutrition, and writes of
-   exercise, exercise routes, distance, active calories and nutrition. Total calories, routes,
+   exercise, exercise routes, distance, active calories, heart rate and nutrition. Heart rate is written
+   only when the app read it live from a watch or strap the person connected, with the workout or
+   activity it belongs to; it's read for a resting heart rate estimate and for the graph of a workout
+   or activity a watch recorded. Total calories, routes,
    distance and active calories are for outdoor activities: the summary shows total calories, and a
    saved run, walk, hike or ride goes to Health Connect with its route, plus distance and calories
    when no watch recorded them. **Background reads** (`READ_HEALTH_DATA_IN_BACKGROUND`) have their
@@ -2704,7 +3055,10 @@ SHA-256.
    on-device model download), `ACCESS_NETWORK_STATE` (so a model download can wait for Wi-Fi),
    `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` (an activity's route, only while one the person
    started records; no `ACCESS_BACKGROUND_LOCATION`, so no location declaration form),
-   `ACTIVITY_RECOGNITION` (steps during an activity), `POST_NOTIFICATIONS` (the recording's
+   `ACTIVITY_RECOGNITION` (steps during an activity), `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` (live
+   heart rate from a watch or chest strap the person picks, asked for when they tap Connect; scanning
+   is declared `neverForLocation` and filtered to the heart rate service; `BLUETOOTH` and
+   `BLUETOOTH_ADMIN` stop at Android 11), `POST_NOTIFICATIONS` (the recording's
    notification, the workout's with the lock-screen controls on, and the reminders the person turns
    on, each asked for then), `WAKE_LOCK` (held only while a workout's countdown runs with the
    lock-screen controls on, so its end is said on time with the screen off) and
@@ -2736,6 +3090,8 @@ SHA-256.
    - shared with Open Food Facts when online food search is on: the search words and barcodes;
    - a workout plan someone shares goes only where they send it themselves (Android's share sheet, or
      a QR code on their screen), never through a server;
+   - live heart rate is read from the person's own device over Bluetooth and processed only on the
+     phone, so it isn't "collected" in the form's sense; it isn't in what Claude is sent either;
    - nothing else leaves the phone. The on-device model is a download from Hugging Face. Location
      (an activity's route) and the background Health Connect reads are processed only on the phone
      (Health Connect is on the phone too). One exception to weigh: with maps on, the map pieces of an
@@ -2770,10 +3126,15 @@ SHA-256.
 
 ### Android developer verification
 
-From Sep 30, 2026 (Brazil, Indonesia, Singapore and Thailand first, then everywhere), certified
-Android phones only install apps from verified developers, including apps from APKPure or a direct
-download. In the Android Developer Console (or Play Console, if the account is there), verify your
-identity, then register the package name `com.shadowsdistant.gradienthealth` with the release key's
+Certified Android phones are starting to install apps from verified developers only. Since Sep 30, 2026
+that covers the taking-part stores in Brazil, Indonesia, Singapore and Thailand; during 2027 it comes
+to every country and every source, a direct download from GitHub too
+([Google's page](https://developer.android.com/developer-verification), no date for each country). After
+that, an app that isn't registered needs a setting on the phone (developer mode, a restart and a day's
+wait), and its updates fail without it.
+
+In the Android Developer Console (or Play Console, if the account is there), verify your identity. Full
+distribution costs $25 once; a free account reaches 50 devices that each say yes. Then register the package name `com.shadowsdistant.gradienthealth` with the release key's
 certificate SHA-256 (from `keytool -list -v -keystore gradient-health-release.jks`, or printed by
 each build).
 

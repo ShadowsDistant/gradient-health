@@ -39,7 +39,15 @@ function photoBridge() {
     const b = window.AndroidBridge;
     if (!b || b.photoSave) return !!b;
     b.photoSave = (id, full, thumb) => { window.__photoCalls.push(['save', id]); if (!ID.test(id) || !jpeg(full) || !jpeg(thumb) || full.length > 5600000) return false; files.set(`${id}.t.jpg`, thumb); files.set(`${id}.jpg`, full); return true; };
-    b.photoRead = (id, thumb) => (ID.test(id) && files.get(`${id}${thumb ? '.t' : ''}.jpg`)) || '';
+    b.photoRead = (id, thumb) => (ID.test(id) && (!lock.on || lock.open) && files.get(`${id}${thumb ? '.t' : ''}.jpg`)) || '';
+    // PhotoLock.java: no picture while it's on and not opened; either change needs them open.
+    const lock = window.__photoLock = { can: true, on: false, open: false, asks: [], yes: true };
+    const state = () => ({ can: lock.can, on: lock.on, open: lock.open || !lock.on });
+    const say = (ok) => setTimeout(() => window.__gh.onPhotoLock(JSON.stringify(Object.assign(state(), { ok }))), 30);
+    b.photoLockState = () => JSON.stringify(state());
+    b.photoLockAsk = (title, why) => { lock.asks.push([title, why]); const ok = lock.can && lock.yes; if (ok) lock.open = true; say(ok); };
+    b.photoLockSet = (on) => { const ok = on ? lock.can && lock.open : lock.open || !lock.on; if (ok) { lock.on = on; lock.open = on; } say(ok); };
+    b.photoLockClose = () => { lock.open = false; };
     b.photoList = () => JSON.stringify([...files.keys()].filter((n) => !n.endsWith('.t.jpg')).map((n) => n.slice(0, -4)).sort());
     b.photoDelete = (id) => { window.__photoCalls.push(['delete', id]); files.delete(`${id}.jpg`); files.delete(`${id}.t.jpg`); return true; };
     b.photoClear = () => { window.__photoCalls.push(['clear']); files.clear(); return true; };
@@ -427,6 +435,56 @@ section('The weekly reminder: off until asked for');
   check('and off again takes it out of the schedule', off.items.every((x) => x.kind !== 'photo') && (await row()).on === false, off.items.map((x) => x.kind));
 }
 
+section('The lock: off until asked for, then the phone\'s own unlock');
+{
+  const lock = () => S(() => { const k = window.__photoLock; return { on: k.on, open: k.open, asks: k.asks.length }; });
+  const pics = () => S(() => [...document.querySelectorAll('#screen .ph-img')].filter((i) => i.src).length);
+  const locked = () => S(() => !!document.querySelector('#screen [data-key="locked"]'));
+  const row = '#screen [data-on="phLock"]';
+  check('a switch for it, off, saying what it does', await S((r) => { const x = document.querySelector(r); return !!x && !x.checked && /fingerprint, face or PIN/.test(x.closest('li, label').textContent); }, row));
+  const flip = async () => { await S((r) => document.querySelector(r).closest('label').scrollIntoView({ block: 'center' }), row); await settle(300); await page.click(`${row} >> xpath=ancestor::label[1]`); await settle(1100); };
+  // Not confirmed: it stays off.
+  await S(() => { window.__photoLock.yes = false; });
+  await flip();
+  check('turning it on asks first, and a no leaves it off', !(await lock()).on && (await lock()).asks === 1 && !(await S((r) => document.querySelector(r).checked, row)), await lock());
+  await S(() => { window.__photoLock.yes = true; });
+  await flip();
+  check('confirmed, it\'s on, with the photos still open', (await lock()).on && (await pics()) > 0 && !(await locked()), await lock());
+  // Left: locked again, and nothing to see until it's opened.
+  await S(() => { window.__photoLock.yes = false; window.GH.ui.back(); });
+  await settle(900);
+  check('leaving the page locks them', !(await lock()).open, await lock());
+  await S(() => window.GH.ui.open('photos'));
+  await settle(1200);
+  const n = (await lock()).asks;
+  check('opening it asks, and until then no picture is on the page or can be read', (await locked()) && (await pics()) === 0 && n === 3 && await S(async () => { const l = await window.GH.photos.list(); return (await window.GH.photos.blob(l[0].id, true)) === null; }), { n });
+  await shot('photos-locked');
+  await S(() => { window.__photoLock.yes = true; });
+  await page.click('#screen [data-act="phUnlock"]');
+  await settle(1200);
+  check('Unlock opens them', !(await locked()) && (await pics()) > 0);
+  // Away long enough for the app to lock them: an open photo's sheet goes too.
+  await S(() => document.querySelector('#screen .ph-cell').click());
+  await settle(900);
+  await S(() => { window.__photoLock.open = false; window.__photoLock.yes = false; window.__gh.onPause(); window.__gh.onResume(); });
+  await settle(1400);
+  check('back after a while away: the photo\'s sheet is gone and the page is locked', (await locked()) && !(await S(() => !!document.querySelector('dialog[open].ph-sheet'))));
+  // A before and after to share asks as well, and locks them again once it's closed.
+  await S(() => { const U = window.GH.ui; U.back(); U.go('progress'); });
+  await settle(900);
+  await S(() => { window.__photoLock.yes = true; window.__photoLock.asks.length = 0; });
+  await S(() => window.GH.ui.postCompose ? window.GH.ui.postCompose({ from: 'progress', layout: 'photos' }) : window.GH.ui.act.postOpen({ dataset: { arg: 'progress' } }));
+  await settle(2200);
+  const asked = (await lock()).asks;
+  await closeAll();
+  check('a before and after asks for them too, and locks them again after', asked === 1 && !(await lock()).open, { asked, after: await lock() });
+  // Off again, from the page.
+  await S(() => window.GH.ui.open('photos'));
+  await settle(1400);
+  await flip();
+  check('turned off from there: no more questions', !(await lock()).on && (await pics()) > 0, await lock());
+}
+
 section('Deleting');
 {
   const ids = await S(() => window.GH.photos.byPose(window.GH.photos.now(), 'front').map((m) => m.id));
@@ -489,7 +547,7 @@ const composer = () => T(() => {
   const sw = (k) => { const i = d.querySelector(`[data-on="poOpt"][data-k="${k}"]`); return i ? i.checked : null; };
   const boxes = cv.ghBoxes || [];
   const picked = (name) => { const g = d.querySelector(`[data-on="${name}"]`); const x = g && (g.querySelector('[aria-checked="true"]') || g.querySelector('input:checked')); return x ? x.value : null; };
-  return { w: cv.width, h: cv.height, layout: cv.dataset.layout, shape: cv.dataset.shape, theme: cv.dataset.theme, alt: cv.getAttribute('aria-label'), words: boxes.map((b) => b.text), boxes, layouts: [...d.querySelectorAll('[data-on="poLayout"] [data-arg]')].map((x) => x.getAttribute('data-arg')), pick: picked('poLayout'), shapes: [...d.querySelectorAll('[data-on="poShape"] [data-arg]')].map((x) => x.getAttribute('data-arg')), sw: { weights: sw('weights'), date: sw('date'), bodyWeight: sw('bodyWeight'), measures: sw('measures'), name: sw('name') }, labels: [...d.querySelectorAll('.po-opts .rf-list-title')].map((x) => x.textContent), line: d.querySelector('#poLine').value, max: d.querySelector('#poLine').maxLength, note: d.querySelector('.po-note').textContent, acts: [...d.querySelectorAll('.po-actions .rf-btn')].map((b) => b.textContent.trim()), shown: (() => { const b = cv.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })() };
+  return { w: cv.width, h: cv.height, layout: cv.dataset.layout, shape: cv.dataset.shape, theme: cv.dataset.theme, alt: cv.getAttribute('aria-label'), words: boxes.map((b) => b.text), boxes, layouts: [...d.querySelectorAll('[data-on="poLayout"] [data-arg]')].map((x) => x.getAttribute('data-arg')), pick: picked('poLayout'), shapes: [...d.querySelectorAll('[data-on="poShape"] [data-arg]')].map((x) => x.getAttribute('data-arg')), sw: { weights: sw('weights'), date: sw('date'), bodyWeight: sw('bodyWeight'), measures: sw('measures'), name: sw('name'), ends: sw('ends'), place: sw('place') }, labels: [...d.querySelectorAll('.po-opts .rf-list-title')].map((x) => x.textContent), line: d.querySelector('#poLine').value, max: d.querySelector('#poLine').maxLength, note: d.querySelector('.po-note').textContent, acts: [...d.querySelectorAll('.po-actions .rf-btn')].map((b) => b.textContent.trim()), shown: (() => { const b = cv.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })() };
 });
 const drawn = (layout, shape) => until2(([l, s]) => { const cv = document.querySelector('dialog.po-sheet[open] .po-canvas'); return !!cv && cv.dataset.layout === l && (!s || cv.dataset.shape === s) && (cv.ghBoxes || []).length > 2; }, 80, [layout, shape]);
 // Every word within the picture and within the width it was given, and none over the app's name.
@@ -694,6 +752,38 @@ section('A before and after, from compare');
   check('and the photos are as they were', (await T(() => window.__photoFiles.size)) === 12);
 }
 
+section('From an activity: its route as a line, never a map');
+{
+  // A walk from a door, with a name that says where; its summary has Share in the bar.
+  await T(() => {
+    const G = window.GH, S = G.ui.S, A = G.activity, LAT = 40.7812, LON = -73.9665, M1 = 111195, ML = M1 * Math.cos((LAT * Math.PI) / 180), start = Date.now() - 50 * 60000;
+    const at = (q) => { const w = (q / 400) * 2 * Math.PI, r = 420 + 90 * Math.sin(3 * w); return [LAT + (r * Math.sin(w)) / M1, LON + (1.5 * r * Math.cos(w)) / ML]; };
+    const points = Array.from({ length: 2000 }, (_, i) => { const [a, b] = at(i / 5); return [start + i * 1100, a, b, null, 5, 1.5, 0]; });
+    const a = A.build(S, { id: 'post-walk', type: 'walk', title: 'Maple Street loop', start, end: start + 2200000, points, movingMs: 2200000, steps: 4100 });
+    S.activities = (S.activities || []).concat([a]); G.store.save(S);
+    G.ui.open('activity', 'post-walk');
+  });
+  await wait2(1200);
+  const label = await T(() => { const b = document.querySelector('.rf-navbar [data-act="actShare"]'); return b && b.getAttribute('aria-label'); });
+  check('an activity with a route has Share in its bar', label === 'Share this walk as a picture', label);
+  await p2.click('.rf-navbar [data-act="actShare"]');
+  await drawn('route', 'square');
+  await wait2(500);
+  const r = await composer();
+  check('it opens on the route: distance, time and pace, with a name that gives no place away', r.pick === 'route' && ['DISTANCE', 'TIME', 'PACE'].every((x) => r.words.includes(x)) && r.words.some((x) => / walk$/.test(x)) && !r.words.some((x) => /Maple/.test(x)) && fits(r).length === 0, r.words);
+  check('its switches: where it starts and ends hidden, its name off', r.labels.join('|') === 'Hide where it starts and ends|Use its name (Maple Street loop)|Show the date|Show my name (Alex)' && r.sw.ends === true && r.sw.place === false, r.labels);
+  const note = () => T(() => document.querySelector('dialog.po-sheet .po-note').textContent);
+  check('and says there\'s no map or place name on it', /no map and no place name/.test(await note()) && /where you live/.test(await note()), await note());
+  await shot2('composer-route');
+  await set('place', true);
+  check('its name only when it\'s switched on', (await composer()).words.some((x) => /Maple/.test(x)) && !/no place name/.test(await note()));
+  // Nothing on the way to the picture asks for a map.
+  await T(() => window.GH.ui.closeSheets());
+  await wait2(700);
+  await T(() => window.GH.ui.act.back());
+  await wait2(700);
+}
+
 section('From a badge: its card, in three shapes');
 {
   await T(() => window.GH.ui.shareBadge('first'));
@@ -750,6 +840,7 @@ section('Every layout, both shapes and looks: the right size, and nothing overfl
     const base = {
       workout: (o) => G.posts.workout(S, null, o), week: (o) => G.posts.week(S, G.posts.weekDay(S, day), o),
       milestone: (o) => G.posts.milestone(S, null, o), photos: (o) => G.posts.photos(S, front[0], front[front.length - 1], o),
+      route: (o) => G.posts.route(S, G.activity.get(S, 'post-walk'), o),
     };
     const out = [];
     for (const [layout, make] of Object.entries(base)) {
@@ -768,7 +859,7 @@ section('Every layout, both shapes and looks: the right size, and nothing overfl
     return out;
   }, !!SHOTS);
   const size = { square: [1080, 1080], story: [1080, 1920] };
-  check(`${made.length} pictures: four layouts, plain, with everything on and stretched, square and story, light and dark`, made.length === (3 * 4 + 2) * 4 && ['workout', 'week', 'milestone', 'photos'].every((l) => made.some((x) => x.layout === l)), made.length);
+  check(`${made.length} pictures: five layouts, plain, with everything on and stretched, square and story, light and dark`, made.length === (3 * 5 + 2) * 4 && ['workout', 'week', 'milestone', 'photos', 'route'].every((l) => made.some((x) => x.layout === l)), made.length);
   check('each exactly its shape\'s size: 1080 x 1080 or 1080 x 1920', made.every((x) => x.w === size[x.shape][0] && x.h === size[x.shape][1]), made.filter((x) => x.w !== size[x.shape][0] || x.h !== size[x.shape][1]).map((x) => `${x.layout} ${x.shape} ${x.w}x${x.h}`));
   check('each drawn in its look: light on a pale ground, dark on a dark one, and not blank', made.every((x) => x.tones > 12 && (x.theme === 'light' ? x.corner > 180 : x.corner < 70)), made.filter((x) => !(x.tones > 12 && (x.theme === 'light' ? x.corner > 180 : x.corner < 70))).map((x) => `${x.layout} ${x.variant} ${x.shape} ${x.theme}: ${x.tones} tones, ${Math.round(x.corner)}`));
   const over = [];

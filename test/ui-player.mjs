@@ -667,8 +667,9 @@ section('Finish now, and back to the workout');
   // Put away at the check-in, it's still the check-in, and the way back is still there.
   await act('plFinishNow');
   await page.click('#player [data-act="plMin"]');
-  await settle(700);
-  const away = await page.evaluate(() => document.getElementById('player').hidden);
+  // (Once its animation's over, however long that takes here: it runs on the real clock, not the test's.)
+  const away = await page.waitForFunction(() => { const p = document.getElementById('player'); return p.hidden && !p.getAnimations().length; }, null, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+  await settle(100);
   await page.evaluate(() => window.GH.ui.openPlayer());
   await settle(500);
   check('the check-in\'s own button puts it away, and it opens where it was with Back to the workout', away && await page.evaluate(() => !!document.querySelector('#player [data-act="plBack"]')), away);
@@ -736,6 +737,32 @@ section('A swap is told');
   await settle(600);
   const t = types((await live()).filter((e) => e[0] !== 'count'));
   check('from a rest: the rest ends, then the new move', t === 'restEnd step', t);
+}
+
+/* ------------------------------------------------------------------ another weight, at home */
+section('Another weight for a set at home');
+{
+  // (1.17: the picker was the gym's only.)
+  const kit = (db) => page.evaluate((list) => { const S = window.GH.ui.S; S.profile.equipment.db = list; window.GH.ui.commit(); }, db);
+  await kit([10]);
+  await craft();
+  await at("st.kind === 'set' && st.item.moveId === 'curl_std'");
+  check('with one weight in the house there\'s nothing to pick', await page.locator('#player .pl-load').count() === 0 && /10 lb dumbbell/.test((await look()).main), (await look()).main);
+  await kit([10, 15, 20]);
+  await craft();
+  await at("st.kind === 'set' && st.item.moveId === 'curl_std'");
+  const chip = () => page.locator('#player .pl-load').innerText().catch(() => '');
+  check('with more, the weight is a button', /^10 lb dumbbells?$/.test((await chip()).trim()), await chip());
+  await tap('[data-act="plLoad"]');
+  const opts = await page.locator('.rf-sheet .load-chips .rf-chip, .rf-sheet .load-chips label, .rf-sheet .load-chips button').allInnerTexts();
+  check('with the weights they own', ['10 lb', '15 lb', '20 lb'].every((w) => opts.some((t) => t.startsWith(w))) && !opts.some((t) => /25 lb|5 lb dumb/.test(t) && !/15/.test(t)), opts);
+  await shot('home-weight');
+  await page.locator('.rf-sheet .load-chips').getByText('15 lb').first().click({ force: true });
+  await settle(700);
+  check('one tap sets it for the rest of the exercise', /^15 lb/.test((await chip()).trim()), await chip());
+  await tap('[data-act="plDone"]');
+  check('and the set is logged with it', await page.evaluate(() => { const A = window.GH.ui.S.active, l = A.logs.find((x) => x.moveId === 'curl_std'); return l.sets.length === 1 && Math.abs(l.sets[0].load * 2.20462 - 15) < 0.1; }), (await look()).logged);
+  await kit([10]);
 }
 
 section('The time a workout takes');

@@ -320,9 +320,10 @@
   F.seatHamStretch = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
     poses: {
-      // The straight leg's heel stays where it rests as the body tips forward over it.
-      a: sitWork({ t: -2, aN: { s: 34, e: 40 }, lN: { h: 57, k: 3, flat: false, a: 16 } }),
-      b: sitWork({ t: 30, n: -8, aN: { s: 46, e: 30 }, lN: { h: 89, k: 3, flat: false, a: 16 } }),
+      // The straight leg's heel stays where it rests as the body tips forward over it; both hands rest
+      // on that leg's thigh and slide down to its shin.
+      a: sitWork({ t: -2, lN: { h: 57, k: 3, flat: false, a: 16 }, ik: { hdN: [27, -56], hdF: [27, -56] } }),
+      b: sitWork({ t: 44, n: -10, lN: { h: 103, k: 3, flat: false, a: 16 }, ik: { hdN: [47, -36], hdF: [47, -36] } }),
     },
     rep: iso('a', 'b', 2600), muscles: ['hamstrings'], uni: true, leadLimbs: ['lN'],
   };
@@ -393,12 +394,12 @@
     rep: cyc(['f', 'b', 'k', 'a'], 175, 0), muscles: ['sideDelts'],
   };
   // Arms crossed, hands on the opposite shoulders, turning from the ribs. Each hand rests on the
-  // front of the other shoulder (12 out from the middle, 13 in front of the chest's centre, at
+  // front of the other shoulder (12 out from the middle, 15 in front of the chest's centre, at
   // y -99), turned with the chest: in depth, so the elbows come forward instead of folding flat
   // in the picture (which buries them in the chest).
   const onShoulders = (tw) => {
     const c = Math.cos((tw * Math.PI) / 180), s = Math.sin((tw * Math.PI) / 180);
-    const at = (w) => [+(w * c + 13 * s).toFixed(1), -99, +(-w * s + 13 * c).toFixed(1)];
+    const at = (w) => [+(w * c + 15 * s).toFixed(1), -99, +(-w * s + 15 * c).toFixed(1)];
     return { ik: { hdN: at(-12), hdF: at(12) }, pole: { hdN: [0.25, 1, 1.2], hdF: [0.25, 1, 1.2] } };
   };
   F.seatTwist = {
@@ -569,23 +570,25 @@
   };
 
   /* ------------------------------------------------------------------ balance */
-  // Heel to toe: the front ankle 20 ahead of the back one, so the back toes touch the front heel.
   const TANDEM_HIP = { joint: 'hip' };
-  const tandemPose = (at, t, o) => merge({ at, t, lN: { flat: true }, lF: { flat: true }, ik: { anN: [10, -8], anF: [-10, -8] } }, o || {});
+  // Heel to toe: one shoe length from ankle to ankle (HT: 8 behind the ankle to the heel, 19 to the toes), both feet
+  // on one line. The third number places a foot across (3D: + toward the near side): the toes turn out
+  // a little, so the ankle is HT_IN past the line.
+  const HT = 27.5, HT_IN = 0.9;
+  const tandemPose = (at, t, o) => merge({ at, t, lN: { flat: true }, lF: { flat: true }, ik: { anN: [HT / 2, -8, -HT_IN], anF: [-HT / 2, -8, HT_IN] } }, o || {});
   F.tandemWall = {
     view: 'side', pin: TANDEM_HIP, key: 'a', props: [WALL_AHEAD],
     poses: {
-      // Heel to toe on one line: the ankles 26 apart, so the front heel meets the back toes.
-      a: tandemPose([0, -91.5], 2, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
-      a2: tandemPose([-1, -91.5], -1, { ik: { anN: [13, -8], anF: [-13, -8], hdN: ON_WALL } }),
+      a: tandemPose([0, -91.5], 2, { ik: { hdN: ON_WALL } }),
+      a2: tandemPose([-1, -91.5], -1, { ik: { hdN: ON_WALL } }),
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
   F.tandem = {
     view: 'side', pin: TANDEM_HIP, key: 'a',
     poses: {
-      a: tandemPose([0, -91], 2, { aN: { s: 24, e: 14 }, sc: { uaN: 0.8, uaF: 0.8 } }),
-      a2: tandemPose([-1, -91], -1, { aN: { s: 20, e: 16 }, sc: { uaN: 0.8, uaF: 0.8 } }),
+      a: tandemPose([0, -91.5], 2, { aN: { s: 24, e: 14 }, sc: { uaN: 0.8, uaF: 0.8 } }),
+      a2: tandemPose([-1, -91.5], -1, { aN: { s: 20, e: 16 }, sc: { uaN: 0.8, uaF: 0.8 } }),
     },
     rep: iso('a', 'a2', 2400), muscles: ['calves', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
@@ -607,30 +610,28 @@
   };
   // Heel-to-toe along a line: two steps forward, then two back the same way, so the loop ends where
   // it started and no planted foot ever slides. Both feet are placed by IK: the planted one stays
-  // put while the hips travel over it, the other lifts, passes beside it and lands with its heel
-  // just in front of the planted toes (ankles 20 apart: 16 to the toes, 4 behind the ankle to the
-  // heel). The third number places the foot across (3D: + toward the near side): the feet in one
-  // line, the swinging one a little out to pass the other. The hips ride highest over the
-  // standing foot, as in walking.
+  // put while the hips travel over it, the other lifts out to the side (1), passes beside it (2),
+  // comes back over the line (3) and lands with its heel against the planted toes, every landing one
+  // shoe length on along the one line. The hips ride highest over the standing foot, as in walking.
   const HT_ARMS = { t: 1, aN: { s: 24, e: 16 }, sc: { uaN: 0.75, uaF: 0.75 } };
   const ht = (hipX, hipY, n, f, o) => merge(merge(HT_ARMS, { at: [hipX, hipY], lN: { flat: true }, lF: { flat: true }, ik: { anN: n, anF: f } }), o || {});
-  const SWING = { flat: false, a: 4 };
+  // One foot's way past the other, which stands at x: how far along, its height, how far across, and
+  // its ankle (below 0: toes up).
+  const HT_PASS = [[-24, -14, 10, -14], [-1, -15, 13, -16], [22, -12, 9, -10]];
+  const htStep = (x, far, k) => { const [d, y, z, a] = HT_PASS[k - 1], swing = [x + d, y, far ? -z : z], still = [x, -8, far ? -HT_IN : HT_IN];
+    return ht(x + [-10, -1, 9][k - 1], [-90.9, -91.7, -90.9][k - 1], far ? still : swing, far ? swing : still, far ? { lF: { flat: false, a } } : { lN: { flat: false, a } }); };
+  const htGo = (on) => on.map((to, k) => (k < 3 ? { to, ms: k ? 240 : 190, hold: 0, ph: 'move', through: true } : { to, ms: 190, hold: 160, ph: 'move' }));
   F.heelToe = {
-    view: 'side', pin: { joint: 'hip', at: [0, -91.5] }, key: 'a',
+    view: 'side', pin: { joint: 'hip', at: [0, -90.2] }, key: 'a',
     poses: {
-      a: ht(0, -91.5, [10, -8, 3], [-10, -8, -3]),
-      f1: ht(9, -92.5, [10, -8, 3], [9, -15, -8.5], { lF: SWING }),
-      b: ht(20, -91.5, [10, -8, 3], [30, -8, -3]),
-      n1: ht(29, -92.5, [29, -15, 8.5], [30, -8, -3], { lN: SWING }),
-      c: ht(40, -91.5, [50, -8, 3], [30, -8, -3]),
-      n2: ht(31, -92.5, [31, -15, 8.5], [30, -8, -3], { lN: SWING }),
-      f2: ht(11, -92.5, [10, -8, 3], [11, -15, -8.5], { lF: SWING }),
+      a: ht(0, -90.2, [HT / 2, -8, -HT_IN], [-HT / 2, -8, HT_IN]),
+      f1: htStep(HT / 2, true, 1), f2: htStep(HT / 2, true, 2), f3: htStep(HT / 2, true, 3),
+      b: ht(HT, -90.2, [HT / 2, -8, -HT_IN], [HT * 1.5, -8, HT_IN]),
+      n1: htStep(HT * 1.5, false, 1), n2: htStep(HT * 1.5, false, 2), n3: htStep(HT * 1.5, false, 3),
+      c: ht(HT * 2, -90.2, [HT * 2.5, -8, -HT_IN], [HT * 1.5, -8, HT_IN]),
     },
     rep: [
-      { to: 'f1', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 320, hold: 160, ph: 'move' },
-      { to: 'n1', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'c', ms: 320, hold: 160, ph: 'move' },
-      { to: 'n2', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 320, hold: 160, ph: 'move' },
-      { to: 'f2', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 320, hold: 160, ph: 'move' },
+      ...htGo(['f1', 'f2', 'f3', 'b']), ...htGo(['n1', 'n2', 'n3', 'c']), ...htGo(['n3', 'n2', 'n1', 'b']), ...htGo(['f3', 'f2', 'f1', 'a']),
     ],
     muscles: ['calves', 'glutes'],
   };
@@ -783,31 +784,36 @@
   // chair's backrest the whole way down and up.
   const KNEEL_CHAIR = { type: 'chair', x: 54, w: 42, h: 45, back: -1 };
   const ON_BACKREST = [57, -86];
+  // Down onto one knee or both, one at a time, and back up the same way. Each foot is lifted on its way
+  // (s, u, s2) and lands on its toes, which stay where they are while the knee goes down.
+  const SOLE = { flat: true, fd: 90 }, ON_TOES = { flat: false, fd: 0 }; // (kneeling, the toes tucked under)
+  const kneel = (at, n, f, o) => merge({ at, t: 10, aF: { s: 12, e: 20 }, ik: { anN: n, anF: f, hdN: ON_BACKREST } }, o || {});
+  const ONE_KNEE = {
+    a: kneel([35, -92], [36, -8], [30, -8], { t: 8, lN: SOLE, lF: SOLE }),
+    s: kneel([27, -87], [36, -8], [-6, -31], { t: 12, lN: SOLE, lF: { flat: false, fd: 39 } }),
+    l: kneel([12, -78], [36, -8], [-43, -19.5], { t: 14, lN: SOLE, lF: { flat: false, fd: 22 } }),
+    b: kneel([0, -49], [36, -8], [-35.8, -18.4], { lN: SOLE, lF: ON_TOES }),
+  };
   F.halfKneel = {
-    view: 'side', pin: { joint: 'anN', at: [36, -8] }, key: 'b', props: [KNEEL_CHAIR],
-    poses: {
-      a: { t: 8, aF: { s: 14, e: 20 }, lN: { h: 8, k: 2 }, lF: { flat: true }, ik: { anF: [34, -8], hdN: ON_BACKREST } },
-      s: { t: 12, aF: { s: 14, e: 20 }, lN: { h: 34, k: 34 }, lF: { flat: false, a: 30 }, ik: { anF: [-8, -24], hdN: ON_BACKREST } },
-      b: { t: 10, aF: { s: 10, e: 20 }, lN: { h: 92, k: 90 }, lF: { flat: false, a: 55 }, ik: { anF: [-38, -12], hdN: ON_BACKREST } },
-    },
-    rep: [{ to: 's', ms: 900, hold: 0, ph: 'move' }, { to: 'b', ms: 1400, hold: 600, ph: 'ecc' }, { to: 's', ms: 1400, hold: 0, ph: 'con' }, { to: 'a', ms: 900, hold: 400, ph: 'move' }],
+    view: 'side', pin: { joint: 'hip' }, key: 'b', props: [KNEEL_CHAIR], poses: ONE_KNEE,
+    rep: [
+      { to: 's', ms: 600, hold: 0, ph: 'move', through: true }, { to: 'l', ms: 600, hold: 60, ph: 'move' }, { to: 'b', ms: 1040, hold: 600, ph: 'ecc' },
+      { to: 'l', ms: 1040, hold: 60, ph: 'con' }, { to: 's', ms: 600, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 600, hold: 400, ph: 'move' },
+    ],
     muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
-  // From standing to both knees, one knee at a time, and back up the same way. Each foot lifts
-  // on its way back so the toes never scrape through the floor.
-  const kneel = (at, n, f, o) => merge({ at, t: 10, aF: { s: 12, e: 20 }, ik: { anN: n, anF: f, hdN: ON_BACKREST } }, o || {});
   F.tallKneel = {
     view: 'side', pin: { joint: 'hip' }, key: 'c', props: [KNEEL_CHAIR],
-    poses: {
-      a: kneel([35, -92], [36, -8], [30, -8], { t: 8, lN: { flat: true }, lF: { flat: true } }),
-      s: kneel([28, -89], [36, -8], [-8, -24], { t: 12, lN: { flat: true }, lF: { flat: false, a: 30 } }),
-      b: kneel([-2, -52], [36, -8], [-38, -12], { lN: { flat: true }, lF: { flat: false, a: 55 } }),
-      s2: kneel([4, -52], [-10, -30], [-38, -12], { lN: { flat: false, a: 20 }, lF: { flat: false, a: 55 } }),
-      c: kneel([8, -50], [-30, -12], [-36, -12], { lN: { flat: false, a: 55 }, lF: { flat: false, a: 55 } }),
-    },
+    poses: merge(ONE_KNEE, {
+      u: kneel([0, -49], [16, -20], [-35.8, -18.4], { lN: { flat: false, fd: 60 }, lF: ON_TOES }),
+      s2: kneel([0, -49], [-24, -26], [-35.8, -18.4], { lN: { flat: false, fd: -24 }, lF: ON_TOES }),
+      c: kneel([0, -48.5], [-35.8, -18.4], [-35.8, -18.4], { lN: ON_TOES, lF: ON_TOES }),
+    }),
     rep: [
-      { to: 's', ms: 700, hold: 0, ph: 'ecc' }, { to: 'b', ms: 1100, hold: 300, ph: 'ecc' }, { to: 's2', ms: 700, hold: 0, ph: 'ecc' }, { to: 'c', ms: 800, hold: 700, ph: 'ecc' },
-      { to: 's2', ms: 800, hold: 0, ph: 'con' }, { to: 'b', ms: 700, hold: 300, ph: 'con' }, { to: 's', ms: 1100, hold: 0, ph: 'con' }, { to: 'a', ms: 700, hold: 500, ph: 'con' },
+      { to: 's', ms: 500, hold: 0, ph: 'ecc', through: true }, { to: 'l', ms: 500, hold: 40, ph: 'ecc' }, { to: 'b', ms: 850, hold: 300, ph: 'ecc' },
+      { to: 'u', ms: 420, hold: 0, ph: 'ecc', through: true }, { to: 's2', ms: 420, hold: 0, ph: 'ecc', through: true }, { to: 'c', ms: 560, hold: 700, ph: 'ecc' },
+      { to: 's2', ms: 560, hold: 0, ph: 'con', through: true }, { to: 'u', ms: 420, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 420, hold: 300, ph: 'con' },
+      { to: 'l', ms: 850, hold: 40, ph: 'con' }, { to: 's', ms: 500, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 520, hold: 500, ph: 'con' },
     ],
     muscles: ['quads', 'glutes'],
   };
@@ -817,8 +823,8 @@
   F.pelvicTilt = {
     view: 'side', pin: { joint: 'neck', at: [-50, -11] }, key: 'b',
     poses: {
-      a: { t: -90, n: 0, aN: { s: 0, e: 0 }, lN: { flat: true }, ik: { anN: [45, -8] } },
-      b: { t: -95, n: 0, aN: { s: -5, e: 0 }, lN: { flat: true }, ik: { anN: [45, -8] } },
+      a: { t: -90, n: 0, lN: { flat: true }, ik: { anN: [45, -8], hdN: [-14, -26] } },
+      b: { t: -95, n: 0, lN: { flat: true }, ik: { anN: [45, -8], hdN: [-14, -28] } },
     },
     rep: ce('a', 'b', { holdB: 1500, con: 1000, ecc: 1200 }), muscles: ['abs', 'glutes'],
   };
@@ -833,8 +839,8 @@
   F.sideLyingLift = {
     view: 'front', pin: { joint: 'hip', at: [0, -18] }, key: 'b', armLayer: 'front', legLayer: 'front',
     poses: {
-      a: { t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h: 2, k: 2 } },
-      b: { t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h: 32, k: 2 } },
+      a: { t: 90, n: -6, aN: { s: 176, e: 20 }, ik: { hdF: [10, -39] }, pole: { hdF: [0, -1] }, lN: { h: 0, k: 4 }, lF: { h: 2, k: 2 } },
+      b: { t: 90, n: -6, aN: { s: 176, e: 20 }, ik: { hdF: [10, -39] }, pole: { hdF: [0, -1] }, lN: { h: 0, k: 4 }, lF: { h: 32, k: 2 } },
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['glutes'], uni: true, leadLimbs: ['lF'],
   };
@@ -1099,6 +1105,8 @@
       if (NEW_LADDERS[fam] || /^sq_sts/.test(id)) MOVES[id].family = MOVES[id].family || fam;
     }
   }
+  // The seated moves that need a dumbbell in each hand (1.17: GH.moves.PAIR).
+  for (const id of ['cu_seat', 'cu_seat_hammer', 'cu_seat_slow', 'tr_seat_kick', 'sh_seat_press', 'sh_seat_raise', 'bk_seat_db_row']) MV.PAIR.add(id);
   // A fast-up version counts as its base move's rung.
   for (const m of Object.values(MOVES)) if (m.powerOf) m.family = MOVES[m.powerOf].family;
 

@@ -152,6 +152,13 @@ section('The first run: seven screens, one decision each');
   check('home with just your body to start', await page.locator('.onboard .ob-tile[data-arg="home"][aria-checked="true"]').count() === 1 && await page.locator('.onboard .ob-kit [data-v="none"][aria-pressed="true"]').count() === 1);
   await tap(page, '.ob-kit [data-v="db"]', 300);
   check('dumbbells come with a common set of weights, folded away', /Dumbbells: 10, 15, 20 lb/.test(await page.locator('.onboard details[data-more="weights"] summary').innerText()) && !(await page.locator('.onboard details[data-more="weights"]').evaluate((d) => d.open)));
+  // 1.17: one dumbbell of each weight, or two.
+  const PAIR = '.onboard .rf-segmented[aria-label="A pair of each dumbbell, or one"]';
+  check('and ask if there\'s a pair of each, or one, a pair to start', await page.locator(PAIR).count() === 1 && await page.locator(`${PAIR} input[value="two"]`).isChecked() && !(await page.locator(`${PAIR} input[value="one"]`).isChecked()));
+  await page.click(`${PAIR} input[value="one"]`, { force: true }); await settle(page, 250);
+  check('one tap says just one', await page.locator(`${PAIR} input[value="one"]`).isChecked());
+  await shot(page, '04a-one-dumbbell');
+  await page.click(`${PAIR} input[value="two"]`, { force: true }); await settle(page, 250);
   await tap(page, '.ob-tile[data-arg="gym"]', 300);
   check('a gym starts as a full gym, with Adjust for the details', await page.locator('.onboard .ob-opt[data-arg="full"][aria-checked="true"]').count() === 1 && await page.locator('.onboard details[data-more="gym"]').count() === 1);
   await tap(page, '.ob-tile[data-arg="home"]', 300);
@@ -797,6 +804,36 @@ section('Before you start: health and privacy, once, before anything else');
   await page.click('.gh-firstrun [data-act="firstRunOk"]');
   await settle(page, 500);
   check('accepted, it\'s kept with their data', await page.evaluate(() => { window.GH.store.flush(); return window.GH.ui.S.seen.disclaimer === 1 && window.GH.store.load().seen.disclaimer === 1; }));
+  await ctx.close();
+}
+
+// 1.17: someone with one dumbbell says so, and the plan's moves and words follow; someone from before
+// is asked once, on the Equipment page, with neither answer picked for them.
+section('One dumbbell, or a pair of each');
+{
+  const { ctx, page } = await fresh('app', '2026-09-28T08:00:00');
+  const PAIR = '.onboard .rf-segmented[aria-label="A pair of each dumbbell, or one"]';
+  await page.evaluate(() => {
+    const B = window.GH.brain, day = B.dayOf(Date.now(), 4);
+    const S = B.newState({ goals: ['arms', 'chest'], age: 30, sex: 'male', units: 'lb', weightKg: 80, days: 3, minutes: 30, experience: 'onoff', equipment: { db: [15], chair: true, wall: true } }, null, day);
+    S.seen = { tour: true, checklistHidden: true, lastVersion: window.GH.VERSION, tip_plan: true, tip_health: true, tip_progress: true, tip_moves: true, playerHint: true, rirCount: 5, moveSheet: true, hcInvite: true };
+    window.GH.store.save(S);
+  });
+  await page.reload();
+  await page.waitForSelector('#screen[data-view="today"] .session');
+  await page.evaluate(() => window.GH.ui.editAnswers('equipment')); await settle(page, 700);
+  const pairOf = () => page.evaluate(() => window.GH.ui.S.profile.equipment.pair);
+  const save = async () => { await page.locator('.ob-actions [data-variant="tinted"]').click(); await settle(page, 500); };
+  check('a plan from before is asked on the Equipment page, with neither answer picked', await page.locator(PAIR).count() === 1 && await page.locator(`${PAIR} input:checked`).count() === 0 && /Do you have a pair of each dumbbell\?/.test(await text(page)));
+  await shot(page, '20-equipment-pair');
+  await save();
+  check('leaving it unanswered leaves the plan as it was', await pairOf() == null, await pairOf());
+  await page.evaluate(() => window.GH.ui.editAnswers('equipment')); await settle(page, 600);
+  await page.click(`${PAIR} input[value="one"]`, { force: true }); await settle(page, 250);
+  await save();
+  check('Just one of each is saved', await pairOf() === false, await pairOf());
+  const words = await page.evaluate(() => { const U = window.GH.ui, B = window.GH.brain, d = U.today(), cal = B.calendar(U.S, d); return Object.values(cal.weeks).flatMap((w) => w.sessions).filter((x) => x.day >= d).slice(0, 4).flatMap((x) => B.buildSession(U.S, x.day, x.tpl, { cal, noReadiness: true }).items).map((it) => `${it.moveId}: ${it.load ? it.load.label : ''}`); });
+  check('and the plan holds nothing that needs two, in words either', words.some((w) => /15 lb dumbbell$/.test(w)) && !words.some((w) => /dumbbells|^(press_db|chest_press|row_db|raise|curl_std):.*dumbbell/.test(w)), words);
   await ctx.close();
 }
 

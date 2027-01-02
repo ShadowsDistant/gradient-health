@@ -69,6 +69,7 @@ function fakeUpdater() {
     }, 400);
     return true;
   };
+  if (up.wifi != null) b.updateWifi = () => up.wifi;
   b.updateDownload = () => { up.calls.push('download'); if (!idle()) return false; up.loaded = 0; set('downloading'); return true; };
   b.updateCancel = () => { up.calls.push('cancel'); if (up.phase === 'downloading') { up.loaded = 0; set('available', null, null, 'download'); } };
   b.updateInstall = () => {
@@ -296,6 +297,47 @@ section('Today: the card, and Not now until the next version');
   await ctx.close();
 }
 
+/* ------------------------------------------------------------------ on Wi-Fi */
+section('On Wi-Fi, what the daily check finds downloads by itself');
+{
+  const { ctx, page, settle, ev } = await open({ up: { wifi: true } });
+  await settle(9500);
+  await settle(2500);
+  check('a moment after the check finds 1.11.1, its download starts', (await calls(ev)).join() === 'check,download', await calls(ev));
+  let c = await cardOf(ev);
+  check('the card says it\'s downloading', c && /^Version 1\.11\.1 is downloading/.test(c.text), c);
+  const h0 = (await haptics(ev)).length;
+  await ev(() => { window.__up.progress(20e6); });
+  await settle(400);
+  await ev(() => { window.__up.verify(); window.__up.finish(); });
+  await settle(1000);
+  c = await cardOf(ev);
+  check('then "ready to install", and that Android asks first', c && /^Version 1\.11\.1 is ready to install/.test(c.text) && /Android asks you first\./.test(c.text) && c.update, c);
+  check('with no buzz and no sheet of its own', (await haptics(ev)).length === h0 && (await sheetOf(ev)) === null);
+  check('and nothing is installed by itself', !(await calls(ev)).includes('install'), await calls(ev));
+  await page.click('#screen [data-key="update-card"] [data-act="updateOpen"]');
+  await settle(900);
+  const s = await sheetOf(ev);
+  check('Install on the card opens the sheet, where Install asks Android', s && s.main && s.main.act === 'updateInstall' && s.main.label === 'Install', s);
+  await ctx.close();
+}
+{
+  const { ctx, settle, ev } = await open({ up: { wifi: false } });
+  await settle(12000);
+  check('on mobile data it only says so, as before', (await calls(ev)).join() === 'check' && /^Version 1\.11\.1 is ready/.test(((await cardOf(ev)) || {}).text || ''), await calls(ev));
+  // Later, home on Wi-Fi: the app comes back, and what was found downloads, with no second check.
+  await ev(() => { window.__up.wifi = true; window.__gh.onResume(); });
+  await settle(8000);
+  check('back on Wi-Fi the same day, it downloads, without another check', (await calls(ev)).join() === 'check,download', await calls(ev));
+  // It stops: not tried again at once, each time the app opens.
+  await ev(() => { window.__up.fail('network'); });
+  await settle(500);
+  await ev(() => window.__gh.onResume());
+  await settle(8000);
+  check('a download that stopped isn\'t tried again within six hours', (await calls(ev)).filter((x) => x === 'download').length === 1, await calls(ev));
+  await ctx.close();
+}
+
 /* ------------------------------------------------------------------ Settings */
 section('Settings, About: Check for updates and Check automatically');
 {
@@ -305,7 +347,7 @@ section('Settings, About: Check for updates and Check automatically');
   await settings(ev, settle);
   let r = await rows(ev);
   check('"Check for updates" with the version, and a tap checks', r && r.title === 'Check for updates' && r.sub === 'Version 1.10.1' && r.act === 'updateCheck', r);
-  check('"Check automatically" is on, and says what GitHub sees', r && r.sw && r.sw.on === true && r.sw.sub === 'Once a day. GitHub sees your IP address and app version, nothing about you.', r && r.sw);
+  check('"Check automatically" is on, and says what GitHub sees', r && r.sw && r.sw.on === true && r.sw.sub === 'Once a day, and a new version downloads on Wi-Fi. GitHub sees your IP address and app version, nothing about you.', r && r.sw);
   check('no plain Version row as well', await ev(() => !document.querySelector('#screen ul[data-group="about"] [data-key="version"]')));
   let h0 = (await haptics(ev)).length;
   await page.click('#screen [data-key="update"] [data-act="updateCheck"]');

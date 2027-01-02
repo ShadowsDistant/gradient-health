@@ -52,6 +52,9 @@
   stand(U, 'claudeSetup', 'claudeUi');
   screen('claude', 'claudeUi', 'Claude');
 
+  /* ---------------------------------------------------------------- the built-in coach and Tailor (src/coachask.js, src/ui/tailor.js) */
+  stand(U.act, 'tailorPlan', 'coachQa');
+
   /* ---------------------------------------------------------------- set-up (src/ui/onboarding.js) */
   // Someone who isn't set up yet gets it at launch (core's boot asks for it); everyone else only
   // when they edit their answers, or look at what their plan works around.
@@ -108,6 +111,38 @@
   };
   // (In the workout player's menu, as rows other parts add: U.playerMenu.)
   (U.playerMenu = U.playerMenu || []).push(() => U.liveMenu());
+  // Offered once, in a quiet card after the first workout finished since they came: seen.liveAsk is that
+  // workout's start, so it's never there again, whatever the answer (Settings' While you train has
+  // both). Not to someone who has turned either one on or off before.
+  stand(U.on, 'liveSet', 'live');
+  (U.finishParts = U.finishParts || []).push((res, S) => {
+    const p = S.profile.prefs.live || {}, b = G.AndroidBridge, e = res.entry, seen = S.seen && S.seen.liveAsk;
+    const voice = (b && b.liveSay) || (G.speechSynthesis && G.SpeechSynthesisUtterance), lock = b && b.liveCard;
+    if (!e || !res.done || !(voice || lock) || (seen ? seen !== e.startedAt : p.voice != null || p.lock != null)) return '';
+    U.markSeen('liveAsk', e.startedAt);
+    return `<div class="live-ask pl-part" data-key="live-ask"><h2 class="t-headline">Hands-free next time?</h2><ul class="rf-list">${voice ? U.sw('Voice coach', p.voice === true, 'data-on="liveSet" data-k="voice"', 'Counts your reps and rests out loud') : ''}${lock ? U.sw('Lock-screen controls', p.lock === true, 'data-on="liveSet" data-k="lock"', 'The timer, Done and Pause with your phone locked') : ''}</ul><p class="t-footnote rf-muted">You can change these in Settings, While you train.</p></div>`;
+  });
+
+  /* ---------------------------------------------------------------- live heart rate (src/hr.js, src/ui/hr.js) */
+  // Loaded as a workout or an activity opens (hrWake) or is saved (hrAct) with a watch or strap
+  // connected before, and where a workout has a heart rate to show (hrLog, its day on Plan) or may get
+  // one from Health Connect (hrFill).
+  const hrPaired = () => { try { return !!G.AndroidBridge.hrPaired(); } catch (e) { return false; } };
+  stand(U, 'hrStart', 'hr');
+  stand(U, 'hrDone', 'hr');
+  stand(U, 'hrFill', 'hr');
+  U.hrWake = () => { if (hrPaired()) U.hrStart(); };
+  U.hrAct = (a, live) => { if (hrPaired()) U.hrDone(a, live); };
+  const hrMissing = (l) => l && l.type === 'workout' && l.startedAt && !l.hr && Date.now() - l.endedAt < 864e5;
+  U.hrRecheck = () => { if (U.S.log.slice(-4).some(hrMissing)) U.hrFill(); };
+  U.hrLog = (day) => {
+    const l = U.S.log.find((x) => x.type === 'workout' && x.day === day);
+    if (l && (l.hr || hrMissing(l))) part('hr').then(() => { if (U.route.tab === 'plan' && !U.route.view) U.render(); }, () => {});
+    return '';
+  };
+
+  /* ---------------------------------------------------------------- a day from Progress's calendar (src/ui/day.js) */
+  stand(U.act, 'dayOpen', 'day');
 
   /* ---------------------------------------------------------------- a badge's share card (src/ui/sharecard.js) */
   stand(U, 'shareBadge', 'shareCard');
@@ -131,6 +166,7 @@
   // finish ('workout', for one just saved with sets in it) and in Progress's bar ('progress').
   stand(U, 'postCompose', 'shareCard');
   U.act.postOpen = (el) => U.postCompose({ from: el.dataset.arg });
+  U.act.actShare = (el) => U.postCompose({ from: 'activity', act: el.dataset.arg });
   U.postBtn = (from) => {
     if (from !== 'workout') return U.glassBtn('share', 'Share your progress', 'postOpen', `data-arg="${from}"`);
     const l = U.S && U.S.log[U.S.log.length - 1];
@@ -142,9 +178,9 @@
   // while the phone is idle: the moments' motion first (src/ui/moments.js: small, and what it moves
   // is everywhere), how to do each move (src/ui/howto.js: a new move's walk-through in the workout
   // player), who this is for a model (the coach, the plan features and What gets sent all
-  // read it), what's an emergency (src/safety.js: read before any question goes to a model), the plan
+  // read it), what's an emergency (src/safety.js: read before any question goes to a model), the built-in coach, the plan
   // review (Plan and You), How it works (the Why links) and the share card (badges). Set-up only loads for someone who needs it.
-  const WARM = ['moments', 'howto', 'person', 'safety', 'review', 'science', 'shareCard'];
+  const WARM = ['moments', 'howto', 'person', 'safety', 'coachQa', 'review', 'science', 'shareCard'];
   const idle = (fn) => (G.requestIdleCallback ? G.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
   function warm(list) {
     const next = list.find((n) => !GH[n]);

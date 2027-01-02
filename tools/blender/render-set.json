@@ -1,0 +1,21 @@
+{
+  "label": "final-1",
+  "check": [],
+  "render": "all",
+  "skip": [
+    "pallof@band",
+    "burpee",
+    "tallKneel",
+    "bridge1",
+    "sideAngle",
+    "tandem",
+    "tandemWall",
+    "heelDig",
+    "boxing",
+    "situp"
+  ],
+  "force": [],
+  "samples": 8,
+  "size": "960x720",
+  "shards": 20
+}

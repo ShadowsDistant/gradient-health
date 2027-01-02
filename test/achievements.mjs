@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load, check, section, done, root } from './lib.mjs';
+import { measure, slowdown, against } from './pace.mjs';
 
 const ls = new Map();
 globalThis.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
@@ -319,22 +320,16 @@ section('Checking only what changed');
 
 section('Timing');
 {
-  const runs = [];
-  for (let i = 0; i < 5; i++) {
-    const S = copy(YEAR);
-    const t = performance.now();
-    A.check(S, D0, 'test');
-    A.evaluate(S, D0);
-    runs.push(performance.now() - t);
-  }
-  runs.sort((a, b) => a - b);
-  check(`a whole check and evaluation of a year, calendar replay included: ${runs[2].toFixed(1)} ms (15 or less)`, runs[2] <= 15, runs.map((x) => x.toFixed(1)));
+  // (Against the machine it runs on, test/pace.mjs: in ms, as a phone's budget, and against what it took before.)
+  // (11: the middle of a dozen runs here and on GitHub, 9.4 to 12.3. The code from before this check took as many.)
+  const base = 11, whole = measure(() => { const S = copy(YEAR); return () => { A.check(S, D0, 'test'); A.evaluate(S, D0); }; }, { base });
+  const slow = slowdown(), was = against(whole, base);
+  check(`a whole check and evaluation of a year, calendar replay included: ${whole.ms.toFixed(1)} ms (15 or less, on a machine ${slow.toFixed(1)} times slower)`, whole.ms <= 15 * slow, whole);
+  check(`and no slower than it was: ${was.text}`, was.ok, whole);
   const S = copy(YEAR);
   A.check(S, D0, 'test');
-  const t = performance.now();
-  for (let i = 0; i < 20; i++) A.evaluate(S, D0);
-  const each = (performance.now() - t) / 20;
-  check(`evaluating again (the gallery's renders): ${each.toFixed(2)} ms`, each <= 5);
+  const again = measure(() => () => A.evaluate(S, D0), { turns: 3 });
+  check(`evaluating again (the gallery's renders): ${again.ms.toFixed(2)} ms (5 or less)`, again.ms <= 5 * slow, again);
 }
 
 section('Sharing a badge on Android (source)');

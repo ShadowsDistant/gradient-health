@@ -46,7 +46,9 @@
       finisher: pick.s.finisher ? { moveId: pick.s.finisher.moveId, name: pick.s.finisher.name, rounds: pick.s.finisher.rounds } : null,
       cooldown: (pick.s.mobility || []).map((mb) => ({ moveId: mb.moveId, name: mb.name, target: mb.target, cardio: !!mb.cardio })),
     } : null;
-    const minutes = clamp(Math.round(Number(b.settingsAt(S, day).minutes) || Number(S.profile.minutes) || 25), 10, 60);
+    // (The week's own minutes: a smaller start's, while it lasts.)
+    const kw = b.kindsOn(S, day) ? GH.kinds.week(S, ws) : null;
+    const minutes = clamp(Math.round((kw && kw.M) || Number(b.settingsAt(S, day).minutes) || Number(S.profile.minutes) || 25), 10, 60);
     const prog = b.programFor(S.profile);
     const top = GROUPS.filter((g) => prog.tiers[g] === 1 && wp.perGroup[g].trainable);
     const headline = custom ? 'You\'re following your own plan this week'
@@ -100,16 +102,19 @@
       const on = offs.filter((o, i) => units[i].includes(u)).sort((a, x) => a - x);
       return on.some((o, i) => (i ? o - on[i - 1] : on[0] + 7 - on[on.length - 1]) <= 1) && on.length > 1;
     });
-    if (D > 1 && !backToBack.length) out.push('No muscle group trains two days in a row, so each one recovers.');
-    else if (D > 1 && !backToBack.includes('legs') && units.filter((u) => u.includes('legs')).length > 1) out.push('Your legs always get a day off between sessions.');
+    // (As the sessions have it: a short day's second exercise can be for another muscle.)
+    const trained = (g) => sessions.filter((s) => !s.kind && s.items.some((it) => it.group === g && !it.skill)).map((s) => s.day);
+    const running = GROUPS.some((g) => g !== 'abs' && trained(g).some((d, i, a) => a.includes(d + 1)));
+    if (D > 1 && !backToBack.length && !running) out.push('No muscle group trains two days in a row, so each one recovers.');
+    else if (D > 1 && !backToBack.includes('legs') && !trained('legs').some((d, i, a) => a.includes(d + 1)) && units.filter((u) => u.includes('legs')).length > 1) out.push('Your legs always get a day off between sessions.');
     // The time.
     const setMin = wp.days.length ? Math.round(wp.days.reduce((a, d) => a + d.planned - d.fixed, 0) / wp.days.length) : 0;
     const fin = sessions.some((s) => s.finisher), cool = sessions.some((s) => (s.mobility || []).some((mb) => !mb.cardio)), walk = sessions.some((s) => (s.mobility || []).some((mb) => mb.cardio));
     const extras = ['a warm-up'].concat(fin ? ['a finisher'] : [], walk ? ['an easy cardio block'] : [], cool ? ['a cool-down'] : []);
-    if (setMin > 0) out.push(`Each session fits your ${minutes} minutes: about ${setMin} minutes of sets, then ${joinList(extras)}.`);
+    if (setMin > 0) out.push(`Each session fits your ${minutes} minutes: about ${setMin} minutes of sets, plus ${joinList(extras)}.`);
     // Coverage, or groups taking turns.
     if (wp.parity) out.push('Not every muscle group fits in each week, so they take turns: what misses out comes first next week.');
-    else if (GROUPS.every((g) => !pg[g].trainable || pg[g].effective >= pg[g].floor - 1e-9)) out.push('Every muscle group gets at least its weekly minimum, counting help from bigger moves.');
+    else if (sessions.filter((s) => !s.kind).length >= D && GROUPS.every((g) => !pg[g].trainable || pg[g].effective >= pg[g].floor - 1e-9)) out.push('Every muscle group gets at least its weekly minimum, counting help from bigger moves.');
     // The phase.
     const ph = wp.phase;
     if (ph.deload) out.push(`A lighter week to recover: about ${Math.round(ph.mult * 100)}% of your usual sets.`);

@@ -1,0 +1,246 @@
+# Renders the app's figure: every move's pictures with Blender, as master clips to download and encode
+# from (tools/blender/README.md, The rendered figure). What a run does is in tools/blender/render-set.json;
+# pushing a change to that file starts one. It needs no secret and publishes nothing: everything it
+# makes is an artifact of the run.
+name: Render the figure
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - tools/blender/render-set.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-figure-${{ github.ref }}
+  cancel-in-progress: false
+
+# (Named, so a step fails when any command of a pipe does.)
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The figure is built once, so every machine renders the same one, and the moves are shared out.
+  prep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      label: ${{ steps.set.outputs.label }}
+      check: ${{ steps.set.outputs.check }}
+      render: ${{ steps.set.outputs.render }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/figure-tools
+
+      - run: npm ci
+
+      - name: What to do
+        id: set
+        run: node tools/blender/render-set.mjs read
+
+      - name: Every move's pictures, as joints
+        run: node tools/blender/frames.mjs all --out=build/figure/in
+
+      # His body: Blender Studio's Human Base Meshes, CC0 (tools/blender/ASSETS.md).
+      - name: Cache the base body
+        id: body
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/figure/body.zip
+          key: human-base-meshes-1.4.1
+      - name: Download the base body
+        if: steps.body.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 --create-dirs -o build/figure/body.zip https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip
+
+      - name: Build him
+        run: |
+          echo "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515  build/figure/body.zip" | sha256sum -c
+          mkdir build/figure/body
+          unzip -q build/figure/body.zip -d build/figure/body
+          bundle="$(find build/figure/body -name human_base_meshes_bundle.blend)"
+          build/figure/venv/bin/python tools/blender/character.py "$bundle" build/figure/figure.blend | tail -5
+          ls -l build/figure/figure.blend
+
+      # Kit, jumps and camera in a couple of minutes; each move's clothes are checked where it renders.
+      - name: Check the moves to render
+        if: steps.set.outputs.render
+        env:
+          RENDER: ${{ steps.set.outputs.render }}
+        run: |
+          names=(); [ "$RENDER" = all ] || IFS=, read -ra names <<< "$RENDER"
+          build/figure/venv/bin/python tools/blender/gates.py build/figure/figure.blend build/figure/in build/figure/gates.json "${names[@]}" --jobs=4
+
+      - name: Share them out
+        id: plan
+        if: steps.set.outputs.render
+        run: node tools/blender/render-set.mjs plan build/figure/in build/figure/gates.json build/figure/plan.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: figure
+          path: |
+            build/figure/figure.blend
+            build/figure/in
+            build/figure/plan.json
+            build/figure/gates.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  check:
+    needs: prep
+    if: needs.prep.outputs.check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/figure-tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: figure
+          path: build/figure
+      # (The clothes of every picture, as a clip has them: about ten minutes a move, four at a time, so
+      # all 310 over the 15 machines take about an hour.)
+      - name: Every check, clothes included
+        env:
+          CHECK: ${{ needs.prep.outputs.check }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          if [ "$CHECK" = all ]; then mapfile -t names < <(cd build/figure/in && ls -- *.json | sed 's/\.json$//'); else IFS=, read -ra names <<< "$CHECK"; fi
+          mine=(); for i in "${!names[@]}"; do [ $((i % PARTS)) = "$PART" ] && mine+=("${names[$i]}"); done
+          mkdir -p build/figure/checks
+          [ "${#mine[@]}" = 0 ] && { echo '{}' > "build/figure/checks/$PART.json"; exit 0; }
+          build/figure/venv/bin/python tools/blender/gates.py build/figure/figure.blend build/figure/in "build/figure/checks/$PART.json" "${mine[@]}" --clothes=every --jobs=4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: checks-${{ matrix.part }}
+          path: build/figure/checks
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  render:
+    needs: prep
+    if: needs.prep.outputs.shards && needs.prep.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prep.outputs.shards || '[0]') }}
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/figure-tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: figure
+          path: build/figure
+      # One round a move (render-set.mjs SLOTS is how many there are). A round with no move does nothing.
+      - uses: ./.github/actions/figure-entry
+        with: { round: 0 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 1 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 2 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 3 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 4 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 5 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 6 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 7 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 8 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 9 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 10 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 11 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 12 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 13 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 14 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 15 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 16 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 17 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 18 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 19 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 20 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 21 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 22 }
+      - uses: ./.github/actions/figure-entry
+        with: { round: 23 }
+      - name: Every move came out
+        run: |
+          if [ -s build/figure/failed.txt ]; then echo "::error::Failed: $(paste -sd' ' build/figure/failed.txt)"; exit 1; fi
+
+  summary:
+    needs: [prep, check, render]
+    if: always() && needs.prep.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: figure
+          path: build/figure
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: move-*
+          path: build/figure/out
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: checks-*
+          path: build/figure/checks
+          merge-multiple: true
+      - name: What finished, what didn't, and how big it is
+        run: |
+          mkdir -p build/figure/checks build/figure/report
+          node -e '
+            const fs = require("fs"), d = "build/figure/checks/", all = {};
+            for (const f of fs.readdirSync(d)) if (f.endsWith(".json")) Object.assign(all, JSON.parse(fs.readFileSync(d + f, "utf8")));
+            if (Object.keys(all).length) fs.writeFileSync("build/figure/report/checks.json", JSON.stringify(Object.fromEntries(Object.entries(all).sort()), null, 1));
+          '
+          cat build/figure/checks/*.csv 2>/dev/null | sort > build/figure/report/clothes.csv || true
+          code=0
+          node tools/blender/render-set.mjs report build/figure/plan.json build/figure/out build/figure/report/checks.json > build/figure/report/report.md || code=$?
+          cat build/figure/report/report.md
+          exit $code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-${{ needs.prep.outputs.label }}
+          path: build/figure/report
+          overwrite: true
+          retention-days: 30

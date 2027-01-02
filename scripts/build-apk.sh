@@ -136,6 +136,15 @@ cp "$APP_HTML" "$WORK/assets/index.html"
 mkdir -p "$WORK/assets/lazy"
 cp -R "$LAZY_DIR/." "$WORK/assets/lazy/"
 echo "  with $(find "$WORK/assets/lazy" -type f | wc -l) load-on-demand files in assets/lazy/"
+# The rendered exercise clips, if they were there to build in (scripts/build.mjs buildMedia). aapt
+# stores an .mp4 as it is.
+MEDIA_DIR="$(dirname "$APP_HTML")/media"
+if [[ -d "$MEDIA_DIR" ]]; then
+  cp -R "$MEDIA_DIR" "$WORK/assets/media"
+  echo "  and $(find "$WORK/assets/media" -name '*.mp4' | wc -l) exercise clips in assets/media/ ($(du -sh "$WORK/assets/media" | cut -f1))"
+else
+  echo "  and no exercise clips: every figure is drawn on the phone"
+fi
 UNSIGNED="$WORK/unsigned.apk"
 # resources.arsc must be stored uncompressed (and 4-byte aligned) for targetSdk >= 30: -0 arsc.
 aapt package -f \

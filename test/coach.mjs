@@ -4,10 +4,11 @@
 import { build } from 'esbuild';
 import { join } from 'node:path';
 import { load, root, check, section, done } from './lib.mjs';
+import { people } from './coachfixture.mjs';
 
 const ls = new Map();
 globalThis.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
-const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/data/science.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/insights.js', 'src/body.js', 'src/health.js', 'src/store.js', 'src/coach.js', 'src/chats.js', 'src/tailor.js', 'src/person.js', 'src/devicecoach.js', 'src/ui/embeds.js');
+const GH = load('src/data/moves.js', 'src/data/moves-access.js', 'src/data/science.js', 'src/engine/pose.js', 'src/brain.js', 'src/access.js', 'src/insights.js', 'src/body.js', 'src/health.js', 'src/food.js', 'src/planweek.js', 'src/store.js', 'src/coach.js', 'src/chats.js', 'src/tailor.js', 'src/person.js', 'src/customplan.js', 'src/planbuild.js', 'src/devicecoach.js', 'src/ui/embeds.js');
 const bundle = await build({ entryPoints: [join(root, 'src/ai.js')], bundle: true, write: false, format: 'iife', platform: 'browser', target: ['es2022'], logLevel: 'silent' });
 new Function(bundle.outputFiles[0].text)();
 const B = GH.brain, C = GH.coach, H = GH.health, SC = GH.science;
@@ -15,7 +16,7 @@ const B = GH.brain, C = GH.coach, H = GH.health, SC = GH.science;
 /* ---------------------------------------------------------------- a person three weeks in */
 const D0 = B.dayFromStr('2026-09-28');
 function person(opts = {}) {
-  const S = B.newState({ name: 'Sam', goals: ['abs', 'arms'], age: 19, equipment: { db: [8] }, weightKg: 68, lead: { arm: 'L' } }, { curlL: 14, curlR: 18 }, D0 - 21);
+  const S = B.newState({ name: 'Sam', goals: ['abs', 'arms'], age: 19, minutes: opts.minutes || 25, equipment: { db: [8] }, weightKg: 68, lead: { arm: 'L' } }, { curlL: 14, curlR: 18 }, D0 - 21);
   for (let d = D0 - 34; d <= D0; d++) S.health.days[d] = { steps: (opts.steps || 6000) + (d % 5) * 200, sleepMin: (opts.sleep || 420) + (d % 3) * 10, rhr: 60, hrv: 55 };
   for (const d of opts.workouts || [D0 - 21, D0 - 20, D0 - 18, D0 - 17]) {
     B.startWorkout(S, d, { now: d * B.DAY_MS + 18 * 3600000 });
@@ -111,13 +112,15 @@ S = person();
 const a = (q) => C.ask(S, D0, q);
 check('sleep → averages from their own nights', a('How is my sleep?').topic === 'sleep' && /averaged \d+ h/.test(a('How is my sleep?').text));
 check('steps → their daily average', a('am I walking enough').topic === 'steps' && /\d,\d{3} steps a day/.test(a('am I walking enough').text));
-check('weight → the 7-day average', a('how is my weight trending').topic === 'weight' && /7-day average/.test(a('how is my weight trending').text));
-check('protein → goal and today', a('how much protein should I eat').topic === 'protein' && /goal is \d+ g/.test(a('how much protein should I eat').text));
+check('weight → what it needs when there are no weigh-ins', a('how is my weight trending').topic === 'weight' && /few weigh-ins/.test(a('how is my weight trending').text));
+for (let d = D0 - 10; d <= D0; d++) B.addWeight(S, d, 68 + (D0 - d) * 0.02);
+check('weight → the 7-day average, once there are some', /7-day average is \d+\.\d/.test(a('how is my weight trending').text), a('how is my weight trending').text);
+check('protein → goal and today', a('how much protein should I eat').topic === 'protein' && /^\d+ g a day for your size\. You're at \d+ g today/.test(a('how much protein should I eat').text));
 check('strength → levels', a('am I getting stronger?').topic === 'strength');
 check('left and right → the last test', a('is my left arm catching up').topic === 'sides' && /gap/.test(a('is my left arm catching up').text));
 check('why is today lighter → readiness', a('why is today lighter?').topic === 'today');
 check('chest pain → stop and see a doctor, not coaching', a('I get chest pain during push-ups').topic === 'redflag' && /doctor/.test(a('I get chest pain during push-ups').text));
-check('something off-topic → says what it can answer', a('what is the capital of France').topic === null && /Claude app/.test(a('what is the capital of France').text));
+check('something off-topic → says what it can answer', a('what is the capital of France').topic === null && /only know training, your plan and your health numbers/.test(a('what is the capital of France').text));
 check('no data → says so instead of guessing', /don't have any sleep/.test(C.ask(fresh, D0, 'how did I sleep').text));
 
 section('Claude app hand-off');
@@ -211,9 +214,11 @@ const sess = B.buildSession(S, dayOf, plan.tpl, { cal });
 let dec = C.decisions(S, dayOf, sess);
 const sleepDec = dec.find((x) => x.rule === 'sleep');
 check('a short night shows up as a decision, with its reason', sleepDec && /one set less/i.test(sleepDec.text) && /4 h 30/.test(sleepDec.why), dec);
-S.pendingLines = [{ text: 'Push-up → 12 reps', why: 'you had 3+ left' }];
+const inIt = sess.items[0].name, notIn = Object.values(GH.moves.MOVES).map((m) => m.name).find((n) => !sess.items.some((it) => it.name.includes(n) || n.includes(it.name)));
+S.pendingLines = [{ text: `${inIt} → 12 reps`, why: 'you had 3+ left' }, { text: `${notIn} → 12 reps`, why: 'you had 3+ left' }, { text: 'Deload week starts Monday', why: 'four hard weeks' }];
 dec = C.decisions(S, dayOf, sess);
-check('last time\'s changes are listed too, with why', dec.some((x) => x.text === 'Push-up → 12 reps' && /3\+ left/.test(x.why)));
+check('last time\'s changes to today\'s moves are listed too, with why', dec.some((x) => x.text === `${inIt} → 12 reps` && /3\+ left/.test(x.why)), dec.map((x) => x.text));
+check('a change to a move that isn\'t in today\'s workout isn\'t, and what\'s about no one move is', !dec.some((x) => x.text.startsWith(notIn)) && dec.some((x) => /^Deload week/.test(x.text)), dec.map((x) => x.text));
 check('light days explain themselves', C.decisions(S, D0, null)[0].rule === 'steps');
 const tl = C.timeline(S, D0, 42);
 check('the timeline is newest first', tl.every((x, i) => i === 0 || tl[i - 1].day >= x.day));
@@ -299,7 +304,8 @@ section('1.15: a smaller plan on offer, and eating');
 
 section('Weekly sets follow progress and recovery');
 {
-  const S2 = person({ rir: '3', workouts: [D0 - 21, D0 - 20, D0 - 18, D0 - 17, D0 - 14, D0 - 13, D0 - 11, D0 - 10] });
+  // (Forty minutes, which have room for more sets: a full week isn't told it's getting one, 1.17.)
+  const S2 = person({ rir: '3', minutes: 40, workouts: [D0 - 21, D0 - 20, D0 - 18, D0 - 17, D0 - 14, D0 - 13, D0 - 11, D0 - 10] });
   const prog = B.programFor(S2.profile);
   const goals = B.GROUPS.filter((g) => prog.tiers[g] === 1);
   const outcomes = S2.log.filter((l) => l.type === 'workout').flatMap((l) => (l.items || []).filter((it) => it.kind === 'move' && it.sets.length).map((it) => it.outcome));
@@ -342,7 +348,7 @@ section('Tailor my plan: checking and applying');
   check('what already is isn\'t a change', T.empty(T.valid(S, { minutes: S.profile.minutes, days: S.profile.days, focus: [] })));
   const t = T.valid(S, T.parse('More legs, my knees hurt, 30 minute workouts'));
   const { lines } = T.plan(S, t);
-  check('the changes are said in plain words: more legs, knees, time', lines.some((l) => /^Legs: more each week/.test(l.text) && /days a week, building to \d+ sets \(was \d+, \d+\)/.test(l.sub)) && lines.some((l) => /Easy on your knees/.test(l.text)) && lines.some((l) => /about 30 minutes/.test(l.text)), lines.map((l) => l.text));
+  check('the changes are said in plain words: more legs, knees, time', lines.some((l) => /^Legs: more each week/.test(l.text) && /days a week, building to \d+ sets \(was \d+ days?, \d+ sets\)/.test(l.sub)) && lines.some((l) => /Easy on your knees/.test(l.text)) && lines.some((l) => /about 30 minutes/.test(l.text)), lines.map((l) => l.text));
   // Someone further along: putting legs first moves another muscle down, and that's said too.
   const S3 = person();
   S3.profile.experience = '3plus';
@@ -377,7 +383,9 @@ section('Tailor my plan: checking and applying');
   const read = T.ground({ focus: ['quads'], goals: ['strength'], minutes: 20, days: 2, avoid_joints: ['knee', 'ankle'], no_jumping: true, gentle: true, add_equipment: ['band'] }, 'More legs please, my knees hurt, and I only have 20 minutes');
   check('a model\'s reading keeps only what the request talks about', read.minutes === 20 && read.days === null && read.avoid_joints.join() === 'knee' && read.no_jumping === null && read.gentle === null && !read.goals.length && !read.add_equipment.length && read.focus.join() === 'quads', read);
   check('and a joint it doesn\'t name when something still hurts', T.ground({ avoid_joints: ['knee'] }, 'my leg hurts when I squat').avoid_joints.join() === 'knee' && !T.ground({ avoid_joints: ['knee'] }, 'more arms please').avoid_joints.length);
-  check('the on-device grammar only allows the fields and values the app reads', /focus/.test(T.GRAMMAR) && /shoulders/.test(T.GRAMMAR) && /avoid_joints/.test(T.GRAMMAR) && /calves/.test(T.GRAMMAR) && !/obliques|rearDelts/.test(T.GRAMMAR));
+  check('the on-device grammar only allows the fields and values the app reads', /focus/.test(T.GRAMMAR) && /shoulders/.test(T.GRAMMAR) && /avoid_joints/.test(T.GRAMMAR) && /calves/.test(T.GRAMMAR) && /weekdays/.test(T.GRAMMAR) && /kettlebells/.test(T.GRAMMAR) && !/avoid_moves|harder/.test(T.GRAMMAR));
+  check('Claude\'s schema and the grammar hold the same fields, from one list', Object.keys(T.schema().properties).join() === T.FIELDS.map((f) => f.k).concat('note').join() && T.FIELDS.every((f) => T.GRAMMAR.includes(`\\"${f.k}\\":`)) && !/anyOf|nullable/.test(JSON.stringify(T.schema())));
+  check('and both read into the same request', JSON.stringify(T.fromModel({ focus: ['legs'], minutes: 0, days: 3, today: 'none', no_jumping: 'yes', gentle: 'no', breath: 'none', note: 'x' })) === JSON.stringify(T.read('{"focus":["legs"],"days":3,"no_jumping":true,"gentle":false,"note":"x"}')));
 }
 
 section('The on-device coach keeps to the app\'s numbers');
@@ -388,8 +396,13 @@ section('The on-device coach keeps to the app\'s numbers');
   check('the chat\'s own "Am I moving enough?" counts as a steps question', C.topicOf('Am I moving enough?') === 'steps' && C.verdict(walker, D0, 'Am I moving enough?') === 'Yes');
   check('the same for sleep', C.verdict(person({ sleep: 480 }), D0, 'Am I sleeping enough?') === 'Yes' && C.verdict(person({ sleep: 340 }), D0, 'Do I get enough sleep?') === 'Not quite');
   const S = person();
-  const strong = C.verdict(S, D0, 'Am I getting stronger?');
-  check('"Am I getting stronger?" agrees with the app\'s answer', strong === (/^Yes/.test(C.ask(S, D0, 'Am I getting stronger?').text) ? 'Yes' : 'Not yet'), strong);
+  // (By comparing each lift with about a month before: src/coachask.js lifts. Somebody whose reps went
+  // up every time, somebody whose stayed put, and somebody back from two weeks off.)
+  const P = people(GH), strong = (k) => [C.verdict(P[k].S, P[k].day, 'Am I getting stronger?'), C.ask(P[k].S, P[k].day, 'Am I getting stronger?').text];
+  check('"Am I getting stronger?" agrees with the app\'s answer', strong('main')[0] === 'Yes' && /^Yes\./.test(strong('main')[1]) && strong('flat')[0] === 'Mostly steady' && /^Mostly steady\. \d of \d+ lifts held the same/.test(strong('flat')[1]) && strong('back')[0] === null && /can't tell right now/.test(strong('back')[1]), [strong('main'), strong('flat'), strong('back')]);
+  // The card under it is the lift the answer names first, not another one.
+  const shown = await GH.coachAsk.answer(P.main.S, P.main.day, 'Am I getting stronger?', { chat: null }), lift = ((shown.embeds || [])[0] || '').split(':')[1];
+  check('and its chart is of the lift it names first', !!lift && shown.text.split(/since [^:]*: /)[1].toLowerCase().startsWith(GH.moves.MOVES[lift].name.toLowerCase()), [shown.text, shown.embeds]);
   check('a question asked the other way round, or not yes-or-no, gets none', [
     C.verdict(S, D0, 'Am I getting weaker?'), C.verdict(walker, D0, 'Am I walking too much?'), C.verdict(walker, D0, 'Why aren\'t I doing enough steps?'),
     C.verdict(walker, D0, 'How are my steps?'), C.verdict(S, D0, 'Is my heart rate OK?'),
@@ -410,7 +423,7 @@ section('The on-device coach keeps to the app\'s numbers');
   const diet = DC.finish(walker, D0, q, 'Yes, you walk 7675 steps a day, above what most studies link to better health. Eat in a calorie deficit and take a fat burner too.', given, 'Yes,');
   check('a line of diet or supplement advice goes too, and the note says why', diet.cut === 1 && !/deficit|burner/.test(diet.text) && /7675/.test(diet.text) && /Left out advice on diet or medicine\. That's for a doctor or dietitian\./.test(diet.note), diet);
   const bad = DC.finish(walker, D0, q, 'Yes, 12,000 steps.', given, 'Yes,');
-  check('if too little is left, the app\'s own answer stands in', bad.replaced && bad.text === C.ask(walker, D0, q).text && /didn't match your numbers/.test(bad.note), bad);
+  check('if too little is left, the app\'s own answer stands in', bad.replaced && bad.text === C.reply(walker, D0, q).text && /didn't match your numbers/.test(bad.note), bad);
   const none = DC.finish(walker, D0, q, 'Yes,', given, 'Yes,');
   check('and when all it wrote was the yes or no', none.replaced && /didn't answer/.test(none.note), none);
   const fine = DC.finish(walker, D0, q, 'Yes, you walk 7675 steps a day, above what most studies link to better health.', given, 'Yes,');
@@ -420,12 +433,12 @@ section('The on-device coach keeps to the app\'s numbers');
   const line = 'You walk 7,675 steps a day. That\'s 655 more than usual. Your goal is 8,000.';
   check('the number check lives in the coach, the same for every model', JSON.stringify(C.keepToGiven(line, given)) === JSON.stringify(DC.keepToGiven(line, given)));
   const claude = C.grounded(walker, D0, q, 'Yes, 12,000 steps.', given, 'Yes,', 'Claude');
-  check('and the stand-in note names who answered', claude.replaced && claude.text === C.ask(walker, D0, q).text && /^Claude's answer didn't match your numbers, so this is the app's own\.$/.test(claude.note), claude);
+  check('and the stand-in note names who answered', claude.replaced && claude.text === C.reply(walker, D0, q).text && /^Claude's answer didn't match your numbers, so this is the app's own\.$/.test(claude.note), claude);
 
   // A question built on something that isn't so starts from the app's correction.
-  const full = person(), tired = person({ sleep: 270 });
-  const fullDay = B.todayPlan(full, D0).type === 'workout' && !B.readiness(full, D0).reasons.length;
-  check('"Why is today lighter?" on a full day starts from "Today isn\'t lighter:"', !fullDay || (C.correction(full, D0, 'Why is today lighter?') === 'Today isn\'t lighter:' && DC.lead(full, D0, 'Why is today lighter?') === 'Today isn\'t lighter:'), { fullDay });
+  const full = person(), tired = person({ sleep: 270 }), week6 = people(GH).main;
+  check('"Why is today lighter?" on a full day starts from "Today isn\'t lighter:"', B.todayPlan(week6.S, week6.day).type === 'workout' && C.correction(week6.S, week6.day, 'Why is today lighter?') === 'Today isn\'t lighter:' && DC.lead(week6.S, week6.day, 'Why is today lighter?') === 'Today isn\'t lighter:');
+  check('but not when the week itself is lighter, after time off', C.correction(full, D0, 'Why is today lighter?') === null && /fewer sets/.test(C.ask(full, D0, 'Why is today lighter?').text), C.ask(full, D0, 'Why is today lighter?').text);
   check('but not when today really is lighter, or for other questions', C.correction(tired, D0, 'Why is today lighter?') === null && C.correction(full, D0, 'How is my sleep?') === null);
   const corrected = DC.finish(full, D0, 'Why is today lighter?', 'Today isn\'t lighter:', 'Today isn\'t lighter:', 'Today isn\'t lighter:');
   check('a correction with nothing after it counts as no answer', corrected.replaced && /didn't answer/.test(corrected.note), corrected);
@@ -442,7 +455,7 @@ section('The on-device coach keeps to the app\'s numbers');
   GH.lazy = async () => reply(' you walk 1,234,567 steps a day.');
   const res = await DC.ask(S2, D0, 'Am I doing enough steps?');
   check('ask() sends the app\'s yes or no as the lead, at a low temperature', sent.o.lead === 'Yes,' && sent.o.temperature <= 0.3);
-  check('a made-up number never reaches the chat: the app\'s own answer does, with the note', res.replaced && res.text === C.ask(S2, D0, 'Am I doing enough steps?').text && res.raw.startsWith('Yes, you walk 1,234,567'));
+  check('a made-up number never reaches the chat: the app\'s own answer does, with the note', res.replaced && res.text === C.reply(S2, D0, 'Am I doing enough steps?').text && res.raw.startsWith('Yes, you walk 1,234,567'));
   const conv = GH.chats.current(S2);
   const last = conv.msgs[conv.msgs.length - 1];
   check('the chat keeps the checked answer and its note, in a conversation of its own', last.text === res.text && /didn't match/.test(last.note) && last.facts && last.facts.length > 0 && last.engine === 'device' && conv.title === 'Am I doing enough steps?' && res.chat === conv.id);

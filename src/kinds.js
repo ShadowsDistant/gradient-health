@@ -172,7 +172,7 @@
     }
     // P5. Walks liked: light days lead with the walk, and a fat-loss or fitter row may trade one
     // interval session for the interval walk.
-    if (likes.includes('walks')) { rule('P5'); if (row === 'fat' || row === 'fitter') { const i = pat.lastIndexOf('I'); if (i >= 0 && pat.filter((k) => k === 'I').length > 1) pat[i] = 'V'; } }
+    if (likes.includes('walks')) { rule('P5'); if (row === 'fat' || row === 'fitter') { const i = pat.lastIndexOf('I'); if (i >= 0 && pat.filter((k) => k === 'I').length > 1) { pat[i] = 'V'; rule('P5:walk'); } } }
     // P6. Flows liked: light days lead with the flow (and one pick was a flow, above).
     if (likes.includes('flows')) rule('P6');
     // P8. Strength not among what you'd look forward to: the floor stays, in the format you did
@@ -314,7 +314,9 @@
         // kind by goal (F6: session length, not intensity, predicted drop-out in interval programmes,
         // Reljic et al. 2019; extrapolated, Low). Mobility for muscle and strength goals, where
         // walking and stretching are free extras; steady cardio for fat loss and fitness.
-        if (Mn >= 45 && !s.addon && !tiny) { rule('Z4'); s.addon = { t: addOn, min: 10 }; }
+        // (1.17: 5 minutes of it for a strength goal: the lifting takes the rest. c.old: a week from
+        // before, src/brain.js from17.)
+        if (Mn >= 45 && !s.addon && !tiny) { rule('Z4'); s.addon = { t: addOn, min: row === 'strength' && !c.old ? 5 : 10 }; }
         if (s.addon && s.addon.t === 'M-2' && Mn < 20) s.addon = null;
         s.budget = s.addon ? Mn - s.addon.min : Mn;
         return;
@@ -511,7 +513,7 @@
       evKey = null;
     }
     // (A log entry counts from the day it's on: a week's own workouts count from the week after.)
-    return { weeks: countIn(ix.done, -Infinity, ws), kweeks: countIn(ix.done, from, ws), walks: countIn(ix.walked, from, ws), wk: Math.max(0, Math.round((ws - from) / 7)), ev, evKey: evKey == null ? JSON.stringify(ev) : '', prog: S.kindProg || null, day: ws };
+    return { weeks: countIn(ix.done, -Infinity, ws), kweeks: countIn(ix.done, from, ws), walks: countIn(ix.walked, from, ws), wk: Math.max(0, Math.round((ws - from) / 7)), old: !B().from17(S, ws), ev, evKey: evKey == null ? JSON.stringify(ev) : '', prog: S.kindProg || null, day: ws };
   }
   // The week as predicted for a person (kept for the state and week it was worked out for).
   const memo = new WeakMap();
@@ -552,7 +554,7 @@
     const st = set || b.weekSettings(S, ws);
     const x = ctxOf(S, ws);
     const a = answersAt(S, ws);
-    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${S.kindsFrom}|${x.weeks}|${x.kweeks}|${x.walks}|${x.wk}|${x.evKey}|${a === NO_ANSWERS ? '' : JSON.stringify(a)}|${profKey(S)}`;
+    const key = `${ws}|${st.days}|${st.weekdays}|${st.minutes}|${S.kindsFrom}|${x.weeks}|${x.kweeks}|${x.walks}|${x.wk}|${x.old ? 1 : 0}|${x.evKey}|${a === NO_ANSWERS ? '' : JSON.stringify(a)}|${profKey(S)}`;
     let m = memo.get(S);
     if (m && m.has(key)) return m.get(key);
     const out = predict(Object.assign({}, S.profile, a), st, x);
@@ -626,7 +628,7 @@
   }
   // The week's sessions of other kinds, as template entries beside the engine's own.
   function slotsOf(S, ws, set, phase) {
-    return week(S, ws, set, phase).slots.filter((s) => s.kind !== 'S').map((s) => ({ idx: s.id, units: [], offset: s.wd, title: titleOf(s), kind: s.kind }));
+    return week(S, ws, set, phase).slots.filter((s) => s.kind !== 'S').map((s) => ({ idx: s.id, units: [], offset: s.wd, title: titleOf(s, week(S, ws, set, phase).gate), kind: s.kind }));
   }
   const slotOn = (S, day) => { const wk = week(S, B().weekStart(day)); const wd = B().weekday(day); return wk.slots.find((s) => s.wd === wd) || null; };
   // A strength day's minutes for its sets (its add-on block takes the rest), or null for the usual.
@@ -653,6 +655,10 @@
     // (At the smaller start, the step the week took: none where it would drop under 45 a week.)
     return wk.shrunk && wk.M < wk.chosen.minutes ? stepDown(m) : m;
   }
+  // 1.17: whether a day's strength runs as a circuit (fast circuits are what they'd look forward to, P4
+  // and P8), and whether its second exercises turn by the week (P9: they get bored). src/brain.js.
+  const dense = (S, day) => !!base(S, B().weekStart(day)).dense;
+  const bored = (S, day) => base(S, B().weekStart(day)).rules.includes('P9');
   // Whether a strength day has a finisher: true (planned: the fat-loss and fitter rows' S+), false
   // (none), null (when there's time for one, as before).
   function finisher(S, day) {
@@ -706,12 +712,14 @@
       const keep = s.mobility || [];
       const fl = wk.gate ? wk.gate.flow : {};
       const holds = [];
+      const now = b.from17(S, day), ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row, lastBreath: now };
       for (const t of [a.t].concat((fl.seated ? ['M-3'] : fl.standing ? ['Y-1', 'M-3'] : ['M-2', 'Y-1', 'M-1']).filter((x) => x !== a.t))) {
         const room = Math.floor(slot.min - b.estimate(S, Object.assign({}, s, { mobility: keep.concat(holds) })));
-        if (room < 4) break;
+        if (room < 4 || (now && holds.reduce((a, m) => a + m.target + 5, 0) >= 48 * a.min)) break;
         // (Sized from the stretches the cool-down doesn't hold already.)
-        const f2 = Object.assign({}, f, { skip: b.tweaksOf(S).avoid.concat(keep.concat(holds).map((m) => m.moveId)) });
-        const r = block(S, day, { t, min: clamp(room - 1, 4, Math.max(15, a.min)) }, f2, wk.gate, { hard: 0, aerobic: 0, balance: 0, row: wk.row });
+        const held = keep.concat(holds).map((m) => m.moveId);
+        const f2 = Object.assign({}, f, now ? { used: held } : { skip: b.tweaksOf(S).avoid.concat(held) });
+        const r = block(S, day, { t, min: clamp(room - 1, 4, Math.max(now ? a.min : 15, a.min)) }, f2, wk.gate, ctx);
         // A one-sided stretch is held on each side: the player's cool-down runs one hold a step.
         for (const [it, , side] of r.order) { if (keep.some((m) => m.moveId === it.moveId)) continue; holds.push({ kind: 'mobility', moveId: it.moveId, name: side ? `${it.name}, ${side === 'L' ? 'one side' : 'other side'}` : it.name, timed: true, target: it.target, uni: false, addon: true }); }
       }
@@ -719,6 +727,10 @@
       const over = () => b.estimate(S, Object.assign({}, s, { mobility: keep.concat(holds) })) > slot.min + 0.4;
       while (holds.length > 2 && over()) holds.pop();
       if (holds.length < 2 || over()) return;
+      if (now && ctx.breathe) {
+        const c = breathing(S, day, f, wk.gate, 60);
+        if (c) { holds.push({ kind: 'mobility', moveId: c.moveId, name: c.name, timed: true, target: 60, uni: false, addon: true }); if (over()) holds.pop(); }
+      }
       s.mobility = keep.concat(holds);
       s.keepMobility = true;
       s.addon = a.t;
@@ -761,6 +773,10 @@
     // Snacks: stairs or a fast march; the sit-to-stand minute; a sitting break.
     'S-1': ['snack_stairs|cir_march|fin_seat_march'], 'S-2': ['snack_sts'], 'S-4': ['fin_march_easy|fin_seat_march', 'lg_heel_wall|ls_heel', 'cir_sts|sq_sts'],
   };
+  // 1.17's stations, with more to take turns with (pickMoves' turn): src/brain.js from17.
+  const T17 = {
+    'I-2': ['fin_jacks|cir_skater_hop|fin_step_jacks', 'fin_squat_thrust|fin_pulse|cir_squat_calf', 'fin_climbers|cir_knee_elbow|cir_incline_push', 'cir_skater_hop|cir_thruster|fin_swing'],
+  };
   const TITLES = { I: 'Intervals', W: 'Walk', F: 'Mobility flow', C: 'Core and back', B: 'Balance', N: 'Snack' };
   const TIER_NAME = {
     'I-1': 'Low-impact circuit', 'I-2': 'Intervals', 'I-3': 'Interval walk', 'W-1': 'Brisk walk', 'W-2': 'Interval walk', 'W-3': 'Indoor steady circuit', 'W-4': 'After-meal walk',
@@ -768,7 +784,7 @@
     'B-1': 'Steady ten', 'B-2': 'Move and balance', 'B-3': 'Tall posture', 'S-1': 'Stairs or fast march', 'S-2': 'Sit-to-stand minute', 'S-3': 'Strength snack', 'S-4': 'Sitting break', 'E-2': 'Reset',
   };
   const KIND_OF = { I: 'intervals', W: 'walk', F: 'flow', C: 'core', B: 'balance', N: 'snack', S: 'strength' };
-  const titleOf = (s) => { const t = ((s.blocks || []).find((x) => x.t !== 'S-3') || {}).t; return s.kind === 'W' ? (t === 'W-3' ? 'Steady cardio' : s.tier === 'W-2' ? 'Interval walk' : 'Walk') : s.kind === 'F' && t === 'P-1' ? 'Core and back' : TITLES[s.kind] || 'Workout'; };
+  const titleOf = (s, gate) => { const t = ((s.blocks || []).find((x) => x.t !== 'S-3') || {}).t; return s.kind === 'W' ? (t === 'W-3' || (gate && gate.walk.seated) ? 'Steady cardio' : s.tier === 'W-2' ? 'Interval walk' : 'Walk') : s.kind === 'F' && t === 'P-1' ? 'Core and back' : TITLES[s.kind] || 'Workout'; };
 
   // Whether a person can do a move today: their kit, a hidden move, a joint on a break or marked
   // careful, no jumping, and the body's rules (GH.access.why); plus what the kind's gate adds.
@@ -798,13 +814,21 @@
     return true;
   }
   // A template's moves for this person: each station's first choice they can do.
+  // (1.17: o.turn, which of the plan's interval sessions this is, takes the stations round their
+  // choices, so two sessions running are never the same one: the easiest two of each from the start,
+  // the next after four sessions done (o.n). f.used: moves the session holds already; their whole
+  // station is left out, so a stretch done once isn't swapped for a march.)
   function pickMoves(S, key, day, f, gate, o) {
     const out = [];
     if (!f.skip) f = Object.assign({}, f, { skip: B().tweaksOf(S).avoid }); // (moves a plan tweak leaves out)
-    for (const line of T[key] || []) {
-      const id = line.split('|').find((x) => !out.includes(x) && canDo(S, x, day, f, gate, o));
-      if (id) out.push(id);
-    }
+    const turn = o && o.turn != null ? o.turn : null;
+    ((turn != null && T17[key]) || T[key] || []).forEach((line, k) => {
+      const all = line.split('|');
+      if (f.used && all.some((x) => f.used.includes(x))) return;
+      const can = all.filter((x) => !out.includes(x) && !(o && o.both === false && M().MOVES[x].uni) && canDo(S, x, day, f, gate, o));
+      const open = turn == null ? 1 : Math.min(can.length, 2 + Math.floor((o.n || 0) / 4));
+      if (can.length) out.push(can[turn == null ? 0 : (turn + k) % open]);
+    });
     return out;
   }
   const item = (S, id, day, group, target, sets, rest, label, extra) => {
@@ -837,7 +861,8 @@
     if (t === 'I-1' || t === 'I-2') {
       const I = gate.intervals;
       const std = t === 'I-2';
-      const ids = pickMoves(S, std ? 'I-2' : I.seated ? 'I-1s' : 'I-1', day, f, gate, { circuit: true, jumps: std });
+      const now = b.from17(S, day), iDone = ((S.kindProg || {}).i || {}).n || 0;
+      const ids = pickMoves(S, std ? 'I-2' : I.seated ? 'I-1s' : 'I-1', day, f, gate, Object.assign({ circuit: true, jumps: std }, now ? { turn: ctx.turn || 0, n: iDone, both: min >= 15 } : null)); // (changing sides takes time ten minutes don't have)
       // (Nothing of the circuit left for this body: the steady circuit's easy moves stand in.)
       const list = ids.length >= 2 ? ids : pickMoves(S, I.seated ? 'W-3s' : 'W-3', day, f, gate, { circuit: true });
       const step = iStep(S, gate);
@@ -845,30 +870,42 @@
       // I-1: 4 stations for 2 rounds in 10 minutes, 4 for 3 in 15, 5 for 3 in 20. I-2: 8, 10 or 12
       // bouts (the first week 2 short of the count). Hard work stays at 10 minutes a session or under.
       const n = std ? Math.min(4, list.length) : min >= 20 ? Math.min(5, list.length) : Math.min(4, list.length);
-      const stations = list.slice(0, Math.max(1, n));
+      // (1.17: each session starts a station further on, and leaves out a different one where there are
+      // more than it holds.)
+      const k0 = now && list.length > 1 ? (ctx.turn || 0) % list.length : 0;
+      const stations = list.slice(k0).concat(list.slice(0, k0)).slice(0, Math.max(1, n));
       const warm = std || min >= 20 ? 3 : 2;
       let bouts = std ? (min >= 20 ? 12 : min >= 15 ? 10 : 8) - (((S.kindProg || {}).i || {}).n ? 0 : 2) : Math.max(2, Math.round((min - warm - (min >= 20 ? 2 : min >= 15 ? 1 : 0)) / stations.length)) * stations.length;
       while (bouts * work > 600 && bouts > stations.length) bouts -= stations.length;
       const rounds = Math.max(2, Math.ceil(bouts / stations.length));
-      const its = stations.map((id, k) => item(S, id, day, 'conditioning', work, Math.ceil((bouts - k) / stations.length), easy, std ? 'Intervals' : 'Circuit'));
+      // (1.17: a one-sided station does both sides every round, half the time each, as a finisher
+      // does. Turn about, three rounds gave one side two of them.)
+      const its = stations.map((id, k) => item(S, id, day, 'conditioning', now && M().MOVES[id].uni ? b.sideSecs(work) : work, Math.ceil((bouts - k) / stations.length), easy, std ? 'Intervals' : 'Circuit', { aim: ctx.easeIn ? 'easy' : I.effort }));
       let done = 0;
-      for (let r = 0; r < rounds && done < bouts; r++) for (const it of its) { if (done >= bouts) break; if (r >= it.sets) continue; order.push([it, r, it.uni ? (r % 2 ? 'R' : 'L') : null, easy]); done++; }
+      for (let r = 0; r < rounds && done < bouts; r++) for (const it of its) {
+        if (done >= bouts) break;
+        if (r >= it.sets) continue;
+        if (now && it.uni) order.push([it, r, 'L', 0, 1], [it, r, 'R', easy, 2]);
+        else order.push([it, r, it.uni ? (r % 2 ? 'R' : 'L') : null, easy]);
+        done++;
+      }
       items.push(...its.filter((it) => it.sets > 0));
       // (The 15 and 20 minute sizes end with a minute or two of easy walking.)
       const tail = min >= 20 ? 120 : min >= 15 ? 60 : 0;
-      if (tail && canDo(S, I.seated ? 'fin_seat_march' : 'walk', day, f, null, {})) { const w = item(S, I.seated ? 'fin_seat_march' : 'walk', day, 'conditioning', tail, 1, 0, 'Easy', I.seated ? { name: 'Easy seated march' } : { name: 'Easy walk', cardio: true }); items.push(w); order.push([w, 0, null, 0]); }
+      if (tail && canDo(S, I.seated ? 'fin_seat_march' : 'walk', day, f, null, {})) { const w = item(S, I.seated ? 'fin_seat_march' : 'walk', day, 'conditioning', tail, 1, 0, 'Easy', I.seated ? { name: 'Easy seated march' } : { name: 'Easy walk', cardio: true, aim: 'walk' }); items.push(w); order.push([w, 0, null, 0]); }
       ctx.hard += (bouts * work) / 60;
       ctx.effort = I.effort;
       ctx.intervals = { work, easy, bouts, step, std };
     } else if (t === 'W-1' || t === 'W-4' || t === 'W-2' || t === 'I-3') {
-      const mk = (name, secs, sets) => item(S, 'walk', day, 'conditioning', secs, sets, 0, 'Walk', { name, cardio: true });
+      // (aim: the effort each part asks for, which a live heart rate is held against: src/hr.js.)
+      const mk = (name, secs, sets, aim) => item(S, 'walk', day, 'conditioning', secs, sets, 0, 'Walk', { name, cardio: true, aim });
       if (t === 'W-2' || t === 'I-3') {
         // The interval walk (Nemoto et al. 2007): 3 minutes easy then 3 fast, 3 to 5 rounds; the
         // starter is 2 fast and 3 easy. Fast is "can talk in short sentences, can't sing".
         const starter = !(((S.kindProg || {}).w || {}).n >= 2);
         const fast = starter ? 120 : 180;
         const rounds = clamp(Math.floor((min * 60) / (180 + fast)), 2, 5);
-        const easy = mk('Easy walk', 180, rounds), quick = mk(blk.brisk || blk.own ? 'Brisk walk' : 'Fast walk', fast, rounds);
+        const easy = mk('Easy walk', 180, rounds, 'walk'), quick = mk(blk.brisk || blk.own ? 'Brisk walk' : 'Fast walk', fast, rounds, blk.own ? 'easy' : blk.brisk ? 'brisk' : 'fast');
         for (let r = 0; r < rounds; r++) { order.push([easy, r, null, 0]); order.push([quick, r, null, 0]); }
         items.push(easy, quick);
         ctx.aerobic += (rounds * (180 + fast)) / 60;
@@ -876,7 +913,7 @@
       } else {
         // The brisk walk: 2 minutes easy, brisk ("you can talk but not sing"), the last 2 easy.
         const m2 = Math.max(6, min);
-        const easy = mk('Easy walk', 120, 2), brisk = mk(blk.own ? 'Walk at your own pace' : t === 'W-4' ? 'Easy to brisk walk' : 'Brisk walk', (m2 - 4) * 60, 1);
+        const easy = mk('Easy walk', 120, 2, 'walk'), brisk = mk(blk.own ? 'Walk at your own pace' : t === 'W-4' ? 'Easy to brisk walk' : 'Brisk walk', (m2 - 4) * 60, 1, blk.own ? null : t === 'W-4' ? 'easy' : 'brisk');
         order.push([easy, 0, null, 0], [brisk, 0, null, 0], [easy, 1, null, 0]);
         items.push(easy, brisk);
         ctx.aerobic += m2;
@@ -887,7 +924,7 @@
       const ids = pickMoves(S, blk.seated || gate.walk.seated ? 'W-3s' : 'W-3', day, f, gate, { circuit: true });
       if (ids.length) {
         const total = Math.max(ids.length, Math.round((min * 60) / 63));
-        const its = ids.map((id, k) => item(S, id, day, 'conditioning', 60, Math.ceil((total - k) / ids.length), 0, 'Steady'));
+        const its = ids.map((id, k) => item(S, id, day, 'conditioning', 60, Math.ceil((total - k) / ids.length), 0, 'Steady', { aim: 'easy' }));
         for (let n = 0; n < total; n++) order.push([its[n % ids.length], Math.floor(n / ids.length), null, 0]);
         items.push(...its.filter((it) => it.sets > 0));
         ctx.aerobic += total;
@@ -898,6 +935,10 @@
       // (Too few left for this body: the standing, then the seated stretches.)
       if (ids.length < 3 && key !== 'M-3') ids = pickMoves(S, gate.flow.seated ? 'M-3' : 'Y-1', day, f, gate, {});
       if (ids.length < 3) ids = pickMoves(S, 'M-3', day, f, gate, {});
+      // (1.17: slow breathing lying down comes once, at the very end of the session: compose and addOn
+      // put it there. It used to sit wherever a block ended, with standing work after it.)
+      const now = b.from17(S, day);
+      if (ctx.lastBreath) { const n0 = ids.length; ids = ids.filter((id) => !/breathe/.test(id)); if (ids.length < n0) ctx.breathe = true; }
       // Holds of 30 s (60 s an area for the two sides; ACSM's dose, Garber et al. 2011), 45 then 60
       // for a mobility goal as its sessions add up; a flow's shapes 4 slow breaths (about 25 s), 6 on
       // a reset. No area past 4 minutes a session (more adds nothing, Ingram et al. 2025).
@@ -906,11 +947,14 @@
       const fits = (n, s, r) => roundSecs(ids.slice(0, n), s) * r <= min * 60;
       let n = ids.length, rounds = 1;
       while (n > 3 && !fits(n, secs, 1)) n--;
+      // (1.17: a longer hold, to a minute, or 40 s in a flow, before a stretch comes round again.)
+      const most = t === 'Y-1' || t === 'Y-2' || t === 'M-3' ? 40 : 60;
+      while (now && secs < most && fits(n, secs + 5, 1)) secs += 5;
       while (rounds < 3 && fits(n, secs, rounds + 1) && (secs * (rounds + 1)) <= 240) rounds++;
       // (Longer holds, to 45 s, where another round doesn't fit: the minutes are there to use.)
       while (secs < 45 && fits(n, secs + 5, rounds) && (secs + 5) * rounds <= 240) secs += 5;
       seq(ids.slice(0, n), 'mobility', secs, rounds);
-      if (t === 'E-2') seq(pickMoves(S, 'M-2', day, f, gate, {}).filter((id) => /breathe/.test(id)).slice(0, 1), 'mobility', 120, 1);
+      if (t === 'E-2' && !ctx.lastBreath) seq(pickMoves(S, 'M-2', day, f, gate, {}).filter((id) => /breathe/.test(id)).slice(0, 1), 'mobility', 120, 1);
     } else if (t === 'P-1') {
       // The Pilates-style mat: 8 to 10 slow reps each (about 40 s), one round; two at 15 minutes.
       let ids = pickMoves(S, 'P-1', day, f, gate, { floorOk: true });
@@ -937,7 +981,9 @@
       const lad = [['absLoad', 'abs'], ['abs', 'abs']].map(([fam, group]) => b.itemFor(S, { fam: b.famFor(S, fam, day), sets: 3, group }, day)).filter(Boolean);
       const seen = new Set();
       const ladder = lad.filter((it) => !seen.has(it.moveId) && seen.add(it.moveId));
-      for (const it of ladder) { it.play = 'set'; it.rest = 20; it.label = label; if (!it.timed) it.target = Math.min(it.target, 10); }
+      // (capped, 1.17: ten reps of a level done for more says nothing about that level, so it doesn't
+      // move on from them: src/brain.js progress.)
+      for (const it of ladder) { it.play = 'set'; it.rest = 20; it.label = label; if (!it.timed) { if (it.target > 10 && b.from17(S, day)) it.capped = true; it.target = Math.min(it.target, 10); } }
       const holds = pickMoves(S, 'C-1', day, f, gate, { floorOk: true }).filter((id) => /plank|side_/.test(id)).slice(0, 2).map((id) => item(S, id, day, 'abs', clamp(25, 20, gate.core.hold), 3, 15, label));
       const all = ladder.concat(holds);
       for (let r = 0; r < 3; r++) for (const it of all) { if (it.uni) { order.push([it, r, 'L', 0]); order.push([it, r, 'R', it.rest]); } else order.push([it, r, null, it.rest]); }
@@ -984,10 +1030,10 @@
     const ws = b.weekStart(day);
     const wk = week(S, ws);
     const slot = wk.slots.find((s) => s.id === tpl) || fallbackSlot(tpl, wk);
-    // (Short on time: the kind's 10-minute size. Minutes changed mid-week: the day's own.)
-    const m = o.short ? 10 : dayMinutes(S, day, wk);
+    // (Short on time: the kind's 10-minute size, or the minutes asked for. Minutes changed mid-week: the day's own.)
+    const m = o.short ? Math.min(Number(o.minutes) || 10, dayMinutes(S, day, wk)) : dayMinutes(S, day, wk);
     const blocks = m === slot.min ? slot.blocks : blocksFor(o.short ? Object.assign({}, slot, { lift: false, bal: false }) : slot, m, optsOf(S, wk));
-    return compose(S, day, blocks, { kind: KIND_OF[slot.kind] || 'flow', title: titleOf(slot), tier: (blocks[0] || {}).t, tpl, wk, short: !!o.short, cal: o.cal, budget: m });
+    return compose(S, day, blocks, { kind: KIND_OF[slot.kind] || 'flow', title: titleOf(slot, wk.gate), tier: (blocks[0] || {}).t, tpl, wk, short: !!o.short, cal: o.cal, budget: m });
   }
   function fallbackSlot(tpl, wk) {
     const k = String(tpl).split(':')[1] || 'f';
@@ -1001,8 +1047,15 @@
     const wk = meta.wk;
     const gate = wk.gate;
     const f = b.filtersFor(S, day);
-    const ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row };
+    const now = b.from17(S, day);
+    const ctx = { hard: 0, aerobic: 0, balance: 0, row: wk.row, lastBreath: now, easeIn: answers(S.profile).blocker === 'hard' && !!wk.x && wk.x.kweeks < 4 };
+    // (1.17: which of the plan's interval sessions this is, for what its stations hold: pickMoves.)
+    const iSlots = wk.slots.filter((s) => s.kind === 'I');
+    if (now) ctx.turn = ((wk.x && wk.x.wk) || 0) * Math.max(1, iSlots.length) + Math.max(0, iSlots.findIndex((s) => s.id === meta.tpl));
     const items = [], order = [];
+    // (And a move the session holds already isn't in a later block too.)
+    const flowKind = (t) => /^[MYPCE]-/.test(t);
+    const kitFor = (t) => (now && flowKind(t) ? Object.assign({}, f, { used: items.map((it) => it.moveId) }) : f);
     const done = [];
     // With osteoporosis and no break the impact block for bones opens the session, as it opens a
     // strength session and leads a light day's flow (src/access.js impactOn): most days means
@@ -1012,12 +1065,17 @@
       const it = b.itemFor(S, { fam: 'impact', sets: 1, group: 'impact' }, day);
       if (it && M().MOVES[it.moveId].family === 'impact') { it.bone = true; it.skill = true; it.play = 'set'; it.rest = 30; it.label = 'For your bones'; items.push(it); order.push([0, 0, null, 30, -1]); }
     }
-    for (const blk of blocks || []) {
-      const r = block(S, day, blk, f, gate, ctx);
-      if (!r.items.length) continue;
+    const put = (r) => {
       const at = items.length;
       items.push(...r.items);
-      for (const [it, set, side, rest] of r.order) order.push([at + r.items.indexOf(it), set, side, rest, done.length]);
+      for (const [it, set, side, rest, half] of r.order) order.push([at + r.items.indexOf(it), set, side, rest, done.length].concat(half ? [half] : []));
+    };
+    for (const blk of blocks || []) {
+      const r = block(S, day, blk, kitFor(blk.t), gate, ctx);
+      // (1.17: fewer than three stretches the session doesn't hold yet isn't worth a block: what's
+      // there fills its minutes, below.)
+      if (!r.items.length || (now && done.length && flowKind(blk.t) && r.items.length < 2)) continue;
+      put(r);
       done.push(blk.t);
     }
     // Well short of its minutes (a block had nothing this body can do, or a walk is capped): a
@@ -1030,17 +1088,18 @@
       for (const t of fill) {
         if (room() < 0.2 * meta.budget || room() < 5) break;
         if (done.includes(t)) continue;
-        const r = block(S, day, { t, min: Math.min(12, Math.floor(room())) }, f, gate, ctx);
+        const r = block(S, day, { t, min: Math.min(12, Math.floor(room())) }, kitFor(t), gate, ctx);
         if (r.items.length < 2) continue;
-        const at = items.length;
-        items.push(...r.items);
-        for (const [it, set, side, rest] of r.order) order.push([at + r.items.indexOf(it), set, side, rest, done.length]);
+        put(r);
         done.push(t);
       }
     }
+    // (1.17: the slow breathing a flow asked for ends the session, a minute or two of it.)
+    const calm = now && ctx.breathe && items.length ? breathing(S, day, f, gate, clamp(Math.floor((meta.budget - minutesOfSession({ warmup: [], order, items })) * 6) * 10, 60, 120)) : null;
+    const calmMin = calm ? (calm.target + 3) / 60 : 0;
     // Over its minutes: the last block gives up its last rounds first (stretches, then the add-on),
     // an interval block last and never under two rounds (the research's trim order, B5 step 6).
-    const over = () => minutesOfSession({ warmup: [], order, items }) > meta.budget - (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0) + 0.5;
+    const over = () => minutesOfSession({ warmup: [], order, items }) + calmMin > meta.budget - (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0) + 0.5;
     for (let guard = 0; guard < 200 && over(); guard++) {
       const last = order[order.length - 1];
       const blk = last[4];
@@ -1048,13 +1107,17 @@
       if (isI && order.filter((x) => x[4] === blk).reduce((a, x) => Math.max(a, x[1]), 0) < 2) break;
       if (order.filter((x) => x[4] === blk).length <= 2 && blk === 0) break;
       order.pop();
+      // (1.17: a side goes with its other side, so neither gets a round the other doesn't.)
+      const end = order[order.length - 1];
+      if (now && last[2] === 'R' && end && end[0] === last[0] && end[1] === last[1] && end[4] === blk && end[2] === 'L') order.pop();
     }
     // (Still over: a walk gives up minutes, down to 5.)
     if (over()) {
       const w = items.filter((it) => it.cardio).sort((x, y) => y.target - x.target)[0];
-      const extra = Math.ceil((minutesOfSession({ warmup: [], order, items }) - meta.budget + (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0) - 0.3) * 60);
+      const extra = Math.ceil((minutesOfSession({ warmup: [], order, items }) + calmMin - meta.budget + (done.some((t) => t === 'I-1' || t === 'I-2') ? 2 : 0) - 0.3) * 60);
       if (w && extra > 0) w.target = Math.max(300, w.target - extra);
     }
+    if (calm) { items.push(calm); order.push([items.length - 1, 0, null, 0, Math.max(0, done.length - 1)]); }
     // Each move's sets are the rounds it has left; one with none goes.
     const used = items.map((it, i) => new Set(order.filter((x) => x[0] === i).map((x) => x[1])).size);
     const map = [];
@@ -1101,6 +1164,11 @@
     s.mobility.forEach((it, i) => { it.uid = 'm' + i; });
     return s;
   }
+  // The slow breathing that ends a session with stretches in it: lying down where they can, else standing.
+  function breathing(S, day, f, gate, secs) {
+    const id = ['mob_breathe', 'flow_breathe'].find((x) => canDo(S, x, day, f, gate, {}));
+    return id ? item(S, id, day, 'mobility', secs, 1, 0, 'Wind down') : null;
+  }
   // How long a kind's session runs: each step's work and rest, a 3 s count-in before a timed one.
   const minutes = (s) => minutesOfSession(s);
   function minutesOfSession(s) {
@@ -1118,7 +1186,7 @@
     const g = wk.gate;
     if (tiers.some((t) => t === 'I-1' || t === 'I-2')) {
       const e = ctx.effort;
-      const easeIn = answers(S.profile).blocker === 'hard' && wk.x && wk.x.kweeks < 4;
+      const easeIn = ctx.easeIn;
       out.push({ kind: 'effort', text: e === 'easy' || easeIn ? 'Effort about 5 or 6 out of 10: you can still say a full sentence.' : e === 'moderate' ? 'Effort about 6 out of 10: you can say a short sentence. March easily between rounds.' : tiers.includes('I-2') ? 'Effort 7 to 8 out of 10: a few words at a time. Never all out.' : 'Effort 6 to 7 out of 10: you can say a short sentence.' });
     }
     if (tiers.some((t) => t === 'W-1' || t === 'W-2' || t === 'I-3' || t === 'W-4')) {
@@ -1139,16 +1207,18 @@
     const out = [];
     for (const w of s.warmup || []) out.push({ kind: 'warmup', item: w, target: w.target, timed: w.timed });
     const count = {}, seen = {};
-    for (const o of s.order || []) count[o[4]] = (count[o[4]] || 0) + 1;
-    for (const [i, set, side, rest, blk] of s.order || []) {
+    // (half: one side of a round done on both, 1.17: the two are one round.)
+    for (const o of s.order || []) if (o[5] !== 2) count[o[4]] = (count[o[4]] || 0) + 1;
+    for (const [i, set, side, rest, blk, half] of s.order || []) {
       const it = s.items[i];
       if (!it) continue;
+      if (half === 2) seen[blk]--;
       const n = seen[blk] = (seen[blk] || 0);
       seen[blk]++;
       const lead = B().leadSide(S, it);
       const sd = side ? (side === 'L' ? lead : B().otherSide(lead)) : null;
       if (it.play === 'set') out.push(Object.assign({ kind: 'set', item: it, set, of: it.sets, rest }, sd ? { side: sd, first: side === 'L' } : null));
-      else out.push({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set });
+      else out.push(Object.assign({ kind: 'interval', item: it, round: n, of: count[blk], work: it.target, rest: rest || 0, side: sd, label: it.label || s.title, set }, side && s.order.some((o) => o[0] === i && o[1] === set && o[2] && o[2] !== side) ? { first: side === 'L' } : null));
     }
     // The reps-left tap after each ladder move's last set; one effort tap after an interval block.
     const last = new Map();
@@ -1208,12 +1278,13 @@
       // (By its interval rounds: stretches or an easy walk left out after them say nothing about those.)
       const st = p.i = p.i || { step: 0, ok: 0, bad: 0, n: 0 }, full = every('hard');
       const hard = tap === '0' || (tap == null && rating === 'hard') || rating === 'hard';
-      const easy = full && !hard && (tap === '3' || tap === '4' || (tap == null && rating !== 'hard'));
+      // (1.17: and "1-2 left", every round done, is what was asked for: it counts.)
+      const easy = full && !hard && (tap === '3' || tap === '4' || (tap === '12' && B().from17(S, Act.day)) || (tap == null && rating !== 'hard'));
       st.n++;
       if (!full || hard) { st.bad++; st.ok = 0; } else if (easy) { st.ok++; st.bad = 0; } else { st.ok = 0; st.bad = 0; }
       const gate = week(S, B().weekStart(Act.day)).gate;
       const top = gate ? gate.intervals.top : 2;
-      if (st.ok >= 2 && st.step < top && !entry.phase.deload) { st.step++; st.ok = 0; lines.push({ text: `Intervals: ${LADDER[st.step][0]} s on, ${LADDER[st.step][1]} s easy`, why: 'two sessions finished with effort to spare' }); }
+      if (st.ok >= 2 && st.step < top && !entry.phase.deload) { st.step++; st.ok = 0; lines.push({ text: `Intervals: ${LADDER[st.step][0]} s on, ${LADDER[st.step][1]} s easy`, why: 'every round done, two sessions running' }); }
       else if (st.bad >= 2) {
         st.bad = 0;
         if (st.step > 0) { st.step--; lines.push({ text: `Intervals: back to ${LADDER[st.step][0]} s on, ${LADDER[st.step][1]} s easy`, why: !full ? 'two sessions cut short' : 'two sessions felt very hard' }); }
@@ -1232,6 +1303,8 @@
       if (bl.ok >= 3 && bl.sup < top) { bl.sup++; bl.ok = 0; lines.push({ text: `Balance: ${SUPPORT[bl.sup].replace(/\.$/, '').toLowerCase()}`, why: 'three steady sessions in a row' }); }
     }
   }
+  // How much of a planned walk counts as it: four fifths, and 10 minutes at least.
+  const walkEnough = (min) => Math.max(Math.min(10, min), Math.round(0.8 * min));
   // A kind's session done another way (a tracked walk, Health Connect): logged as done, once a day.
   function logWalk(S, day, minutes, src) {
     const b = B();
@@ -1239,7 +1312,11 @@
     const plan = b.todayPlan(S, day);
     if (plan.type !== 'workout' || !owns(plan.tpl)) return null;
     const s = b.buildSession(S, day, plan.tpl, {});
-    if (s.kind !== 'walk' || !(minutes >= Math.min(10, s.estimateMin))) return null;
+    // (1.17: most of the walk that was planned, and 10 minutes at least: a 10-minute walk used to tick
+    // off a 45-minute one. Its minutes still count toward the week, aerobic below.)
+    const walk = s.items.filter((it) => it.cardio).reduce((a, it) => a + it.sets * it.target, 0) / 60;
+    const need = b.from17(S, day) ? walkEnough(walk || s.estimateMin) : Math.min(10, s.estimateMin);
+    if (s.kind !== 'walk' || !(minutes >= need)) return null;
     const planned = s.items.reduce((a, it) => a + it.sets, 0);
     const entry = {
       type: 'workout', day, tpl: plan.tpl, startedAt: null, endedAt: null, short: false, title: s.title, items: [], finisher: null, pct: 1, planned, doneSets: planned, checkedIn: true,
@@ -1265,11 +1342,13 @@
     const flow = by.flow || wk.light.flow;
     const gate = wk.gate;
     const flowT = gate && gate.flow.seated ? (flow === 'B-1' ? 'B-1' : 'M-3') : gate && gate.flow.standing && /^M-[12]$/.test(flow) ? flow : flow;
+    // (1.17: a seated plan's is steady cardio in the chair, never a walk, in every name it goes by.)
+    const seated = !!(gate && gate.walk.seated);
     return {
-      walk, flow: flowT, lead: wk.light.lead,
-      walkTitle: walk.t === 'W-2' ? `Interval walk, ${Math.max(15, walk.min)} min` : walk.t === 'W-4' ? `Walk ${walk.min} min after your main meal` : `Walk ${walk.min}+ min`,
+      walk, flow: flowT, lead: wk.light.lead, seated,
+      walkTitle: seated ? `${b.seatedWalk(walk.min)}${walk.t === 'W-4' ? ' after your main meal' : ''}` : walk.t === 'W-2' ? `Interval walk, ${Math.max(15, walk.min)} min` : walk.t === 'W-4' ? `Walk ${walk.min} min after your main meal` : `Walk ${walk.min}+ min`,
       flowTitle: flowT === 'M-1' ? 'Mobility flow' : TIER_NAME[flowT] || 'Mobility flow',
-      title: flowT === 'B-1' ? 'Walk and balance' : flowT === 'Y-1' ? 'Walk and a standing flow' : 'Walk and mobility',
+      title: seated ? (flowT === 'B-1' ? 'Seated cardio and balance' : 'Seated cardio and mobility') : flowT === 'B-1' ? 'Walk and balance' : flowT === 'Y-1' ? 'Walk and a standing flow' : 'Walk and mobility',
     };
   }
   // A light day's flow when it isn't the brain's own (the daily five): the template's moves as the
@@ -1288,6 +1367,8 @@
     for (const [it] of r.order) { if (seen.has(it)) continue; seen.add(it); out.push({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: true, target: Math.min(60, it.target * it.sets), uni: !!it.uni }); }
     return out;
   }
+  // A snack by its name: a seated plan's minute is a march in the chair, never stairs.
+  const snackName = (wk, id) => (id === 'S-1' && wk.gate && wk.gate.walk.seated ? 'Fast seated march' : TIER_NAME[id]);
   // Snacks for a day (R10): which are offered, how many are done, and whether today's is the rescue
   // for a session missed yesterday. { on, list: [{ id, title, min }], done, max, rescue } or null.
   // (o: { cal, plan }, the calendar and today's plan when the caller has them: Today.)
@@ -1303,7 +1384,7 @@
     const offDay = plan.type !== 'workout' && plan.type !== 'done';
     if (!(sn.on && offDay) && !rescue) return null;
     const done = (S.log || []).filter((l) => l && l.type === 'snack' && l.day === day).length;
-    const mk = (id) => ({ id, title: TIER_NAME[id], min: id === 'S-3' ? 4 : id === 'S-4' ? 2 : 1 });
+    const mk = (id) => ({ id, title: snackName(wk, id), min: id === 'S-3' ? 4 : id === 'S-4' ? 2 : 1 });
     let ids = sn.tiers.filter((t) => t !== 'S-3');
     if (rescue && sn.tiers.includes('S-3')) ids = ['S-3'].concat(ids);
     else if (sn.tiers.includes('S-3')) ids = ids.concat('S-3');
@@ -1315,7 +1396,7 @@
     const wk = week(S, b.weekStart(day));
     const f = Object.assign({}, b.filtersFor(S, day), { eq: b.eqAt(S, 'home') });
     const r = block(S, day, { t: id, min: 4 }, f, wk.gate, { hard: 0, aerobic: 0, balance: 0, row: wk.row });
-    return { id, title: TIER_NAME[id], items: r.order.map(([it, , side]) => ({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: !!it.timed, target: it.timed ? it.target : 30, uni: false, side: side || null })) };
+    return { id, title: snackName(wk, id), items: r.order.map(([it, , side]) => ({ kind: 'mobility', moveId: it.moveId, name: it.name, timed: !!it.timed, target: it.timed ? it.target : 30, uni: false, side: side || null })) };
   }
   function logSnack(S, day, id, now) {
     const done = (S.log || []).filter((l) => l && l.type === 'snack' && l.day === day).length;
@@ -1476,7 +1557,7 @@
   GH.kinds = {
     LIKES, BREATH, BLOCKER, SURE, DEFAULTS, ROWS, T, TIER_NAME, TITLES, LADDER, SUPPORT, KIND_OF,
     answers, on, owns, predict, goalRows, week, base, strengthDays, slotsOf, slotOn, budget, finisher, addOn, legDay,
-    buildSession, compose, steps, minutes, doneOf, finish, logWalk, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
+    dense, bored, buildSession, compose, steps, minutes, doneOf, finish, logWalk, walkEnough, light, lightFlow, snacks, snackFlow, logSnack, aerobic,
     review, restoreSize, answered, answersAt, optIn, offer, notes, ctxOf, blocksFor, canDo, titleOf,
   };
   // Every template names moves the library has (a typo fails at load, in the tests too).

@@ -25,12 +25,16 @@ const stream = (text) => sse([
   ['message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } }],
   ['message_stop', { type: 'message_stop' }],
 ]);
+// (TOOL: Claude offers something instead of only answering: [the tool's name, its input].)
+let TOOL = null;
+const offer = ([name, input]) => stream('Here is one.').replace('event: message_delta', `${sse([['content_block_start', { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 't1', name, input: {} } }], ['content_block_delta', { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }], ['content_block_stop', { type: 'content_block_stop', index: 1 }]])}event: message_delta`).replace('"end_turn"', '"tool_use"');
 const sent = [];
 let ANSWER = 'Your training is steady this week, so keep going as you are.', PLAN = '{}';
 globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
   sent.push(body);
   const f = body.output_config && body.output_config.format;
+  if (TOOL && !f) return new Response(offer(TOOL), { status: 200, headers: { 'content-type': 'text/event-stream' } });
   return new Response(stream(f ? (f.schema.properties.days && f.schema.properties.because ? (typeof PLAN === 'function' ? PLAN(body) : PLAN) : '{}') : ANSWER), { status: 200, headers: { 'content-type': 'text/event-stream' } });
 };
 
@@ -63,7 +67,7 @@ function person(over, o = {}) {
     S.events.push({ type: 'review', day: D0 - 1, lines: ['Seated rows for your back pain', 'Rest 1 minute between sets'], declined: ['Less balance practice'], before: {} });
     S.feel[D0] = { flare: true, energy: 'low', sore: 'very' };
   }
-  Object.assign(S.ai, { consentAt: 1, consentV: 3, mode: 'api', enabled: true });
+  Object.assign(S.ai, { consentAt: 1, consentV: AI.CONSENT, mode: 'api', enabled: true });
   return S;
 }
 // Every kind of request there is, each as the text that's sent.
@@ -77,6 +81,11 @@ async function requests(S) {
   await grab('a question about planning around a body', () => AI.ask(S, D0, 'Is my plan right for my age?'));
   ANSWER = was;
   await grab('a follow-up', () => AI.ask(S, D0, 'And my steps?'));
+  // (Something it offers that this body's plan turns down, in words that say why, then the next question.)
+  TOOL = ['offer_swap', { from: (GH.planWeek(S, D0).next.days.concat(GH.planWeek(S, D0).days).find((x) => x.session && x.session.items.length) || { session: { items: [{ name: 'squat' }] } }).session.items[0].name, to: 'Jump squat' }];
+  await AI.ask(S, D0, 'Swap one for jumps').catch(() => null);
+  TOOL = null;
+  await grab('the question after an offer', () => AI.ask(S, D0, 'And my sleep?'));
   await grab('the weekly report', () => AI.report(S, D0));
   await grab('suggestions', () => AI.suggest(S, D0));
   await grab('Tailor my plan', () => AI.tailor(S, D0, 'bigger arms'));
@@ -121,20 +130,21 @@ section('No health condition reaches Claude');
     check(`${name}: the week is 1.16's, and the plan does work around it`, GH.kinds.on(S, D0) && (!id || R.context(S, D0, 'device').explain.reasons.some((r) => /^Planned around/.test(r))));
     const out = await requests(S);
     const bad = [];
+    if (!/THIS WEEK\n- Today: /.test(out['a question'])) bad.push('their week wasn\'t in it');
     for (const [what, text] of Object.entries(out)) {
       if (!text) { bad.push(`${what}: nothing was sent`); continue; }
       // (What they typed: the question, which goes as it is.)
       const t = text.replace('Is my plan right for my age?', '');
       for (const re of [ANY].concat(id ? [OWN[id]] : [])) for (const g of gives(t, plainAt[age][what], re)) bad.push(`${what}: ${g}`);
     }
-    check(`${name}: nothing in ${Object.keys(out).length} kinds of request says so`, Object.keys(out).length === 10 && !bad.length, [...new Set(bad)].slice(0, 8));
+    check(`${name}: nothing in ${Object.keys(out).length} kinds of request says so`, Object.keys(out).length === 11 && !bad.length, [...new Set(bad)].slice(0, 8));
   }
   // The same with the lists allowed before this one (each sends less, and differently).
-  for (const v of [1, 2]) {
+  for (const v of [1, 2, 3]) {
     const old = (S) => { S.ai.consentV = v; return S; };
     const base = await requests(old(person({}))), out = await requests(old(person({ conditions: ['osteo', 'seated', 'bp', 'diabetes'] }, { extras: true })));
     const bad = Object.entries(out).flatMap(([what, t]) => (t ? [ANY, OWN.osteo, OWN.seated, OWN.bp, OWN.diabetes].flatMap((re) => gives(t.replace('Is my plan right for my age?', ''), base[what], re)).map((g) => `${what}: ${g}`) : [`${what}: nothing was sent`]));
-    check(`nor under the OK as it was in ${v === 1 ? '1.14' : '1.15'}`, !bad.length, bad.slice(0, 8));
+    check(`nor under the OK as it was in ${['1.14', '1.15', '1.16'][v - 1]}`, !bad.length, bad.slice(0, 8));
   }
 }
 

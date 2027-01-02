@@ -17,8 +17,9 @@
     const done = S.log.filter((l) => l.type === 'workout' && b.isDone(l));
     let minutes = 0, sets = 0;
     for (const l of done) {
-      sets += l.doneSets || 0;
-      minutes += b.minutesOf(l) || 0;
+      // (A walk or intervals, 1.16's other kinds: their own minutes, and no sets.)
+      sets += l.kind ? 0 : l.doneSets || 0;
+      minutes += (l.kind && l.min) || b.minutesOf(l) || 0;
     }
     const cel = S.log.flatMap((l) => l.celebrate || []);
     const tests = S.catchup.arm.tests || [];
@@ -42,10 +43,7 @@
   U.fmtTrained = (min) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h ${m ? m : ''}`.trim() : `${m} min`; };
 
   /* ---------------------------------------------------------------- your name, the app's pages */
-  // Old ways in to Profile land on the You tab.
-  U.act.openProfile = () => U.go('you', false, true); // answered in the next frame, as the tab bar is
   U.act.openSettings = () => U.open('settings');
-  U.act.openTracking = () => U.open('settings', 'track');
   U.act.openScience = (el) => U.open('science', el && el.dataset && el.dataset.arg ? el.dataset.arg : null);
   U.act.openWhatsNew = () => U.open('whatsnew');
   U.act.editName = () => {

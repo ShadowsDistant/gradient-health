@@ -230,7 +230,7 @@
   }
   const canNotify = () => !!(G.AndroidBridge && typeof G.AndroidBridge.notifySchedule === 'function');
   const clock = (min) => U.fmtClock(new Date(2000, 0, 1, 0, min).getTime());
-  const ENGINE_SUB = { device: 'On-device: an AI model on your phone', api: 'Claude: your own API key, model, thinking and spending limits' };
+  const ENGINE_SUB = { app: 'Built-in: answers at once from your numbers, no AI model', device: 'Phone: an AI model that runs on this phone', api: 'Claude: your own API key, model, thinking and spending limits' };
   const THEMES = { system: 'System', light: 'Light', dark: 'Dark' };
   const GLASSES = { auto: 'Auto', liquid: 'Liquid', frosted: 'Frosted', flat: 'Flat' };
   const version = () => (GH.platform && GH.platform.appVersion()) || GH.VERSION || 'web';
@@ -258,16 +258,17 @@
   }, {
     // While you train: the voice coach and the lock-screen controls. Its lists are the 'live' part's
     // (U.livePage, src/ui/live.js), which loads when the page is first drawn.
-    id: 'train', title: 'While you train', icon: 'timer', tone: 'coral', words: 'voice coach speak talk aloud count reps lock screen notification controls timer hands-free',
+    id: 'train', title: 'While you train', icon: 'timer', tone: 'coral', words: 'voice coach speak talk aloud count reps lock screen notification controls timer hands-free heart rate watch strap bluetooth',
     on(S) { return S.profile.workouts !== false; },
     line(S) {
       const p = S.profile.prefs.live || {};
       return `Voice ${p.voice === true ? 'on' : 'off'} · Lock screen ${p.lock === true ? 'on' : 'off'}`;
     },
     body(S) {
-      if (U.livePage) return U.livePage(S, { form, menu, head, foot, kw });
+      if (U.livePage && U.hrPage) { const k = { form, menu, head, foot, kw }; return U.livePage(S, k) + U.hrPage(S, k); }
       // (Its own page is drawn as soon as the part is in; every page on one, in a quiet moment.)
-      if (GH.lazy) GH.lazy('live').then(() => { index = null; if (U.route.view === 'settings' && U.route.arg === 'train') U.render(); else if (U.route.view === 'settings' && U.route.arg === 'all') U.renderSoon(); }, () => {});
+      // (Live heart rate is the 'hr' part's, src/ui/hr.js.)
+      if (GH.lazy) Promise.all([GH.lazy('live'), GH.lazy('hr')]).then(() => { index = null; if (U.route.view === 'settings' && U.route.arg === 'train') U.render(); else if (U.route.view === 'settings' && U.route.arg === 'all') U.renderSoon(); }, () => {});
       return '';
     },
   }, {
@@ -305,8 +306,10 @@
         + (food ? U.sw('Save meals to Health Connect', fp.hcWrite !== false && canWriteFood, 'data-on="setFoodPref" data-k="hcWrite"', canWriteFood ? 'Other apps see what you log here' : 'Needs the Nutrition permission')
           + U.sw('Count food from other apps', fp.hcRead !== false, 'data-on="setFoodPref" data-k="hcRead"', 'Meals logged in other apps add to your day') : '') : '';
       return form('hc', U.row({ key: 'hc', title: 'Health Connect', sub: h.on ? 'Choose what it reads and writes' : h.can ? 'Steps, sleep, heart rate and more from your phone and watch' : '', detail: h.word, act: h.can ? (h.on ? 'hcManage' : 'hcConnect') : null, chevron: h.app })
+        + (h.on && h.app ? kw(syncRow(S), 'refresh sync now read again') : '')
         + (missing.length ? kw(more({ key: 'hc-new', title: 'Allow the new data types', sub: U.esc(missingText(missing)), act: 'hcConnect' }), 'permissions allow new types') : '')
         + (h.on && h.app ? kw(bgRow(), 'background closed every 15 minutes') : ''))
+        + (h.app ? foot('hc', `${hcErrors(S)}Reads sleep, steps, weight, height, body fat, heart rate, resting heart rate, HRV, active calories, distance and workouts${food ? ', and meals from other apps' : ''}. It stays on this phone. ${U.foodKit ? U.foodKit.link('openPrivacy', '', 'Privacy') : ''}`) : '')
         + (others ? head('hc-others', 'With other apps') + form('hc', others) : '');
     },
   }, {
@@ -331,6 +334,7 @@
     // Who answers, then the model on this phone or Claude's key, model and spending.
     id: 'coach', title: 'AI coach', icon: 'sparkle', tone: 'violet', words: 'ai chat assistant questions claude on-device model',
     line(S) {
+      if (S.ai.mode === 'app') return 'Built-in coach';
       if (S.ai.mode === 'api') {
         if (!(AI() && AI().hasKey())) return 'Claude · add your API key';
         if (!S.ai.consentAt) return 'Claude · waiting for your OK';
@@ -340,10 +344,10 @@
       const have = dev.checked ? dev.installed : [];
       const id = !have.length ? null : have.some((x) => x.id === S.ai.deviceModel) ? S.ai.deviceModel : GH.deviceCoach ? GH.deviceCoach.pick(S, have) : have[0].id;
       const name = id ? modelName(id) : null;
-      return name ? `On-device · ${name}` : 'On-device';
+      return name ? `On-device · ${name}` : dev.checked ? 'Built-in coach' : 'On-device';
     },
     body(S) {
-      const engine = S.ai.mode === 'api' ? 'api' : 'device';
+      const engine = S.ai.mode === 'api' || S.ai.mode === 'app' ? S.ai.mode : 'device';
       if (engine === 'device' && !dev.checked && !indexing) checkDevice().then(() => { if (U.route.view === 'settings') U.render(); });
       const hasKey = AI() && AI().hasKey();
       const claude = engine === 'api', key = claude && hasKey;
@@ -353,14 +357,14 @@
           + kw(U.row({ key: 'claude-spend', icon: 'card', tone: 'teal', title: 'Spending and usage', sub: U.esc(SP().todayLine(S, U.today())), act: 'claudePage', chevron: true }), 'budget spending limit cost usage money dollars price tokens bill monthly daily') : '')
         + (key ? (S.ai.consentAt ? U.row({ key: 'consent', icon: 'check-circle', tone: 'green', title: 'You allowed Claude to get your summary', sub: 'Turn it off by picking another coach, or withdraw it', act: 'claudeWithdraw', chevron: true }) : U.row({ key: 'consent', icon: 'alert', tone: 'amber', title: 'Claude is waiting for your OK', sub: 'Review what it gets before it turns on', act: 'claudeReview', chevron: true }))
           // (The list grew in 1.15: someone who allowed the older one is asked before the rest goes.)
-          + (S.ai.consentAt && (S.ai.consentV || 1) < AI().CONSENT ? kw(U.row({ key: 'consent-more', icon: 'sparkle', tone: 'violet', title: 'Let Claude know more about you', sub: AI().wide(S) ? 'How you like to train' : 'How you eat, what your weights mean for you, what you do', act: 'claudeMore', chevron: true }), 'personal plans eating protein weights train') : '')
+          + (S.ai.consentAt && (S.ai.consentV || 1) < AI().CONSENT ? kw(U.row({ key: 'consent-more', icon: 'sparkle', tone: 'violet', title: 'Let Claude know more about you', sub: AI().wide(S) ? 'Your week, how you feel today and what you said yes to' : 'How you eat, your week, what your weights mean for you', act: 'claudeMore', chevron: true }), 'personal plans eating protein weights train week today') : '')
           + kw(U.row({ key: 'delkey', icon: 'trash', tone: 'rose', title: 'Delete key', act: 'deleteKey' }), 'api key remove') : '')
         + U.row({ key: 'claudeapp', icon: 'share', tone: 'violet', title: 'Ask in the Claude app', sub: 'Uses your own Claude plan, no key needed', act: 'askClaudeApp', chevron: true })
         + kw(U.row({ key: 'sent', icon: 'eye', tone: 'sky', title: 'What gets sent', sub: 'The exact summary Claude sees', act: 'previewSheet', chevron: true }), 'privacy data summary');
-      return form('coach', stack('Who answers your questions', ENGINE_SUB[engine], U.seg('setCoach', [['device', 'On-device'], ['api', 'Claude']], engine, 'Coach', ' data-on="setCoachMode"'), 'claude anthropic api key on-device model engine', 'engine'))
+      return form('coach', stack('Who answers your questions', ENGINE_SUB[engine], U.seg('setCoach', [['app', 'Built-in'], ['device', 'Phone'], ['api', 'Claude']], engine, 'Coach', ' data-on="setCoachMode"'), 'claude anthropic api key on-device model engine', 'engine'))
         + (phone ? head('coach-phone', 'On this phone') + form('coach', phone) : '')
         + head('coach-claude', 'Claude') + menu('coach', rows)
-        + foot('coach', `${claude ? 'Claude uses your own Anthropic API key, and each request costs money. Set hard limits under Spending and usage.' : 'The on-device coach runs Qwen3.5 on your phone. It answers from your numbers, works offline and can be wrong. Nothing you ask leaves the phone.'} Claude gets a summary with no name, exact dates or IDs, and only after you allow it.`);
+        + foot('coach', `${claude ? 'Claude uses your own Anthropic API key, and each request costs money. Set hard limits under Spending and usage.' : `${engine === 'app' ? 'The built-in coach works your answers out from your own numbers, with no AI model. It works offline and nothing you ask leaves the phone.' : 'The on-device coach runs Qwen3.5 on your phone. It answers from your numbers, works offline and can be wrong. Nothing you ask leaves the phone. Without a model, the built-in coach answers.'}`} Claude gets a summary with no name, exact dates or IDs, and only after you allow it.`);
     },
   }, {
     // Sound and vibration for timers, then the haptics (src/ui/hapticsui.js).
@@ -495,6 +499,14 @@
   // Health Connect read every 15 minutes with the app closed (see GH.health.background): its switch
   // and what it's doing, or why it can't.
   const BG_TITLE = 'Sync in the background';
+  // Health Connect's last sync, and the button for one now.
+  function syncRow(S) {
+    const y = U.syncState(), last = S.health.lastSync || 0;
+    const sub = y.busy ? 'Syncing now' : y.error ? `The last one didn't finish${y.error === 'timeout' ? ' (it took too long)' : ''}` : `<span class="set-cap" data-ago="${last}">${U.esc(U.ago(last))}</span>`;
+    return `<li data-key="hc-sync"><div class="rf-list-row"><span class="rf-list-text"><span class="rf-list-title">Last synced</span><span class="rf-list-sub">${sub}</span></span><button type="button" class="rf-btn" data-size="sm" data-act="hcSync" data-sync-spin${y.busy ? ' data-spinning' : ''}>${U.icon('refresh', 'sm')}Sync now</button></div></li>`;
+  }
+  const HC_TYPES = { steps: 'steps', sleep: 'sleep', weight: 'weight', height: 'height', bodyFat: 'body fat', restingHr: 'resting heart rate', hrv: 'HRV', exercise: 'workouts', heartRate: 'heart rate', activeKcal: 'active calories', distance: 'distance', nutrition: 'food' };
+  const hcErrors = (S) => ((S.health.errors || []).length ? `Couldn't read ${U.esc(S.health.errors.map((k) => HC_TYPES[k] || k).join(', '))}. It tries again at the next sync. ` : '');
   function bgRow() {
     const bg = H().background ? H().background() : null;
     if (!bg) return '';
@@ -704,7 +716,7 @@
         <p class="t-footnote rf-muted" id="dsDaysNote">${U.esc(daysNote(d))}</p>
         <p class="t-headline">Minutes per workout: <span id="dsMinOut" class="rf-num">${d.minutes}</span></p>
         <div class="rf-slider"><div class="rf-slider-control"><input class="rf-slider-input" type="range" min="10" max="60" step="5" value="${d.minutes}" aria-label="Minutes per workout" data-on="dsMin" id="dsMin"></div></div>
-        <ul class="rf-list sheet-gap">${U.sw('Light days', d.lightDays, 'data-on="dsLight"', 'Walk and mobility on off days')}</ul>
+        <ul class="rf-list sheet-gap">${U.sw('Light days', d.lightDays, 'data-on="dsLight"', `${B().seatedPlan(U.S.profile) ? 'Seated cardio' : 'Walk'} and mobility on off days`)}</ul>
         <p class="t-footnote rf-muted">If this week has started, new days begin next Monday. Time changes apply from today.</p>
       </div>`;
     const ctl = U.sheet({ title: 'Days and time', size: 'auto', body: body(), action: { label: 'Save', act: 'daysSave' } });
@@ -765,7 +777,7 @@
     const S = U.S;
     const before = S.ai.mode;
     if (v === 'api' && AI() && AI().hasKey() && !(await U.claudeConsent())) { S.ai.mode = before === 'api' ? 'device' : before; U.save(); U.render(); return; }
-    S.ai.mode = v === 'api' ? 'api' : 'device';
+    S.ai.mode = v === 'api' || v === 'app' ? v : 'device';
     S.ai.enabled = S.ai.mode === 'api';
     U.save();
     setTimeout(() => U.render(), 220);
@@ -793,7 +805,9 @@
     // (Each thing src/person.js sends Claude with the newer OK, and nothing else: keep them in step.)
     // (1.16: How you like to train, new since 1.15's list; someone who allowed that one is asked for this alone.)
     const TRAIN = 'How you like to train: the kinds of workout you\'d look forward to, how you feel about getting out of breath, what usually gets in the way and how sure you are of two workouts next week';
-    const fresh = (again && AI().wide(S) ? [TRAIN] : ['How you eat (not much, some or plenty of protein, fruit and veg, if you said), and how often you reach your protein goal', 'Whether you\'re lean for your height, and what your weights mean for your size', 'Muscles you asked the plan to lean toward, the days you train and whether at home or a gym, and how long you\'ve used the app', 'How many workouts you really do, how long they take and how many you cut short, and which exercises move up or stall', 'What you\'ve picked, hidden, pinned, asked for, taken or turned down', TRAIN]).map((x) => `<li>${x}</li>`).join('');
+    // (1.17: the week, what became of Claude's offers, and how long the newest models' requests are kept.)
+    const WEEK = ['Your workouts this week and next, by day: the muscles, exercises and minutes, and your active minutes', 'How you said you feel today, a shorter or easier day you asked for, and whether you said yes to a change Claude offered'];
+    const fresh = (again && AI().train(S) ? WEEK : again && AI().wide(S) ? [TRAIN].concat(WEEK) : ['How you eat (not much, some or plenty of protein, fruit and veg, if you said), and how often you reach your protein goal', 'Whether you\'re lean for your height, and what your weights mean for your size', 'Muscles you asked the plan to lean toward, the days you train and whether at home or a gym, and how long you\'ve used the app', 'How many workouts you really do, how long they take and how many you cut short, and which exercises move up or stall', 'What you\'ve picked, hidden, pinned, asked for, taken or turned down', TRAIN].concat(WEEK)).map((x) => `<li>${x}</li>`).join('');
     const ctl = U.sheet({
       title: again ? 'Let Claude know more about you?' : 'Share your data with Claude?', size: 'full', cls: 'consent-sheet',
       body: `<div class="sheet-prose">
@@ -810,7 +824,9 @@
           ${food ? '<li>Your calorie target and what you ate on average (not the foods)</li>' : ''}
           <li>To check your plan (here or in the weekly report): next week's plan, its exercises, sets and minutes</li>
         </ul>
-        <p class="t-body">Never your name, email, exact dates, device IDs, your exact age or height, or the health conditions you plan around. Anthropic's privacy policy applies there. ${again ? 'Say no and Claude keeps getting what you allowed before.' : 'Turn Claude off any time in Settings.'}</p>
+        <p class="t-headline">How long Anthropic keeps it</p>
+        <p class="t-body">Anthropic requires that what its newest Opus and Fable models are sent, and what they answer, is kept for 30 days. Other models follow your Anthropic account's own setting, which is usually 30 days at most. ${SP() && SP().picked(S).keeps ? `You're set to use ${U.esc(SP().picked(S).name)}, which is one of them.` : 'You pick the model in Settings.'}</p>
+        <p class="t-body">Never your name, email, exact dates, device IDs, your exact age or height, or the health conditions you plan around. Anthropic's privacy policy applies there. ${again ? 'Say no and Claude keeps getting what you allowed before, without those models.' : 'Turn Claude off any time in Settings.'}</p>
         <div class="btn-row"><button type="button" class="rf-btn" data-variant="plain" data-act="previewSheet">${U.icon('eye')}See exactly what gets sent</button><button type="button" class="rf-btn" data-variant="plain" data-act="privacySheet">${U.icon('lock')}Privacy policy</button></div>
         <div class="btn-row fd-actions"><button type="button" class="rf-btn rf-glass" data-variant="tinted" data-size="lg" data-act="claudeAllow">Allow</button><button type="button" class="rf-btn" data-size="lg" data-act="claudeDeny">Not now</button></div>
       </div>`,
@@ -823,7 +839,7 @@
   U.act.claudeMore = async () => { if (await U.claudeConsent(true)) { U.render(); U.toast('Claude knows more about you now', 'positive', 'Plans and answers can be more personal.'); } };
   U.act.claudeReview = async () => { if (await U.claudeConsent()) { U.S.ai.enabled = U.S.ai.mode === 'api'; U.save(true); U.render(); U.toast('Claude is on', 'positive'); } };
   U.act.claudeWithdraw = async () => {
-    if (!(await U.confirm('Stop sending your data to Claude?', 'Claude turns off and the on-device coach takes over. Nothing more is sent, and your reports and chats stay on this phone.', 'Stop', 'critical'))) return;
+    if (!(await U.confirm('Stop sending your data to Claude?', 'Claude turns off and the coach on your phone takes over. Nothing more is sent, and your reports and chats stay on this phone.', 'Stop', 'critical'))) return;
     const S = U.S;
     S.ai.consentAt = null;
     delete S.ai.consentV;

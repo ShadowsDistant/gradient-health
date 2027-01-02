@@ -491,15 +491,17 @@
   }
 
   // → { start, move, finish, tempo, mistake, fix, feel, breathe }: each a sentence, '' where a move has
-  // none. load: the kit it's done with ('db', 'kb', ...), where that changes the words.
-  function of(m0, load) {
+  // none. load: the kit it's done with ('db', 'kb', ...), where that changes the words; kit: what they
+  // have, for one dumbbell where others hold two.
+  function of(m0, load, kit) {
     const m = m0 && typeof m0 === 'object' ? m0 : M().MOVES[m0];
     if (!m) return null;
     const base = (LIKE[m.id] && M().MOVES[LIKE[m.id]]) || m;
     const cues = M().cuesFor ? M().cuesFor(base, load) : base.cues || [];
     const pick = (x, i) => (typeof x === 'number' ? cues[x] || '' : x || cues[i] || '');
     const row = (load && HOW_BY[load] && HOW_BY[load][base.id]) || HOW[base.id] || [0, 1, 2];
-    let [start, move, finish] = row.map(pick);
+    const one = load === 'db' && kit && kit.pair === false && !M().PAIR.has(m.id);
+    let [start, move, finish] = row.map(pick).map((t) => (one ? t.replace(/a dumbbell in each hand/i, 'the dumbbell in both hands') : t));
     // Cues as they stand: a tempo cue isn't a beat, and a third cue that's a form tip isn't a finish.
     if (!HOW[base.id]) {
       const plain = cues.filter((c) => !TEMPO.test(c));

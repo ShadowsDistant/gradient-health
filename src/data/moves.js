@@ -243,13 +243,15 @@
   F.lunge = {
     view: 'side', pin: SPLIT, key: 'b',
     poses: {
-      a: { t: 0, aN: { s: 4, e: 12 }, lN: { h: 0, k: 2 }, lF: { flat: true }, ik: { anF: [28, -8] } },
-      step: { t: 2, aN: { s: 6, e: 12 }, lN: { h: 26, k: 24 }, lF: { flat: false, a: 30 }, ik: { anF: [-14, -26] } },
-      b: { t: 4, aN: { s: 8, e: 12 }, lN: { h: 90, k: 90 }, lF: { flat: false, a: 55 }, ik: { anF: [-48, -14] } },
+      a: { t: 0, aN: { s: 4, e: 12 }, lN: { h: 0, k: 2 }, lF: { flat: true, fd: 90 }, ik: { anF: [28, -8] } },
+      step: { t: 2, aN: { s: 6, e: 12 }, lN: { h: 22, k: 22 }, lF: { flat: false, fd: 45 }, ik: { anF: [-10, -28] } },
+      // The back foot has landed on its toes, as in the split squat: they stay there on the way down and up.
+      l: { t: 2, aN: { s: 7, e: 12 }, lN: { h: 45, k: 38 }, lF: { flat: false, fd: 32 }, ik: { anF: [-55.9, -18.9] } },
+      b: { t: 4, aN: { s: 8, e: 12 }, lN: { h: 90, k: 90 }, lF: { flat: false, fd: 5 }, ik: { anF: [-47, -18.4] } },
     },
     rep: [
-      { to: 'step', ms: 650, hold: 0, ph: 'move' }, { to: 'b', ms: 1300, hold: 250, ph: 'ecc' },
-      { to: 'step', ms: 800, hold: 0, ph: 'con' }, { to: 'a', ms: 600, hold: 350, ph: 'move' },
+      { to: 'step', ms: 480, hold: 0, ph: 'move', through: true }, { to: 'l', ms: 480, hold: 0, ph: 'move' }, { to: 'b', ms: 950, hold: 250, ph: 'ecc' },
+      { to: 'l', ms: 680, hold: 0, ph: 'con' }, { to: 'step', ms: 380, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 380, hold: 350, ph: 'move' },
     ],
     muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
@@ -289,15 +291,15 @@
   F.stepUp = {
     view: 'side', pin: { joint: 'hip' }, key: 'b', props: [{ type: 'box', x: -20, w: 46, h: 40 }],
     poses: {
-      a: { at: [-14, -93], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-30, -11] } },
-      b: { at: [-2, -131], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 30 }, ik: { anN: [0, -48], anF: [-22, -55] } },
+      a: { at: [-18, -92], t: 18, n: -6, aN: { s: 16, e: 20 }, lN: { flat: true }, lF: { flat: false, a: 20 }, ik: { anN: [0, -48], anF: [-42, -11] } },
+      b: { at: [-2, -132.5], t: 2, aN: { s: 4, e: 14 }, lN: { flat: true }, lF: { flat: false, a: 12 }, ik: { anN: [0, -48], anF: [-29, -60] } },
     },
     rep: ce('a', 'b', { con: 1100, ecc: 1500 }), muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
   const GOBLET_ARMS = { aN: { s: 22, e: 128 } };
   F.gobletLunge = merge(F.lunge, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side', tilt: 90 }] },
-    poses: { a: GOBLET_ARMS, step: GOBLET_ARMS, b: GOBLET_ARMS },
+    poses: { a: GOBLET_ARMS, step: GOBLET_ARMS, l: GOBLET_ARMS, b: GOBLET_ARMS },
   });
 
   // Hinges -------------------------------------------------------------------------------
@@ -316,14 +318,6 @@
     muscles: ['glutes', 'hamstrings', 'lowerBack'],
   };
   F.swing1 = merge(F.swing, { equip: KBN, equipBy: { db: [{ type: 'db', hands: 'N', orient: 'side', tilt: 90 }] }, uni: true, leadLimbs: ['aN'] });
-  F.staggerRdl = {
-    view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: KB2, equipBy: { db: DB2S },
-    poses: {
-      a: { t: 0, aN: { s: 4, e: 6 }, lN: { h: 0, k: 4 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-      b: { t: 72, n: -20, aN: { s: 72, e: 4 }, lN: { h: 84, k: 20 }, lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } },
-    },
-    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
-  };
   F.sldl = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'kb', hands: 'F', hold: 'arm', layer: 'far' }],
     equipBy: { db: [{ type: 'db', hands: 'F', orient: 'side' }] },
@@ -353,8 +347,8 @@
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['glutes', 'hamstrings'],
   };
-  F.bridge1 = merge(F.bridge, { poses: { a: { lF: { h: 70, k: 0, flat: false, a: 10 } }, b: { lF: { h: 88, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
-  F.thrust1 = merge(F.thrust, { equip: [], poses: { a: { lF: { h: 110, k: 0, flat: false, a: 10 } }, b: { lF: { h: 150, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
+  F.bridge1 = merge(F.bridge, { poses: { a: { lF: { h: 53, k: 0, flat: false, a: 10 } }, b: { lF: { h: 0, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
+  F.thrust1 = merge(F.thrust, { equip: [], poses: { a: { lF: { h: 98, k: 0, flat: false, a: 10 } }, b: { lF: { h: 85, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
 
   // Calf raises on the floor: pinned at the toe tip, the heel lifts as the foot tips up onto its ball.
   const CALF_FLAT = { at: [16, -8], lN: { h: 0, k: 0, fd: 90 } };
@@ -532,7 +526,7 @@
     view: 'side', pin: { joint: 'hdN', at: [0, -224] }, key: 'b', props: [BAR],
     poses: {
       a: { t: 0, aN: { s: 178, e: 4 }, lN: { h: 10, k: 34, flat: false, a: 30 } },
-      b: { t: -10, n: -10, aN: { s: 150, e: 140 }, lN: { h: 18, k: 40, flat: false, a: 30 } },
+      b: { t: -14, n: -6, sc: { uaN: 0.8, uaF: 0.8 }, aN: { s: 30, e: 143 }, lN: { h: 18, k: 40, flat: false, a: 30 } },
     },
     rep: ce('a', 'b', { con: 1100, ecc: 2200 }), muscles: ['lats', 'biceps', 'upperBack'],
   };
@@ -737,8 +731,9 @@
     view: 'side', pin: SUPINE_HIP, key: 'b', props: [{ type: 'box', x: 48, w: 62, h: 45 }],
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
     poses: {
-      a: sup({ aN: { s: 10, e: 82 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
-      b: sup({ t: -12, n: 4, aN: { s: 10, e: 82 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
+      // The weight stays at the chest, as in the crunches, clear of the couch at the top.
+      a: sup({ aN: { s: 25, e: 115 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
+      b: sup({ t: -12, n: 4, aN: { s: 25, e: 115 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
     },
     rep: ce('a', 'b', { con: 1100, ecc: 2000 }), muscles: ['abs', 'hipFlexors'],
   };
@@ -778,21 +773,26 @@
   F.kneelChop = {
     view: 'front', pin: { joint: 'knN', at: [12, -6] }, key: 'b', armLayer: 'front', legLayer: 'front', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
-      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
-      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 150, k: 150 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.35 } },
+      a: { tw: 34, ball: [32, -142], ik: { hdN: [36, -138, 12], hdF: [28, -138, 10] }, pole: CHOP_HIGH, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
+      b: { tw: -34, ball: [-26, -52], ik: { hdN: [-22, -56, 10], hdF: [-30, -56, 12] }, pole: CHOP_LOW, lN: { h: 4, k: 0 }, lF: { h: 6, k: 6 }, sc: { shN: 0.02, ftN: 0.2, thF: 0.03 } },
     },
     rep: ce('a', 'b', { con: 800, ecc: 1300 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],
   };
-  // Slam: the ball held overhead (free 0: in the hands) is thrown down, leading the hands to the
-  // floor (r: in the air), and picked up again from a deep squat, hands on its sides.
+  // Slam: the ball held overhead (free 0: in the hands) is swung over and let go on its way down (d:
+  // in the air), speeding up until it stops on the floor; picked up again from a deep squat, hands
+  // on its sides, and lifted in front of him (u, v).
   F.slam = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
       a: { t: -4, aN: { s: 176, e: 12 }, lN: { h: 0, k: 0, flat: false, a: 18 }, ball: [4, -212], free: 0 },
-      r: { t: 30, n: -12, aN: { s: 70, e: 6 }, lN: { h: 50, k: 46 }, ball: [56, -52] },
+      r: { t: 18, n: -6, lN: { h: 30, k: 27 }, ik: { hdN: [56, -146], hdF: [56, -146] }, ball: [57, -146], free: 0 },
+      d: { t: 58, n: -24, lN: { h: 112, k: 105 }, ik: { hdN: [54, -36], hdF: [54, -36] }, ball: [51, -25] },
       b: { t: 66, n: -28, aN: { s: 69, e: 3 }, lN: { h: 131, k: 124 }, ball: [46, -10], free: 0 },
+      u: { t: 32, n: -14, lN: { h: 64, k: 62 }, ik: { hdN: [63, -98], hdF: [63, -98] }, ball: [64, -99], free: 0 },
+      v: { t: 6, n: -2, lN: { h: 15, k: 13 }, ik: { hdN: [47, -176], hdF: [47, -176] }, ball: [47, -176], free: 0 },
     },
-    rep: [{ to: 'r', ms: 220, hold: 0, ph: 'con' }, { to: 'b', ms: 200, hold: 250, ph: 'con' }, { to: 'a', ms: 900, hold: 250, ph: 'move' }],
+    rep: [{ to: 'r', ms: 240, hold: 0, ph: 'con', through: true }, { to: 'd', ms: 120, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 60, hold: 250, ph: 'con' },
+      { to: 'u', ms: 400, hold: 0, ph: 'move', through: true }, { to: 'v', ms: 260, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 260, hold: 250, ph: 'move' }],
     muscles: ['abs', 'lats'],
   };
   F.toss = {
@@ -836,6 +836,11 @@
     poses: { b: { lN: { k: 4 }, sc: { thN: 0.5, shN: 0.92 } }, c: { lF: { k: 4 }, sc: { thF: 0.5, shF: 0.92 } } },
     rep: cyc(['b', 'a', 'c', 'a'], 650, 250),
   });
+  // Marching with empty hands: elbows bent, each arm swinging forward as the other knee comes up. (Seen
+  // from the front, so the third number is how far in front of him a hand is.)
+  const freeArms = (n, f) => ({ ik: { hdN: n, hdF: [-f[0], f[1], f[2]] }, pole: { hdN: [0.2, 0.2, -1], hdF: [0.2, 0.2, -1] } });
+  const ARM_FWD = [17, -123, 42], ARM_MID = [17, -110, 33], ARM_BACK = [17, -100, 19];
+  const MARCH_FREE = merge(F.march.poses, { a: freeArms(ARM_MID, ARM_MID), b: freeArms(ARM_BACK, ARM_FWD), c: freeArms(ARM_FWD, ARM_BACK) });
 
   // Conditioning (bodyweight) -------------------------------------------------------------
   F.jacks = {
@@ -844,12 +849,13 @@
     rep: cyc(['b', 'a'], 380, 40), muscles: ['calves', 'sideDelts'],
   };
   F.climbers = {
-    view: 'side', pin: { joint: 'hdN', at: [124, -3] }, key: 'b',
+    view: 'side', pin: { joint: 'hip', at: [76, -43.8] }, key: 'b',
     poses: {
-      a: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 111, k: 130, flat: false, a: 30 }, lF: { h: 0, k: 0, flat: false, a: 0 } },
-      b: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 0, k: 0, flat: false, a: 0 }, lF: { h: 111, k: 130, flat: false, a: 30 } },
-      // Mid-switch: both knees under the hips with the feet kicked up, so nothing scrapes the floor.
-      x: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 71, k: 120, flat: false, a: 30 } },
+      // The push-up's top position, palms flat on the floor.
+      a: { t: 71, n: -8, ik: { hdN: [124, -3] }, lN: { h: 111, k: 134, flat: false, a: 30 }, lF: { h: 0, k: 0, flat: false, a: 0 } },
+      b: { t: 71, n: -8, ik: { hdN: [124, -3] }, lN: { h: 0, k: 0, flat: false, a: 0 }, lF: { h: 111, k: 134, flat: false, a: 30 } },
+      // Mid-switch: the hips hop up a little and both knees pass under them with the feet kicked up, so nothing scrapes the floor.
+      x: { at: [76, -50.5], t: 78, n: -8, ik: { hdN: [124, -3] }, lN: { h: 78, k: 120, flat: false, a: 30 } },
     },
     rep: [{ to: 'x', ms: 160, hold: 0, ph: 'move' }, { to: 'a', ms: 200, hold: 60, ph: 'move' }, { to: 'x', ms: 160, hold: 0, ph: 'move' }, { to: 'b', ms: 200, hold: 60, ph: 'move' }],
     muscles: ['abs', 'hipFlexors', 'frontDelts'],
@@ -1041,9 +1047,9 @@
   F.hips9090 = {
     view: 'front', pin: SEATED_FRONT, key: 'l', armLayer: 'back', legLayer: 'front',
     poses: {
-      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
+      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
     },
     bend: { anN: [1, 0], anF: [1, 0] },
     rep: [{ to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'r', ms: 1100, hold: 900, ph: 'iso' }, { to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'l', ms: 1100, hold: 900, ph: 'iso' }],
@@ -1054,8 +1060,8 @@
   F.hamFloss = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
     poses: {
-      a: sup({ n: 8, lN: { h: 90, k: 95, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
-      b: sup({ n: 8, lN: { h: 90, k: 6, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
+      a: sup({ n: 8, lN: { h: 100, k: 100, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
+      b: sup({ n: 8, lN: { h: 100, k: 14, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['hamstrings', 'calves'], uni: true, leadLimbs: ['lN'],
   };
@@ -1069,12 +1075,13 @@
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
-  // Ankle rocks: half kneeling, the front foot flat; the knee rocks forward over the toes, heel down.
+  // Ankle rocks: half kneeling, the front foot flat, both hands on that thigh; the knee rocks forward
+  // over the toes, heel down.
   F.ankleRock = {
     view: 'side', pin: { joint: 'anN', at: [34, -8] }, key: 'b',
     poses: {
-      a: { t: 2, aN: { s: 30, e: 70 }, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
-      b: { t: 4, aN: { s: 30, e: 70 }, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
+      a: { t: 2, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [21, -62] } },
+      b: { t: 4, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [40, -60] } },
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
@@ -1138,10 +1145,13 @@
     poses: { a: onBench([-47, -113.5], 1), b: onBench([-40, -70], 0.6) },
     rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
   };
+  // (A Smith bar runs on rails: half way, at m, it is over the same spot as at both ends.)
   F.benchSmith = {
-    view: 'side', pin: ON_BENCH, key: 'b', equip: BB(20), props: [FLAT_BENCH, { type: 'smith', x: -40, h: 106 }],
-    poses: { a: onBench([-40, -112.5], 1), b: onBench([-40, -71], 0.63) },
-    rep: ec('a', 'b'), muscles: ['chest', 'triceps', 'frontDelts'],
+    view: 'side', pin: ON_BENCH, key: 'b', equip: BB(20), props: [FLAT_BENCH, { type: 'smith', x: -35, h: 106 }],
+    poses: { a: onBench([-35, -112.3], 1), m: onBench([-35, -79], 0.7), b: onBench([-35, -64], 0.63) },
+    rep: [{ to: 'm', ms: 1200, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 800, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 400, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 600, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'triceps', 'frontDelts'],
   };
   F.closeGrip = {
     view: 'side', pin: ON_BENCH, key: 'b', equip: BB(22.5),
@@ -1177,9 +1187,11 @@
     rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
   };
   F.inclineSmith = {
-    view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'smith', x: -30, h: 138 }],
-    poses: { a: inc([-30, -143], 1), b: inc([-30, -97], 0.72) },
-    rep: ec('a', 'b'), muscles: ['chest', 'frontDelts', 'triceps'],
+    view: 'side', pin: ON_INCLINE, key: 'b', equip: BB(20), props: [INCLINE, { type: 'smith', x: -25.5, h: 138 }],
+    poses: { a: inc([-25.5, -142.5], 1), m: inc([-25.5, -106], 0.65), b: inc([-25.5, -89], 0.72) },
+    rep: [{ to: 'm', ms: 1200, hold: 0, ph: 'ecc', through: true }, { to: 'b', ms: 800, hold: 250, ph: 'ecc' },
+      { to: 'm', ms: 400, hold: 0, ph: 'con', through: true }, { to: 'a', ms: 600, hold: 300, ph: 'con' }],
+    muscles: ['chest', 'frontDelts', 'triceps'],
   };
   // Flyes: cable crossover (front view, high pulleys), pec deck (front view, seated), dumbbell fly
   // on a flat bench (top view, like the floor fly).
@@ -1265,6 +1277,13 @@
     rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes', 'lowerBack'],
   };
   F.rdlDB = merge(F.rdlBB, { equip: DB2S });
+  // The same hinge on one leg, the other foot's toes down behind for balance.
+  const KICKSTAND = { lF: { flat: false, a: 40 }, ik: { anF: [-20, -14] } };
+  F.staggerRdl = {
+    view: 'side', pin: { joint: 'hip' }, key: 'b', equip: KB2, equipBy: { db: DB2S },
+    poses: { a: merge(hinge([1.5, -92.5], 4, 0, [10, -86]), KICKSTAND), b: merge(hinge([-30, -85], 64, -18, [6, -50]), KICKSTAND) },
+    rep: ec('a', 'b'), muscles: ['hamstrings', 'glutes'], uni: true, leadLimbs: ['lN'],
+  };
   F.deadliftBB = {
     view: 'side', pin: { joint: 'hip' }, key: 'a', equip: BB(22.5),
     poses: { a: hinge([-34.1, -63.1], 70.3, -24, [9, -22.5]), b: hinge([1.5, -92.5], 0, 0, [10, -86]) },
@@ -1317,8 +1336,6 @@
   };
   // Calf raises: balls of the feet on a step, the body rises as the heels lift.
   const STEP = { type: 'box', x: 10, w: 30, h: 10 };
-  const ON_STEP = { joint: 'toN', at: [18, -13.5] };
-  const calf = (fd) => ({ t: 0, lN: { h: 0, k: 0, fd }, aN: { s: 4, e: 6 } });
   // The front of each foot stays on the step's back edge (the toes 1 in from it), the heels off it:
   // level with the step at the bottom, high at the top. The ankles swing about the toes (the
   // figure's foot doesn't bend, so it turns about its front), and the body leans just enough to keep
@@ -1331,12 +1348,13 @@
     },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
   };
+  // On a Smith machine the bar goes straight up its rail (x 0), on his upper back; his feet as above.
   F.calfSmith = {
-    view: 'side', pin: ON_STEP, key: 'b', props: [STEP, { type: 'smith', x: -8.7, h: 128 }],
+    view: 'side', pin: { joint: 'traps' }, key: 'b', props: [STEP, { type: 'smith', x: 0, h: 128 }],
     equip: BB(20, { hold: 'traps' }),
     poses: {
-      a: merge(calf(112), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
-      b: merge(calf(58), { sc: ARMS(0.8, 0.42), ik: { hdN: 'traps' } }),
+      a: { at: [0, -149.5], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 90 }, ik: { anN: [-5.5, -17.6], hdN: 'traps' } },
+      b: { at: [0, -159.2], t: 6, sc: ARMS(0.8, 0.42), lN: { fd: 50 }, ik: { anN: [3.25, -26.4], hdN: 'traps' } },
     },
     bend: { hdN: 1, hdF: 1 },
     rep: ce('a', 'b', { con: 900, holdB: 700, ecc: 1600 }), muscles: ['calves'],
@@ -1434,6 +1452,7 @@
       m: { t: -6, lN: { flat: true }, sc: { uaN: 0.85, uaF: 0.85 }, ik: { anN: [46, -8], hdN: [5.5, -135] } },
       b: { t: -6, lN: { flat: true }, sc: { uaN: 1, uaF: 1 }, ik: { anN: [46, -8], hdN: [-1, -158] } },
     },
+    bend: { hdN: -1, hdF: -1 }, // elbows under the hands, a little in front
     rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con' }, { to: 'b', ms: 500, hold: 250, ph: 'con' }, { to: 'm', ms: 1000, hold: 0, ph: 'ecc' }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
     muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
@@ -1978,11 +1997,11 @@
     cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Hands on the wall, rise onto the balls of your feet.', 'Let your heels drop to the floor with a firm thud.'],
     mistake: 'Landing on stiff, locked knees.',
     rep: [{ to: 'b', ms: 600, hold: 150, ph: 'con' }, { to: 'a', ms: 160, hold: 450, ph: 'ecc' }] });
-  move('imp_stamp', 'march', { ...IMPACT, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
+  move('imp_stamp', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
     cues: ['10 stamps, then walk 15 seconds. Repeat.', 'Lift one knee, then stamp that foot down firmly.', 'Swap feet each time and stand tall.'],
     mistake: 'Stamping so hard it jars your back.',
     rep: [{ to: 'b', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }, { to: 'c', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }] });
-  move('imp_jog', 'march', { ...IMPACT, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
+  move('imp_jog', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
     cues: ['20 jogging steps, then walk 15 seconds. Repeat.', 'Light, quick steps on the balls of your feet.', 'Let each heel touch down, arms relaxed.'],
     mistake: 'Leaning forward as you speed up.',
     rep: cyc(['b', 'a', 'c', 'a'], 190, 30) });
@@ -2116,7 +2135,7 @@
   move('incline_walk', 'inclineWalk', { ...G_COND, name: 'Incline walk', req: ['treadmill'], range: [30, 60], start: 30, joints: ['ankle'],
     cues: ['Steep incline, brisk walking pace.', 'Stand tall and let your arms swing.', 'Hands off the rails.'], mistake: 'Holding the rails and leaning back.' });
   // Starting loads for the home moves the gym pools reuse (per dumbbell or kettlebell).
-  for (const [id, r] of Object.entries({ sq_goblet: 0.2, gl_thrust: 0.2, row_db: 0.12, rear_fly: 0.05, raise: 0.06, curl_std: 0.08 })) MOVES[id].ratio = r;
+  for (const [id, r] of Object.entries({ sq_goblet: 0.2, gl_thrust: 0.2, row_db: 0.12, rear_fly: 0.05, raise: 0.06, curl_std: 0.08, curl_hammer: 0.08, tri_oh: 0.12 })) MOVES[id].ratio = r;
 
   /* ------------------------------------------------------------------ ladders */
   // Rungs are listed easiest → hardest; each user only sees the rungs their equipment allows.
@@ -2143,7 +2162,7 @@
     finisher: { name: 'Finishers', group: 'conditioning', rungs: ['fin_march', 'fin_step_jacks', 'fin_pulse', 'fin_toss', 'fin_swing', 'fin_climbers', 'fin_squat_thrust', 'fin_jacks', 'fin_slam', 'fin_burpee', 'fin_swing1'] },
     // 1.15's second exercises for the arms (since: 15, as their moves): hammer curls beside curls
     // (the forearm and the muscle under the biceps), close-grip push-ups beside overhead extensions.
-    hammer: { name: 'Hammer curls', group: 'biceps', since: 15, rungs: ['curl_hammer', 'curl_hammer_slow'] },
+    hammer: { name: 'Hammer curls', group: 'biceps', since: 15, rungs: ['curl_hammer', 'curl_hammer_slow', 'curl_conc'] },
     triPush: { name: 'Close-grip push-ups', group: 'triceps', since: 15, rungs: ['tri_close_incline', 'tri_close_knee', 'tri_diamond'] },
     // Impact for bones: open only when a plan needs it (alt, src/access.js), gentlest first.
     impact: { name: 'Impact for bones', group: 'impact', alt: true, rungs: ['imp_heel', 'imp_stamp', 'imp_jog'] },
@@ -2167,6 +2186,12 @@
     raiseG: { name: 'Lateral raise', group: 'shoulders', gym: true, iso: true, rungs: ['raise_cable', 'raise'] },
     curlG: { name: 'Biceps', group: 'biceps', gym: true, rungs: ['curl_bb', 'curl_incline', 'curl_cable', 'curl_std'] },
     triG: { name: 'Triceps', group: 'triceps', gym: true, rungs: ['pushdown_cable', 'oh_ext_cable', 'skull_ez', 'cg_bench', 'dip_bar'] },
+    // 1.17's second exercises for the arms at a gym (since: 17, as the home ones are 15): a hammer curl
+    // beside the bar, and the overhead extension that grows the triceps' long head most (Maeo et al.
+    // 2023) beside the pushdown. Until then the second came from the home ladders: a towel hold, a
+    // chair dip.
+    curl2G: { name: 'Biceps, second exercise', group: 'biceps', gym: true, since: 17, rungs: ['curl_hammer', 'curl_cable', 'curl_incline'] },
+    tri2G: { name: 'Triceps, second exercise', group: 'triceps', gym: true, since: 17, rungs: ['oh_ext_cable', 'tri_oh', 'skull_ez', 'cg_bench'] },
     absG: { name: 'Core', group: 'abs', gym: true, rungs: ['cable_crunch', 'hang_knee', 'pallof'] },
     cardioG: { name: 'Cardio', group: 'conditioning', gym: true, rungs: ['rower_int', 'bike_int', 'incline_walk'] },
   });
@@ -2189,14 +2214,28 @@
   // deadlift. nameOf(m, eq) says it for a kit; a move's own name follows GH.moves.kit, the home kit
   // the brain last planned for (the person's own, in the app), so every screen says the same.
   const NAME_BY = { hg_deadlift: { db: 'Dumbbell deadlift' }, rear_high_pull: { db: 'Dumbbell high pull' } };
-  function nameOf(m, eq) {
+  // (key: what it's done with, where the brain has chosen between the two, src/brain.js keyOf.)
+  function nameOf(m, eq, load) {
     const by = NAME_BY[m.id];
-    const key = by && eq ? loadFor(m, eq) : null;
+    const key = by ? load || (eq ? loadFor(m, eq) : null) : null;
     return by ? (key && by[key]) || by.base : m.name;
   }
   for (const id of Object.keys(NAME_BY)) {
     NAME_BY[id].base = MOVES[id].name;
     Object.defineProperty(MOVES[id], 'name', { enumerable: true, configurable: true, get() { return nameOf(this, GH.moves.kit); } });
+  }
+
+  // 1.17: one dumbbell or a pair (equipment.pair, false for one). PAIR: the moves that need one in each
+  // hand; with one they give way to a one-arm version or another rung (src/brain.js rungs). The
+  // others that hold two (a goblet squat, a deadlift, a weighted crunch) are done with both hands on
+  // the one. dbWord(m, eq): "dumbbell" or "dumbbells", for a weight's label.
+  const PAIR = new Set(('curl_hammer curl_std curl_slow curl_half curl_hammer_slow tri_skull chest_press chest_press_slow chest_fly chest_press_half '
+    + 'row_db row_slow row_pause row_half rear_fly rear_fly_slow rear_fly_pause press_db press_db_slow raise raise_slow raise_half raise_pause').split(' '));
+  const DB_WORD = Object.create(null);
+  function dbWord(m, eq) {
+    if (!m || (eq && eq.pair === false) || m.two) return 'dumbbell';
+    if (DB_WORD[m.id] == null) { const e = (forPerson(m, { db: [1], kb: [] }).equip || []).find((x) => x.type === 'db'); DB_WORD[m.id] = e && e.hands === 'both' ? 'dumbbells' : 'dumbbell'; }
+    return DB_WORD[m.id];
   }
 
   // Warm-ups: `all` is every one (upper body first); the brain picks the ones that suit the day's
@@ -2272,9 +2311,15 @@
   }
   // A move with its drawn equipment (and props, e.g. a band on a door instead of a cable tower)
   // switched to what this person has.
-  function forPerson(m, eq) {
-    const load = loadFor(m, eq);
-    const equip = load && m.equipBy && m.equipBy[load];
+  // (key: the weight the brain chose where they have both, src/brain.js keyOf.)
+  function forPerson(m, eq, key) {
+    const load = key && m.load && m.load.split('|').includes(key) ? key : loadFor(m, eq);
+    let equip = load && m.equipBy && m.equipBy[load];
+    // (One dumbbell rather than a pair, held in both hands: the figure has the one, `one`.)
+    if (load === 'db' && eq && eq.pair === false && !PAIR.has(m.id)) {
+      const now = equip || m.equip || [];
+      if (now.some((e) => e.type === 'db' && e.hands === 'both')) equip = now.map((e) => (e.type === 'db' && e.hands === 'both' ? Object.assign({}, e, { one: true }) : e));
+    }
     const props = load && m.propsBy && m.propsBy[load];
     if (!equip && !props) return m;
     return Object.assign({}, m, equip ? { equip } : {}, props ? { props } : {}, { $flat: undefined, $tl: undefined });
@@ -2334,7 +2379,12 @@
   // A move's cues for the kit it's done with (load: 'db', 'kb', ...): a move whose figure holds a
   // dumbbell in each hand where it holds one kettlebell says so (cuesBy), so the words and the
   // picture agree.
-  const cuesFor = (m, load) => (!m ? [] : (load && m.cuesBy && m.cuesBy[load]) || m.cues || []);
+  // (eq: the kit, where there's one dumbbell rather than a pair: both hands hold it.)
+  const ONE_DB = [/(?:hold )?a dumbbell in each hand/i, 'Hold the dumbbell in both hands'];
+  const cuesFor = (m, load, eq) => {
+    const cues = !m ? [] : (load && m.cuesBy && m.cuesBy[load]) || m.cues || [];
+    return load === 'db' && eq && eq.pair === false ? cues.map((c) => c.replace(ONE_DB[0], ONE_DB[1])) : cues;
+  };
 
-  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, sideWords, countWords, cuesFor, nameOf, kit: null };
+  GH.moves = { FORMS: F, MOVES, LADDERS, WARMUP, MOBILITY, ONE_ARM, ONE_ARM15, PAIR, dbWord, has, allowed, loadFor, rungsFor, forPerson, secPerRep, mirrorFor, sideWords, countWords, cuesFor, nameOf, kit: null };
 })(typeof window !== 'undefined' ? window : globalThis);
