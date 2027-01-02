@@ -604,9 +604,11 @@ class Body:
             S[f'{name}{i + 1}{d}'] = m
 
     # ------------------------------------------------------------------ eyes
+    GLANCE = math.radians(7)  # further, white shows all round the iris, and he looks startled
+
     def gaze(self, S, c):
         """An eye's turn about its middle c (at rest): he looks ahead, at the floor in front of him when
-        he faces down, at the ceiling on his back. Eyes only go so far from where the head points."""
+        he faces down, at the ceiling on his back. His eyes only go so far from where the head points."""
         H = S['head'].to_3x3()
         f = H @ Vector((0, -1, 0))
         eye = S['head'] @ c
@@ -621,8 +623,8 @@ class Body:
             want = Vector((f.x, f.y, 0)).normalized() + Vector((0, 0, -0.07))
         turn = f.rotation_difference(want.normalized())
         ang = turn.angle
-        if ang > math.radians(16):
-            turn = Quaternion(turn.axis, math.radians(16))
+        if ang > self.GLANCE:
+            turn = Quaternion(turn.axis, self.GLANCE)
         R = H.transposed() @ turn.to_matrix() @ H
         return about(c, R)
 

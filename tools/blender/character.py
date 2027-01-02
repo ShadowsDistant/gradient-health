@@ -470,7 +470,7 @@ def build(bundle):
     # Calm and focused: the brows a little lower and closer, the lids relaxed over the eyes.
     for sg in (1, -1):
         for at, size, move in (((1.7, -13.9, 158.9), (1.5, 2.5, 1.0), (-0.07, 0.03, -0.17)), ((3.9, -13.0, 159.5), (1.7, 2.5, 0.9), (0, 0.02, -0.07)),
-                               ((3.35, -13.1, 158.05), (1.7, 1.6, 0.42), (0, -0.01, -0.085)), ((3.3, -13.0, 156.75), (1.6, 1.6, 0.42), (0, -0.01, 0.055))):
+                               ((3.35, -13.1, 158.0), (1.7, 1.6, 0.42), (0, -0.01, -0.17)), ((3.3, -13.0, 156.75), (1.6, 1.6, 0.42), (0, -0.01, 0.055))):
             d = np.linalg.norm((raw - np.array(at) * (sg, 1, 1)) / size, axis=1)
             q += np.exp(-d ** 2)[:, None] * np.array(move) * (sg, 1, 1)
     set_verts(body.data, q * (posing.SIZE * posing.CM))

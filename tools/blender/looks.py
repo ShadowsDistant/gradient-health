@@ -305,14 +305,15 @@ def eye():
     n.put(v.inputs[0], n.mul(ang, 3.0))
     n.put(v.inputs[1], n.mul(r, 1.2))
     streak = n.noise(v.outputs[0], 2.6, 3.0)
-    iris = n.mix(n.ramp(streak, 0.3, 0.7), (0.040, 0.019, 0.008), (0.150, 0.072, 0.028))
-    iris = n.mix(n.ramp(r, 0.34, 0.45), iris, (0.012, 0.007, 0.005))
+    iris = n.mix(n.ramp(streak, 0.3, 0.7), (0.030, 0.014, 0.006), (0.085, 0.040, 0.016))
+    iris = n.mix(n.ramp(r, 0.36, 0.48), iris, (0.012, 0.007, 0.005))
     iris = n.mix(n.ramp(r, 0.175, 0.155), iris, (0.001, 0.001, 0.001))
-    white = n.mix(n.ramp(r, 0.55, 1.0), (0.66, 0.62, 0.58), (0.50, 0.33, 0.28))
-    col = n.mix(n.ramp(r, 0.440, 0.475), iris, white)
+    # No brighter than the face round it: whiter than that, he'd stare.
+    white = n.mix(n.ramp(r, 0.55, 1.0), (0.40, 0.34, 0.29), (0.30, 0.20, 0.165))
+    col = n.mix(n.ramp(r, 0.475, 0.510), iris, white)
     # The catchlight, where a soft key from up and to one side would sit on the cornea.
     spot = n.math('SQRT', n.add(n.math('POWER', n.add(x, 0.13), 2.0), n.math('POWER', n.sub(z, 0.17), 2.0)))
-    n.principled(Base_Color=col, Roughness=0.4, Specular_IOR_Level=0.35, Coat_Weight=0.8, Coat_Roughness=0.03, Coat_IOR=1.36, Emission_Color=(1, 1, 1), Emission_Strength=n.ramp(spot, 0.070, 0.035, 0.0, 0.8))
+    n.principled(Base_Color=col, Roughness=0.4, Specular_IOR_Level=0.35, Coat_Weight=0.4, Coat_Roughness=0.03, Coat_IOR=1.36, Emission_Color=(1, 1, 1), Emission_Strength=n.ramp(spot, 0.070, 0.035, 0.0, 0.45))
     return m
 
 
