@@ -71,5 +71,51 @@
       }
     },
     "notes": "The bake's arms hang; hands on hips is how the unloaded move is taught, and they show the hips staying level. He also sinks until the back knee is about 3 cm off the floor (drop)."
+  },
+  "thrust1": {
+    "source": "ACE Exercise Library: Hip thrust, single leg, no weight (upper back on the bench, the hands on the hips to feel them stay level)",
+    "poses": {},
+    "hold": {
+      "N": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      },
+      "F": {
+        "on": "hips",
+        "hand": {
+          "hips": 1
+        }
+      }
+    },
+    "notes": "The weighted thrust's hands hold the weight over the hips; with none they hung in the air beside them."
+  },
+  "latRaise1": {
+    "source": "NSCA Exercise Technique Manual for Resistance Training 4th ed.: Dumbbell lateral raise, one arm, the other hand braced against an upright or a wall",
+    "poses": {},
+    "hold": {
+      "F": {
+        "at": [
+          -52.5,
+          136,
+          6
+        ],
+        "fingers": [
+          0,
+          0.94,
+          0.34
+        ],
+        "palm": [
+          -1,
+          0,
+          0
+        ],
+        "hand": {
+          "flat": 1
+        }
+      }
+    },
+    "notes": "The bake's free hand hung down the wall from its wrist; the move's first cue is to hold the wall."
   }
 }

@@ -692,18 +692,18 @@
   "bytes": 145
  },
  "climbers": {
-  "hash": "1bqfvx2jac9",
-  "inputs": "yqenl0l00i",
+  "hash": "d9q3n2dj59",
+  "inputs": "1zdiwe8nuot",
   "form": "climbers",
   "moves": [
    "fin_climbers"
   ],
-  "keys": "b>x:8 x>a:8",
+  "keys": "b>x:9 x>a:9",
   "off": [
    0.21,
-   0.7
+   0.6
   ],
-  "bytes": 582
+  "bytes": 1140
  },
  "clockReach": {
   "hash": "lmyz0co5o8",
@@ -1886,17 +1886,17 @@
  },
  "legCurlDB": {
   "hash": "27f38a7vk8w",
-  "inputs": "1zmz3xci96s",
+  "inputs": "chmrwsjq79",
   "form": "legCurlDB",
   "moves": [
    "leg_curl_db"
   ],
   "keys": "a>b:2",
   "off": [
-   0.05,
+   0.03,
    0.7
   ],
-  "bytes": 186
+  "bytes": 188
  },
  "legExt": {
   "hash": "hhqweb90jm",
@@ -3466,11 +3466,25 @@
   "bytes": 1945
  },
  "situp": {
-  "hash": "1tgq1bilg38",
-  "inputs": "kzsc7ok4dl",
+  "hash": "22syxn7617s",
+  "inputs": "wkn09zr651",
   "form": "situp",
   "moves": [
    "abl_situp"
+  ],
+  "keys": "a>b:2",
+  "off": [
+   0.03,
+   0.9
+  ],
+  "bytes": 163
+ },
+ "situp@ball": {
+  "hash": "mdwxbs2zq7",
+  "inputs": "1yw0j9ag9bp",
+  "form": "situp",
+  "moves": [
+   "abl_situp@ball"
   ],
   "keys": "a>b:2",
   "off": [
@@ -3479,23 +3493,9 @@
   ],
   "bytes": 163
  },
- "situp@ball": {
-  "hash": "tu2t6ym547",
-  "inputs": "2cejslftebk",
-  "form": "situp",
-  "moves": [
-   "abl_situp@ball"
-  ],
-  "keys": "a>b:4",
-  "off": [
-   0.04,
-   0.8
-  ],
-  "bytes": 290
- },
  "situp@db": {
-  "hash": "1djgns68zks",
-  "inputs": "16cai8wkhnn",
+  "hash": "s1umz22b7q",
+  "inputs": "1yj53s5h671",
   "form": "situp",
   "moves": [
    "abl_situp@db"
@@ -3503,7 +3503,7 @@
   "keys": "a>b:2",
   "off": [
    0.03,
-   0.9
+   0.7
   ],
   "bytes": 161
  },
@@ -4095,18 +4095,18 @@
   "bytes": 378
  },
  "thrust1": {
-  "hash": "3jz2zjxlv",
-  "inputs": "1s4lcghqn6r",
+  "hash": "djuzshfaj0",
+  "inputs": "1uzbbtm1fo8",
   "form": "thrust1",
   "moves": [
    "gl_thrust1"
   ],
   "keys": "a>b:3",
   "off": [
-   0.06,
-   1
+   0.07,
+   0.9
   ],
-  "bytes": 267
+  "bytes": 256
  },
  "thrustBB": {
   "hash": "21zq1crx411",

@@ -346,7 +346,7 @@
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['glutes', 'hamstrings'],
   };
   F.bridge1 = merge(F.bridge, { poses: { a: { lF: { h: 70, k: 0, flat: false, a: 10 } }, b: { lF: { h: 88, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
-  F.thrust1 = merge(F.thrust, { equip: [], poses: { a: { lF: { h: 110, k: 0, flat: false, a: 10 } }, b: { lF: { h: 150, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
+  F.thrust1 = merge(F.thrust, { equip: [], poses: { a: { lF: { h: 98, k: 0, flat: false, a: 10 } }, b: { lF: { h: 85, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
 
   // Calf raises on the floor: pinned at the toe tip, the heel lifts as the foot tips up onto its ball.
   const CALF_FLAT = { at: [16, -8], lN: { h: 0, k: 0, fd: 90 } };
@@ -729,8 +729,9 @@
     view: 'side', pin: SUPINE_HIP, key: 'b', props: [{ type: 'box', x: 48, w: 62, h: 45 }],
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side' }], ball: BALL },
     poses: {
-      a: sup({ aN: { s: 10, e: 82 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
-      b: sup({ t: -12, n: 4, aN: { s: 10, e: 82 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
+      // The weight stays at the chest, as in the crunches, clear of the couch at the top.
+      a: sup({ aN: { s: 25, e: 115 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
+      b: sup({ t: -12, n: 4, aN: { s: 25, e: 115 }, lN: { flat: false, a: 0 }, ik: { anN: [52, -8] } }),
     },
     rep: ce('a', 'b', { con: 1100, ecc: 2000 }), muscles: ['abs', 'hipFlexors'],
   };
@@ -836,12 +837,13 @@
     rep: cyc(['b', 'a'], 380, 40), muscles: ['calves', 'sideDelts'],
   };
   F.climbers = {
-    view: 'side', pin: { joint: 'hdN', at: [124, -3] }, key: 'b',
+    view: 'side', pin: { joint: 'hip', at: [76, -43.8] }, key: 'b',
     poses: {
-      a: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 111, k: 130, flat: false, a: 30 }, lF: { h: 0, k: 0, flat: false, a: 0 } },
-      b: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 0, k: 0, flat: false, a: 0 }, lF: { h: 111, k: 130, flat: false, a: 30 } },
-      // Mid-switch: both knees under the hips with the feet kicked up, so nothing scrapes the floor.
-      x: { t: 71, n: -8, aN: { s: 71, e: 0 }, lN: { h: 71, k: 120, flat: false, a: 30 } },
+      // The push-up's top position, palms flat on the floor.
+      a: { t: 71, n: -8, ik: { hdN: [124, -3] }, lN: { h: 111, k: 134, flat: false, a: 30 }, lF: { h: 0, k: 0, flat: false, a: 0 } },
+      b: { t: 71, n: -8, ik: { hdN: [124, -3] }, lN: { h: 0, k: 0, flat: false, a: 0 }, lF: { h: 111, k: 134, flat: false, a: 30 } },
+      // Mid-switch: the hips hop up a little and both knees pass under them with the feet kicked up, so nothing scrapes the floor.
+      x: { at: [76, -50.5], t: 78, n: -8, ik: { hdN: [124, -3] }, lN: { h: 78, k: 120, flat: false, a: 30 } },
     },
     rep: [{ to: 'x', ms: 160, hold: 0, ph: 'move' }, { to: 'a', ms: 200, hold: 60, ph: 'move' }, { to: 'x', ms: 160, hold: 0, ph: 'move' }, { to: 'b', ms: 200, hold: 60, ph: 'move' }],
     muscles: ['abs', 'hipFlexors', 'frontDelts'],

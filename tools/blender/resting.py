@@ -1,6 +1,7 @@
 """Rests him on the floor. The bakes' figure is thin: its trunk lies on the mat where his would be sunk
 5 cm into it, and its hands are slabs that lie on edge. `settle(d)` raises what his own skin has under
-the floor, joint by joint, and lays a hand that comes down to the floor flat on it. render.py's
+the floor, joint by joint, lowers what rests just over it (hips he sits on, a knee he kneels on, a foot
+or a hand that lies there), and lays a hand that comes down to the floor flat on it. render.py's
 ease_joints calls it, so the renders and every check see the same man.
 """
 import os
@@ -13,6 +14,8 @@ import posing
 
 SINK = 0.8  # cm: how far flesh may be under the mat's top before he's raised (it gives as much, lying down)
 SHOE = 1.0  # and a shoe's sole
+OVER = 1.5  # cm over the floor that don't show on a phone, and how much a part that rests moves at most
+NEAR = 4.5  # and how near the floor what rests on it is (a foot he only holds up is higher)
 STEP = 5  # every how manieth point of his skin is looked at
 few = {}  # the figure's: {file: (points, weights, names, joint, side)}
 
@@ -121,12 +124,17 @@ def laid(j, s, w):
     return [a.x, a.y, a.z, a.w]
 
 
+def grips(d):
+    """The hands that are on something."""
+    held = set() if not d.get('equip') else {'hd' + s for e in d['equip'] if e.get('hold') != 'feet' for s in ('NF' if e.get('hands') == 'both' else e.get('hands') or 'N')}
+    return held | {'hd' + s for s in (d.get('spine') or {}).get('hold', {})}
+
+
 def settle(d, spread):
     """Raises him in every picture. spread: render.py's, to ease what it does over the rep."""
     U = d['unique']
     B = points()[0]
-    held = set() if not d.get('equip') else {'hd' + s for e in d['equip'] if e.get('hold') != 'feet' for s in ('NF' if e.get('hands') == 'both' else e.get('hands') or 'N')}
-    held |= {'hd' + s for s in (d.get('spine') or {}).get('hold', {})}
+    held = grips(d)
     import render
     # Only hands that come all the way down: one at his temple, lying face down, stays there.
     down = {s for s in 'NF' if 'hd' + s not in held and min(near_floor(u['j'], s) for u in U) < 5.5}
@@ -137,14 +145,27 @@ def settle(d, spread):
                 u['j'].setdefault('lay', {})[s], u['j']['q']['hd' + s] = float(v), laid(u['j'], s, float(v))
     # (Gear decides what a hand on a bar does, later.)
     hands = render.Stage._hands(_Of(d))
-    all_ = []
+    feet = [render.feet_down(d, i) for i in range(len(U))]
+    at = lambda i, L: heights(d, B, raised(U[i]['j'], L, U[i]['held']), i, hands[i], feet[i])
+    d['$raised'] = {}
+    _out_of(d, at, spread)
+    for _ in range(2):  # (a knee goes where his hips put it, so once more for what's left)
+        L = rests([at(i, {}) for i in range(len(U))], [u['j'] for u in U], held)
+        if not L:
+            break
+        V = spread(d, 45.0) @ np.array(list(L.values())).T
+        _move(d, [dict(zip(L, v.tolist())) for v in V])
+        _out_of(d, at, spread)
+
+
+def _out_of(d, at, spread):
+    """Raises what's in the floor."""
+    U, all_ = d['unique'], []
     for i, u in enumerate(U):
         L = {}
-        feet = render.feet_down(d, i)
         for _ in range(4):
-            got = heights(d, B, raised(u['j'], L, u['held']), i, hands[i], feet)
             need = {}
-            for k, z in got.items():
+            for k, z in at(i, L).items():
                 by = -z - (SHOE if k[:2] == 'an' else SINK)
                 if by > 0.02 and not (k[:2] == 'wr' and 'hd' + k[2] in u['held']):
                     need[k] = by
@@ -156,7 +177,6 @@ def settle(d, spread):
                 L[k] = L.get(k, 0) + v
         all_.append(L)
     keys = sorted({k for L in all_ for k in L})
-    d['$raised'] = {k: max(L.get(k, 0) for L in all_) for k in keys}
     if not keys:
         return
     K = spread(d, 45.0)
@@ -164,9 +184,40 @@ def settle(d, spread):
     V = K @ need
     for _ in range(4):  # (eased, but never much less than it takes)
         V += K @ np.maximum(need - V, 0)
-    for u, v in zip(U, V):
+    _move(d, [dict(zip(keys, v.tolist())) for v in V])
+
+
+def rests(H, J, held):
+    """What rests just over the floor and not on it, and how far it goes down in each picture (cm, less
+    than nothing). H: each picture's heights. J: its joints, as the bake has them."""
+    H, n = {k: np.array([h[k] for h in H]) for k in H[0]}, len(H)
+    still = lambda k: OVER < H[k].min() and H[k].max() < NEAR and np.ptp([j[k] for j in J], 0).max() < 2 * OVER
+    hip = np.array([j['hip'][1] for j in J])
+    L = {}
+    # Hips that he sits or lies on, and may roll on, stay down all along.
+    sits = np.maximum(H['hip'] - (hip - hip.min()), 0)
+    if OVER < sits.max() and H['hip'].max() < NEAR + OVER:
+        L['hip'] = -sits
+    elif H['hip'].min() > NEAR + OVER:
+        down = [H['kn' + s].min() for s in 'NF' if still('kn' + s)]
+        if down:  # he kneels: all of him goes down with his knees
+            L['hip'] = np.full(n, -min(down))
+    if L:  # (his chest too, unless he lies on it)
+        L['neck'] = np.maximum(L['hip'], -np.maximum(np.min([H[k] for k in ('neck', 'head', 'shN', 'shF')], 0), 0))
+    for s in 'NF':
+        for k in ('an', 'wr'):
+            if still(k + s) and not (k == 'wr' and 'hd' + s in held):
+                L[k + s] = np.full(n, -H[k + s].min())
+    return L
+
+
+def _move(d, lifts):
+    """Every picture's joints raised by its L, and what his hands hold with them."""
+    for u, L in zip(d['unique'], lifts):
         was = u['j']
-        u['j'] = raised(was, dict(zip(keys, v.tolist())), u['held'])
+        u['j'] = raised(was, L, u['held'])
+        for k, v in L.items():
+            d['$raised'][k] = max(d['$raised'].get(k, -1e9), v)
         for e, old in zip(u['j'].get('eq') or [], was.get('eq') or []):
             by = [u['j']['wr' + s][1] - was['wr' + s][1] for s in (e['part'] if e.get('part') in ('N', 'F') else 'NF' if e.get('hands') == 'both' else e.get('hands') or '')]
             if by:
@@ -181,6 +232,14 @@ def sunk(g):
     """What of him is in the floor, with his kit (g: its gear), or None."""
     worst = min((z, k, i) for i in range(len(g.d['unique'])) for k, z in lowest(g.d, g.pose(i)).items())
     return f"his {PART[worst[1].rstrip('NF')]} is {-worst[0]:.1f} cm in the floor at picture {worst[2]}" if worst[0] < -DEEP else None
+
+
+def over(g):
+    """What of him rests over the floor and not on it, with his kit, or None."""
+    n = range(len(g.d['unique']))
+    L = {k: -v.min() for k, v in rests([lowest(g.d, g.pose(i)) for i in n], [g.d['unique'][i]['j'] for i in n], grips(g.d)).items()}
+    k = max(L, key=L.get, default=None)
+    return k and f"his {PART.get(k) or PART[k[:2]]} {'are' if k == 'hip' else 'is'} {L[k]:.1f} cm over the floor"
 
 
 class _Of:
