@@ -34,6 +34,7 @@ MID = curve(Y, [-4.4, -4.5, -4.75, -5.0, -5.2, -5.45, -5.75, -5.95, -5.95, -5.75
 LOW = curve([-7.6, -6.2, -3.5, 13.0, 16.5, 19.3], [-7.35, -7.85, -8.0, -8.0, -7.75, -6.85])   # the sole's underside
 TOP = curve([4.0, 6.0, 8.5, 11.5, 14.2, 16.6, 18.4, 19.3], [0.75, -0.25, -1.9, -3.25, -4.0, -4.4, -4.8, -5.15])  # the upper's ridge
 COLLAR = curve([-7.6, -6.4, -4.5, -1.5, 2.0, 4.4], [1.9, 1.6, 0.2, -0.75, -0.2, 0.75])  # the collar's edge
+HEEL = 0.7  # how far the heel rounds out behind its first row
 OPEN = curve([-7.6, -6.4, -4.5, -1.5, 1.5, 4.4], [1.5, 2.3, 3.2, 3.75, 3.7, 3.0])  # half the collar's width
 
 
@@ -147,6 +148,22 @@ def upper():
                 row.append((cx + sg * x, yy, z))
         rows.append(row)
     v, f = grid(rows)
+    # Round the back of the heel, from the outer side of its first row to the inner one: wall, padded
+    # edge and lining.
+    back = 9
+    old = list(range(m // 2)), [m - 1 - j for j in range(m // 2)]
+    ids = []
+    for a, b in zip(*old):
+        (xa, ya, za), (xb, yb, zb), k = v[a], v[b], abs(u[a])
+        deep = HEEL * (min(1, 0.2 + 3 * (1 - k)) if k > 0.42 else 0.45 + 0.55 * max(0, (k - 0.26) / 0.16))  # (the foam's under its foot)
+        line = [a]
+        for j in range(1, back):
+            q = j / back
+            line.append(len(v))
+            v.append((xa + (xb - xa) * q, ya + (yb - ya) * q - deep * abs(xa - xb) / 3 * math.sin(q * math.pi) ** 0.8, za + (zb - za) * q))
+        ids.append(line + [b])
+    for p, q in zip(ids, ids[1:]):
+        f += [(p[j], q[j], q[j + 1], p[j + 1]) for j in range(back)]
     return v, f
 
 

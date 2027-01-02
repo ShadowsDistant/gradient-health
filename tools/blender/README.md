@@ -166,7 +166,8 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
   Skin more than `UNDER` inside an edge of the clothes isn't drawn (`character.hide_covered`), and with an
   arm up `render.py` hides what of the bare arm folds back under the sleeve, whose hem stays a ring round
-  it. In the fold of the hip the top lies over whatever is only just above it (`into_crease`).
+  it and never stands further off it than `SNUG`. In the fold of the hip the top lies over whatever is only just above it (`into_crease`), and where it
+  does go in under the shorts the two meet along an even line (`meet`, done for each picture as it's posed).
 - **`render.py`'s `ease_joints`** gets one move's joints ready for him, for everything that poses him (the
   checks and the kit too). The bakes' limbs snap: one that locks straight stops dead a few pictures before
   the body, a foot lands from 10 cm up in one picture. Each joint is eased over 45 ms along the way the body
@@ -186,7 +187,9 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     the top of the picture, or any of him within 1% of another edge.
   - **`clothes.py`**: the moves where skin or shorts would show through the top, where its outline turns a
     sharp corner, and where it's spiked, folded through itself or off his neck. It casts the clip camera's
-    own rays, so its counts are in pixels of the clip.
+    own rays, so its counts are in pixels of the clip. On its own it looks at four poses of a move; with
+    `--every` it works the clothes out as the clip has them and looks at every picture, which is what finds
+    a fault that only comes as he drops or folds quickly.
 - **`views.json`**: `"family or move": [azimuth, elevation, "why"]`. 0 is in front of a front-view move and
   his right side in a side-view one (90 his front, -90 his back). Alike moves get alike cameras. The third
   value is only for a camera that can't show the muscle and shouldn't try (a step-touch works the side of
@@ -290,11 +293,12 @@ settings: which moves to check, which to render, how many samples, how many mach
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
    `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,
    `strip.jpg` to look at, the camera and the timings. Running the failed jobs again skips what's uploaded.
-3. **check** runs every gate over the moves in `check`, clothes included, and **summary** writes what
-   finished, what didn't and why, with the sizes, on the run's page and in `report-<label>`.
+3. **check** runs every gate over the moves in `check`, on ten machines, with the clothes looked at in every
+   picture, and **summary** writes what finished, what didn't and why, with the sizes, on the run's page and
+   in `report-<label>`.
 
 The same tools run here: `render_entry.py figure.blend in/curl1.json out/curl1` is one move from start to
-finish, and `gates.py figure.blend in gates.json --clothes --jobs=4` every check.
+finish, and `gates.py figure.blend in gates.json --clothes=every --jobs=4` every check.
 
 `test/figureclip.mjs` checks the exporter, the spine sources, the cameras and `shade`, without Blender.
 To change how he looks, change `looks.py`, `hair.py` or `garments.py` and build him again. To fix how a
