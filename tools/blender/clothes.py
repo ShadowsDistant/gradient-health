@@ -14,7 +14,10 @@ them. It looks for
   skin     more than SKIN pixels (of the clip's 960 by 720) of skin that belongs under the top or the shorts
            and isn't seen past an edge of them or in through one, or pressed into the mat. (A leg of the
            shorts rides up as the hip bends, as real ones do: bare thigh right past its hem, up to SLID, is
-           the hem being a little higher, not a hole. Nobody can tell it in the picture.)
+           the hem being a little higher, not a hole. Nobody can tell it in the picture. It's counted by
+           itself, as hem, and isn't held against the move.)
+  hole     more than HOLE pixels where skin should show and isn't drawn (character.hide_covered), which is
+           black: in through a leg of the shorts that stands off a bent thigh
   gray     more than GRAY pixels of the shorts showing through the top, in a gap with the top all round it
            (what's seen of it in through a leg of the shorts doesn't count as round it)
   corner   the top's outline turning a corner sharper than CORNER degrees within a couple of centimetres,
@@ -47,6 +50,7 @@ import render  # noqa: E402
 
 SKIN = 24  # pixels of the clip
 GRAY = 60  # pixels
+HOLE = 12  # pixels
 CORNER = 145  # degrees: a straight outline is 180
 COLLAR, SPIKE, FOLDED = 13, 30, 15
 W, H, STEP = 960, 720, 2  # the clip's picture, and how many of its pixels apart the looks at it are
@@ -202,9 +206,14 @@ class Look:
         that shows where there should be cloth, of the shorts showing through the top, and of the inside
         of the cloth; and the sharpest corner of the top's outline (degrees)."""
         st = self.st
-        mods = [m for m in st.body.modifiers if m.name in ('tuck', 'covered')]
-        for m in mods:
-            m.show_viewport = True
+        mods = [st.body.modifiers['tuck'], st.body.modifiers['covered']]
+        mods[0].show_viewport = True
+        bpy.context.view_layer.update()
+        ev = st.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        whole = BVHTree.FromPolygons(character.verts(me).tolist(), [tuple(p.vertices) for p in me.polygons])
+        ev.to_mesh_clear()
+        mods[1].show_viewport = True
         bpy.context.view_layer.update()
         ev = st.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
         me = ev.to_mesh()
@@ -237,7 +246,7 @@ class Look:
         xs, ys = self.around(np.concatenate([character.verts(ob.data) for ob, *_ in self.worn]))
         gx, gy = np.meshgrid(xs, ys)
         o = Vector(self.eye)
-        bare, gray, lining = (np.zeros(gx.size, bool) for _ in range(3))
+        bare, gray, lining, hem, hole = (np.zeros(gx.size, bool) for _ in range(5))
         leg = BVHTree.FromPolygons(P, [f for f, q in zip(F, legs) if q])  # (the shorts come last)
         kind, edge = np.zeros(gx.size, int), np.zeros(gx.size)
         for i, d in enumerate(self.rays(gx.ravel(), gy.ravel()).tolist()):
@@ -245,6 +254,11 @@ class Look:
             at, _, f, far = body.ray_cast(o, d)
             hits = [c.ray_cast(o, d) for c in cloth]
             first = min((h[3] for h in hits if h[0] is not None), default=1e9)
+            # Skin that isn't drawn (character.hide_covered), with nothing in front of it: a black patch. (Up a
+            # sleeve it's dark anyway.)
+            in_w, _, _, far_w = whole.ray_cast(o, d)
+            if in_w is not None and far_w < min(first, far if at is not None else 1e9) - 0.002 and cloth[1].find_nearest(in_w)[3] < cloth[0].find_nearest(in_w)[3]:
+                hole[i] = min(((h[3], h[1].dot(d) > 0) for h in hits if h[0] is not None), default=(0, True))[1]
             if at is not None and far < first:
                 kind[i] = 1
                 if st.lying and at.z < 0.002:  # (pressed into the mat)
@@ -254,7 +268,8 @@ class Look:
                         through = fans[k].ray_cast(o, d, far)[0] or leg.ray_cast(o, d, far)[0]
                         if through is None:
                             _, _, g, off = cloth[1].find_nearest(at)
-                            through = (off < SLID and self.leg[g] < EDGE) or None
+                            hem[i] = off < SLID and self.leg[g] < EDGE
+                            through = hem[i] or None
                         bare[i] |= through is None
             elif first < 1e9:
                 top, k = hits[0], 0 if hits[0][0] is not None and hits[0][3] == first else 1
@@ -270,7 +285,7 @@ class Look:
         # (In a slit or a notch of the top: a thigh that comes up against it is in front of it too.)
         gray = gray.reshape(gx.shape) & binary_closing(kind == 2, x * x + y * y <= 49)[8:-8, 8:-8]
         out = []
-        for m in (bare, gray, lining):
+        for m in (bare, gray, lining, hem, hole):
             n, c = label(m.reshape(gx.shape), np.ones((3, 3)))
             out.append(int(np.bincount(n.ravel())[1:].max()) * STEP * STEP if c else 0)
         # How much of a circle round a point of the outline he fills says how sharp it is there: half where
@@ -282,12 +297,13 @@ class Look:
         corner = float(360 * full[rim].min()) if rim.any() else 180.0
         if save:
             sharp = (rim & (360 * full < CORNER + 15))[8:-8, 8:-8]
-            np.savez(save, bare=bare.reshape(gx.shape), gray=gray.reshape(gx.shape), lining=lining.reshape(gx.shape), sharp=sharp, x=xs, y=ys)
-        return dict(zip(('skin', 'gray', 'lining', 'corner'), [*out, corner]))
+            np.savez(save, bare=bare.reshape(gx.shape), gray=gray.reshape(gx.shape), lining=lining.reshape(gx.shape), hole=hole.reshape(gx.shape), sharp=sharp, x=xs, y=ys)
+        return dict(zip(('skin', 'gray', 'lining', 'hem', 'hole', 'corner'), [*out, corner]))
 
 
-# hidden: the longest stitch, seen or not; lining: the biggest patch of the inside of the cloth that shows.
-MEASURES = ('skin', 'gray', 'corner', 'lining', 'torn', 'hidden', 'loose', 'sleeve', 'collar', 'spike', 'folded')
+# hidden: the longest stitch, seen or not; lining: the biggest patch of the inside of the cloth that shows;
+# hem: of bare thigh right past the hem of the shorts, which isn't held against them (SLID).
+MEASURES = ('skin', 'hem', 'hole', 'gray', 'corner', 'lining', 'torn', 'hidden', 'loose', 'sleeve', 'collar', 'spike', 'folded')
 
 
 def table(got):
@@ -299,6 +315,8 @@ def faults(r):
     out = []
     if r['skin'] > SKIN:
         out.append(f"skin through the cloth ({r['skin']:.0f} pixels, picture {r['at']['skin']})")
+    if r['hole'] > HOLE:
+        out.append(f"a hole where skin isn't drawn ({r['hole']:.0f} pixels, picture {r['at']['hole']})")
     if r['gray'] > GRAY:
         out.append(f"shorts through the top ({r['gray']:.0f} pixels, picture {r['at']['gray']})")
     if r['corner'] < CORNER:

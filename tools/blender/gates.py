@@ -55,6 +55,8 @@ def check(blend, src, names, clothes_too, numbers):
         for n, r in got.items():
             if clothes.faults(r):
                 out[n]['clothes'] = '; '.join(clothes.faults(r)) + f" ({len(r['failing'])} of {r['pictures']} pictures)"
+            if r['hem'] > clothes.SKIN:  # (not a fault, but not to be lost sight of either: clothes.SLID)
+                print(f"{n}: {r['hem']:.0f} pixels of thigh past the hem of the shorts, picture {r['at']['hem']}", flush=True)
         with open(numbers, 'w') as f:
             f.write(clothes.table(got))
     return out

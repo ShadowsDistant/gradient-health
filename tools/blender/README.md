@@ -194,6 +194,12 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     own rays, so its counts are in pixels of the clip. On its own it looks at four poses of a move; with
     `--every` it works the clothes out as the clip has them and looks at every picture, which is what finds
     a fault that only comes as he drops or folds quickly.
+    **The hem rule** (`SLID`): bare thigh within 3 cm of the hem of a leg of the shorts doesn't count as skin
+    through the cloth. A leg of the shorts rides up as the hip bends, as real ones do, so what's bare there
+    is a hem that sits a little higher, and in the picture that's all it looks like. It's still counted by
+    itself, as `hem`, and `gates.py` prints it. Skin with no hem near it is a hole, and has the same limit as
+    ever. **A hole** is the other way round: skin that should show in at the leg of the shorts and isn't
+    drawn (`character.hide_covered`, `UP_LEG`), which leaves a black notch at the hem.
 - **`views.json`**: `"family or move": [azimuth, elevation, "why"]`. 0 is in front of a front-view move and
   his right side in a side-view one (90 his front, -90 his back). Alike moves get alike cameras. The third
   value is only for a camera that can't show the muscle and shouldn't try (a step-touch works the side of
