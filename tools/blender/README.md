@@ -164,10 +164,14 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   (`hold`, `kit`). A family without one keeps a natural straight back.
 - **`garments.py`** cuts the top and the shorts from his own surface and drapes them for every picture.
   The drape depends only on the poses, so loops close and the way back can reuse pictures.
+  Every picture's cloth is settled by itself and then eased along the rep: settled on from the picture
+  before, one bad fold is handed on to the rest.
   Skin more than `UNDER` inside an edge of the clothes isn't drawn (`character.hide_covered`), and with an
   arm up `render.py` hides what of the bare arm folds back under the sleeve, whose hem stays a ring round
   it and never stands further off it than `SNUG`. In the fold of the hip the top lies over whatever is only just above it (`into_crease`), and where it
   does go in under the shorts the two meet along an even line (`meet`, done for each picture as it's posed).
+  Past that line the top isn't drawn (`fold_away`). Parts of the two that are more than `APART` from each other
+  as he stands never count as covering each other: folded double, the front of his shorts comes near his back.
 - **`render.py`'s `ease_joints`** gets one move's joints ready for him, for everything that poses him (the
   checks and the kit too). The bakes' limbs snap: one that locks straight stops dead a few pictures before
   the body, a foot lands from 10 cm up in one picture. Each joint is eased over 45 ms along the way the body

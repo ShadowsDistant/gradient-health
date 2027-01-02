@@ -36,7 +36,9 @@ CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
 LINE, SMOOTH = 0.006, 60  # the top is this far over or under the shorts either side of the line it goes in along (m), and that is eased this long
+FOLDED_IN = -0.5  # from here in (meet()'s side) the top is well under the shorts
 SINK = 0.020  # shorts further out than this over the top are on a leg folded up against it, not bunched under it (m)
+APART = 0.12  # parts of the top and the shorts further apart than this as he stands never cover each other (m)
 PIT = 0.022  # bare skin this far back past a sleeve's hem is inside the sleeve (m)
 
 
@@ -59,11 +61,12 @@ def iron(m, X, passes=4):
     return X
 
 
-def meet(m, x, skirt, shorts, worn, off):
+def meet(m, x, skirt, shorts, worn, off, far):
     """Where the top goes in under the shorts, in the fold of a bent hip, the line they meet along is a
     smooth one: which of the two is outside is evened out along the cloth, which fills narrow gaps too.
     m, x: the top and its points; skirt: which of those can reach the shorts; shorts, worn: the shorts and
-    theirs; off: the faces of the shorts that don't count (their edges, and the band that's always inside).
+    theirs; off: the faces of the shorts that don't count (their edges, and the band that's always inside);
+    far: how far apart points of the top and faces of the shorts are as he stands.
     Gives the top's points and, for each, 1 (outside) to -1 (inside)."""
     tree = BVHTree.FromPolygons([tuple(p) for p in worn], [tuple(t) for t in shorts.tri])
     N = shorts.smooth(shorts.normals(worn), 4)[shorts.tri].mean(1)
@@ -76,7 +79,8 @@ def meet(m, x, skirt, shorts, worn, off):
         d, n = x[j] - at, N[f]
         h = np.copysign(np.linalg.norm(d, axis=1), (d * n).sum(1))
         way = (m.smooth(m.normals(x), 6)[j] * n).sum(1)
-        return h, n, (way > 0.1) & ~off[f]  # (belly and thigh face each other in the fold)
+        # (Belly and thigh face each other in the fold, and what's in front can't be what covers his back.)
+        return h, n, (way > 0.1) & ~off[f] & (far(j, f) < APART)
 
     h, _, ok = over()
     side, count = np.ones(len(x)), np.zeros(len(x))
@@ -86,10 +90,11 @@ def meet(m, x, skirt, shorts, worn, off):
         return x, np.ones(len(x))
     near = m.smooth(count, SMOOTH)
     side = m.smooth(side * count, SMOOTH) / np.maximum(near, 1e-9)
-    side = 1 - (1 - side) * np.clip((near - 0.1) / 0.3, 0, 1)  # (away from the shorts it's outside, whatever they do)
+    side[near < 0.05] = 1
     # Either side of that line the top lies smoothly along the shorts, going through them at a low angle:
     # it doesn't drop into the fold from one point to the next.
     by_line = np.clip((1 - np.abs(side)) / 0.3, 0, 1) * np.clip(4 * m.smooth((side < 0).astype(float), 16), 0, 1)  # (no inside, no line)
+    by_line *= np.clip((near - 0.05) / 0.2, 0, 1)  # (nor away from the shorts)
     to = np.clip(2.5 * side[j], -1, 1) * LINE
     for _ in range(4):
         x = x + by_line[:, None] * (m.smooth(x, 8) - x)
@@ -520,15 +525,21 @@ class Stage:
                     e, w = (character.read(self.shirt.data, k) for k in ('from_hem', 'arm'))
                     self.skirt = (e < 0.32) & (w < 0.3)
                     self.band = character.read(self.shorts.data, 'from_waist')
-                    # The front of the shorts, and the back of the top (both still as he stands).
-                    self.front = character.verts(self.shorts.data)[:, 1] < -0.04
-                    y = character.verts(self.shirt.data)[:, 1]
-                    self.back = np.array([y[list(p.vertices)].mean() > 0.03 and e[list(p.vertices)].min() > 0.06 for p in self.shirt.data.polygons])
+                    # As he stands: how far points of the top are from faces of the shorts, and which points of
+                    # the shorts are far from given faces of the top's back.
+                    X, Y = character.verts(self.shirt.data), character.verts(self.shorts.data)
+                    faces = [list(p.vertices) for p in self.shirt.data.polygons]
+                    mid = np.array([X[f].mean(0) for f in faces])
+                    back = (mid[:, 1] > 0.03) & np.array([e[f].min() > 0.06 for f in faces])
+                    Z = Y[self.under.tri].mean(1)
+                    self.apart = lambda j, f: np.linalg.norm(X[j] - Z[f], axis=1)
+                    self.through = lambda f: back[f] & (np.linalg.norm(Y - mid[f], axis=1) > APART)
                     self.off = (self.under.rim | (self.band < 0.11))[self.under.tri].any(1)
-                x, side = meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off)
+                x, side = meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off, self.apart)
                 c = self.cloth[i] = {**c, 'shirt': x, 'side': side, 'ironed': True}
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
+            self.fold_away(c['side'] < FOLDED_IN)
             self.tuck(c)
         for o in self.rides:
             m = S[o['rides']]
@@ -541,6 +552,20 @@ class Stage:
         for update in self.moving:
             update(self, i)
         return S
+
+    def fold_away(self, gone):
+        """What of the top is folded in under the shorts isn't drawn: it can't come out through them, or
+        show between a thigh and the leg of the shorts."""
+        if 'folded' not in self.shirt.vertex_groups:
+            self.shirt.vertex_groups.new(name='folded')
+            m = self.shirt.modifiers.new('folded', 'MASK')
+            m.vertex_group, m.invert_vertex_group = 'folded', True
+            self.shirt.modifiers.move(len(self.shirt.modifiers) - 1, 0)
+        self.gone = gone
+        g = self.shirt.vertex_groups['folded']
+        g.remove(range(len(gone)))
+        if gone.any():
+            g.add([int(v) for v in np.nonzero(gone)[0]], 1.0, 'REPLACE')
 
     def tuck(self, c):
         """Nothing worn or grown under the top shows through it: shorts and skin that surface inside its
@@ -558,7 +583,7 @@ class Stage:
         # Which of the two is outside where they meet (meet()).
         side = np.array([c['side'][list(f)].mean() for f in self.faces])
 
-        def above(P, N, near, always=None, within=False, far=False, cuff=None, front=None):
+        def above(P, N, near, always=None, within=False, far=False, cuff=None, shorts=False):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
@@ -569,17 +594,17 @@ class Stage:
             if always is not None:
                 way |= always
             reach = 0.032
-            if front is not None:  # (bunched in the fold of his hips, they can come right out through his back)
-                out = front & self.back[f]
-                way |= out
+            if shorts:  # (bunched in the fold of his hips, their front can come right out through his back)
+                out = self.through(f)
+                way, near = way | out, near | out
                 reach = np.where(out, 0.05, reach)
             if cuff is not None:  # (right up to the hem of a sleeve, if there's cloth over it and not just near it)
                 within = within | cuff & (np.linalg.norm(P - loc - h[:, None] * nor, axis=1) < 0.001)
             return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < reach) & (h > -0.007) & way, h + 0.009, 0), f
         m, P, band = self.under, c['shorts'].copy(), self.band
         for _ in range(3):
-            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135, front=self.front)
-            k = k * np.where((band < 0.105) | self.front & self.back[f], 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
+            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135, shorts=True)
+            k = k * np.where((band < 0.105) | self.through(f), 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
             if not k.any():
                 break
             # Its neighbors give a little too, so the band goes under as a whole.
@@ -796,12 +821,12 @@ def default_view(d):
 
 
 def drape_all(st, out, f=None):
-    """The clothes at every picture, settled in order, kept beside the pictures."""
+    """The clothes at every picture, kept beside the pictures."""
     f = f or os.path.join(out, 'drape.npz')
     n = len(st.d['unique'])
     # Only for this motion on this figure (a rebuilt one has other clothes), with this spine and code.
     gear = [st.gear.hold, st.gear.hands] if st.gear else []
-    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine'), *gear], sort_keys=True).encode())
+    key = hashlib.sha256(json.dumps([st.d['hash'], st.d.get('spine'), *gear, 'each alone'], sort_keys=True).encode())
     for code in ('posing.py', 'garments.py'):
         key.update(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), code), 'rb').read())
     for ob in (st.body, st.shirt, st.shorts):
@@ -814,21 +839,20 @@ def drape_all(st, out, f=None):
             return 0.0
     t = time.time()
     order, ring = drape_order(st.d)
-    got = [[] for _ in range(n)]
-    for lap in range(2 if ring else 1):
-        for i in order:
-            S = st.solve(i)
-            character.pose_rig(st.rig, S)
-            bpy.context.view_layer.update()
-            c = st.drape(i, S)
-            if lap == (1 if ring else 0):
-                got[i].append({k: c[k] - st.wardrobe.was[k][1] for k in c})
-                skin = st.skinned_at = getattr(st, 'skinned_at', {})
-                skin[i] = {k: st.wardrobe.was[k][1] for k in c}
+    got, skin = [None] * n, [None] * n
+    for i in dict.fromkeys(order):
+        S = st.solve(i)
+        character.pose_rig(st.rig, S)
+        bpy.context.view_layer.update()
+        if st.wardrobe:  # each from how the cloth hangs, not from the last: a bad fold isn't handed on
+            st.wardrobe.was = {}
+        c = st.drape(i, S)
+        skin[i] = {k: st.wardrobe.was[k][1] for k in c}
+        got[i] = {k: c[k] - skin[i][k] for k in c}
     # How the cloth lies off its skinned place, eased along the way the body moves: folds grow and go
     # smoothly, and a picture looks the same whichever way the rep passes it.
     for k in ('shirt', 'shorts'):
-        off = np.stack([np.mean([g[k] for g in got[i]], 0) for i in range(n)])
+        off = np.stack([got[i][k] for i in range(n)])
         seq = off[order]
         r = 4
         w = np.exp(-0.5 * (np.arange(-r, r + 1) / 1.7) ** 2)
@@ -847,7 +871,7 @@ def drape_all(st, out, f=None):
             new[i] += out_seq[at]
             count[i] += 1
         for i in range(n):
-            st.cloth[i][k] = st.skinned_at[i][k] + new[i] / count[i]
+            st.cloth[i][k] = skin[i][k] + new[i] / count[i]
     np.savez_compressed(f + '.tmp.npz', key=key, **{k: np.stack([st.cloth[i][k] for i in range(n)]).astype(np.float32) for k in ('shirt', 'shorts')})
     os.replace(f + '.tmp.npz', f)
     return time.time() - t
