@@ -2515,30 +2515,28 @@
       ],
       "edits": [
         {
-          "op": "aim",
-          "part": "thN",
-          "dir": [
-            -0.02,
-            0.244,
-            0.97
-          ],
-          "space": "world",
+          "op": "twist",
+          "deg": 18.0,
           "pose": "l"
         },
         {
-          "op": "turn",
+          "op": "aim",
           "part": "thN",
-          "about": "y",
-          "deg": -10.9,
+          "dir": [
+            -0.371,
+            -0.04,
+            0.928
+          ],
+          "space": "world",
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "snN",
           "dir": [
-            0.842,
-            -0.338,
-            -0.421
+            0.963,
+            -0.048,
+            0.264
           ],
           "space": "world",
           "pose": "l"
@@ -2547,16 +2545,16 @@
           "op": "turn",
           "part": "snN",
           "about": "y",
-          "deg": -7.9,
+          "deg": -8.0,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "ftN",
           "dir": [
-            0.473,
-            0.084,
-            0.877
+            -0.266,
+            -0.045,
+            0.963
           ],
           "space": "world",
           "pose": "l"
@@ -2565,16 +2563,16 @@
           "op": "turn",
           "part": "ftN",
           "about": "y",
-          "deg": 66.6,
+          "deg": 65.3,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.226,
-            -0.928,
-            -0.296
+            0.105,
+            -0.972,
+            -0.21
           ],
           "space": "world",
           "pose": "l"
@@ -2583,16 +2581,16 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -105.0,
+          "deg": -119.4,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "faN",
           "dir": [
-            -0.042,
-            -0.985,
-            0.165
+            -0.028,
+            -1.0,
+            0.014
           ],
           "space": "world",
           "pose": "l"
@@ -2601,16 +2599,16 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": 112.0,
+          "deg": 105.1,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.64,
+            0.638,
             -0.05,
-            -0.77
+            -0.768
           ],
           "space": "world",
           "pose": "l"
@@ -2619,16 +2617,16 @@
           "op": "turn",
           "part": "hdN",
           "about": "y",
-          "deg": 42.8,
+          "deg": 10.4,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "thF",
           "dir": [
-            -0.853,
-            -0.043,
-            0.52
+            -0.954,
+            -0.088,
+            0.288
           ],
           "space": "world",
           "pose": "l"
@@ -2637,16 +2635,16 @@
           "op": "turn",
           "part": "thF",
           "about": "y",
-          "deg": 161.6,
+          "deg": 164.5,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "snF",
           "dir": [
-            0.79,
-            -0.051,
-            0.611
+            0.393,
+            -0.019,
+            0.919
           ],
           "space": "world",
           "pose": "l"
@@ -2655,9 +2653,9 @@
           "op": "aim",
           "part": "ftF",
           "dir": [
-            -0.613,
-            -0.066,
-            0.787
+            -0.916,
+            -0.091,
+            0.39
           ],
           "space": "world",
           "pose": "l"
@@ -2666,16 +2664,16 @@
           "op": "turn",
           "part": "ftF",
           "about": "y",
-          "deg": -72.7,
+          "deg": -72.1,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            -0.208,
-            -0.963,
-            -0.171
+            -0.304,
+            -0.91,
+            -0.283
           ],
           "space": "world",
           "pose": "l"
@@ -2684,16 +2682,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 131.0,
+          "deg": 98.4,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            -0.1,
-            -0.995,
-            0.019
+            0.144,
+            -0.872,
+            0.468
           ],
           "space": "world",
           "pose": "l"
@@ -2702,16 +2700,16 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -135.9,
+          "deg": -115.7,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            -0.64,
+            -0.638,
             -0.05,
-            -0.77
+            -0.768
           ],
           "space": "world",
           "pose": "l"
@@ -2720,16 +2718,16 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": -36.1,
+          "deg": -90.5,
           "pose": "l"
         },
         {
           "op": "aim",
           "part": "thN",
           "dir": [
-            0.255,
-            0.797,
-            0.548
+            0.304,
+            0.713,
+            0.632
           ],
           "space": "world",
           "pose": "m"
@@ -2738,16 +2736,16 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": -70.8,
+          "deg": -70.0,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "snN",
           "dir": [
-            0.204,
-            -0.875,
-            0.439
+            0.272,
+            -0.777,
+            0.567
           ],
           "space": "world",
           "pose": "m"
@@ -2756,16 +2754,16 @@
           "op": "turn",
           "part": "snN",
           "about": "y",
-          "deg": -15.8,
+          "deg": -15.0,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "ftN",
           "dir": [
-            0.243,
-            0.0,
-            0.97
+            0.281,
+            0.206,
+            0.937
           ],
           "space": "world",
           "pose": "m"
@@ -2781,9 +2779,9 @@
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.224,
-            -0.943,
-            -0.246
+            0.215,
+            -0.932,
+            -0.292
           ],
           "space": "world",
           "pose": "m"
@@ -2792,16 +2790,16 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -117.6,
+          "deg": -106.5,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "faN",
           "dir": [
-            0.021,
-            -0.994,
-            0.106
+            -0.129,
+            -0.947,
+            0.294
           ],
           "space": "world",
           "pose": "m"
@@ -2810,16 +2808,16 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": 123.5,
+          "deg": 110.7,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.64,
+            0.638,
             -0.05,
-            -0.77
+            -0.768
           ],
           "space": "world",
           "pose": "m"
@@ -2828,16 +2826,16 @@
           "op": "turn",
           "part": "hdN",
           "about": "y",
-          "deg": 44.2,
+          "deg": 59.9,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "thF",
           "dir": [
-            -0.255,
-            0.797,
-            0.548
+            -0.304,
+            0.713,
+            0.632
           ],
           "space": "world",
           "pose": "m"
@@ -2846,16 +2844,16 @@
           "op": "turn",
           "part": "thF",
           "about": "y",
-          "deg": 70.8,
+          "deg": 70.0,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "snF",
           "dir": [
-            -0.204,
-            -0.875,
-            0.439
+            -0.272,
+            -0.777,
+            0.567
           ],
           "space": "world",
           "pose": "m"
@@ -2864,16 +2862,16 @@
           "op": "turn",
           "part": "snF",
           "about": "y",
-          "deg": 15.8,
+          "deg": 15.0,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "ftF",
           "dir": [
-            -0.243,
-            0.0,
-            0.97
+            -0.281,
+            0.206,
+            0.937
           ],
           "space": "world",
           "pose": "m"
@@ -2889,9 +2887,9 @@
           "op": "aim",
           "part": "uaF",
           "dir": [
-            -0.224,
-            -0.943,
-            -0.246
+            -0.215,
+            -0.932,
+            -0.292
           ],
           "space": "world",
           "pose": "m"
@@ -2900,16 +2898,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 117.6,
+          "deg": 106.5,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            -0.021,
-            -0.994,
-            0.106
+            0.129,
+            -0.947,
+            0.294
           ],
           "space": "world",
           "pose": "m"
@@ -2918,16 +2916,16 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -123.5,
+          "deg": -110.7,
           "pose": "m"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            -0.64,
+            -0.638,
             -0.05,
-            -0.77
+            -0.768
           ],
           "space": "world",
           "pose": "m"
@@ -2936,16 +2934,21 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": -44.2,
+          "deg": -59.9,
           "pose": "m"
+        },
+        {
+          "op": "twist",
+          "deg": -18.0,
+          "pose": "r"
         },
         {
           "op": "aim",
           "part": "thN",
           "dir": [
-            0.853,
-            -0.043,
-            0.52
+            0.954,
+            -0.088,
+            0.288
           ],
           "space": "world",
           "pose": "r"
@@ -2954,16 +2957,16 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": -161.6,
+          "deg": -164.5,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "snN",
           "dir": [
-            -0.79,
-            -0.051,
-            0.611
+            -0.393,
+            -0.019,
+            0.919
           ],
           "space": "world",
           "pose": "r"
@@ -2972,9 +2975,9 @@
           "op": "aim",
           "part": "ftN",
           "dir": [
-            0.613,
-            -0.066,
-            0.787
+            0.916,
+            -0.091,
+            0.39
           ],
           "space": "world",
           "pose": "r"
@@ -2983,88 +2986,81 @@
           "op": "turn",
           "part": "ftN",
           "about": "y",
-          "deg": 72.7,
+          "deg": 72.1,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.208,
+            0.304,
+            -0.91,
+            -0.283
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -98.4,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.144,
+            -0.872,
+            0.468
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 115.7,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.638,
+            -0.05,
+            -0.768
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 90.5,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "dir": [
+            0.371,
+            -0.04,
+            0.928
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "dir": [
             -0.963,
-            -0.171
-          ],
-          "space": "world",
-          "pose": "r"
-        },
-        {
-          "op": "turn",
-          "part": "uaN",
-          "about": "y",
-          "deg": -131.0,
-          "pose": "r"
-        },
-        {
-          "op": "aim",
-          "part": "faN",
-          "dir": [
-            0.1,
-            -0.995,
-            0.019
-          ],
-          "space": "world",
-          "pose": "r"
-        },
-        {
-          "op": "turn",
-          "part": "faN",
-          "about": "y",
-          "deg": 135.9,
-          "pose": "r"
-        },
-        {
-          "op": "aim",
-          "part": "hdN",
-          "dir": [
-            0.64,
-            -0.05,
-            -0.77
-          ],
-          "space": "world",
-          "pose": "r"
-        },
-        {
-          "op": "turn",
-          "part": "hdN",
-          "about": "y",
-          "deg": 36.1,
-          "pose": "r"
-        },
-        {
-          "op": "aim",
-          "part": "thF",
-          "dir": [
-            0.02,
-            0.244,
-            0.97
-          ],
-          "space": "world",
-          "pose": "r"
-        },
-        {
-          "op": "turn",
-          "part": "thF",
-          "about": "y",
-          "deg": 10.9,
-          "pose": "r"
-        },
-        {
-          "op": "aim",
-          "part": "snF",
-          "dir": [
-            -0.842,
-            -0.338,
-            -0.421
+            -0.048,
+            0.264
           ],
           "space": "world",
           "pose": "r"
@@ -3073,16 +3069,16 @@
           "op": "turn",
           "part": "snF",
           "about": "y",
-          "deg": 7.9,
+          "deg": 8.0,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "ftF",
           "dir": [
-            -0.473,
-            0.084,
-            0.877
+            0.266,
+            -0.045,
+            0.963
           ],
           "space": "world",
           "pose": "r"
@@ -3091,16 +3087,16 @@
           "op": "turn",
           "part": "ftF",
           "about": "y",
-          "deg": -66.6,
+          "deg": -65.3,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            -0.226,
-            -0.928,
-            -0.296
+            -0.105,
+            -0.972,
+            -0.21
           ],
           "space": "world",
           "pose": "r"
@@ -3109,16 +3105,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 105.0,
+          "deg": 119.4,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.042,
-            -0.985,
-            0.165
+            0.028,
+            -1.0,
+            0.014
           ],
           "space": "world",
           "pose": "r"
@@ -3127,16 +3123,16 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -112.0,
+          "deg": -105.1,
           "pose": "r"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            -0.64,
+            -0.638,
             -0.05,
-            -0.77
+            -0.768
           ],
           "space": "world",
           "pose": "r"
@@ -3145,7 +3141,7 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": -42.8,
+          "deg": -10.4,
           "pose": "r"
         }
       ]
@@ -3262,7 +3258,7 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": 94.8,
+          "deg": 84.0,
           "pose": "a"
         },
         {
@@ -3291,7 +3287,7 @@
           "op": "turn",
           "part": "ftN",
           "about": "y",
-          "deg": 15.1,
+          "deg": 11.9,
           "pose": "a"
         },
         {
@@ -3309,7 +3305,7 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -57.4,
+          "deg": -58.3,
           "pose": "a"
         },
         {
@@ -3363,7 +3359,7 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 64.9,
+          "deg": 57.6,
           "pose": "a"
         },
         {
@@ -3381,7 +3377,7 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -105.4,
+          "deg": -105.5,
           "pose": "a"
         },
         {
@@ -3464,7 +3460,7 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": 95.0,
+          "deg": 84.2,
           "pose": "a2"
         },
         {
@@ -3493,7 +3489,7 @@
           "op": "turn",
           "part": "ftN",
           "about": "y",
-          "deg": 14.8,
+          "deg": 11.2,
           "pose": "a2"
         },
         {
@@ -3511,7 +3507,7 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -59.6,
+          "deg": -59.7,
           "pose": "a2"
         },
         {
@@ -3565,7 +3561,7 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 65.9,
+          "deg": 57.4,
           "pose": "a2"
         },
         {
@@ -3671,7 +3667,7 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": 84.3,
+          "deg": 93.3,
           "pose": "a"
         },
         {
@@ -3694,6 +3690,13 @@
             -0.106
           ],
           "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": -9.6,
           "pose": "a"
         },
         {
@@ -3812,7 +3815,7 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": 84.3,
+          "deg": 93.3,
           "pose": "b"
         },
         {
@@ -3835,6 +3838,13 @@
             -0.106
           ],
           "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": -9.6,
           "pose": "b"
         },
         {
@@ -3960,7 +3970,7 @@
           "op": "turn",
           "part": "thN",
           "about": "y",
-          "deg": 84.3,
+          "deg": 93.3,
           "pose": "b2"
         },
         {
@@ -3983,6 +3993,13 @@
             -0.106
           ],
           "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": -9.6,
           "pose": "b2"
         },
         {
@@ -4097,5 +4114,732 @@
     },
     "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
     "notes": "The crossed leg hung in front of the other, its foot in the air: the drawing's crossed shin never reached the bake."
+  },
+  "march": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 14: dynamic warm-up (the march: tall posture, one knee driven up in front, the opposite arm swinging, the foot set back down under the hip)",
+    "rules": [
+      {
+        "say": "With empty hands, the opposite arm swings forward",
+        "for": "imp_stamp",
+        "m": "upperArmFwd.F",
+        "when": "b",
+        "lo": 15,
+        "hi": 30
+      },
+      {
+        "say": "and the other arm swings back",
+        "for": "imp_stamp",
+        "m": "upperArmFwd.N",
+        "when": "b",
+        "lo": -30,
+        "hi": -12
+      },
+      {
+        "say": "Then the other way about",
+        "for": "imp_stamp",
+        "m": "upperArmFwd.N",
+        "when": "c",
+        "lo": 15,
+        "hi": 30
+      },
+      {
+        "say": "The far arm back",
+        "for": "imp_stamp",
+        "m": "upperArmFwd.F",
+        "when": "c",
+        "lo": -30,
+        "hi": -12
+      },
+      {
+        "say": "Elbows bent about 80 degrees",
+        "for": "imp_stamp",
+        "m": "elbowFlex.N",
+        "lo": 70,
+        "hi": 95
+      },
+      {
+        "say": "Stand tall",
+        "m": "trunkTilt",
+        "hi": 4
+      }
+    ],
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Stamps and jogging on the spot had the suitcase march's arms, hanging still. March with a weight is as it was."
+  },
+  "heelToe": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: balance, tandem walking (heel to toe along a line, each heel set down against the toes of the other foot, eyes ahead); CDC STEADI: tandem stance",
+    "rules": [
+      {
+        "say": "Each heel against the other foot's toes: one shoe length apart",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "The same after the first step",
+        "m": "feetApart",
+        "when": "b",
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "The same after the second",
+        "m": "feetApart",
+        "when": "c",
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "Both feet on one line",
+        "m": "feetAcross",
+        "when": "a",
+        "hi": 1
+      },
+      {
+        "say": "Both feet on one line after the first step",
+        "m": "feetAcross",
+        "when": "b",
+        "hi": 1
+      },
+      {
+        "say": "Both feet on one line after the second",
+        "m": "feetAcross",
+        "when": "c",
+        "hi": 1
+      },
+      {
+        "say": "The swinging foot goes round the standing one",
+        "m": "feetAcross",
+        "when": "f2",
+        "lo": 11.5
+      },
+      {
+        "say": "The near foot too",
+        "m": "feetAcross",
+        "when": "n2",
+        "lo": 11.5
+      },
+      {
+        "say": "The standing foot stays flat",
+        "m": "footHeight.N",
+        "when": "f2",
+        "hi": 0.6
+      },
+      {
+        "say": "The far foot too",
+        "m": "footHeight.F",
+        "when": "n2",
+        "hi": 0.6
+      },
+      {
+        "say": "Stand tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 5
+      }
+    ],
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Each step was 20 cm, shorter than his 27 cm shoe, and the feet landed 3 cm either side of the line, so one landed beside the other. Now each step is one shoe length along one line."
+  },
+  "machinePress": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Chest press machine (the back flat on the pad, the handles at chest height and a little wider than the shoulders, the wrists and elbows in line, pressed until the elbows are straight but not locked)",
+    "rules": [
+      {
+        "say": "Hands a little wider than the shoulders",
+        "m": "handsApart",
+        "lo": 47,
+        "hi": 56
+      },
+      {
+        "say": "Forearms straight behind the handles, seen from the front",
+        "m": "elbowsApart",
+        "when": "a",
+        "lo": 50,
+        "hi": 70
+      },
+      {
+        "say": "Handles at chest height",
+        "m": "gripDown.N",
+        "when": "range",
+        "hi": 12
+      },
+      {
+        "say": "Nearly straight arms at the end, not locked",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "lo": 10,
+        "hi": 50
+      },
+      {
+        "say": "Elbows well bent at the start",
+        "m": "elbowFlex.N",
+        "when": "a",
+        "lo": 90
+      },
+      {
+        "say": "The back stays on the pad",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.385,
+            -0.786,
+            0.484
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": 10.8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.874,
+            0.422,
+            -0.241
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 29.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.874,
+            0.422,
+            -0.241
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.385,
+            -0.788,
+            -0.481
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": -10.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.874,
+            0.424,
+            0.238
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -29.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.874,
+            0.424,
+            0.238
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.926,
+            -0.169,
+            0.337
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -56.7,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.993,
+            -0.094,
+            -0.071
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 79.0,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.993,
+            -0.094,
+            -0.071
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.926,
+            -0.171,
+            -0.337
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 55.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.993,
+            -0.091,
+            0.071
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -78.2,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.993,
+            -0.091,
+            0.071
+          ],
+          "space": "world",
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands were 40 cm apart, narrower than any machine's handles, and his forearms ran inward to them."
+  },
+  "machineShoulder": {
+    "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Shoulder press machine (the handles at shoulder height and a little wider than the shoulders, palms forward, the elbows under the wrists, pressed until the elbows are straight)",
+    "rules": [
+      {
+        "say": "Hands a little wider than the shoulders",
+        "m": "handsApart",
+        "lo": 47,
+        "hi": 56
+      },
+      {
+        "say": "Elbows under the hands at the start",
+        "m": "wristOverElbow.N",
+        "when": "a",
+        "hi": 11
+      },
+      {
+        "say": "and halfway",
+        "m": "wristOverElbow.N",
+        "when": "m",
+        "hi": 13
+      },
+      {
+        "say": "Elbows a little in front of him, not behind",
+        "m": "upperArmFwd.N",
+        "lo": 5
+      },
+      {
+        "say": "Handles at shoulder height to start",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "a",
+        "lo": 2,
+        "hi": 14
+      },
+      {
+        "say": "Nearly straight arms at the top",
+        "m": "elbowFlex.N",
+        "when": "b",
+        "hi": 40
+      },
+      {
+        "say": "The back stays on the pad",
+        "m": "trunkLean",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.696,
+            -0.558,
+            0.451
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": 11.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.278,
+            0.939,
+            -0.203
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -56.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -1.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.694,
+            -0.558,
+            -0.454
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": -11.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.276,
+            0.939,
+            0.207
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 56.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 1.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.839,
+            0.174,
+            0.516
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -8.2,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.364,
+            0.889,
+            -0.278
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -55.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -3.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.839,
+            0.174,
+            -0.515
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 8.2,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.364,
+            0.889,
+            0.278
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 55.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 3.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.189,
+            0.915,
+            0.357
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -63.2,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.11,
+            0.989,
+            -0.094
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -11.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.213,
+            0.912,
+            -0.35
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 56.4,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.082,
+            0.993,
+            0.086
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 18.2,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "space": "world",
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands were 40 cm apart and his elbows pointed forward, far in front of his hands."
   }
 }

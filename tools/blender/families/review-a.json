@@ -336,7 +336,7 @@
         "say": "Tip forward from the hips",
         "m": "trunkLean",
         "when": "b",
-        "lo": 22
+        "lo": 30
       },
       {
         "say": "The hip folds over the straight leg",
@@ -348,10 +348,270 @@
         "say": "The head stays in line with the back",
         "m": "headTilt",
         "hi": 15
+      },
+      {
+        "say": "Both hands rest on the straight leg's thigh to start",
+        "m": "wristHeight.N",
+        "when": "a",
+        "lo": 52,
+        "hi": 62
+      },
+      {
+        "say": "The hands side by side",
+        "m": "handsApart",
+        "hi": 14
+      },
+      {
+        "say": "The hands slide down to the shin",
+        "m": "wristHeight.N",
+        "when": "b",
+        "lo": 34,
+        "hi": 46
+      },
+      {
+        "say": "Both hands go down the leg together",
+        "m": "wristHeight.F",
+        "when": "b",
+        "lo": 34,
+        "hi": 46
       }
     ],
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
-    "notes": "Straight leg with its heel down, the other foot flat, the trunk tipping 32 degrees from the hips with the head in line; no change needed after the general pass."
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Straight leg with its heel down, the other foot flat, the back long as he tips 40 degrees from the hips (it was 30, and his hands hung in the air in front of him): both hands rest on the straight leg and slide from the thigh to the shin.",
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "twist",
+          "deg": 14,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.106,
+            -0.987,
+            0.122
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -36.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.694,
+            -0.652,
+            -0.304
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -41.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.81,
+            -0.585,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 2.5,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.205,
+            -0.967,
+            0.153
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 58.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.231,
+            -0.688,
+            0.688
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 19.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.81,
+            -0.585,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -17.0,
+          "pose": "a"
+        },
+        {
+          "op": "twist",
+          "deg": 14,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.151,
+            -0.988,
+            0.002
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -73.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.193,
+            -0.973,
+            -0.124
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 9.5,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.81,
+            -0.585,
+            0.029
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -5.1,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.018,
+            -0.962,
+            0.272
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 59.4,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.104,
+            -0.801,
+            0.589
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 24.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.81,
+            -0.585,
+            0.029
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -15.5,
+          "pose": "b"
+        }
+      ]
+    }
   },
   "ankleCircles": {
     "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: active range of motion of the ankle (circles: up toward the shin, out, pointed down, in, both directions, the leg still); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: range-of-motion exercise for older adults",

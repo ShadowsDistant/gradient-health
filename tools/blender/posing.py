@@ -483,7 +483,7 @@ class Body:
                 e2 = self._mid(p_sh, p_sh + side3((0.55, -0.55, -0.42)), p_wr, LEN['ua'] * CM, LEN['fa'] * CM)
                 Rua = frame(e2 - p_sh, (p_wr - e2) - (e2 - p_sh) * ((p_wr - e2).dot(e2 - p_sh) / (e2 - p_sh).length_squared))
                 p_el = e2
-            elif hold:
+            elif hold and 'at' in hold:
                 # This hand rests on something that stays put (a chair's back): wrist, fingers, palm.
                 was, p_wr = p_wr, _pb(hold['at'])
                 Rhd = C3 @ frame(hold['fingers'], hold['palm'])

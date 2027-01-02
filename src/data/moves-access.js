@@ -320,9 +320,10 @@
   F.seatHamStretch = {
     view: 'side', pin: SIT, key: 'b', props: [CHAIR],
     poses: {
-      // The straight leg's heel stays where it rests as the body tips forward over it.
-      a: sitWork({ t: -2, aN: { s: 34, e: 40 }, lN: { h: 57, k: 3, flat: false, a: 16 } }),
-      b: sitWork({ t: 30, n: -8, aN: { s: 46, e: 30 }, lN: { h: 89, k: 3, flat: false, a: 16 } }),
+      // The straight leg's heel stays where it rests as the body tips forward over it; both hands rest
+      // on that leg's thigh and slide down to its shin.
+      a: sitWork({ t: -2, lN: { h: 57, k: 3, flat: false, a: 16 }, ik: { hdN: [22, -55], hdF: [22, -55] } }),
+      b: sitWork({ t: 44, n: -10, lN: { h: 103, k: 3, flat: false, a: 16 }, ik: { hdN: [47, -36], hdF: [47, -36] } }),
     },
     rep: iso('a', 'b', 2600), muscles: ['hamstrings'], uni: true, leadLimbs: ['lN'],
   };
@@ -607,30 +608,31 @@
   };
   // Heel-to-toe along a line: two steps forward, then two back the same way, so the loop ends where
   // it started and no planted foot ever slides. Both feet are placed by IK: the planted one stays
-  // put while the hips travel over it, the other lifts, passes beside it and lands with its heel
-  // just in front of the planted toes (ankles 20 apart: 16 to the toes, 4 behind the ankle to the
-  // heel). The third number places the foot across (3D: + toward the near side): the feet in one
-  // line, the swinging one a little out to pass the other. The hips ride highest over the
-  // standing foot, as in walking.
-  const HT_ARMS = { t: 1, aN: { s: 24, e: 16 }, sc: { uaN: 0.75, uaF: 0.75 } };
+  // put while the hips travel over it, the other lifts out to the side (1), passes beside it (2),
+  // comes back over the line (3) and lands with its heel against the planted toes: one shoe length on
+  // (HT: 8 behind the ankle to the heel, 19 to the toes). The third number places the foot across (3D:
+  // + toward the near side): every landing on the one line (the toes turn out a little, so the ankle is
+  // HT_IN past it). The hips ride highest over the standing
+  // foot, as in walking.
+  const HT = 27.5, HT_IN = 0.9, HT_ARMS = { t: 1, aN: { s: 24, e: 16 }, sc: { uaN: 0.75, uaF: 0.75 } };
   const ht = (hipX, hipY, n, f, o) => merge(merge(HT_ARMS, { at: [hipX, hipY], lN: { flat: true }, lF: { flat: true }, ik: { anN: n, anF: f } }), o || {});
-  const SWING = { flat: false, a: 4 };
+  // One foot's way past the other, which stands at x: how far along, its height, how far across, and
+  // its ankle (below 0: toes up).
+  const HT_PASS = [[-24, -14, 10, -14], [-1, -15, 13, -16], [22, -12, 9, -10]];
+  const htStep = (x, far, k) => { const [d, y, z, a] = HT_PASS[k - 1], swing = [x + d, y, far ? -z : z], still = [x, -8, far ? -HT_IN : HT_IN];
+    return ht(x + [-10, -1, 9][k - 1], [-90.9, -91.7, -90.9][k - 1], far ? still : swing, far ? swing : still, far ? { lF: { flat: false, a } } : { lN: { flat: false, a } }); };
+  const htGo = (on) => on.map((to, k) => (k < 3 ? { to, ms: k ? 240 : 190, hold: 0, ph: 'move', through: true } : { to, ms: 190, hold: 160, ph: 'move' }));
   F.heelToe = {
-    view: 'side', pin: { joint: 'hip', at: [0, -91.5] }, key: 'a',
+    view: 'side', pin: { joint: 'hip', at: [0, -90.2] }, key: 'a',
     poses: {
-      a: ht(0, -91.5, [10, -8, 3], [-10, -8, -3]),
-      f1: ht(9, -92.5, [10, -8, 3], [9, -15, -8.5], { lF: SWING }),
-      b: ht(20, -91.5, [10, -8, 3], [30, -8, -3]),
-      n1: ht(29, -92.5, [29, -15, 8.5], [30, -8, -3], { lN: SWING }),
-      c: ht(40, -91.5, [50, -8, 3], [30, -8, -3]),
-      n2: ht(31, -92.5, [31, -15, 8.5], [30, -8, -3], { lN: SWING }),
-      f2: ht(11, -92.5, [10, -8, 3], [11, -15, -8.5], { lF: SWING }),
+      a: ht(0, -90.2, [HT / 2, -8, -HT_IN], [-HT / 2, -8, HT_IN]),
+      f1: htStep(HT / 2, true, 1), f2: htStep(HT / 2, true, 2), f3: htStep(HT / 2, true, 3),
+      b: ht(HT, -90.2, [HT / 2, -8, -HT_IN], [HT * 1.5, -8, HT_IN]),
+      n1: htStep(HT * 1.5, false, 1), n2: htStep(HT * 1.5, false, 2), n3: htStep(HT * 1.5, false, 3),
+      c: ht(HT * 2, -90.2, [HT * 2.5, -8, -HT_IN], [HT * 1.5, -8, HT_IN]),
     },
     rep: [
-      { to: 'f1', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 320, hold: 160, ph: 'move' },
-      { to: 'n1', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'c', ms: 320, hold: 160, ph: 'move' },
-      { to: 'n2', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'b', ms: 320, hold: 160, ph: 'move' },
-      { to: 'f2', ms: 320, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 320, hold: 160, ph: 'move' },
+      ...htGo(['f1', 'f2', 'f3', 'b']), ...htGo(['n1', 'n2', 'n3', 'c']), ...htGo(['n3', 'n2', 'n1', 'b']), ...htGo(['f3', 'f2', 'f1', 'a']),
     ],
     muscles: ['calves', 'glutes'],
   };

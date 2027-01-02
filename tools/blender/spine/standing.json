@@ -117,5 +117,60 @@
       }
     },
     "notes": "The bake's free hand hung down the wall from its wrist; the move's first cue is to hold the wall."
+  },
+  "seatHamStretch": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: seated hamstring stretch",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      },
+      "F": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      }
+    },
+    "notes": "Both hands rest on the straight leg, the fingers round it."
+  },
+  "seatFig4": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: piriformis stretch, sitting",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      },
+      "F": {
+        "hand": {
+          "hips": 0.6,
+          "loose": 0.4
+        }
+      }
+    },
+    "notes": "Both hands rest on the crossed shin, the fingers over it."
+  },
+  "fig4": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: piriformis stretch, lying",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "loose": 1
+        }
+      },
+      "F": {
+        "hand": {
+          "loose": 1
+        }
+      }
+    },
+    "notes": "Both hands hold behind the thigh, the fingers round it."
   }
 }

@@ -829,6 +829,11 @@
     poses: { b: { lN: { k: 4 }, sc: { thN: 0.5, shN: 0.92 } }, c: { lF: { k: 4 }, sc: { thF: 0.5, shF: 0.92 } } },
     rep: cyc(['b', 'a', 'c', 'a'], 650, 250),
   });
+  // Marching with empty hands: elbows bent, each arm swinging forward as the other knee comes up. (Seen
+  // from the front, so the third number is how far in front of him a hand is.)
+  const freeArms = (n, f) => ({ ik: { hdN: n, hdF: [-f[0], f[1], f[2]] }, pole: { hdN: [0.2, 0.2, -1], hdF: [0.2, 0.2, -1] } });
+  const ARM_FWD = [17, -123, 42], ARM_MID = [17, -110, 33], ARM_BACK = [17, -100, 19];
+  const MARCH_FREE = merge(F.march.poses, { a: freeArms(ARM_MID, ARM_MID), b: freeArms(ARM_BACK, ARM_FWD), c: freeArms(ARM_FWD, ARM_BACK) });
 
   // Conditioning (bodyweight) -------------------------------------------------------------
   F.jacks = {
@@ -1035,9 +1040,9 @@
   F.hips9090 = {
     view: 'front', pin: SEATED_FRONT, key: 'l', armLayer: 'back', legLayer: 'front',
     poses: {
-      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
-      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 2, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
-      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -2, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -2, ts: 0.83, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
     },
     bend: { anN: [1, 0], anF: [1, 0] },
     rep: [{ to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'r', ms: 1100, hold: 900, ph: 'iso' }, { to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'l', ms: 1100, hold: 900, ph: 'iso' }],
@@ -1439,6 +1444,7 @@
       m: { t: -6, lN: { flat: true }, sc: { uaN: 0.85, uaF: 0.85 }, ik: { anN: [46, -8], hdN: [5.5, -135] } },
       b: { t: -6, lN: { flat: true }, sc: { uaN: 1, uaF: 1 }, ik: { anN: [46, -8], hdN: [-1, -158] } },
     },
+    bend: { hdN: -1, hdF: -1 }, // elbows under the hands, a little in front
     rep: [{ to: 'm', ms: 500, hold: 0, ph: 'con' }, { to: 'b', ms: 500, hold: 250, ph: 'con' }, { to: 'm', ms: 1000, hold: 0, ph: 'ecc' }, { to: 'a', ms: 1000, hold: 300, ph: 'ecc' }],
     muscles: ['frontDelts', 'sideDelts', 'triceps'],
   };
@@ -1983,11 +1989,11 @@
     cues: ['10 heel drops, then walk 15 seconds. Repeat.', 'Hands on the wall, rise onto the balls of your feet.', 'Let your heels drop to the floor with a firm thud.'],
     mistake: 'Landing on stiff, locked knees.',
     rep: [{ to: 'b', ms: 600, hold: 150, ph: 'con' }, { to: 'a', ms: 160, hold: 450, ph: 'ecc' }] });
-  move('imp_stamp', 'march', { ...IMPACT, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
+  move('imp_stamp', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Stamps', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['quads', 'calves', 'glutes'],
     cues: ['10 stamps, then walk 15 seconds. Repeat.', 'Lift one knee, then stamp that foot down firmly.', 'Swap feet each time and stand tall.'],
     mistake: 'Stamping so hard it jars your back.',
     rep: [{ to: 'b', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }, { to: 'c', ms: 380, hold: 60, ph: 'move' }, { to: 'a', ms: 160, hold: 320, ph: 'move' }] });
-  move('imp_jog', 'march', { ...IMPACT, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
+  move('imp_jog', 'march', { ...IMPACT, poses: MARCH_FREE, name: 'Jogging on the spot', equip: [], equipBy: null, uni: false, joints: ['ankle', 'knee', 'hip'], muscles: ['calves', 'quads', 'glutes'], impacts: [20, 2],
     cues: ['20 jogging steps, then walk 15 seconds. Repeat.', 'Light, quick steps on the balls of your feet.', 'Let each heel touch down, arms relaxed.'],
     mistake: 'Leaning forward as you speed up.',
     rep: cyc(['b', 'a', 'c', 'a'], 190, 30) });

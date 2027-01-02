@@ -1511,7 +1511,8 @@ class Gear:
         for s in 'NF':
             self.shape(s, 'grip')
         C, half = self.grips_even()
-        half, out = max(half, 18.0), 31.0
+        half = max(half, 18.0)
+        out = half + 10.0
         pv = np.array([p['pivot'][0] - 12.0, (C[:, 1].min() + C[:, 1].max()) / 2, 0.0])
         T = []
         for i in range(self.n):
