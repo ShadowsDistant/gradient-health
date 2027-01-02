@@ -9,7 +9,10 @@
 // still moves: by a tenth or so from run to run, more for some work than other (a year's badges took 9.4
 // to 12.3 of them), and between kinds of processor, since code and yardstick lean on their caches
 // differently (those badges, 11.5 on GitHub's). So a budget is the middle of what several runs took, here
-// and on GitHub, not the best of them, and SLACK over it fails.
+// and on GitHub, not the best of them, and SLACK over it fails. A shared machine can have a bad minute
+// as well (the same badges, 14.2 once, in a build that changed nothing they run), so what comes out over
+// its budget is timed four times more and the middle one counts: a bad minute passes, slower code is over
+// in most of them. (Not the quickest: of five, that's a tenth under, and 30% slower code could get by.)
 //
 //   GH_SLOW=1.3 node test/<suite>.mjs   makes everything timed here 30% slower, to see its checks fail
 //   node test/pace.mjs                  shows both: a loaded machine passes, 30% slower code fails
@@ -43,7 +46,13 @@ const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 // make(): sets one thing up (not timed) and returns the function to time, which does `each` things
 // (1 unless said). Returns { ms: what one of them takes here, units: the same in yardsticks }.
+// base: its budget in yardsticks, as against() gets it: over that, the middle of five goes.
 export function measure(make, o) {
+  const m = once(make, o);
+  if (!(o && o.base) || against(m, o.base).ok) return m;
+  return [m, ...Array.from({ length: 4 }, () => once(make, o))].sort((a, b) => a.units - b.units)[2];
+}
+function once(make, o) {
   const each = (o && o.each) || 1, turns = (o && o.turns) || 9;
   const turn = (n) => {
     const fns = Array.from({ length: n }, () => make());
@@ -86,10 +95,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const slower = () => { const f = job(); return () => { f(); keep += 1; for (let i = 0; i < extra; i++) keep += work(); }; };
   measure(job);
   const quiet = measure(job), base = Number(quiet.units.toFixed(1)), extra = Math.round(base * 0.3);
-  const calm = measure(slower);
+  const calm = measure(slower, { base });
   const busy = Array.from({ length: cpus().length * 3 }, () => new Worker('for(;;){}', { eval: true }));
   await new Promise((r) => setTimeout(r, 400));
-  const loaded = measure(job), slow = measure(slower);
+  const loaded = measure(job, { base }), slow = measure(slower, { base });
   await Promise.all(busy.map((w) => w.terminate()));
   let bad = 0;
   const say = (name, r, want) => { const ok = r.ok === want; if (!ok) bad++; console.log(`  ${ok ? '✓' : '✗'} ${name}: ${r.text}`); };

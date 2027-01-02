@@ -84,7 +84,7 @@ const firstMs = cpu() - t0, slow = slowdown();
 check(`first search, building the index: ${firstMs.toFixed(0)} ms (150 or less, on a machine ${slow.toFixed(1)} times slower)`, firstMs <= 150 * slow, firstMs);
 const QUERIES = ['chicken', 'egg', 'banana', 'rice', 'oats', 'greek yogurt', 'peanut butter', 'milk', 'pizza', 'coke',
   'b', 'c', 's', 'p', 'ch', 'co', 'sweet potato fries', 'mac n cheese', 'straw', 'jalapeño', 'xyzzy', 'a b c d'];
-const all22 = measure(() => () => { for (const q of QUERIES) F.search(q); }, { each: QUERIES.length }), top = p95(QUERIES.map((q) => () => () => F.search(q))), was = against(all22, 0.39);
+const base = 0.39, all22 = measure(() => () => { for (const q of QUERIES) F.search(q); }, { each: QUERIES.length, base }), top = p95(QUERIES.map((q) => () => () => F.search(q))), was = against(all22, base);
 check(`then ${all22.ms.toFixed(2)} ms per search on average, ${top.ms.toFixed(2)} ms at the 95th percentile (budget 5 ms)`, all22.ms < 5 * slow && top.ms < 5 * slow, [all22, top]);
 check(`and no slower than it was: ${was.text}`, was.ok, all22);
 

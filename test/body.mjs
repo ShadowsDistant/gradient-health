@@ -204,7 +204,7 @@ check('improved: lines for the exercises that went up, all readable', imp.lines.
 check('and the goal muscles lead', ['biceps', 'triceps', 'chest', 'abs', 'quads', 'glutes'].includes(imp.most[0]), [imp.most, imp.score]);
 check('the log is untouched', S.log.filter((l) => l.type === 'workout').every((l) => l.items.every((it) => !('muscles' in it))));
 // (Timed against the machine it runs on, test/pace.mjs. In ms, as a phone's budget, and against what it took before.)
-const took = measure(() => () => { Y.trained(S, D, 12); Y.improved(S, D, 12); }), slow = slowdown(), was = against(took, 0.6);
+const base = 0.6, took = measure(() => () => { Y.trained(S, D, 12); Y.improved(S, D, 12); }, { base }), slow = slowdown(), was = against(took, base);
 check(`fast: trained + improved in ${took.ms.toFixed(1)} ms (25 or less, on a machine ${slow.toFixed(1)} times slower)`, took.ms <= 25 * slow, took);
 check(`and no slower than it was: ${was.text}`, was.ok, took);
 
