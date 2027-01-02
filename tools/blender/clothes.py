@@ -12,7 +12,9 @@ pose but not every picture of it. Run it before a move's pictures are rendered: 
 them. It looks for
 
   skin     more than SKIN pixels (of the clip's 960 by 720) of skin that belongs under the top or the shorts
-           and isn't seen past an edge of them or in through one, or pressed into the mat
+           and isn't seen past an edge of them or in through one, or pressed into the mat. (A leg of the
+           shorts rides up as the hip bends, as real ones do: bare thigh right past its hem, up to SLID, is
+           the hem being a little higher, not a hole. Nobody can tell it in the picture.)
   gray     more than GRAY pixels of the shorts showing through the top, in a gap with the top all round it
            (what's seen of it in through a leg of the shorts doesn't count as round it)
   corner   the top's outline turning a corner sharper than CORNER degrees within a couple of centimetres,
@@ -49,6 +51,7 @@ CORNER = 145  # degrees: a straight outline is 180
 COLLAR, SPIKE, FOLDED = 13, 30, 15
 W, H, STEP = 960, 720, 2  # the clip's picture, and how many of its pixels apart the looks at it are
 EDGE = 0.006  # skin this close to an edge of the cloth may show at it (m)
+SLID = 0.03  # bare thigh within this of the hem of a leg of the shorts is just past it (m)
 THROUGH = 0.04  # shorts this near in front of the top have come through it; a thigh is further (m)
 
 
@@ -147,6 +150,8 @@ class Look:
         self.worn = []
         e = character.read(st.shirt.data, 'from_hem')
         self.hem = np.minimum(e, character.read(st.shirt.data, 'from_neck'))[garments.Mesh(garments.polys(st.shirt.data), len(e)).tri].min(1)
+        self.leg_edge = character.read(st.shorts.data, 'from_hem') < EDGE
+        self.leg = character.read(st.shorts.data, 'from_hem')[garments.Mesh(garments.polys(st.shorts.data), len(st.shorts.data.vertices)).tri].min(1)
         for ob in (st.shirt, st.shorts):
             rest = character.verts(ob.data)
             m = garments.Mesh(garments.polys(ob.data), len(rest))
@@ -172,6 +177,13 @@ class Look:
                 for _, skin, *_ in st.pits.values():
                     inside[skin] = np.maximum(inside[skin], 2 * EDGE)
             character.attribute(st.body.data, f'under{k}', inside)
+
+    def shown(self):
+        """The garments as they're drawn now: what of the top is folded in under the shorts isn't."""
+        (ob, t, loops), shorts = self.worn
+        gone = getattr(self.st, 'gone', None)
+        self.drawn = np.arange(len(t)) if gone is None else np.nonzero(~gone[t].any(1))[0]
+        return (ob, t[self.drawn], loops), shorts
 
     def rays(self, px, py):
         d = -self.axes[2] + self.axes[0] * (px[:, None] * 2 / W - 1) * self.wide + self.axes[1] * (1 - py[:, None] * 2 / H) * self.wide * H / W
@@ -206,10 +218,10 @@ class Look:
         for m in mods:
             m.show_viewport = False
         cloth, fans, outs = [], [], []
-        for ob, t, loops in self.worn:
+        for ob, t, loops in self.shown():
             X = character.verts(ob.data)
             cloth.append(BVHTree.FromPolygons(X.tolist(), t.tolist()))
-            P, F, out = [], [], []
+            P, F, out, legs = [], [], [], []
             for lp, by in loops:
                 ring = X[lp]
                 mid = ring.mean(0)
@@ -219,12 +231,14 @@ class Look:
                 b = len(P)
                 P += [*ring.tolist(), mid.tolist()]
                 F += [(b + i, b + (i + 1) % len(lp), b + len(lp)) for i in range(len(lp))]
+                legs += [ob is st.shorts and self.leg_edge[lp[0]]] * len(lp)
             fans.append(BVHTree.FromPolygons(P, F))
             outs.append(out)
         xs, ys = self.around(np.concatenate([character.verts(ob.data) for ob, *_ in self.worn]))
         gx, gy = np.meshgrid(xs, ys)
         o = Vector(self.eye)
         bare, gray, lining = (np.zeros(gx.size, bool) for _ in range(3))
+        leg = BVHTree.FromPolygons(P, [f for f, q in zip(F, legs) if q])  # (the shorts come last)
         kind, edge = np.zeros(gx.size, int), np.zeros(gx.size)
         for i, d in enumerate(self.rays(gx.ravel(), gy.ravel()).tolist()):
             d = Vector(d)
@@ -237,15 +251,18 @@ class Look:
                     continue
                 for k in (0, 1):
                     if under[k][f] > EDGE and not any((at - mid).dot(n) > -EDGE and (at - mid).length < r for mid, n, r in outs[k]):
-                        through = fans[k].ray_cast(o, d, far)[0]
+                        through = fans[k].ray_cast(o, d, far)[0] or leg.ray_cast(o, d, far)[0]
+                        if through is None:
+                            _, _, g, off = cloth[1].find_nearest(at)
+                            through = (off < SLID and self.leg[g] < EDGE) or None
                         bare[i] |= through is None
             elif first < 1e9:
                 top, k = hits[0], 0 if hits[0][0] is not None and hits[0][3] == first else 1
                 # (What's seen of the top in through a leg of the shorts isn't the top round a gap in it.)
-                kind[i] = 4 if k == 0 and fans[1].ray_cast(o, d, first)[0] is not None else 2 + k
+                kind[i] = 4 if k == 0 and leg.ray_cast(o, d, first)[0] is not None else 2 + k
                 lining[i] = hits[k][1].dot(d) > 0 and fans[k].ray_cast(o, d, first)[0] is None
                 if top[0] is not None:
-                    edge[i] = self.hem[top[2]]
+                    edge[i] = self.hem[self.drawn[top[2]]]
                 # Shorts with the outside of the top just behind them, well in from its edge.
                 gray[i] = k == 1 and top[0] is not None and top[3] - first < THROUGH and top[1].dot(d) < 0 and edge[i] > 0.025
         kind, edge = (np.pad(a.reshape(gx.shape), 8) for a in (kind, edge))
