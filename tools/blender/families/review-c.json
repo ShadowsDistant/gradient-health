@@ -4,10 +4,15 @@
     "source": "Otago Exercise Programme (balance retraining exercises): tandem stance with support (stand with one foot directly in front of the other, heel touching toes, holding a firm support, stand tall and look ahead; hold, then swap feet); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: neuromotor exercise (static balance with a narrowed base)",
     "rules": [
       {
-        "say": "Heel to toe: the front heel meets the back toes on one line",
+        "say": "One foot right in front of the other: the heel meets the back toes",
         "m": "feetApart",
-        "lo": 25,
-        "hi": 27.5
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "both on one line",
+        "m": "feetAcross",
+        "hi": 1
       },
       {
         "say": "Both feet flat on the floor",
@@ -64,17 +69,8 @@
         "hi": 0.5
       }
     ],
-    "rig": {
-      "edits": [
-        {
-          "op": "feet",
-          "width": 1,
-          "toes": 3
-        }
-      ]
-    },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold",
-    "notes": "Heel to toe on one line: the ankles 26 cm apart and 2 cm across (were 20 apart and 6 across, the feet overlapping side by side), toes straight ahead; the hips raised half a centimetre so the knees are soft at 6 to 12 degrees (were bent 19). Hands stay on the wall; the small sway of the hold is kept."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Heel to toe on one line, one shoe length apart (the feet were 7 cm side by side). Hands stay on the wall; the small sway of the hold is kept."
   },
   "wallCalf": {
     "source": "ACE Exercise Library: Standing calf stretch (facing a wall, hands on it at shoulder height; one foot stepped back, its knee straight and heel on the floor, toes forward; lean in, bending the front knee, until the calf stretches, without forcing); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: static stretching to the point of mild tightness",

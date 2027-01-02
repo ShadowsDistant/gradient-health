@@ -243,13 +243,15 @@
   F.lunge = {
     view: 'side', pin: SPLIT, key: 'b',
     poses: {
-      a: { t: 0, aN: { s: 4, e: 12 }, lN: { h: 0, k: 2 }, lF: { flat: true }, ik: { anF: [28, -8] } },
-      step: { t: 2, aN: { s: 6, e: 12 }, lN: { h: 26, k: 24 }, lF: { flat: false, a: 30 }, ik: { anF: [-14, -26] } },
-      b: { t: 4, aN: { s: 8, e: 12 }, lN: { h: 90, k: 90 }, lF: { flat: false, a: 55 }, ik: { anF: [-48, -14] } },
+      a: { t: 0, aN: { s: 4, e: 12 }, lN: { h: 0, k: 2 }, lF: { flat: true, fd: 90 }, ik: { anF: [28, -8] } },
+      step: { t: 2, aN: { s: 6, e: 12 }, lN: { h: 22, k: 22 }, lF: { flat: false, fd: 45 }, ik: { anF: [-10, -28] } },
+      // The back foot has landed on its toes, as in the split squat: they stay there on the way down and up.
+      l: { t: 2, aN: { s: 7, e: 12 }, lN: { h: 45, k: 38 }, lF: { flat: false, fd: 32 }, ik: { anF: [-55.9, -18.9] } },
+      b: { t: 4, aN: { s: 8, e: 12 }, lN: { h: 90, k: 90 }, lF: { flat: false, fd: 5 }, ik: { anF: [-47, -18.4] } },
     },
     rep: [
-      { to: 'step', ms: 650, hold: 0, ph: 'move' }, { to: 'b', ms: 1300, hold: 250, ph: 'ecc' },
-      { to: 'step', ms: 800, hold: 0, ph: 'con' }, { to: 'a', ms: 600, hold: 350, ph: 'move' },
+      { to: 'step', ms: 480, hold: 0, ph: 'move', through: true }, { to: 'l', ms: 480, hold: 0, ph: 'move' }, { to: 'b', ms: 950, hold: 250, ph: 'ecc' },
+      { to: 'l', ms: 680, hold: 0, ph: 'con' }, { to: 'step', ms: 380, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 380, hold: 350, ph: 'move' },
     ],
     muscles: ['quads', 'glutes'], uni: true, leadLimbs: ['lN'],
   };
@@ -297,7 +299,7 @@
   const GOBLET_ARMS = { aN: { s: 22, e: 128 } };
   F.gobletLunge = merge(F.lunge, {
     equip: [{ type: 'kb', hands: 'both', hold: 'hang' }], equipBy: { db: [{ type: 'db', hands: 'both', orient: 'side', tilt: 90 }] },
-    poses: { a: GOBLET_ARMS, step: GOBLET_ARMS, b: GOBLET_ARMS },
+    poses: { a: GOBLET_ARMS, step: GOBLET_ARMS, l: GOBLET_ARMS, b: GOBLET_ARMS },
   });
 
   // Hinges -------------------------------------------------------------------------------
@@ -345,7 +347,7 @@
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['glutes', 'hamstrings'],
   };
-  F.bridge1 = merge(F.bridge, { poses: { a: { lF: { h: 70, k: 0, flat: false, a: 10 } }, b: { lF: { h: 88, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
+  F.bridge1 = merge(F.bridge, { poses: { a: { lF: { h: 53, k: 0, flat: false, a: 10 } }, b: { lF: { h: 0, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
   F.thrust1 = merge(F.thrust, { equip: [], poses: { a: { lF: { h: 98, k: 0, flat: false, a: 10 } }, b: { lF: { h: 85, k: 0, flat: false, a: 10 } } }, uni: true, leadLimbs: ['lN'] });
 
   // Calf raises on the floor: pinned at the toe tip, the heel lifts as the foot tips up onto its ball.

@@ -224,10 +224,15 @@
     "source": "CDC STEADI 4-Stage Balance Test: tandem stance (one foot right in front of the other, the heel of the front foot touching the toes of the back foot, held without moving the feet); Otago Exercise Programme (ACC New Zealand): tandem stand near a wall or counter",
     "rules": [
       {
-        "say": "One foot right in front of the other, heel touching toe",
+        "say": "One foot right in front of the other: the heel meets the back toes",
         "m": "feetApart",
-        "lo": 24.5,
-        "hi": 28
+        "lo": 27,
+        "hi": 29
+      },
+      {
+        "say": "both on one line",
+        "m": "feetAcross",
+        "hi": 1
       },
       {
         "say": "The front foot flat",
@@ -277,33 +282,6 @@
     "rig": {
       "edits": [
         {
-          "op": "reach",
-          "limb": "anN",
-          "by": [
-            2.9,
-            0,
-            1
-          ]
-        },
-        {
-          "op": "reach",
-          "limb": "anF",
-          "by": [
-            -2.9,
-            0,
-            -1
-          ]
-        },
-        {
-          "op": "move",
-          "by": [
-            0,
-            0.5,
-            0
-          ],
-          "pose": "*"
-        },
-        {
           "op": "bend",
           "joint": "el*",
           "deg": 18,
@@ -311,8 +289,8 @@
         }
       ]
     },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the hold, and the feet close up",
-    "notes": "The ankles were 20 cm apart (as the flat picture's shorter foot needs), so the back shoe ran 5.6 cm into the front heel. They are now 25.8 cm apart, heel just touching toe, in one line (4 cm apart side to side). The knees were bent 19°; now soft at 6 to 11°. The arms hung relaxed instead of held out with the elbows bent 55°."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Heel to toe on one line, one shoe length apart (the feet were 26 cm apart but 7 cm side by side). The knees are soft and the arms hang relaxed instead of held out with the elbows bent 55 degrees."
   },
   "pushdownCable": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Triceps pushdown (machine), the upper arms against the sides of the trunk, the elbows extended fully and let rise until the forearms are just above parallel to the floor; ACE Exercise Library: Rope triceps pushdown (the rope's ends pulled apart beside the thighs at the bottom)",

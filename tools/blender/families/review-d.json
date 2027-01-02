@@ -321,32 +321,75 @@
         "say": "Upper arms stay at the sides through the curl",
         "m": "upperArmTilt.N",
         "hi": 20
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.N",
+        "hi": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
       }
     ],
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
-    "notes": "Was: the heel never reached the floor (it stopped 6 cm up), the standing foot floated 1 cm and slid back 16 cm as its knee softened, both knees were bent 24 degrees when standing, and the heel scraped through the floor on the way out. Now the hips stand tall between digs; the standing leg softens with its foot on its spot; the foot lifts a little on the way out and the heel taps about 28 cm in front with the toes up, then returns as the toes come down; the arms curl with each dig."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Was: the heel never reached the floor (it stopped 6 cm up), the standing foot floated 1 cm and slid back 16 cm as its knee softened, both knees were bent 24 degrees when standing, and the heel scraped through the floor on the way out. Now the hips stand tall between digs; the standing leg softens with its foot on its spot; the foot lifts a little on the way out and the heel taps about 28 cm in front with the toes up, then returns as the toes come down; the arms curl with each dig. The first picture of each dig jumped 24 mm: the knees locked straight between digs and had to unlock at once, and the heel was drawn back along the floor. They stay a little soft now, and the foot is lifted both ways."
   },
   "boxing": {
     "source": "ACE (American Council on Exercise), Boxing-inspired workout: a ready stance with one foot forward and the feet about hip-width apart, elbows bent and the hands just below the chin; the jab punched directly out in front at about shoulder height; the cross thrown pivoting on the back foot and turning the hips, the rear arm crossing in front of the body",
     "rules": [
       {
-        "say": "Guard: hands up just below the chin",
+        "say": "Guard: the fist up by the chin",
         "m": "wristHeight.N-shoulderHeight.N",
         "when": "g",
-        "lo": -10,
+        "lo": -4,
         "hi": 8
       },
       {
-        "say": "Guard: elbows bent",
+        "say": "Guard: the elbow bent and tucked down",
         "m": "elbowFlex.N",
         "when": "g",
         "lo": 110
       },
       {
-        "say": "Guard: elbows tucked down, not lifted",
-        "m": "upperArmFwd.N",
+        "say": "Guard: the fist up by the chin",
+        "m": "wristHeight.F-shoulderHeight.F",
         "when": "g",
-        "hi": 45
+        "lo": -4,
+        "hi": 8
+      },
+      {
+        "say": "Guard: the elbow bent and tucked down",
+        "m": "elbowFlex.F",
+        "when": "g",
+        "lo": 110
+      },
+      {
+        "say": "The other hand stays in guard, by the chin",
+        "m": "wristHeight.F-shoulderHeight.F",
+        "when": "j",
+        "lo": -4,
+        "hi": 8
+      },
+      {
+        "say": "Guard: the elbow bent and tucked down",
+        "m": "elbowFlex.F",
+        "when": "j",
+        "lo": 110
+      },
+      {
+        "say": "The other hand stays in guard, by the chin",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "when": "c",
+        "lo": -4,
+        "hi": 8
+      },
+      {
+        "say": "Guard: the elbow bent and tucked down",
+        "m": "elbowFlex.N",
+        "when": "c",
+        "lo": 110
       },
       {
         "say": "The jab goes straight out",
@@ -376,18 +419,6 @@
         "hi": 30
       },
       {
-        "say": "The other hand stays in guard",
-        "m": "elbowFlex.F",
-        "when": "j",
-        "lo": 110
-      },
-      {
-        "say": "The other hand stays in guard",
-        "m": "elbowFlex.N",
-        "when": "c",
-        "lo": 110
-      },
-      {
         "say": "The cross turns the trunk",
         "m": "twist",
         "when": "c",
@@ -414,27 +445,202 @@
       "edits": [
         {
           "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.607,
+            -0.787,
+            0.105
+          ],
+          "space": "world",
+          "pose": "g"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -29.5,
+          "pose": "g"
+        },
+        {
+          "op": "aim",
           "part": "faN",
           "dir": [
-            0.3,
-            0.88,
-            -0.38
+            0.104,
+            0.91,
+            -0.402
           ],
-          "pose": "g,c"
+          "space": "world",
+          "pose": "g"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 8.8,
+          "pose": "g"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.223,
+            0.953,
+            -0.203
+          ],
+          "space": "world",
+          "pose": "g"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.607,
+            -0.787,
+            -0.105
+          ],
+          "space": "world",
+          "pose": "g"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 29.4,
+          "pose": "g"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.3,
-            0.88,
-            -0.38
+            0.104,
+            0.91,
+            0.402
           ],
-          "pose": "g,j"
+          "space": "world",
+          "pose": "g"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -8.8,
+          "pose": "g"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.223,
+            0.953,
+            0.203
+          ],
+          "space": "world",
+          "pose": "g"
         },
         {
           "op": "twist",
           "deg": -6,
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.965,
+            -0.209,
+            -0.156
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -51.8,
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.9,
+            -0.02,
+            -0.436
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -35.1,
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.949,
+            -0.124,
+            -0.29
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.614,
+            -0.78,
+            -0.12
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 32.0,
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.207,
+            0.886,
+            0.415
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -13.3,
+          "pose": "j"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.223,
+            0.953,
+            0.203
+          ],
+          "space": "world",
+          "pose": "j"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 1.6,
           "pose": "j"
         },
         {
@@ -446,26 +652,107 @@
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.98,
-            -0.1,
-            0.0
+            0.629,
+            -0.763,
+            0.149
           ],
-          "pose": "j"
+          "space": "world",
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -38.5,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.381,
+            0.83,
+            -0.407
+          ],
+          "space": "world",
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 20.5,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.223,
+            0.953,
+            -0.203
+          ],
+          "space": "world",
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -4.1,
+          "pose": "c"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            0.98,
-            -0.1,
-            0.16
+            0.964,
+            -0.231,
+            0.136
           ],
+          "space": "world",
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 50.5,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.888,
+            -0.012,
+            0.459
+          ],
+          "space": "world",
+          "pose": "c"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 35.2,
+          "pose": "c"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.947,
+            -0.132,
+            0.291
+          ],
+          "space": "world",
           "pose": "c"
         }
       ]
     },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and halfway between",
-    "notes": "Was: the guard held the fists out wide at forehead height with the elbows lifted forward; the cross didn't turn the trunk (the side view's lift drops the 2D twist) and the back foot stayed flat. Now the elbows tuck down with the fists in front of the chin, the jab goes straight out from the lead side and lands in front of the face, the cross turns the chest 20 degrees with the back heel lifting and lands on the midline. The hips themselves can't turn: no edit turns the pelvis against planted feet, so the chest carries the turn."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Was: the guard held the fists out wide at forehead height with the elbows lifted forward; the cross didn't turn the trunk (the side view's lift drops the 2D twist) and the back foot stayed flat. Now the elbows tuck down with the fists in front of the chin, the jab goes straight out from the lead side and lands in front of the face, the cross turns the chest 20 degrees with the back heel lifting and lands on the midline. The hips themselves can't turn: no edit turns the pelvis against planted feet, so the chest carries the turn. The two guards differed by a few centimetres, and each changed while the other hand punched: both fists are at the same place beside the chin now, before, between and during the punches."
   },
   "thruster": {
     "source": "NSCA Essentials of Strength Training and Conditioning 4th ed., ch. 15: Front squat (heels down, knees over the feet, thighs to parallel, the trunk upright with the weight at the chest) and Push press (the legs drive the weight up, the arms finish the press overhead with the elbows straight, the weight over the head and the trunk upright)",
@@ -6559,6 +6846,16 @@
         "say": "The top arm reaches up and over",
         "m": "wristHeight.F",
         "lo": 140
+      },
+      {
+        "say": "Back leg straight",
+        "m": "kneeFlex.F",
+        "hi": 10
+      },
+      {
+        "say": "One long line from back foot to fingertips: the top arm carries on the trunk's",
+        "m": "upperArmLift.F",
+        "lo": 165
       }
     ],
     "rig": {
@@ -6662,8 +6959,8 @@
         }
       ]
     },
-    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
-    "notes": "His forearm was in the air beside the thigh, 10 cm over it: he leans 10 degrees further and it rests on the thigh."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His forearm was in the air beside the thigh, 10 cm over it: he leans 10 degrees further and it rests on the thigh. The back knee was bent 26 degrees and the top arm pointed at the ceiling; the leg is straight now, and the arm goes on up and over from the trunk."
   },
   "proneLift": {
     "source": "The move's own cues: lie face down, arms by your sides; lift your chest a little off the floor, eyes down; hold two seconds, then lower slowly",
@@ -6928,5 +7225,82 @@
     "open": {
       "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
     }
+  },
+  "bridge1": {
+    "source": "ACE Exercise Library: Single-leg glute bridge (lying, one foot planted, the other leg held straight in line with the planted thigh; the hips lift level until shoulders, hips and knees are in line; arms on the floor)",
+    "rules": [
+      {
+        "say": "Hips up until shoulders, hips and knee are in a line",
+        "m": "hipLine.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The other leg straight",
+        "m": "kneeFlex.F",
+        "hi": 6
+      },
+      {
+        "say": "and in line with it: at the top both legs carry on his body's line",
+        "m": "hipLine.F",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "Down at the floor it's beside the planted thigh",
+        "m": "hipFlex.F",
+        "when": "a",
+        "lo": 45,
+        "hi": 60
+      },
+      {
+        "say": "The planted foot flat",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The shoulders stay on the floor",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Arms flat on the floor by the sides",
+        "m": "wristHeight.N",
+        "hi": 5
+      }
+    ],
+    "rig": {
+      "edits": [
+        {
+          "op": "aim",
+          "part": "arm*",
+          "dir": [
+            -0.16,
+            -1,
+            0.12
+          ],
+          "pose": "a"
+        },
+        {
+          "op": "bend",
+          "joint": "el*",
+          "deg": 6,
+          "pose": "a"
+        },
+        {
+          "op": "wrist",
+          "pose": "a"
+        },
+        {
+          "op": "hold",
+          "part": "arm*",
+          "from": "a",
+          "pose": "*"
+        }
+      ]
+    },
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "The free leg went 22 degrees past vertical, back over him, as the hips rose, and his hands hung in the air beside them. The leg stays level with the planted thigh now, and the arms lie on the floor as in the two-leg bridge."
   }
 }

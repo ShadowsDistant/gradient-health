@@ -123,17 +123,17 @@
   // spot under the hip as the knee softens and the hips drop; the other leg reaches about a foot's
   // length forward, far enough for the heel to touch.)
   const dig = (n, f) => ({ at: [0, -90.1], t: 3, aN: { s: 12, e: 120 }, lN: n, lF: f });
-  // On the way out the foot lifts a little (pa, pb), so the heel never drags; on the way back the
-  // toes come down as the leg returns, which lifts the heel clear.
-  const DIG_OUT = { h: 27, k: 14, flat: false, a: -30 }, DIG_STAND = { h: 10, k: 20, flat: true }, DIG_LIFT = { h: 22, k: 44, flat: false, a: -4 };
+  // Out and back, the foot lifts a little with its toes up (pa, pb), so the heel never drags.
+  const DIG_OUT = { h: 27, k: 14, flat: false, a: -30 }, DIG_STAND = { h: 10, k: 20, flat: true }, DIG_LIFT = { h: 32, k: 38, flat: false, a: -25 };
   const digVia = (n, f) => ({ at: [0, -92.6], t: 2, aN: { s: 10, e: 70 }, lN: n, lF: f });
   const digStep = (via, to) => [
-    { to: via, ms: 140, hold: 0, ph: 'move', through: true }, { to, ms: 190, hold: 60, ph: 'move' }, { to: 'm', ms: 330, hold: 60, ph: 'move' },
+    { to: via, ms: 220, hold: 0, ph: 'move', through: true }, { to, ms: 220, hold: 60, ph: 'move' },
+    { to: via, ms: 190, hold: 0, ph: 'move', through: true }, { to: 'm', ms: 240, hold: 60, ph: 'move' },
   ];
   F.heelDig = {
     view: 'side', pin: { joint: 'hip', at: [0, -93] }, key: 'a',
     poses: {
-      m: { t: 0, aN: { s: 8, e: 16 }, lN: { h: 0, k: 3, flat: true }, lF: { h: 0, k: 3, flat: true } },
+      m: { t: 0, at: [0, -92.6], aN: { s: 8, e: 16 }, lN: { h: 4.5, k: 9, flat: true }, lF: { h: 4.5, k: 9, flat: true } },
       pa: digVia(DIG_LIFT, DIG_STAND), a: dig(DIG_OUT, DIG_STAND), pb: digVia(DIG_STAND, DIG_LIFT), b: dig(DIG_STAND, DIG_OUT),
     },
     rep: digStep('pa', 'a').concat(digStep('pb', 'b')),
@@ -261,8 +261,8 @@
   // up and over, the side of the body long.
   F.sideAngle = Object.assign({ view: 'front', pin: { joint: 'hip' }, key: 'a', armLayer: 'front', muscles: ['obliques', 'quads', 'glutes'], uni: true, leadLimbs: ['lN'] }, {
     poses: {
-      a: wide({ at: [12, -65], t: 44, n: -8, aN: { s: 38, e: 96 }, aF: { s: 168, e: 4 }, ik: { anF: [-48, -8] }, sc: { faN: 0.3 } }),
-      a2: wide({ at: [13, -64], t: 46, n: -8, aN: { s: 38, e: 98 }, aF: { s: 171, e: 4 }, ik: { anF: [-48, -8] }, sc: { faN: 0.3 } }),
+      a: wide({ at: [12, -65], t: 44, n: -8, aN: { s: 38, e: 96 }, aF: { s: 178, e: 4 }, ik: { anF: [-50.9, -8] }, sc: { faN: 0.3 } }),
+      a2: wide({ at: [13, -64], t: 46, n: -8, aN: { s: 38, e: 98 }, aF: { s: 181, e: 4 }, ik: { anF: [-50.9, -8] }, sc: { faN: 0.3 } }),
     },
     rep: iso('a', 'a2', 2600),
   });

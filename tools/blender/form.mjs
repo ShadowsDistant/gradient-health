@@ -12,6 +12,7 @@
 //         "<pose>"     at the moment the rep reaches that pose ("a", "b", …)
 //         "range"      its range over the rep (largest minus smallest)
 //         "max"/"min"  its largest or smallest value over the rep
+// footDrag is over the whole rep: how far a foot is drawn along the floor in all.
 // Angles are degrees, lengths centimetres. test/form.mjs runs both for every baked family;
 // tools/blender/measure.mjs prints the measures of one, for writing its rules.
 import { readFileSync } from 'node:fs';
@@ -186,6 +187,18 @@ export function measure(j, m) {
   if (!fn) throw new Error('form: unknown measure ' + name);
   return fn(B, side);
 }
+// How far a foot is drawn along the floor in one rep (cm): between two frames, as far as the stillest
+// point of its sole that's down in both (a foot that rolls on its ball or heel has one that stays).
+function footDrag(fr, s) {
+  let d = 0;
+  for (let i = 1; i < fr.length; i++) {
+    const a = fr[i - 1].j.sole[s], b = fr[i].j.sole[s];
+    const on = a.map((p, k) => (p[1] < 0.8 && b[k][1] < 0.8 ? len(level(sub(b[k], p))) : Infinity));
+    const m = Math.min(...on);
+    if (m < Infinity) d += m;
+  }
+  return d;
+}
 // A family's rules against a played rep: [{ rule, ok, got, at }].
 export function check(GH, entry, spec, played) {
   const move = moveOf(GH, entry);
@@ -194,6 +207,11 @@ export function check(GH, entry, spec, played) {
   for (const r of spec.rules || []) {
     if (r.for && !entry.moves.includes(r.for)) continue; // only as this move does it
     const when = r.when || 'all';
+    if (r.m.startsWith('footDrag.')) {
+      const got = footDrag(P.frames, r.m.slice(-1));
+      out.push({ rule: r, ok: got <= r.hi, got: Math.round(got * 10) / 10, at: null });
+      continue;
+    }
     let fr = P.frames;
     if (!['all', 'range', 'max', 'min'].includes(when)) {
       fr = P.frames.filter((f) => f.pose === when);

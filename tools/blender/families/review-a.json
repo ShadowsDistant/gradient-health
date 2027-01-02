@@ -1200,12 +1200,6 @@
         "hi": 0.5
       },
       {
-        "say": "Down onto the back knee",
-        "m": "kneeHeight.F",
-        "when": "b",
-        "hi": 15
-      },
-      {
         "say": "The front knee bends to about a right angle",
         "m": "kneeFlex.N",
         "when": "b",
@@ -1224,12 +1218,6 @@
         "hi": 5
       },
       {
-        "say": "The back foot rests on its toes",
-        "m": "footHeight.F",
-        "when": "b",
-        "hi": 0.5
-      },
-      {
         "say": "The trunk stays upright",
         "m": "trunkLean",
         "lo": -2,
@@ -1239,21 +1227,81 @@
         "say": "Stand all the way up at the end",
         "m": "kneeFlex.N",
         "when": "a",
-        "hi": 10
+        "hi": 20
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "Down onto the back knee, on the floor",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "hi": 9
+      },
+      {
+        "say": "The back foot lands on its toes before the knee goes down",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "and rests on them",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.N",
+        "hi": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
       }
     ],
-    "rig": {
-      "edits": [
-        {
-          "op": "ankle",
-          "side": "F",
-          "deg": -30,
-          "pose": "b"
-        }
-      ]
-    },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
-    "notes": "Step back, the back knee down, the front knee at a right angle over its ankle, a hand on the chair throughout, the trunk upright. The back foot now rests on its toes at the bottom (it floated, pointed, 6 cm off the floor)."
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Step back onto the toes, then the back knee down, the front knee at a right angle over its ankle, a hand on the chair throughout, the trunk upright. The back foot was drawn 42 cm along the floor each way and the knee stopped 6 cm above it; the foot is lifted now, lands on its toes and stays there."
   },
   "towelApart": {
     "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: isometric exercise and scapular retraction (standing tall, the arms straight out in front at shoulder height with the hands a little wider than the shoulders, pulled apart against the towel and held, the shoulder blades drawn together and down, no shrug)",
@@ -1641,5 +1689,290 @@
     },
     "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep and between them",
     "notes": "Upright and level, stepping on the spot. The weight now hangs on a long arm close to the side (the elbow was bent 20 degrees with the weight held out from the hip), and the standing knees are straight (the hip sat 1 cm low, which bent both knees 17 degrees)."
+  },
+  "tallKneel": {
+    "source": "Kisner & Colby, Therapeutic Exercise 7th ed.: half-kneeling and floor transfers (one hand on a stable support, step back and lower the back knee, the front knee over the ankle with the foot flat, the trunk upright; up by pushing through the front foot); ACSM's Guidelines for Exercise Testing and Prescription 11th ed.: balance and functional training for older adults",
+    "rules": [
+      {
+        "say": "A hand stays on the chair",
+        "m": "wristHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The front foot stays flat while the back knee goes down",
+        "m": "footHeight.N",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "The back foot lands on its toes before the knee goes down",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "One knee on the floor first",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "hi": 9
+      },
+      {
+        "say": "The front knee at about a right angle then",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "lo": 75,
+        "hi": 105
+      },
+      {
+        "say": "Both knees on the floor",
+        "m": "kneeHeight.N",
+        "when": "c",
+        "hi": 9
+      },
+      {
+        "say": "Both knees on the floor",
+        "m": "kneeHeight.F",
+        "when": "c",
+        "hi": 9
+      },
+      {
+        "say": "Kneeling tall: the thighs upright",
+        "m": "thighDrop.N",
+        "when": "c",
+        "lo": 80
+      },
+      {
+        "say": "Both feet rest on their toes",
+        "m": "footHeight.N",
+        "when": "c",
+        "hi": 0.5
+      },
+      {
+        "say": "Both feet rest on their toes",
+        "m": "footHeight.F",
+        "when": "c",
+        "hi": 0.5
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.N",
+        "hi": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
+      },
+      {
+        "say": "The trunk stays upright",
+        "m": "trunkLean",
+        "lo": -2,
+        "hi": 15
+      }
+    ],
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Each foot was drawn 39 cm along the floor on the way down and again on the way up, and when he knelt the near foot hung 7 cm in the air. Each foot is lifted now and lands on its toes, which stay there while the knee goes down."
+  },
+  "lunge": {
+    "source": "ACE Exercise Library: Reverse lunge (step back onto the ball of the foot, heel up; lower until the front thigh is level, the back knee just off the floor; push through the front foot to come back up)",
+    "rules": [
+      {
+        "say": "The front foot stays flat on its spot",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The back foot lands on its toes before he goes down",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "and stays on them at the bottom",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "with the heel up",
+        "m": "heelLift.F",
+        "when": "b",
+        "lo": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
+      },
+      {
+        "say": "Down until the front thigh is level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "The front knee over the ankle",
+        "m": "shinTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The back knee close to the floor but not on it",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "lo": 6,
+        "hi": 14
+      },
+      {
+        "say": "The trunk stays tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 10
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 10
+      }
+    ],
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "At the bottom the back foot was in the air, 9 cm up with its toes pointed behind him, and on the way it scraped through the floor. It's lifted now, lands on its toes and stays there, as in the split squat."
+  },
+  "lungeDB": {
+    "source": "ACE Exercise Library: Reverse lunge (step back onto the ball of the foot, heel up; lower until the front thigh is level, the back knee just off the floor; push through the front foot to come back up), a dumbbell in each hand at the sides",
+    "rules": [
+      {
+        "say": "The front foot stays flat on its spot",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The back foot lands on its toes before he goes down",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "and stays on them at the bottom",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "with the heel up",
+        "m": "heelLift.F",
+        "when": "b",
+        "lo": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
+      },
+      {
+        "say": "Down until the front thigh is level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "The front knee over the ankle",
+        "m": "shinTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The back knee close to the floor but not on it",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "lo": 6,
+        "hi": 14
+      },
+      {
+        "say": "The trunk stays tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 10
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 10
+      }
+    ],
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "At the bottom the back foot was in the air, 9 cm up with its toes pointed behind him, and on the way it scraped through the floor. It's lifted now, lands on its toes and stays there, as in the split squat."
+  },
+  "gobletLunge": {
+    "source": "ACE Exercise Library: Reverse lunge (step back onto the ball of the foot, heel up; lower until the front thigh is level, the back knee just off the floor; push through the front foot to come back up), the weight held at the chest",
+    "rules": [
+      {
+        "say": "The front foot stays flat on its spot",
+        "m": "footHeight.N",
+        "hi": 0.5
+      },
+      {
+        "say": "The back foot lands on its toes before he goes down",
+        "m": "footHeight.F",
+        "when": "l",
+        "hi": 0.5
+      },
+      {
+        "say": "and stays on them at the bottom",
+        "m": "footHeight.F",
+        "when": "b",
+        "hi": 0.5
+      },
+      {
+        "say": "with the heel up",
+        "m": "heelLift.F",
+        "when": "b",
+        "lo": 8
+      },
+      {
+        "say": "No foot drags along the floor: it's lifted, and put down",
+        "m": "footDrag.F",
+        "hi": 8
+      },
+      {
+        "say": "Down until the front thigh is level",
+        "m": "thighDrop.N",
+        "when": "b",
+        "lo": -5,
+        "hi": 10
+      },
+      {
+        "say": "The front knee over the ankle",
+        "m": "shinTilt.N",
+        "when": "b",
+        "hi": 15
+      },
+      {
+        "say": "The back knee close to the floor but not on it",
+        "m": "kneeHeight.F",
+        "when": "b",
+        "lo": 6,
+        "hi": 14
+      },
+      {
+        "say": "The trunk stays tall",
+        "m": "trunkLean",
+        "lo": -3,
+        "hi": 10
+      },
+      {
+        "say": "Stand all the way up",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "hi": 10
+      }
+    ],
+    "reviewed": "2027-01-02: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "At the bottom the back foot was in the air, 9 cm up with its toes pointed behind him, and on the way it scraped through the floor. It's lifted now, lands on its toes and stays there, as in the split squat."
   }
 }

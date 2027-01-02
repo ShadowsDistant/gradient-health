@@ -86,7 +86,9 @@ import { APP_SCRIPTS, APP_CHUNKS, LAZY, asciiRegexps, figureId } from '../script
 // (figclip), and the clips are files beside the page.
 // The corrected poses take 800: where the hands hold or rest on him, and two more for the slam, one on
 // its way down and one on its way back up. The move library is what the engine plans and draws from.
-const BUDGET = 2272100;
+// Steps that lift the foot and land it take 360: in the lunges and kneeling down the back foot has a pose
+// where it has landed, before he goes down, and both knees have one more on the way.
+const BUDGET = 2272460;
 
 const file = join(root, 'dist/gradient-health.html');
 if (!existsSync(file)) { console.error('No dist/gradient-health.html: run npm run build first.'); process.exit(1); }

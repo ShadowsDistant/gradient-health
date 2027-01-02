@@ -35,7 +35,6 @@ SMALL = ('thumb', 'index', 'middle', 'ring', 'pinky', 'toe')
 LOOKED = {
     'birdDog': (13, 'the arm stops a picture sooner than the leg at the top, less than two points of a phone'),
     'march': (74, 'he stamps: the foot hits the floor at speed and stops dead there, and it comes toward the camera'),
-    'heelDig': (24, 'a quick step: the knee that unlocks starts at once, three points of a phone in its first picture'),
     'heelToe': (24, 'the knee that unlocks starts at once, three points of a phone in its first picture, and goes on as fast'),
     'slam': (14, 'his arms stop with the ball as it stops on the floor, a millimetre more than shows'),
     'thruster': (27, 'the fingertips start down from overhead with the hands, which turn over as they go'),

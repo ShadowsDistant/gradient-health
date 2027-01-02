@@ -9,6 +9,7 @@ import os
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 import posing
 
@@ -240,6 +241,97 @@ def over(g):
     L = {k: -v.min() for k, v in rests([lowest(g.d, g.pose(i)) for i in n], [g.d['unique'][i]['j'] for i in n], grips(g.d)).items()}
     k = max(L, key=L.get, default=None)
     return k and f"his {PART.get(k) or PART[k[:2]]} {'are' if k == 'hip' else 'is'} {L[k]:.1f} cm over the floor"
+
+
+ON, TIPPED, LIFTED = 1.5, 6.0, 20.0  # cm: a foot, or its ball, this near what it stands on is on it; one further off than these is meant to be up
+DOWN, SLID = 0.8, 2.0  # how near it the part of a sole is that carries him, and how far a foot may slide under him
+# Feet that are meant to be off the floor where he stays, or to go along it: {why: moves}.
+UP = {
+    'one foot is held up': 'calf1 climbers clockReach hipAbdWall hipExtChair march march@db march:side_march oneLeg oneLegWall pistol seatFig4 seatLegLift skater stepUp swim',
+    'both are held up': 'hollow vup',
+    'he hangs, or has jumped': 'burpee chin chin:pull_chin hang hangKnee jumpSquat negative scapPull',
+    'one lies on the other leg': 'clam openBook sidePlank sidePlankKnee',
+    "the machine's pads hold his shins": 'legCurl legExt',
+    'they roll on their heels': 'hips9090 seatLegPress walkBack',
+    'they lie on their tops': 'childPose',
+}
+ALONG = {
+    'the move slides them': 'hamSlide hamSlide1 heelSlide',
+    'he walks on the spot, so the floor goes by': 'highKnees inclineWalk walk',
+    'they go round with the pedals': 'bike',
+}
+# {move: (cm a foot, or its ball, may be up, cm one may slide, why)}: looked at and left for now, and no worse than it is.
+LOOKED = {
+    'calfPress': (5.3, SLID, 'the balls of his feet come off the edge of the plate as his heels sink back'),
+    'heelToe': (ON, 3.9, 'the foot goes on a little as it lands'),
+    'hips9090': (ON, 7.4, 'his heels roll out and in with his knees'),
+    'seatHeel': (ON, 2.5, 'his toes draw in a little as the heels rise'),
+    'seatJack': (2.4, SLID, 'he lands on his heels'),
+    'stepOver': (ON, 3.6, 'the foot sets off and lands a little along the floor'),
+    'swim': (ON, 5.9, 'the top of his foot goes along the floor as the leg starts to lift'),
+}
+
+
+def feet(g, kit):
+    """Where his feet are through the rep, with his kit (g: its gear; kit: kit_check.Checker). For each: the
+    pictures he stays in, [(how far the foot is off what it's nearest to, how far its ball is, picture)], and how
+    far it slides while it's down, with the pictures it does that between: (cm, from, to)."""
+    d, skin, n = g.d, kit.skin, len(g.d['unique'])
+    loop = [p['f'] for p in d['loop']]
+    last = zip(d['loop'][-1:] + d['loop'][:-1], d['loop'], d['loop'][1:] + d['loop'][:1])
+    stays = sorted({p['f'] for was, p, then in last if was['f'] == p['f'] and then['step'] != p['step']})
+    tree = lambda parts: BVHTree.FromPolygons([tuple(map(float, v)) for p in parts for v in p[0]], [tuple(int(v) + at for v in f) for p, at in zip(parts, np.cumsum([0] + [len(p[0]) for p in parts])) for f in p[1]]) if parts else None
+    fixed = tree([q for p in g.pieces if not p.shape and not p.place for q in p.rest] + [q for _, parts in kit.standing(d) for q in parts])
+    moving = [p for p in g.pieces if p.shape or p.place]
+    P = [skin.at(g.pose(i)) for i in range(n)]
+    out = {}
+    for s in 'NF':
+        m = np.nonzero(skin.foot & (skin.side == g.side(s)))[0][::3]
+        ball = skin.part[m] == 'toe'
+        off = lambda t, X: np.array([(t.find_nearest(x, LIFTED)[3] if t else None) or LIFTED for x in X.tolist()])
+        X = [p[m] for p in P]
+        high = [x[:, 1] if fixed is None else np.minimum(x[:, 1], off(fixed, x)) for x in X]
+        rows = []
+        for i in stays:
+            h = np.minimum(high[i], off(tree([q for p in moving for q in p.at(i)]), X[i])) if moving else high[i]
+            rows.append((float(h.min()), float(h[ball].min()), i))
+        # Down is near where it comes to rest, which can be a little in the floor: one on its way there carries
+        # nothing. The stillest point of the sole that's down in two pictures says how far it went between them.
+        low = [min(float(high[i].min()), 0.0) if high[i].min() < DOWN else None for i in loop]
+        for way in (range(1, 2 * len(loop)), range(2 * len(loop) - 2, -1, -1)):
+            for q in way:
+                k, was = q % len(loop), (q - way.step) % len(loop)
+                if None not in (low[k], low[was]):
+                    low[k] = min(low[k], low[was])
+        steps = []
+        for k, (a, b) in enumerate(zip(loop, loop[1:] + loop[:1])):
+            on = np.maximum(high[a], high[b]) < DOWN + (low[k] or 0.0)
+            go = (X[b] - X[a])[on][:, [0, 2]]
+            steps.append(go[np.hypot(*go.T).argmin()] if len(go) else None)
+        k = next((k for k, v in enumerate(steps) if v is None), 0)
+        worst, path = (0.0, 0, 0), [(np.zeros(2), loop[k])]
+        for q in range(k, k + len(steps)):
+            v, to = steps[q % len(steps)], loop[(q + 1) % len(loop)]
+            path = [*path, (path[-1][0] + v, to)] if v is not None else [(np.zeros(2), to)]
+            far = max(path, key=lambda w: np.hypot(*(path[-1][0] - w[0])))
+            worst = max(worst, (float(np.hypot(*(path[-1][0] - far[0]))), far[1], to))
+        out[s] = (rows, worst)
+    return out
+
+
+def stands(g, kit):
+    """Which of his feet hangs over what it should stand on, or slides under him, or None."""
+    of = lambda table: any(g.d['name'] in moves.split() for moves in table.values())
+    on, slid, _ = LOOKED.get(g.d['name'], (ON, SLID, ''))
+    said = []
+    for s, (rows, (far, a, b)) in feet(g, kit).items():
+        off = max((r for r in rows if on < r[0] < LIFTED), default=None)
+        tip = max((r[1:] for r in rows if r[0] <= on < r[1] < TIPPED), default=None)
+        if (off or tip) and not of(UP):
+            said.append(f'foot {s} is {off[0]:.1f} cm over what it stands on at picture {off[2]}' if off else f'the ball of foot {s} is {tip[0]:.1f} cm up at picture {tip[1]}')
+        if far > slid and not of(ALONG):
+            said.append(f'foot {s} slides {far:.1f} cm along the floor between pictures {a} and {b}')
+    return '; '.join(said) or None
 
 
 class _Of:

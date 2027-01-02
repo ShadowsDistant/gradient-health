@@ -91,7 +91,8 @@ bake keeps them, `test/form.mjs` checks them).
 - `rules`: the form, measurable: a measure of `form.mjs` (`MEASURES`, `.N` or `.F` for a side)
   between `lo` and `hi`, in every frame (`when` left out), at a pose (`"when": "b"`), or as its
   `range`, `max` or `min` over the rep. Angles in degrees, lengths in cm. `"for": "imp_stamp"` keeps a
-  rule to the one move of the family that's done that way. `source` names the coaching reference the
+  rule to the one move of the family that's done that way. `footDrag.N` is how far a foot is drawn
+  along the floor over the whole rep: give it to a move that steps. `source` names the coaching reference the
   rules come from.
 - `rig.edits`: corrections to the family's key poses before the general pass (`edits.py` lists
   them: `aim`, `bend`, `wrist`, `ankle`, `turn`, `copy`, `hold`, `lean`, `head`, `move`, `sit`,
@@ -110,6 +111,13 @@ drawing moves at least 45% as far in the bake, and at every hold no joint is mor
 where the drawing has it. What a drawing says only with foreshortening (`sc`) doesn't reach the bake, so
 a knee that should drop to the floor can stay up with every other rule kept. Say it with an edit here.
 Where the bake is right and the drawing can't show it, name the joints there with the reason.
+
+A foot that steps back onto its toes (a lunge, kneeling down) needs three things in the drawing: a pose on
+the way with the foot lifted and its toes up, one where it has landed while the hips are still high, and
+`fd` (the way the foot points: 90 is flat, 0 straight down) where it stands on its toes. `a` turns it
+against the shin, which is level by then, so the toes end up behind him in the air. The stiff foot stands on
+its tip: at 90 - `fd` = t degrees the ankle is 18.4 sin t + 6.2 cos t above the floor, and 18.4 cos t - 6.2
+sin t behind the tip. Use those for both poses and the toes stay on one spot.
 
 ## Looking at it
 
@@ -203,6 +211,10 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     looked at picture by picture and doesn't show goes in `LOOKED`, with how much it may change and why.
   - **`resting.py`'s `sunk` and `over`**: the moves where more than 1.5 cm of him is under the floor, or what
     should rest on it is more than 1.5 cm over it.
+  - **`stands`**, in the same gate: wherever the rep stops him, each foot and its ball are within 1.5 cm of the
+    floor or the kit under it, and no foot slides more than 2 cm while it's down. `UP` and `ALONG` name the
+    moves whose feet are meant to be up, or to go along the floor, and why; `LOOKED` the ones left as they
+    are, each with its own limit. A new move that holds a foot up, or slides one, belongs in there.
   - **`own.py figure.blend in [name …]`**: his hands on himself. `own.json` names every move where a hand rests
     on or holds his own body, and what it's on (his thigh, his head, his other arm): wherever the rep stops it
     has to be within 3 cm of that skin, with at most a quarter of it more than 1 cm in him. On the back of his
@@ -299,7 +311,8 @@ Everything he uses is made in code, at the sizes and places the app's own figure
   hands differ a little from the app's figure, so it measures his own skin: his fists close on the bar
   (through the same `hold` a spine source uses), a pad comes to where his back is, a bar lies on his chest
   and not in it, a dumbbell goes past his hip and not through it, a taut band goes round him. Every picture
-  has its own answer, eased along the way he moves.
+  has its own answer, eased along the way he moves. In the moves `ROUND` names, the fingers of both hands
+  follow the turn of a kettlebell's handle; the others close as round a straight one.
 
 A new type needs a `hold_<type>` or `prop_<type>` there (`machine_<kind>` for a machine), a maker in one
 of the files above, and its name in `equipment.MOVING`. Each `Piece` says how the camera treats it: `him`

@@ -33,6 +33,10 @@ TRAPS = 1.44 + CLOTH - 0.25  # cm from the middle of a bar to his back, when it 
 
 # A kettlebell to keep out of him, from the middle of its handle: the bell, and the handle's sides and top.
 KB, KB_R = [[0, -12.8, 0], [6.3, -4.6, 0], [-6.3, -4.6, 0], [0, 0.3, 0]], [8.2, 1.8, 1.8, 1.7]
+# The middle of its handle, from one side over the top to the other (equipment.kettlebell).
+HANDLE = np.array([(-6.45, -4.6, 0), (-6.0, -2.0, 0), (-4.5, -0.4, 0), (-2.2, 0.2, 0), (0, 0.3, 0), (2.2, 0.2, 0), (4.5, -0.4, 0), (6.0, -2.0, 0), (6.45, -4.6, 0)])
+HANDLE = np.stack([np.interp(np.linspace(0, 8, 81), range(9), v) for v in HANDLE.T], 1)
+ROUND = ('situp',)  # the moves where his fingers go round that, and not round a straight handle
 
 
 class Skin:
@@ -114,10 +118,10 @@ NEW = set(equipment.MOVING)
 BAR = np.linspace(-44, 44, 41)[:, None] * Z  # along a bar, from its middle
 
 
-def closing(B, r, y):
+def closing(B, r, y, z=None):
     """The finger bends of a hand closed on something round, its palm against it (posing.py's own hands
-    sit a little off what they hold)."""
-    was, posing.GRIP = posing.GRIP, (y, PALM + r)
+    sit a little off what they hold), or z out from the wrist."""
+    was, posing.GRIP = posing.GRIP, (y, PALM + r if z is None else z)
     try:
         return B._grip(r)
     finally:
@@ -574,7 +578,10 @@ class Gear:
                         self.grips[i][s] = (p[i] + R[i] @ (at + [k * (7.0 if horns else 2.8), 0, 0]), self.grips[i][s][1])
                         self.close(i, s, self.grips[i][s][0])
         if e['hold'] in ('rack', 'hang'):
-            R = self.tilt(p, R, sides)
+            level, R = R, self.tilt(p, R, sides)
+            if self.d['form'] in ROUND:
+                p = p + np.array([(a - b) @ at for a, b in zip(level, R)])  # (the handle stays in his fingers as it tilts)
+                self.round_handle(p, R, sides)
         # (A swing goes back between his legs, not past the outside of one.)
         swing = self.d['form'].startswith('swing')
         q = 0 if len(sides) > 1 else -self.out(sides[0]) if swing else self.out(sides[0])
@@ -582,6 +589,24 @@ class Gear:
         for i, x in enumerate(eq):
             k = Quaternion(mat3(R[i]).to_quaternion())
             x['p'], x['q'] = [float(v) for v in (p[i] if T is None else p[i] + T[i])], [k.x, k.y, k.z, k.w]
+
+    def round_handle(self, p, R, sides):
+        """Two hands on one kettlebell: its handle turns down toward the bell under their outer fingers, so
+        each finger closes on it where that finger meets it."""
+        F = self.B.R.F['hand.L'].to_3x3()
+        for s in sides:
+            m = self.thumb(s)  # (the left hand's own axes; the right is its mirror image)
+            H = np.mean([((p[i] + HANDLE @ R[i].T - self.grips[i][s][0]) @ self.grips[i][s][1] + GRIP) * (-m, 1, 1) for i in range(self.n)], 0)
+            H = H[::1 if H[0, 0] < H[-1, 0] else -1]  # from his first finger's side
+            shape = dict(self.B.HANDS['hook'])
+            for f in posing.FINGERS[1:]:
+                x = (F.transposed() @ (self.B.R.J[f + '.L'][0] - self.B.R.J['wrist.L'])).x * 100
+                _, y, z = H[np.argmax(H[:, 0] >= min(x, H[:, 0].max()))]
+                shape[f] = closing(self.B, 1.62, y, z)[f]
+            self.B.HANDS[k := 'handle ' + str(shape)] = shape
+            self.shape(s, k)
+            for i in range(self.n):
+                self.close(i, s, self.grips[i][s][0])
 
     def tilt(self, p, R, sides):
         """A kettlebell turned about its handle, the same way round all along, until it's off his forearms."""

@@ -209,5 +209,22 @@
       }
     },
     "notes": "Both hands hold behind the thigh, the fingers round it."
+  },
+  "boxing": {
+    "source": "The move's own cues: fists by your chin; punch straight out, one hand then the other",
+    "poses": {},
+    "hold": {
+      "N": {
+        "hand": {
+          "fist": 1
+        }
+      },
+      "F": {
+        "hand": {
+          "fist": 1
+        }
+      }
+    },
+    "notes": "Closed fists; the hands were open."
   }
 }
