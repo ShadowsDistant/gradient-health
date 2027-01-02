@@ -299,7 +299,7 @@ settings: which moves to check, which to render, how many samples, how many mach
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
    `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,
    `strip.jpg` to look at, the camera and the timings. Running the failed jobs again skips what's uploaded.
-3. **check** runs every gate over the moves in `check`, on ten machines, with the clothes looked at in every
+3. **check** runs every gate over the moves in `check`, on 15 machines, with the clothes looked at in every
    picture, and **summary** writes what finished, what didn't and why, with the sizes, on the run's page and
    in `report-<label>`.
 

@@ -97,11 +97,11 @@ jobs:
     needs: prep
     if: needs.prep.outputs.check
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/figure-tools
@@ -109,14 +109,16 @@ jobs:
         with:
           name: figure
           path: build/figure
-      # (The clothes of every picture, as a clip has them: three or four minutes a move, four at a time.)
+      # (The clothes of every picture, as a clip has them: about ten minutes a move, four at a time, so
+      # all 310 over the 15 machines take about an hour.)
       - name: Every check, clothes included
         env:
           CHECK: ${{ needs.prep.outputs.check }}
           PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
         run: |
           if [ "$CHECK" = all ]; then mapfile -t names < <(cd build/figure/in && ls -- *.json | sed 's/\.json$//'); else IFS=, read -ra names <<< "$CHECK"; fi
-          mine=(); for i in "${!names[@]}"; do [ $((i % 10)) = "$PART" ] && mine+=("${names[$i]}"); done
+          mine=(); for i in "${!names[@]}"; do [ $((i % PARTS)) = "$PART" ] && mine+=("${names[$i]}"); done
           mkdir -p build/figure/checks
           [ "${#mine[@]}" = 0 ] && { echo '{}' > "build/figure/checks/$PART.json"; exit 0; }
           build/figure/venv/bin/python tools/blender/gates.py build/figure/figure.blend build/figure/in "build/figure/checks/$PART.json" "${mine[@]}" --clothes=every --jobs=4
