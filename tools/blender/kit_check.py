@@ -9,6 +9,8 @@ and his skin and shoes posed the same way, and measures, in cm:
   foot   from each planted foot to the floor or the kit under it           (FOOT at most)
   deep   how far any of the kit is inside him, or he in it, his hands aside   (DEEP at most)
   sunk   how far any of the kit is under the floor                         (SUNK at most)
+  flush  how much (cm2) of two parts' flat faces lie in one plane, looking the same way: it renders
+         black, as each face shades the other                              (FLUSH at most)
 """
 import glob
 import json
@@ -26,10 +28,11 @@ import character  # noqa: E402
 import equipment  # noqa: E402
 import garments  # noqa: E402
 import kit_gear  # noqa: E402
+import kit_parts  # noqa: E402
 import posing  # noqa: E402
 import render  # noqa: E402
 
-HAND, FOOT, DEEP, SUNK = 1.3, 1.5, 1.6, 1.2
+HAND, FOOT, DEEP, SUNK, FLUSH = 1.3, 1.5, 1.6, 1.2, 0.5
 SOFT = {'vinyl': 1.2, 'fabric': 1.2, 'foam': 0.8, 'mat': 0.8, 'wood': 1.0}  # these give, or he does where he sits: this much more is fine
 STEP = 2.2  # cm between the points looked at on a surface
 PICTURES = 7
@@ -136,11 +139,14 @@ class Checker:
                 rigid.append((p.name, p.rest, [spread(q) for q in p.rest], p.place))
         for name, q in self.standing(d):
             rigid.append((name, q, [spread(x) for x in q], None))
-        worst = {'hand': (0.0, '', 0), 'foot': (0.0, '', 0), 'deep': (-9.0, '', 0), 'sunk': (0.0, '', 0)}
+        worst = {'hand': (0.0, '', 0), 'foot': (0.0, '', 0), 'deep': (-9.0, '', 0), 'sunk': (0.0, '', 0), 'flush': (0.0, '', 0)}
 
         def note(k, v, what, i):
             if v > worst[k][0]:
                 worst[k] = (float(v), what, i)
+        for name, parts in [(n, q) for n, q, _, at in rigid if at] + [('kit', [x for _, q, _, at in rigid if not at for x in q])]:
+            for k, a, b, n in kit_parts.flush(parts):
+                note('flush', k, f'{name}: {parts[a][2]} and {parts[b][2]} at ' + ', '.join(f'{v:.0f}' for v in np.mean(parts[b][0], 0)), picks[0])
         for i in picks:
             S = g.pose(i)
             P = self.skin.at(S)
@@ -215,6 +221,8 @@ class Checker:
             bad['deep'] = f'{worst["deep"][1]}, {worst["deep"][0]:.1f} cm at picture {worst["deep"][2]}'
         if worst['sunk'][0] > SUNK:
             bad['sunk'] = f'{worst["sunk"][1]} is {worst["sunk"][0]:.1f} cm under the floor at picture {worst["sunk"][2]}'
+        if worst['flush'][0] > FLUSH:
+            bad['flush'] = f'{worst["flush"][1]} share {worst["flush"][0]:.1f} cm2 of one plane'
         return bad, worst
 
     def place(self, g, S, e):

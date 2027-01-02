@@ -22,7 +22,7 @@ import kit_machines as gym_m
 import kit_soft as soft
 import posing
 import render
-from kit_parts import X, Y, Z, lathe, lay, moved, rod, set_points, torus, unit
+from kit_parts import X, Y, Z, apart, lathe, lay, moved, rod, set_points, torus, unit
 
 C3I = np.array(posing.C3I)
 GRIP = np.array([0.0, *posing.GRIP])
@@ -177,6 +177,14 @@ class Gear:
             f = getattr(self, 'prop_' + p['type'], None)
             if f:
                 f(p)
+        # Nothing flush with its neighbour: what stands still all together, what moves each on its own.
+        still = [p for p in self.pieces if not p.shape and not p.place]
+        whole = iter(apart([q for p in still for q in p.rest]))
+        for p in still:
+            p.rest = [next(whole) for _ in p.rest]
+        for p in self.pieces:
+            if p.place:
+                p.rest = apart(p.rest)
 
     def points(self, i, *see):
         """The points at picture i of the pieces framed as `see` ('him', 'in', 'cut'), in Blender's metres."""
