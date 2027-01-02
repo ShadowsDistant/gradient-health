@@ -49,7 +49,7 @@ def mat(k):
         'strap': lambda: P('kit strap', (0.060, 0.062, 0.070), 0.80, spec=0.25, sheen=0.3),
         'rope': lambda: P('kit rope', (0.085, 0.085, 0.090), 0.85, spec=0.25, sheen=0.5),
         'cable': lambda: P('kit cable', (0.022, 0.023, 0.026), 0.35, spec=0.5, coat=0.2),
-        'towel': lambda: P('kit towel', (0.60, 0.60, 0.61), 0.95, spec=0.15, sheen=0.7),
+        'towel': lambda: P('kit towel', (0.235, 0.24, 0.255), 0.95, spec=0.15, sheen=0.4),
         'mat': mat_foam,
         'wall': lambda: P('kit wall', (0.62, 0.63, 0.65), 0.95, spec=0.2, bump=(60, 0.0006, 0.25)),
     }[k]()
