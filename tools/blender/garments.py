@@ -371,7 +371,7 @@ def sleeve_cut(R, s, t):
 GIVE = 0.6  # how much of a raised arm's pull the knit takes up at the armpit
 LIFT = 0.035  # at the fold of his hip the top lies over what comes this far or less above it (m)
 THIGH = 0.06  # with a thigh up against his belly, the top lies over no more than this much of it, from the hip joint (m)
-LINE, SMOOTH = 0.006, 60  # the top is this far over or under the shorts either side of the line it goes in along (m), and that is eased this long
+SNUG = 0.011  # how far the hem of a sleeve may stand off his arm (m)
 RING = 0.3  # how firmly a sleeve's hem keeps its place round the arm
 SLEEVE = 0.385  # how far down the upper arm the sleeves come
 NECK_BOW = 4.2  # the neckline rises this much (1/m) toward the sides
@@ -530,48 +530,6 @@ def bends(S):
     return v, {s: min(1, max(0, (a - 115) / 20)) for s, a in v.items()}
 
 
-def meet(m, x, skirt, shorts, worn, off):
-    """Where the top goes in under the shorts, in the fold of a bent hip, the line they meet along is a
-    smooth one: which of the two is outside is evened out along the cloth, which fills narrow gaps too.
-    m, x: the top and its points; skirt: which of those can reach the shorts; shorts, worn: the shorts and
-    theirs; off: the faces of the shorts that don't count (their edges, and the band that's always inside).
-    Gives the top's points and, for each, 1 (outside) to -1 (inside)."""
-    tree = BVHTree.FromPolygons([tuple(p) for p in worn], [tuple(t) for t in shorts.tri])
-    N = shorts.smooth(shorts.normals(worn), 4)[shorts.tri].mean(1)
-    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-    j = np.nonzero(skirt)[0]
-    x = x.copy()
-
-    def over():
-        at, _, f = nearest(tree, x[j])
-        d, n = x[j] - at, N[f]
-        h = np.copysign(np.linalg.norm(d, axis=1), (d * n).sum(1))
-        way = (m.smooth(m.normals(x), 6)[j] * n).sum(1)
-        return h, n, (way > 0.1) & ~off[f]  # (belly and thigh face each other in the fold)
-
-    h, _, ok = over()
-    side, count = np.ones(len(x)), np.zeros(len(x))
-    side[j] = np.clip((h + 0.026) / 0.006, -1, 1)
-    count[j] = ok
-    if not (side[j][ok] < 0).any():
-        return x, np.ones(len(x))
-    side = m.smooth(side * count, SMOOTH) / np.maximum(m.smooth(count, SMOOTH), 1e-9)
-    side[m.smooth(count, SMOOTH) < 1e-3] = 1
-    # Either side of that line the top lies smoothly along the shorts, going through them at a low angle:
-    # it doesn't drop into the fold from one point to the next.
-    by_line = np.clip((1 - np.abs(side)) / 0.3, 0, 1)
-    to = np.clip(2.5 * side[j], -1, 1) * LINE
-    for _ in range(4):
-        x = x + by_line[:, None] * (m.smooth(x, 8) - x)
-        h, n, ok = over()
-        ok = ok & (np.abs(h) < 0.06)
-        go, know = np.zeros_like(x), np.zeros(len(x))
-        go[j], know[j] = ((to - h) * ok)[:, None] * n, ok
-        near = m.smooth(go, 4) / np.maximum(m.smooth(know, 4), 0.05)[:, None]
-        x = x + by_line[:, None] * np.where(know[:, None] > 0, go, near)
-    return x, side
-
-
 class Wardrobe:
     """Both garments draped over the posed body, picture after picture."""
 
@@ -690,6 +648,12 @@ class Wardrobe:
         self.cuffs = c.m.rim & (a > 0.5)
         self.at_hem = {s: np.nonzero((a > 0.5) & (self._attr(shirt.data, 'from_hem') < 0.03) & (P[:, 0] * sg > 0))[0] for s, sg in (('L', 1), ('R', -1))}
         c.goal = np.maximum(c.goal, RING * k)
+        k = np.clip(1.4 - self._attr(shirt.data, 'from_hem') / 0.05, 0, 1) * (a > 0.5)
+        self.sleeve = {'L': k * (P[:, 0] > 0), 'R': k * (P[:, 0] < 0)}
+        # So does the inside of each leg of the shorts: between his thighs it has nowhere to go but out behind.
+        c, q = self.cloths['shorts'][0], self.cloths['shorts'][1]
+        k = np.clip(1.3 - self._attr(shorts.data, 'from_hem') / 0.06, 0, 1) * np.clip(1.5 - np.abs(q[:, 0]) / 0.03, 0, 1)
+        c.goal = np.maximum(c.goal, RING * np.clip(1.5 * c.m.smooth(k, 6), 0, 1))
 
     @staticmethod
     def _attr(me, k):
@@ -765,6 +729,18 @@ class Wardrobe:
         x[j] -= (k * np.maximum(0, (d * n).sum(1) + 0.008))[:, None] * n
         return x
 
+    def close_sleeves(self, x, tree):
+        """A sleeve's hem keeps to his arm all round: lifted ahead of him, his arm would leave it standing
+        open on top, and there's nothing to see in there."""
+        m, pull = self.cloths['shirt'][0].m, np.zeros_like(x)
+        for s in 'LR':
+            j = np.nonzero(self.sleeve[s] > 0)[0]
+            at, n, _ = nearest(tree['arm' + s], x[j])
+            d = x[j] - at
+            far = np.linalg.norm(d, axis=1)
+            pull[j] = (self.sleeve[s][j] * ((d * n).sum(1) > 0) * np.maximum(0, far - SNUG) / np.maximum(far, 1e-9))[:, None] * d
+        return x - m.smooth(pull, 4)
+
     def under_arms(self, x, arms):
         """An arm drawn across his chest presses into it, and the top with it: where the top would lie over
         the outside of the bare arm, it goes under it."""
@@ -838,6 +814,7 @@ class Wardrobe:
                 for _ in range(3):  # the sleeves' hems run smoothly, however they're pulled
                     x = np.where(self.cuffs[:, None], (x + c.m.mean(x)) / 2, x)
                 # (And over the arm, for as far as they go: it isn't round.)
+                x = self.close_sleeves(x, tree)
                 way = c.m.smooth(c.m.normals(x), 2)
                 for s, j in self.at_hem.items():
                     at, n, _ = nearest(tree['arm' + s], x[j])

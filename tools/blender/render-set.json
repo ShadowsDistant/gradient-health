@@ -1,9 +1,9 @@
 {
-  "label": "check-all-4",
+  "label": "check-all-5",
   "check": "all",
-  "render": ["march", "heelToe", "burpee", "hips9090", "climbers", "legCurlDB", "squatBB", "rower", "thrust1", "pallof", "legPress", "openBook"],
+  "render": [],
   "force": [],
   "samples": 8,
   "size": "960x720",
-  "shards": 12
+  "shards": 1
 }

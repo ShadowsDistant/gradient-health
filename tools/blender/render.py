@@ -35,6 +35,7 @@ import resting  # noqa: E402
 CM = posing.CM
 VIEWS = {'side': (30, 11), 'front': (20, 13), 'top': (26, 52)}
 LENS = 72.0
+LINE, SMOOTH = 0.006, 60  # the top is this far over or under the shorts either side of the line it goes in along (m), and that is eased this long
 SINK = 0.020  # shorts further out than this over the top are on a leg folded up against it, not bunched under it (m)
 PIT = 0.022  # bare skin this far back past a sleeve's hem is inside the sleeve (m)
 
@@ -56,6 +57,49 @@ def iron(m, X, passes=4):
         for _ in range(12):
             X += 0.5 * k * (m.mean(X) - X)
     return X
+
+
+def meet(m, x, skirt, shorts, worn, off):
+    """Where the top goes in under the shorts, in the fold of a bent hip, the line they meet along is a
+    smooth one: which of the two is outside is evened out along the cloth, which fills narrow gaps too.
+    m, x: the top and its points; skirt: which of those can reach the shorts; shorts, worn: the shorts and
+    theirs; off: the faces of the shorts that don't count (their edges, and the band that's always inside).
+    Gives the top's points and, for each, 1 (outside) to -1 (inside)."""
+    tree = BVHTree.FromPolygons([tuple(p) for p in worn], [tuple(t) for t in shorts.tri])
+    N = shorts.smooth(shorts.normals(worn), 4)[shorts.tri].mean(1)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    j = np.nonzero(skirt)[0]
+    x = x.copy()
+
+    def over():
+        at, _, f = garments.nearest(tree, x[j])
+        d, n = x[j] - at, N[f]
+        h = np.copysign(np.linalg.norm(d, axis=1), (d * n).sum(1))
+        way = (m.smooth(m.normals(x), 6)[j] * n).sum(1)
+        return h, n, (way > 0.1) & ~off[f]  # (belly and thigh face each other in the fold)
+
+    h, _, ok = over()
+    side, count = np.ones(len(x)), np.zeros(len(x))
+    side[j] = np.clip((h + 0.026) / 0.006, -1, 1)
+    count[j] = ok
+    if not (side[j][ok] < 0).any():
+        return x, np.ones(len(x))
+    near = m.smooth(count, SMOOTH)
+    side = m.smooth(side * count, SMOOTH) / np.maximum(near, 1e-9)
+    side = 1 - (1 - side) * np.clip((near - 0.1) / 0.3, 0, 1)  # (away from the shorts it's outside, whatever they do)
+    # Either side of that line the top lies smoothly along the shorts, going through them at a low angle:
+    # it doesn't drop into the fold from one point to the next.
+    by_line = np.clip((1 - np.abs(side)) / 0.3, 0, 1) * np.clip(4 * m.smooth((side < 0).astype(float), 16), 0, 1)  # (no inside, no line)
+    to = np.clip(2.5 * side[j], -1, 1) * LINE
+    for _ in range(4):
+        x = x + by_line[:, None] * (m.smooth(x, 8) - x)
+        h, n, ok = over()
+        ok = ok & (np.abs(h) < 0.06)
+        go, know = np.zeros_like(x), np.zeros(len(x))
+        go[j], know[j] = ((to - h) * ok)[:, None] * n, ok
+        near = m.smooth(go, 4) / np.maximum(m.smooth(know, 4), 0.05)[:, None]
+        x = x + by_line[:, None] * np.where(know[:, None] > 0, go, near)
+    return x, side
 
 
 def spread_over(P, N, g, reach):
@@ -476,8 +520,12 @@ class Stage:
                     e, w = (character.read(self.shirt.data, k) for k in ('from_hem', 'arm'))
                     self.skirt = (e < 0.32) & (w < 0.3)
                     self.band = character.read(self.shorts.data, 'from_waist')
+                    # The front of the shorts, and the back of the top (both still as he stands).
+                    self.front = character.verts(self.shorts.data)[:, 1] < -0.04
+                    y = character.verts(self.shirt.data)[:, 1]
+                    self.back = np.array([y[list(p.vertices)].mean() > 0.03 and e[list(p.vertices)].min() > 0.06 for p in self.shirt.data.polygons])
                     self.off = (self.under.rim | (self.band < 0.11))[self.under.tri].any(1)
-                x, side = garments.meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off)
+                x, side = meet(self.top, iron(self.top, c['shirt']), self.skirt, self.under, c['shorts'], self.off)
                 c = self.cloth[i] = {**c, 'shirt': x, 'side': side, 'ironed': True}
             character.set_verts(self.shirt.data, c['shirt'])
             character.set_verts(self.shorts.data, c['shorts'])
@@ -507,10 +555,10 @@ class Stage:
             self.trunk = np.union1d(self.trunk, np.concatenate([cuff for *_, cuff in self.pits.values()]))
         bvh = BVHTree.FromPolygons([tuple(p) for p in c['shirt']], self.faces)
 
-        # Which of the two is outside where they meet (garments.meet()).
+        # Which of the two is outside where they meet (meet()).
         side = np.array([c['side'][list(f)].mean() for f in self.faces])
 
-        def above(P, N, near, always=None, within=False, far=False, cuff=None):
+        def above(P, N, near, always=None, within=False, far=False, cuff=None, front=None):
             loc, nor, f = garments.nearest(bvh, P)
             h = ((P - loc) * nor).sum(1)
             d = np.linalg.norm(P - loc, axis=1)
@@ -520,13 +568,18 @@ class Stage:
             way = (nor * N).sum(1) > 0.25
             if always is not None:
                 way |= always
+            reach = 0.032
+            if front is not None:  # (bunched in the fold of his hips, they can come right out through his back)
+                out = front & self.back[f]
+                way |= out
+                reach = np.where(out, 0.05, reach)
             if cuff is not None:  # (right up to the hem of a sleeve, if there's cloth over it and not just near it)
                 within = within | cuff & (np.linalg.norm(P - loc - h[:, None] * nor, axis=1) < 0.001)
-            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < 0.032) & (h > -0.007) & way, h + 0.009, 0), f
+            return loc, nor, np.where(near & ((self.edge[f] > np.where(far, 0.03, 0.006)) | within) & (d < reach) & (h > -0.007) & way, h + 0.009, 0), f
         m, P, band = self.under, c['shorts'].copy(), self.band
         for _ in range(3):
-            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135)
-            k = k * np.where(band < 0.105, 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
+            loc, nor, k, f = above(P, m.smooth(m.normals(P), 2), band < 0.30, band < 0.105, far=band > 0.135, front=self.front)
+            k = k * np.where((band < 0.105) | self.front & self.back[f], 1, np.clip(0.5 + side[f] / 0.1, 0, 1) * np.clip((SINK - k) / 0.008, 0, 1))
             if not k.any():
                 break
             # Its neighbors give a little too, so the band goes under as a whole.
