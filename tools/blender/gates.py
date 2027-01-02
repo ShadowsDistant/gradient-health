@@ -93,7 +93,7 @@ def main(argv):
         json.dump({n: got[n] for n in names}, f, indent=1)
     if jobs > 1 or 'jobs' not in opt:
         bad = {n: g for n, g in got.items() if g}
-        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'hold', 'jump', 'camera', 'clothes')))
+        print(f'{len(names) - len(bad)} of {len(names)} moves pass' + ''.join(f'; {sum(k in g for g in bad.values())} fail {k}' for k in ('kit', 'hold', 'floor', 'jump', 'camera', 'clothes')))
 
 
 if __name__ == '__main__':

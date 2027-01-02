@@ -1035,9 +1035,9 @@
   F.hips9090 = {
     view: 'front', pin: SEATED_FRONT, key: 'l', armLayer: 'back', legLayer: 'front',
     poses: {
-      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
-      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -6, ts: 0.92, ns: 0.95, aN: { s: 22, e: 10 }, depth: { elN: -8, wrN: -20, elF: -8, wrF: -20 }, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8] } }),
+      m: merge(legs9090(0.8, 0.9, 0.8, 0.9), { t: 0, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      l: merge(legs9090(0.86, 0.36, 0.3, 0.83), { t: 2, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
+      r: merge(legs9090(0.3, 0.83, 0.86, 0.36), { t: -2, ts: 0.86, ns: 0.95, lN: { flat: true }, ik: { anN: [30, -8], anF: [-30, -8], hdN: [31, -3, -16], hdF: [-31, -3, -16] }, pole: { hdN: [0.5, 0.2, -1], hdF: [0.5, 0.2, -1] } }),
     },
     bend: { anN: [1, 0], anF: [1, 0] },
     rep: [{ to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'r', ms: 1100, hold: 900, ph: 'iso' }, { to: 'm', ms: 1100, hold: 0, ph: 'iso', through: true }, { to: 'l', ms: 1100, hold: 900, ph: 'iso' }],

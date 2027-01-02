@@ -87,7 +87,7 @@ for (const f of readdirSync(join(root, 'tools/blender')).filter((n) => n.endsWit
 const checks = [...py('gates.py').split('Writes {')[0].matchAll(/^ {2}([a-z]+) {2,}/gm)].map((m) => m[1]);
 const listed = report(null, {}, { a: {} }).match(/^- \w+(?=: \d)/gm).map((l) => l.slice(2));
 ok(checks.includes('floor') && checks.includes('jump') && checks.join() === listed.join(), `gates.py checks ${checks}, the report lists ${listed}`);
-for (const g of checks) ok(py('gates.py').includes(`'${g}'`), `gates.py says it checks ${g} and doesn't`);
+for (const g of checks) ok(py('gates.py').split(`'${g}'`).length > 2, `gates.py says it checks ${g}, and doesn't or doesn't count it`);
 sum('every check poses him as the renders do, and the report has a line for each');
 
 section('One clip, every look');

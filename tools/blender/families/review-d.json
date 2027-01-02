@@ -2449,5 +2449,708 @@
     ],
     "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
     "notes": "At the top the free leg swung back over his head, past what a hip can do with the knee straight."
+  },
+  "hips9090": {
+    "source": "ACE / NASM mobility teaching: 90/90 hip switch (sitting tall, the hands on the floor behind, the feet wide; both knees drop to one side, the front shin across in front and the other thigh turned in, then up and over to the other side)",
+    "rules": [
+      {
+        "say": "Both knees up in the middle",
+        "m": "kneeHeight.N",
+        "when": "m",
+        "lo": 36
+      },
+      {
+        "say": "Both knees up in the middle: the far one",
+        "m": "kneeHeight.F",
+        "when": "m",
+        "lo": 36
+      },
+      {
+        "say": "The front knee goes down to the floor",
+        "m": "kneeHeight.F",
+        "when": "l",
+        "hi": 12
+      },
+      {
+        "say": "The back knee goes down with it",
+        "m": "kneeHeight.N",
+        "when": "l",
+        "hi": 26
+      },
+      {
+        "say": "Then the other front knee, on the other side",
+        "m": "kneeHeight.N",
+        "when": "r",
+        "hi": 12
+      },
+      {
+        "say": "And the back knee with it",
+        "m": "kneeHeight.F",
+        "when": "r",
+        "hi": 26
+      },
+      {
+        "say": "The hands stay on the floor behind",
+        "m": "wristHeight.N",
+        "hi": 9
+      },
+      {
+        "say": "The far hand too",
+        "m": "wristHeight.F",
+        "hi": 9
+      },
+      {
+        "say": "The hips stay where they are",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "free": [
+        "anN",
+        "anF",
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "thN",
+          "dir": [
+            -0.02,
+            0.244,
+            0.97
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "thN",
+          "about": "y",
+          "deg": -10.9,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "snN",
+          "dir": [
+            0.842,
+            -0.338,
+            -0.421
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "snN",
+          "about": "y",
+          "deg": -7.9,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "ftN",
+          "dir": [
+            0.473,
+            0.084,
+            0.877
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": 66.6,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.226,
+            -0.928,
+            -0.296
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -105.0,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.042,
+            -0.985,
+            0.165
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 112.0,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 42.8,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "dir": [
+            -0.853,
+            -0.043,
+            0.52
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "thF",
+          "about": "y",
+          "deg": 161.6,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "dir": [
+            0.79,
+            -0.051,
+            0.611
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "ftF",
+          "dir": [
+            -0.613,
+            -0.066,
+            0.787
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "ftF",
+          "about": "y",
+          "deg": -72.7,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.208,
+            -0.963,
+            -0.171
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 131.0,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.1,
+            -0.995,
+            0.019
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -135.9,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "l"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -36.1,
+          "pose": "l"
+        },
+        {
+          "op": "aim",
+          "part": "thN",
+          "dir": [
+            0.255,
+            0.797,
+            0.548
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "thN",
+          "about": "y",
+          "deg": -70.8,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "snN",
+          "dir": [
+            0.204,
+            -0.875,
+            0.439
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "snN",
+          "about": "y",
+          "deg": -15.8,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ftN",
+          "dir": [
+            0.243,
+            0.0,
+            0.97
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": 14.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.224,
+            -0.943,
+            -0.246
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -117.6,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.021,
+            -0.994,
+            0.106
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 123.5,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 44.2,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "dir": [
+            -0.255,
+            0.797,
+            0.548
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "thF",
+          "about": "y",
+          "deg": 70.8,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "dir": [
+            -0.204,
+            -0.875,
+            0.439
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "snF",
+          "about": "y",
+          "deg": 15.8,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "ftF",
+          "dir": [
+            -0.243,
+            0.0,
+            0.97
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "ftF",
+          "about": "y",
+          "deg": -14.3,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.224,
+            -0.943,
+            -0.246
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 117.6,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.021,
+            -0.994,
+            0.106
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -123.5,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "m"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -44.2,
+          "pose": "m"
+        },
+        {
+          "op": "aim",
+          "part": "thN",
+          "dir": [
+            0.853,
+            -0.043,
+            0.52
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "thN",
+          "about": "y",
+          "deg": -161.6,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "snN",
+          "dir": [
+            -0.79,
+            -0.051,
+            0.611
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "ftN",
+          "dir": [
+            0.613,
+            -0.066,
+            0.787
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "ftN",
+          "about": "y",
+          "deg": 72.7,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.208,
+            -0.963,
+            -0.171
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -131.0,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.1,
+            -0.995,
+            0.019
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 135.9,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 36.1,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "thF",
+          "dir": [
+            0.02,
+            0.244,
+            0.97
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "thF",
+          "about": "y",
+          "deg": 10.9,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "snF",
+          "dir": [
+            -0.842,
+            -0.338,
+            -0.421
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "snF",
+          "about": "y",
+          "deg": 7.9,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "ftF",
+          "dir": [
+            -0.473,
+            0.084,
+            0.877
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "ftF",
+          "about": "y",
+          "deg": -66.6,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.226,
+            -0.928,
+            -0.296
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 105.0,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.042,
+            -0.985,
+            0.165
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -112.0,
+          "pose": "r"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.64,
+            -0.05,
+            -0.77
+          ],
+          "space": "world",
+          "pose": "r"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -42.8,
+          "pose": "r"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Both knees stayed up all the way through: the drawing's drop to the side never reached the bake."
   }
 }

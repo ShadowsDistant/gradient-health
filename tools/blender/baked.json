@@ -1417,18 +1417,18 @@
   "bytes": 209
  },
  "hips9090": {
-  "hash": "vvihcyupwn",
-  "inputs": "1q9l0r8bx2m",
+  "hash": "2002pvkdw6",
+  "inputs": "gvwz64jc0x",
   "form": "hips9090",
   "moves": [
    "mob_9090"
   ],
-  "keys": "#0:2 #1:2 #2:2 #3:2",
+  "keys": "#0:6 #1:8 #2:6 #3:8",
   "off": [
-   0.07,
-   0.8
+   0.04,
+   0.9
   ],
-  "bytes": 580
+  "bytes": 1647
  },
  "hollow": {
   "hash": "1npvpt58y3i",
