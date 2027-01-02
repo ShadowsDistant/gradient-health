@@ -6,6 +6,7 @@
 // Writes <out>/<entry>.json:
 //   loop     one rep at `fps`, as indexes into `unique` (the way down and the way up often share
 //            their pictures; a hold is one picture shown many times), with the glow's strength
+//   steps    how many pictures each step of the rep moves for, and holds for
 //   unique   { t, pose: {name: weight}, j } the joints at each distinct picture
 //   kit, props, solids, muscles, camera, and the family's spine source (tools/blender/spine/)
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -40,7 +41,7 @@ function glowAt(ph, held, u) {
 
 export function framesOf(GH, e, fams, sp, fps = 30) {
   const m = e.move, tl = GH.pose.timeline(m), n = tl.steps.length;
-  const bake = GH.motion.trackFor(m), loop = [], unique = [];
+  const bake = GH.motion.trackFor(m), loop = [], unique = [], steps = [];
   const at = (t, pose) => {
     const j = GH.figure3d._joints(m, t, null);
     const same = (u) => PTS.every((k) => Math.hypot(u.j[k][0] - j[k][0], u.j[k][1] - j[k][1], u.j[k][2] - j[k][2]) < SAME)
@@ -55,6 +56,7 @@ export function framesOf(GH, e, fams, sp, fps = 30) {
     const s = tl.steps[i], from = m.rep[(i - 1 + n) % n].to, to = m.rep[i].to, ph = m.rep[i].ph || 'move';
     // Whole pictures per step, so the loop closes exactly and the same way back reuses them.
     const nf = Math.max(1, Math.round((s.ms * fps) / 1000)), nh = Math.round((s.hold * fps) / 1000);
+    steps.push([nf, nh]);
     for (let k = 0; k < nf; k++) {
       const u = k / nf, w = ease(u);
       loop.push({ f: at(t0 + u * s.ms, from === to ? { [to]: 1 } : { [from]: 1 - w, [to]: w }), step: i, g: glowAt(ph, false, u) });
@@ -67,7 +69,7 @@ export function framesOf(GH, e, fams, sp, fps = 30) {
     name: e.name, form: e.form, hash: e.hash, ids: e.ids, title: m.name, fps, view: m.view || 'side', nRight: unique[0].j.nRight,
     uni: !!m.uni, work: side, muscles: m.muscles || [], bilateral: m.bilateralMuscles || [],
     equip: m.equip || [], props: m.props || [], solids: GH.figure3d._solids(m), cam: fam.cam || null, spine: sp[e.form] || null,
-    loop, unique,
+    steps, loop, unique,
   });
 }
 
