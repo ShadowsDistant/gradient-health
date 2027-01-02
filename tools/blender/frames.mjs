@@ -20,7 +20,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 const r4 = (v) => (Array.isArray(v) ? v.map(r4) : typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r4(x)])) : v);
 export const fileName = (n) => n.replace(/[^\w@.-]/g, '_');
 
-// The families' spine sources: how the back really moves (the bakes' trunk is one rigid piece).
+// The families' spine sources: how the back really moves (the bakes' trunk is one rigid piece). One
+// under an entry's own name ("kbBridge@db") is for that entry alone, in place of its family's.
 export function spines() {
   const dir = join(root, 'tools/blender/spine'), out = {};
   if (!existsSync(dir)) return out;
@@ -66,7 +67,7 @@ export function framesOf(GH, e, fams, sp, fps = 30) {
   return r4({
     name: e.name, form: e.form, hash: e.hash, ids: e.ids, title: m.name, fps, view: m.view || 'side', nRight: unique[0].j.nRight,
     uni: !!m.uni, work: side, muscles: m.muscles || [], bilateral: m.bilateralMuscles || [],
-    equip: m.equip || [], props: m.props || [], solids: GH.figure3d._solids(m), cam: fam.cam || null, spine: sp[e.form] || null,
+    equip: m.equip || [], props: m.props || [], solids: GH.figure3d._solids(m), cam: fam.cam || null, spine: sp[e.name] || sp[e.form] || null,
     loop, unique,
   });
 }

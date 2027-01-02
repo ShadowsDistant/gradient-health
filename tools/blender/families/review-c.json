@@ -404,13 +404,248 @@
         "say": "The trunk stays upright",
         "m": "trunkTilt",
         "hi": 8
+      },
+      {
+        "say": "Both hands rest on the front thigh",
+        "m": "wristHeight.N",
+        "lo": 54,
+        "hi": 70
+      },
+      {
+        "say": "The hands side by side on it",
+        "m": "handsApart",
+        "hi": 14
       }
     ],
     "open": {
       "balance": "the weight is not over the feet: centre of mass@0ms (33.6 past)"
     },
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at the start, middle and end of the rep",
-    "notes": "Half kneeling with the front foot flat; the front shin goes from upright to 25 degrees forward, the knee to just past the toes in line with them, the heel down. No change needed after the general pass. Open: the balance rule counts only the soles, not a knee on the floor, so the kneeling figure reads as standing on its front foot alone (the weight sits between that foot and the back knee, as it should)."
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Half kneeling with the front foot flat; the front shin goes from upright to 25 degrees forward, the knee to just past the toes in line with them, the heel down. No change needed after the general pass. Open: the balance rule counts only the soles, not a knee on the floor, so the kneeling figure reads as standing on its front foot alone (the weight sits between that foot and the back knee, as it should). His hands hung in the air in front of him; they rest on the front thigh now.",
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.031,
+            -0.984,
+            0.173
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -19.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.91,
+            -0.276,
+            -0.308
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -49.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.977,
+            -0.208,
+            0.049
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 4.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.451,
+            -0.892,
+            0.033
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 79.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.271,
+            -0.385,
+            0.882
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 42.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.977,
+            -0.208,
+            0.049
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -44.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.035,
+            -0.985,
+            0.17
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -19.4,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.888,
+            -0.347,
+            -0.302
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -47.7,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.958,
+            -0.283,
+            0.052
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 4.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.416,
+            -0.907,
+            0.058
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 78.5,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.284,
+            -0.433,
+            0.856
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 35.5,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.958,
+            -0.283,
+            0.052
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -40.0,
+          "pose": "b"
+        }
+      ]
+    }
   },
   "seatBoxing": {
     "source": "ACE Exercise Library: Jab and cross (guard with the fists up by the chin; each punch straight out at shoulder height, the elbow not locked, and straight back to the guard), done seated as ACSM's Guidelines for Exercise Testing and Prescription 11th ed. describes seated aerobic exercise (sitting tall, feet flat)",

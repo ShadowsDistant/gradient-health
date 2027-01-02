@@ -322,7 +322,7 @@
     poses: {
       // The straight leg's heel stays where it rests as the body tips forward over it; both hands rest
       // on that leg's thigh and slide down to its shin.
-      a: sitWork({ t: -2, lN: { h: 57, k: 3, flat: false, a: 16 }, ik: { hdN: [22, -55], hdF: [22, -55] } }),
+      a: sitWork({ t: -2, lN: { h: 57, k: 3, flat: false, a: 16 }, ik: { hdN: [27, -56], hdF: [27, -56] } }),
       b: sitWork({ t: 44, n: -10, lN: { h: 103, k: 3, flat: false, a: 16 }, ik: { hdN: [47, -36], hdF: [47, -36] } }),
     },
     rep: iso('a', 'b', 2600), muscles: ['hamstrings'], uni: true, leadLimbs: ['lN'],
@@ -612,8 +612,7 @@
   // comes back over the line (3) and lands with its heel against the planted toes: one shoe length on
   // (HT: 8 behind the ankle to the heel, 19 to the toes). The third number places the foot across (3D:
   // + toward the near side): every landing on the one line (the toes turn out a little, so the ankle is
-  // HT_IN past it). The hips ride highest over the standing
-  // foot, as in walking.
+  // HT_IN past it). The hips ride highest over the standing foot, as in walking.
   const HT = 27.5, HT_IN = 0.9, HT_ARMS = { t: 1, aN: { s: 24, e: 16 }, sc: { uaN: 0.75, uaF: 0.75 } };
   const ht = (hipX, hipY, n, f, o) => merge(merge(HT_ARMS, { at: [hipX, hipY], lN: { flat: true }, lF: { flat: true }, ik: { anN: n, anF: f } }), o || {});
   // One foot's way past the other, which stands at x: how far along, its height, how far across, and
@@ -819,8 +818,8 @@
   F.pelvicTilt = {
     view: 'side', pin: { joint: 'neck', at: [-50, -11] }, key: 'b',
     poses: {
-      a: { t: -90, n: 0, aN: { s: 0, e: 0 }, lN: { flat: true }, ik: { anN: [45, -8] } },
-      b: { t: -95, n: 0, aN: { s: -5, e: 0 }, lN: { flat: true }, ik: { anN: [45, -8] } },
+      a: { t: -90, n: 0, lN: { flat: true }, ik: { anN: [45, -8], hdN: [-14, -26] } },
+      b: { t: -95, n: 0, lN: { flat: true }, ik: { anN: [45, -8], hdN: [-14, -28] } },
     },
     rep: ce('a', 'b', { holdB: 1500, con: 1000, ecc: 1200 }), muscles: ['abs', 'glutes'],
   };
@@ -835,8 +834,8 @@
   F.sideLyingLift = {
     view: 'front', pin: { joint: 'hip', at: [0, -18] }, key: 'b', armLayer: 'front', legLayer: 'front',
     poses: {
-      a: { t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h: 2, k: 2 } },
-      b: { t: 90, n: -6, aN: { s: 176, e: 20 }, aF: { s: 3, e: 4 }, lN: { h: 0, k: 4 }, lF: { h: 32, k: 2 } },
+      a: { t: 90, n: -6, aN: { s: 176, e: 20 }, ik: { hdF: [10, -39] }, pole: { hdF: [0, -1] }, lN: { h: 0, k: 4 }, lF: { h: 2, k: 2 } },
+      b: { t: 90, n: -6, aN: { s: 176, e: 20 }, ik: { hdF: [10, -39] }, pole: { hdF: [0, -1] }, lN: { h: 0, k: 4 }, lF: { h: 32, k: 2 } },
     },
     rep: ce('a', 'b', { holdB: 500 }), muscles: ['glutes'], uni: true, leadLimbs: ['lF'],
   };

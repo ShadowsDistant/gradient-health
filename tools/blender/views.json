@@ -18,7 +18,7 @@
   "calfBW": [-32, 11],
   "calfDB": [-32, 11],
   "calfLoad": [-5, 8],
-  "heelToe": [-32, 11],
+  "heelToe": [-14, 9],
   "tandem": [-32, 11],
   "walk": [-32, 11],
   "walkBack": [-32, 11],
@@ -36,7 +36,6 @@
   "oneLeg": [-32, 11],
   "hipExtChair": [-32, 11],
   "deepSquat": [45, 11, "people copy the depth, the knees over the toes and the heels: from the front side, where the thighs show and the glutes do not"],
-  "seatFig4": [-32, 11],
   "deadliftBB": [-32, 11],
   "kbDeadlift": [-32, 11],
   "chin": [-32, 11],
@@ -124,7 +123,7 @@
   "revFlyMachine": [135, 16],
   "seatPullApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"],
   "pullApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"],
-  "fig4": [52, 24],
+  "fig4": [78, 42],
   "seatFig4": [45, 14, "people copy the crossed leg: from the front, where the ankle on the other knee shows, though the glutes only show from behind"],
   "towelApart": [52, 16, "people copy the arms: from the front, though the backs of the shoulders only show from behind"]
 }

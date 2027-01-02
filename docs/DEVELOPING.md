@@ -882,7 +882,9 @@ family's source can set its default camera (`cam`). Rebake with
 `npm run bake` after changing a move's poses, rep timing of a flowing rep, kit or props, a family's
 source or the bake's code: `test/form.mjs` (in `npm test`) fails until you do, and holds every bake
 to the general rules and every family to its form rules (from the coaching source named beside
-them). Everything is procedural: no textures, fonts or models.
+them). `test/poses.mjs` compares each bake with its drawing: what moves in one moves in the other, and
+at every hold each joint is about where the drawing has it (exceptions are named there, with a reason).
+Everything is procedural: no textures, fonts or models.
 
 **Rendered figure.** The same bakes also drive a realistic athlete rendered in Blender
 (`tools/blender/character.py`, `render.py` and the files beside them; its README has the commands and
@@ -892,8 +894,8 @@ tone and every shirt color: `shade` in `tools/blender/compose.mjs` is the sum. `
 checks what gets rendered, that all its kit is modelled, that sum, and that no check lets through more
 than shows, without Blender. His kit is made in code (`kit_gear.py` fits it to him for every picture,
 `kit_check.py` measures the fit). Before a move is rendered `gates.py` poses it all through: kit in his
-hands, him on the floor, not in it or over it, no limb that jumps, a camera that shows the muscle
-(`views.json`). One that fails isn't rendered. The clip's layout, the sum, its timing and
+hands, his hands on himself where the move puts them (`own.json`), him on the floor, not in it or over
+it, no limb that jumps, a camera that shows the muscle (`views.json`). One that fails isn't rendered. The clip's layout, the sum, its timing and
 its camera are written down for a player in `tools/blender/README.md` (The packed clip). The app plays
 them where a build has them (Rendered clips, below), and draws the live figure for a move that has none.
 

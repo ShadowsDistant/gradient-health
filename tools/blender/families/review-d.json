@@ -1119,8 +1119,232 @@
         "hi": 0.5
       }
     ],
-    "reviewed": "2026-12-15: default, side, front and three-quarter sheets, before and after, at every pose of the rep",
-    "notes": "Was: the hinge stopped at 62 degrees (the cue says until the back is level) and the head was tipped back 16 degrees to look forward. Now the trunk hinges to 70 to 73 degrees with the hands on the thighs above the knees and the neck long; the knees stay soft."
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Was: the hinge stopped at 62 degrees (the cue says until the back is level) and the head was tipped back 16 degrees to look forward. Now the trunk hinges to 70 to 73 degrees with the hands on the thighs above the knees and the neck long; the knees stay soft. His hands were in his thighs to the wrist; they rest on them now.",
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.612,
+            -0.75,
+            0.251
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -88.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.47,
+            -0.71,
+            -0.524
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -23.1,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.034,
+            -0.997,
+            0.066
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 17.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.612,
+            -0.75,
+            -0.251
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 88.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.47,
+            -0.71,
+            0.524
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 23.1,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.034,
+            -0.997,
+            -0.066
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -17.9,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.632,
+            -0.713,
+            0.304
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -90.8,
+          "pose": "b2"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.48,
+            -0.654,
+            -0.585
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -28.7,
+          "pose": "b2"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.034,
+            -0.997,
+            0.066
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 21.8,
+          "pose": "b2"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.632,
+            -0.713,
+            -0.304
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 90.8,
+          "pose": "b2"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.48,
+            -0.654,
+            0.585
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 28.7,
+          "pose": "b2"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.034,
+            -0.997,
+            -0.066
+          ],
+          "space": "world",
+          "pose": "b2"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -21.8,
+          "pose": "b2"
+        }
+      ]
+    }
   },
   "forearmPlank": {
     "source": "ACE Exercise Library: Forearm plank (forearms on the floor with the elbows under the shoulders, on the toes, the body one straight line from head to heels, the hips neither sagging nor piked)",
@@ -3294,9 +3518,9 @@
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.934,
-            0.336,
-            -0.118
+            0.948,
+            0.31,
+            -0.078
           ],
           "space": "world",
           "pose": "a"
@@ -3305,16 +3529,16 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -58.3,
+          "deg": -57.9,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "faN",
           "dir": [
-            0.77,
-            0.438,
-            -0.464
+            0.742,
+            0.439,
+            -0.507
           ],
           "space": "world",
           "pose": "a"
@@ -3323,34 +3547,27 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": 67.6,
+          "deg": 66.0,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.0,
-            0.0,
-            -1.0
+            0.373,
+            0.198,
+            -0.906
           ],
           "space": "world",
-          "pose": "a"
-        },
-        {
-          "op": "turn",
-          "part": "hdN",
-          "about": "y",
-          "deg": -1.9,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            0.835,
-            0.437,
-            -0.334
+            0.825,
+            0.435,
+            -0.362
           ],
           "space": "world",
           "pose": "a"
@@ -3359,16 +3576,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 57.6,
+          "deg": 57.2,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.735,
-            0.604,
-            0.308
+            0.715,
+            0.613,
+            0.337
           ],
           "space": "world",
           "pose": "a"
@@ -3377,16 +3594,16 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -105.5,
+          "deg": -88.1,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            0.0,
-            0.0,
-            1.0
+            0.373,
+            0.198,
+            0.906
           ],
           "space": "world",
           "pose": "a"
@@ -3395,7 +3612,7 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": 21.8,
+          "deg": 6.6,
           "pose": "a"
         },
         {
@@ -3496,9 +3713,9 @@
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.95,
-            0.309,
-            -0.038
+            0.958,
+            0.286,
+            -0.013
           ],
           "space": "world",
           "pose": "a2"
@@ -3507,16 +3724,16 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -59.7,
+          "deg": -59.3,
           "pose": "a2"
         },
         {
           "op": "aim",
           "part": "faN",
           "dir": [
-            0.694,
-            0.457,
-            -0.556
+            0.674,
+            0.454,
+            -0.583
           ],
           "space": "world",
           "pose": "a2"
@@ -3525,34 +3742,27 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": 64.8,
+          "deg": 63.4,
           "pose": "a2"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.0,
-            0.0,
-            -1.0
+            0.358,
+            0.224,
+            -0.906
           ],
           "space": "world",
-          "pose": "a2"
-        },
-        {
-          "op": "turn",
-          "part": "hdN",
-          "about": "y",
-          "deg": -1.1,
           "pose": "a2"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            0.814,
-            0.409,
-            -0.412
+            0.803,
+            0.408,
+            -0.435
           ],
           "space": "world",
           "pose": "a2"
@@ -3561,16 +3771,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 57.4,
+          "deg": 57.1,
           "pose": "a2"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.683,
-            0.613,
-            0.398
+            0.663,
+            0.618,
+            0.422
           ],
           "space": "world",
           "pose": "a2"
@@ -3579,16 +3789,16 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": -95.5,
+          "deg": -84.7,
           "pose": "a2"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            0.0,
-            0.0,
-            1.0
+            0.358,
+            0.224,
+            0.906
           ],
           "space": "world",
           "pose": "a2"
@@ -3597,7 +3807,7 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": 13.8,
+          "deg": 4.5,
           "pose": "a2"
         }
       ]
@@ -4841,5 +5051,1882 @@
     },
     "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
     "notes": "His hands were 40 cm apart and his elbows pointed forward, far in front of his hands."
+  },
+  "kneeChest": {
+    "source": "The move's own cues: on your back, the other leg long; hug one knee gently toward your chest; keep your head and shoulders down",
+    "rules": [
+      {
+        "say": "The knee comes well in toward the chest",
+        "m": "hipFlex.N",
+        "lo": 120
+      },
+      {
+        "say": "The other leg stays long on the floor",
+        "m": "kneeFlex.F",
+        "hi": 6
+      },
+      {
+        "say": "Both hands on the shin, one from each side",
+        "m": "handsApart",
+        "lo": 14,
+        "hi": 26
+      },
+      {
+        "say": "up at the shin, just below the knee",
+        "m": "wristHeight.N",
+        "lo": 38,
+        "hi": 52
+      },
+      {
+        "say": "and the other hand too",
+        "m": "wristHeight.F",
+        "lo": 38,
+        "hi": 52
+      },
+      {
+        "say": "Head and shoulders stay down",
+        "m": "trunkRise",
+        "hi": 3
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.683,
+            0.57,
+            0.457
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -64.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.563,
+            0.709,
+            -0.425
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 42.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.001,
+            0.53,
+            -0.848
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 7.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.695,
+            0.717,
+            -0.051
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 69.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.289,
+            0.538,
+            0.792
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -47.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.001,
+            0.53,
+            0.848
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.653,
+            0.532,
+            0.539
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -63.1,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.506,
+            0.688,
+            -0.519
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 43.1,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.019,
+            0.53,
+            -0.848
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 5.2,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.692,
+            0.714,
+            -0.11
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 69.9,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.202,
+            0.469,
+            0.86
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -46.2,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.019,
+            0.53,
+            0.848
+          ],
+          "space": "world",
+          "pose": "a2"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His far hand hung in the air, 19 cm from the leg, and the near one beside it: both now hold the shin from its two sides."
+  },
+  "halfSplit": {
+    "source": "The move's own cues: one knee down, the front leg long, heel on the floor; hands on your thigh, fold from your hips with a long back",
+    "rules": [
+      {
+        "say": "Front leg long",
+        "m": "kneeFlex.N",
+        "hi": 8
+      },
+      {
+        "say": "Fold from the hips",
+        "m": "trunkLean",
+        "lo": 38,
+        "hi": 55
+      },
+      {
+        "say": "Both hands on the front thigh, side by side",
+        "m": "handsApart",
+        "hi": 14
+      },
+      {
+        "say": "Hands on the thigh, above the knee",
+        "m": "wristHeight.N",
+        "lo": 42,
+        "hi": 58
+      },
+      {
+        "say": "Neck in line with the back",
+        "m": "headTilt",
+        "hi": 15
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.846,
+            -0.523,
+            0.103
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -10.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.628,
+            -0.737,
+            -0.25
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -58.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.783,
+            -0.621,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 2.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.322,
+            -0.945,
+            -0.062
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 79.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.015,
+            -0.23,
+            0.973
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 76.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.783,
+            -0.621,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -54.6,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.904,
+            -0.416,
+            0.103
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -11.9,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.598,
+            -0.761,
+            -0.249
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -59.8,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.783,
+            -0.621,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 2.5,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.41,
+            -0.909,
+            -0.073
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 80.4,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.01,
+            -0.171,
+            0.985
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 83.2,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.783,
+            -0.621,
+            0.029
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -53.8,
+          "pose": "a2"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "Only one hand reached the leg, at the knee, and the other hung 17 cm beside it."
+  },
+  "chairExt": {
+    "source": "The move's own cues: sit back, hands behind your head; ease your upper back over the top of the backrest; come up slowly and go again",
+    "rules": [
+      {
+        "say": "Ease back over the backrest",
+        "m": "trunkLean",
+        "when": "b",
+        "lo": -26,
+        "hi": -14
+      },
+      {
+        "say": "Hands behind the head, above the shoulders",
+        "m": "wristHeight.N-shoulderHeight.N",
+        "lo": 8,
+        "hi": 26
+      },
+      {
+        "say": "Close together behind it",
+        "m": "handsApart",
+        "hi": 28
+      },
+      {
+        "say": "Hips stay on the seat",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Feet flat",
+        "m": "footHeight.N",
+        "hi": 0.6
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.298,
+            0.777,
+            0.554
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -32.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.431,
+            -0.18,
+            -0.884
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -3.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.616,
+            0.007,
+            -0.788
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 1.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.302,
+            0.765,
+            -0.569
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 32.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.433,
+            0.034,
+            0.901
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.616,
+            0.007,
+            0.788
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 1.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.033,
+            0.87,
+            0.491
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -43.0,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.393,
+            -0.433,
+            -0.811
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -5.2,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.536,
+            -0.302,
+            -0.788
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.029,
+            0.86,
+            -0.51
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 42.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.496,
+            -0.247,
+            0.833
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 3.4,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.536,
+            -0.302,
+            0.788
+          ],
+          "space": "world",
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands hung behind his shoulders instead of holding his head."
+  },
+  "standKneeCrunch": {
+    "source": "The move's own cues: stand tall, arms crossed on your chest; drive one knee up as your ribs curl down to it; stand tall, then the other knee",
+    "rules": [
+      {
+        "say": "Arms crossed: the wrists close together",
+        "m": "handsApart",
+        "hi": 18
+      },
+      {
+        "say": "on the chest",
+        "m": "gripFwd.N",
+        "lo": 4,
+        "hi": 28
+      },
+      {
+        "say": "Stand tall between knees",
+        "m": "trunkLean",
+        "when": "m",
+        "hi": 3
+      },
+      {
+        "say": "The ribs curl toward the knee",
+        "m": "trunkLean",
+        "when": "a",
+        "lo": 10,
+        "hi": 24
+      },
+      {
+        "say": "The knee comes up near hip height",
+        "m": "thighDrop.N",
+        "when": "a",
+        "hi": 20
+      },
+      {
+        "say": "and the other one",
+        "m": "thighDrop.F",
+        "when": "b",
+        "hi": 20
+      }
+    ],
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His forearms stuck out in front of him, 40 cm apart, instead of crossing on the chest."
+  },
+  "sideLyingLift": {
+    "source": "ACE Exercise Library: Side-lying hip abduction (on the side, legs long and stacked, the head on the lower arm, the upper hand on the upper hip; the top leg lifted with the toes forward, the hips still); and the move's own cues",
+    "rules": [
+      {
+        "say": "The legs start together",
+        "m": "feetApart",
+        "when": "a",
+        "lo": 14,
+        "hi": 24
+      },
+      {
+        "say": "The top leg lifts about 30 degrees",
+        "m": "thighDrop.F",
+        "when": "b",
+        "lo": -38,
+        "hi": -24
+      },
+      {
+        "say": "Both knees stay straight",
+        "m": "kneeFlex.F",
+        "hi": 8
+      },
+      {
+        "say": "The hand rests on the upper hip and stays there",
+        "m": "wristHeight.F",
+        "lo": 36,
+        "hi": 42
+      },
+      {
+        "say": "without going along with the leg",
+        "m": "wristHeight.F",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The hips stay where they are",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 1
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.571,
+            0.799,
+            -0.186
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": -19.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.537,
+            -0.815,
+            0.216
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 65.3,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.999,
+            -0.05,
+            0.0
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 11.8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.571,
+            0.799,
+            -0.186
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": -19.0,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.537,
+            -0.815,
+            0.216
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 65.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.999,
+            -0.05,
+            0.0
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 11.8,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hand lay on the thigh that lifts and went into it at the top; it rests on the hip now, the elbow up.",
+    "open": {
+      "floor": "a part dips below the floor: elN@3033ms (4.7 past)"
+    }
+  },
+  "hamFloss": {
+    "source": "The move's own cues: lie on your back, hold behind one thigh; straighten the knee, toes toward you; bend it again, slow and easy",
+    "rules": [
+      {
+        "say": "The thigh stays where the hands hold it, about upright",
+        "m": "hipFlex.N",
+        "lo": 92,
+        "hi": 108
+      },
+      {
+        "say": "The knee bends",
+        "m": "kneeFlex.N",
+        "when": "a",
+        "lo": 85,
+        "hi": 110
+      },
+      {
+        "say": "and straightens",
+        "m": "kneeFlex.N",
+        "when": "b",
+        "hi": 20
+      },
+      {
+        "say": "Both hands on the thigh, one from each side",
+        "m": "handsApart",
+        "lo": 18,
+        "hi": 32
+      },
+      {
+        "say": "below the knee, above the hip",
+        "m": "wristHeight.N",
+        "lo": 20,
+        "hi": 40
+      },
+      {
+        "say": "The other leg long on the floor",
+        "m": "kneeFlex.F",
+        "hi": 6
+      },
+      {
+        "say": "Head and shoulders stay down",
+        "m": "trunkRise",
+        "hi": 3
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.934,
+            0.039,
+            0.354
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -38.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.777,
+            0.58,
+            -0.243
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 60.5,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.807,
+            0.142,
+            -0.574
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -4.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.913,
+            0.366,
+            0.177
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 34.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.74,
+            0.554,
+            0.382
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -54.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.807,
+            0.142,
+            0.574
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 2.1,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.938,
+            0.038,
+            0.345
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -36.1,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.774,
+            0.581,
+            -0.253
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 60.1,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.807,
+            0.142,
+            -0.574
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -4.0,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.923,
+            0.356,
+            0.149
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 35.0,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.729,
+            0.567,
+            0.384
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -54.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.807,
+            0.142,
+            0.574
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 2.0,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands were open in the air, 40 cm apart with the thigh between them; they hold it from behind now."
+  },
+  "pelvicTilt": {
+    "source": "The move's own cues: on your back, knees bent, feet flat; tighten your belly and press your lower back to the floor; hands on your belly (slow breathing)",
+    "rules": [
+      {
+        "say": "Both hands on the belly",
+        "m": "wristHeight.N",
+        "lo": 22,
+        "hi": 32
+      },
+      {
+        "say": "The elbows rest beside him",
+        "m": "elbowsApart",
+        "lo": 52,
+        "hi": 76
+      },
+      {
+        "say": "Feet flat",
+        "m": "footHeight.N",
+        "hi": 0.6
+      },
+      {
+        "say": "Head and shoulders stay down",
+        "m": "shoulderHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "The pelvis tips, it isn't lifted",
+        "m": "hipHeight",
+        "when": "range",
+        "hi": 6
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.896,
+            -0.136,
+            0.424
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -29.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.121,
+            0.766,
+            -0.631
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 6.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.502,
+            0.06,
+            -0.863
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -5.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.896,
+            -0.136,
+            -0.424
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 29.2,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.121,
+            0.766,
+            0.631
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -6.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.502,
+            0.06,
+            0.863
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 5.9,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            0.905,
+            -0.064,
+            0.421
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -29.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            0.11,
+            0.77,
+            -0.628
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 9.7,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            0.502,
+            0.06,
+            -0.863
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": -6.2,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            0.905,
+            -0.064,
+            -0.421
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 29.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            0.11,
+            0.77,
+            0.628
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": -9.7,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            0.502,
+            0.06,
+            0.863
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": 6.2,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands lay on the floor at his sides, and slow breathing asks for them on the belly."
+  },
+  "sideAngle": {
+    "source": "The move's own cues: from the wide stance, rest a forearm on the bent thigh; the other arm reaches up and over, one long line (extended side angle, the forearm on the thigh)",
+    "rules": [
+      {
+        "say": "The elbow rests on the thigh",
+        "m": "elbowToThigh.N",
+        "hi": 18
+      },
+      {
+        "say": "Front knee well bent",
+        "m": "kneeFlex.N",
+        "lo": 50
+      },
+      {
+        "say": "The trunk leans over the bent leg",
+        "m": "trunkTilt",
+        "lo": 36,
+        "hi": 52
+      },
+      {
+        "say": "The top arm reaches up and over",
+        "m": "wristHeight.F",
+        "lo": 140
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.236,
+            -0.967,
+            0.097
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": 32.4,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.346,
+            -0.032,
+            0.938
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 79.8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.412,
+            -0.226,
+            0.883
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.286,
+            -0.953,
+            0.102
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": 32.0,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.331,
+            0.032,
+            0.943
+          ],
+          "space": "world",
+          "pose": "a2"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": 83.5,
+          "pose": "a2"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.408,
+            -0.227,
+            0.884
+          ],
+          "space": "world",
+          "pose": "a2"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His forearm was in the air beside the thigh, 10 cm over it: he leans 10 degrees further and it rests on the thigh."
+  },
+  "proneLift": {
+    "source": "The move's own cues: lie face down, arms by your sides; lift your chest a little off the floor, eyes down; hold two seconds, then lower slowly",
+    "rules": [
+      {
+        "say": "The chest lifts a little",
+        "m": "trunkRise",
+        "when": "b",
+        "lo": 8,
+        "hi": 16
+      },
+      {
+        "say": "Flat on the floor to start",
+        "m": "trunkRise",
+        "when": "a",
+        "hi": 2
+      },
+      {
+        "say": "Arms by the sides, clear of the hips",
+        "m": "handsApart",
+        "lo": 50,
+        "hi": 62
+      },
+      {
+        "say": "The legs stay down",
+        "m": "kneeHeight.N",
+        "when": "range",
+        "hi": 1
+      },
+      {
+        "say": "Eyes down, the neck long",
+        "m": "headTilt",
+        "hi": 14
+      }
+    ],
+    "rig": {
+      "free": [
+        "hdN",
+        "hdF"
+      ],
+      "edits": [
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.937,
+            -0.044,
+            0.346
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -68.8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.98,
+            -0.2,
+            -0.023
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -92.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.999,
+            -0.02,
+            0.03
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 26.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.937,
+            -0.044,
+            -0.346
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 68.8,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.98,
+            -0.2,
+            0.023
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 92.7,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.999,
+            -0.02,
+            -0.03
+          ],
+          "space": "world",
+          "pose": "a"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -26.0,
+          "pose": "a"
+        },
+        {
+          "op": "aim",
+          "part": "uaN",
+          "dir": [
+            -0.913,
+            -0.133,
+            0.385
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaN",
+          "about": "y",
+          "deg": -68.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faN",
+          "dir": [
+            -0.939,
+            -0.331,
+            -0.089
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faN",
+          "about": "y",
+          "deg": -115.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdN",
+          "dir": [
+            -0.999,
+            -0.02,
+            0.03
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdN",
+          "about": "y",
+          "deg": 3.6,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "uaF",
+          "dir": [
+            -0.913,
+            -0.133,
+            -0.385
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "uaF",
+          "about": "y",
+          "deg": 68.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "faF",
+          "dir": [
+            -0.939,
+            -0.331,
+            0.089
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "faF",
+          "about": "y",
+          "deg": 115.3,
+          "pose": "b"
+        },
+        {
+          "op": "aim",
+          "part": "hdF",
+          "dir": [
+            -0.999,
+            -0.02,
+            -0.03
+          ],
+          "space": "world",
+          "pose": "b"
+        },
+        {
+          "op": "turn",
+          "part": "hdF",
+          "about": "y",
+          "deg": -3.6,
+          "pose": "b"
+        }
+      ]
+    },
+    "reviewed": "2027-01-01: the whole rep from its own camera and the side, before and after, on the rendered figure",
+    "notes": "His hands were in his hips; they lie beside them, palms down.",
+    "open": {
+      "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
+    }
   }
 }

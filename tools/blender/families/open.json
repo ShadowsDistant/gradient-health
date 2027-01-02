@@ -104,16 +104,6 @@
       "ankle": "the ankle goes past its range: anN 38°@2000ms (0.8 past)"
     }
   },
-  "proneLift": {
-    "open": {
-      "ankle": "the ankle goes past its range: anF 89°@0ms (51.9 past)"
-    }
-  },
-  "sideLyingLift": {
-    "open": {
-      "floor": "a part dips below the floor: elN@3033ms (4.7 past)"
-    }
-  },
   "sidePlankKnee": {
     "open": {
       "ankle": "the ankle goes past its range: anF 74°@2200ms (37.2 past)"

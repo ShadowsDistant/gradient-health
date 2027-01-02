@@ -197,8 +197,8 @@
       { lN: { h: 136 }, lF: { h: 122 }, ik: { hdN: [-9, -37] } }));
   // Knee to chest, lying: one knee hugged in, the other leg long.
   F.kneeChest = Object.assign({ view: 'side', pin: SUPINE_HIP, key: 'a', muscles: ['glutes', 'lowerBack'], uni: true, leadLimbs: ['lN'] },
-    hold(sup({ n: 6, lN: { h: 124, k: 128, flat: false, a: 10 }, lF: { h: 0, k: 2, flat: false, a: 30 }, ik: { hdN: [-20, -45] } }),
-      { lN: { h: 128, k: 130 }, ik: { hdN: [-23, -44] } }));
+    hold(sup({ n: 6, lN: { h: 130, k: 130, flat: false, a: 10 }, lF: { h: 0, k: 2, flat: false, a: 30 }, ik: { hdN: [-20, -50] } }),
+      { lN: { h: 134, k: 132 }, ik: { hdN: [-23, -48] } }));
   // Neck side bend (front view): the ear eases toward one shoulder, the other shoulder stays down.
   const neck = (k) => ({ n: 44 * k, aN: { s: 9, e: 6 }, lN: { h: 3, k: 0 } });
   F.neckSide = {
@@ -261,8 +261,8 @@
   // up and over, the side of the body long.
   F.sideAngle = Object.assign({ view: 'front', pin: { joint: 'hip' }, key: 'a', armLayer: 'front', muscles: ['obliques', 'quads', 'glutes'], uni: true, leadLimbs: ['lN'] }, {
     poses: {
-      a: wide({ at: [12, -65], t: 34, n: -8, aN: { s: 30, e: 96 }, aF: { s: 168, e: 4 }, ik: { anF: [-48, -8] } }),
-      a2: wide({ at: [13, -64], t: 36, n: -8, aN: { s: 30, e: 98 }, aF: { s: 171, e: 4 }, ik: { anF: [-48, -8] } }),
+      a: wide({ at: [12, -65], t: 44, n: -8, aN: { s: 38, e: 96 }, aF: { s: 168, e: 4 }, ik: { anF: [-48, -8] }, sc: { faN: 0.3 } }),
+      a2: wide({ at: [13, -64], t: 46, n: -8, aN: { s: 38, e: 98 }, aF: { s: 171, e: 4 }, ik: { anF: [-48, -8] }, sc: { faN: 0.3 } }),
     },
     rep: iso('a', 'a2', 2600),
   });

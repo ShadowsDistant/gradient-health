@@ -776,16 +776,21 @@
     },
     rep: ce('a', 'b', { con: 800, ecc: 1300 }), muscles: ['obliques', 'abs'], uni: true, leadLimbs: [],
   };
-  // Slam: the ball held overhead (free 0: in the hands) is thrown down, leading the hands to the
-  // floor (r: in the air), and picked up again from a deep squat, hands on its sides.
+  // Slam: the ball held overhead (free 0: in the hands) is swung over and let go on its way down (d:
+  // in the air), speeding up until it stops on the floor; picked up again from a deep squat, hands
+  // on its sides, and lifted in front of him (u, v).
   F.slam = {
     view: 'side', pin: FLOOR_ANKLE, key: 'b', equip: [{ type: 'ball', hands: 'both' }],
     poses: {
       a: { t: -4, aN: { s: 176, e: 12 }, lN: { h: 0, k: 0, flat: false, a: 18 }, ball: [4, -212], free: 0 },
-      r: { t: 30, n: -12, aN: { s: 70, e: 6 }, lN: { h: 50, k: 46 }, ball: [56, -52] },
+      r: { t: 18, n: -6, lN: { h: 30, k: 27 }, ik: { hdN: [56, -146], hdF: [56, -146] }, ball: [57, -146], free: 0 },
+      d: { t: 58, n: -24, lN: { h: 112, k: 105 }, ik: { hdN: [54, -36], hdF: [54, -36] }, ball: [51, -25] },
       b: { t: 66, n: -28, aN: { s: 69, e: 3 }, lN: { h: 131, k: 124 }, ball: [46, -10], free: 0 },
+      u: { t: 32, n: -14, lN: { h: 64, k: 62 }, ik: { hdN: [63, -98], hdF: [63, -98] }, ball: [64, -99], free: 0 },
+      v: { t: 6, n: -2, lN: { h: 15, k: 13 }, ik: { hdN: [47, -176], hdF: [47, -176] }, ball: [47, -176], free: 0 },
     },
-    rep: [{ to: 'r', ms: 220, hold: 0, ph: 'con' }, { to: 'b', ms: 200, hold: 250, ph: 'con' }, { to: 'a', ms: 900, hold: 250, ph: 'move' }],
+    rep: [{ to: 'r', ms: 240, hold: 0, ph: 'con', through: true }, { to: 'd', ms: 120, hold: 0, ph: 'con', through: true }, { to: 'b', ms: 60, hold: 250, ph: 'con' },
+      { to: 'u', ms: 400, hold: 0, ph: 'move', through: true }, { to: 'v', ms: 260, hold: 0, ph: 'move', through: true }, { to: 'a', ms: 260, hold: 250, ph: 'move' }],
     muscles: ['abs', 'lats'],
   };
   F.toss = {
@@ -1053,8 +1058,8 @@
   F.hamFloss = {
     view: 'side', pin: SUPINE_HIP, key: 'b',
     poses: {
-      a: sup({ n: 8, lN: { h: 90, k: 95, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
-      b: sup({ n: 8, lN: { h: 90, k: 6, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [-4, -42] } }),
+      a: sup({ n: 8, lN: { h: 100, k: 100, flat: false, a: 40 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
+      b: sup({ n: 8, lN: { h: 100, k: 14, flat: false, a: 0 }, lF: { h: 0, k: 0, flat: false, a: 30 }, ik: { hdN: [0, -34] } }),
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['hamstrings', 'calves'], uni: true, leadLimbs: ['lN'],
   };

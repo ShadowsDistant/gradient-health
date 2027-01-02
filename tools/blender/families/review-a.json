@@ -393,9 +393,9 @@
           "op": "aim",
           "part": "uaN",
           "dir": [
-            0.106,
-            -0.987,
-            0.122
+            0.499,
+            -0.865,
+            0.041
           ],
           "space": "world",
           "pose": "a"
@@ -404,16 +404,16 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -36.4,
+          "deg": -74.6,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "faN",
           "dir": [
-            0.694,
-            -0.652,
-            -0.304
+            0.565,
+            -0.807,
+            -0.17
           ],
           "space": "world",
           "pose": "a"
@@ -422,15 +422,15 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": -41.3,
+          "deg": 7.9,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.81,
-            -0.585,
+            0.709,
+            -0.704,
             0.029
           ],
           "space": "world",
@@ -440,16 +440,16 @@
           "op": "turn",
           "part": "hdN",
           "about": "y",
-          "deg": 2.5,
+          "deg": 1.4,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            0.205,
-            -0.967,
-            0.153
+            0.353,
+            -0.867,
+            0.352
           ],
           "space": "world",
           "pose": "a"
@@ -458,16 +458,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 58.0,
+          "deg": 50.5,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.231,
-            -0.688,
-            0.688
+            0.379,
+            -0.8,
+            0.465
           ],
           "space": "world",
           "pose": "a"
@@ -476,15 +476,15 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": 19.2,
+          "deg": -13.4,
           "pose": "a"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            0.81,
-            -0.585,
+            0.709,
+            -0.704,
             0.029
           ],
           "space": "world",
@@ -494,7 +494,7 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": -17.0,
+          "deg": -3.8,
           "pose": "a"
         },
         {
@@ -508,7 +508,7 @@
           "dir": [
             0.151,
             -0.988,
-            0.002
+            0.024
           ],
           "space": "world",
           "pose": "b"
@@ -517,7 +517,7 @@
           "op": "turn",
           "part": "uaN",
           "about": "y",
-          "deg": -73.9,
+          "deg": -74.2,
           "pose": "b"
         },
         {
@@ -525,8 +525,8 @@
           "part": "faN",
           "dir": [
             0.193,
-            -0.973,
-            -0.124
+            -0.976,
+            -0.103
           ],
           "space": "world",
           "pose": "b"
@@ -535,15 +535,15 @@
           "op": "turn",
           "part": "faN",
           "about": "y",
-          "deg": 9.5,
+          "deg": 19.4,
           "pose": "b"
         },
         {
           "op": "aim",
           "part": "hdN",
           "dir": [
-            0.81,
-            -0.585,
+            0.799,
+            -0.601,
             0.029
           ],
           "space": "world",
@@ -553,16 +553,16 @@
           "op": "turn",
           "part": "hdN",
           "about": "y",
-          "deg": -5.1,
+          "deg": -7.7,
           "pose": "b"
         },
         {
           "op": "aim",
           "part": "uaF",
           "dir": [
-            0.018,
-            -0.962,
-            0.272
+            0.019,
+            -0.965,
+            0.261
           ],
           "space": "world",
           "pose": "b"
@@ -571,16 +571,16 @@
           "op": "turn",
           "part": "uaF",
           "about": "y",
-          "deg": 59.4,
+          "deg": 61.0,
           "pose": "b"
         },
         {
           "op": "aim",
           "part": "faF",
           "dir": [
-            0.104,
-            -0.801,
-            0.589
+            0.103,
+            -0.798,
+            0.594
           ],
           "space": "world",
           "pose": "b"
@@ -589,15 +589,15 @@
           "op": "turn",
           "part": "faF",
           "about": "y",
-          "deg": 24.6,
+          "deg": -10.1,
           "pose": "b"
         },
         {
           "op": "aim",
           "part": "hdF",
           "dir": [
-            0.81,
-            -0.585,
+            0.799,
+            -0.601,
             0.029
           ],
           "space": "world",
@@ -607,7 +607,7 @@
           "op": "turn",
           "part": "hdF",
           "about": "y",
-          "deg": -15.5,
+          "deg": -1.4,
           "pose": "b"
         }
       ]
