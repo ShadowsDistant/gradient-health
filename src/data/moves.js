@@ -1073,12 +1073,13 @@
     },
     rep: iso('a', 'a2', 2600), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };
-  // Ankle rocks: half kneeling, the front foot flat; the knee rocks forward over the toes, heel down.
+  // Ankle rocks: half kneeling, the front foot flat, both hands on that thigh; the knee rocks forward
+  // over the toes, heel down.
   F.ankleRock = {
     view: 'side', pin: { joint: 'anN', at: [34, -8] }, key: 'b',
     poses: {
-      a: { t: 2, aN: { s: 30, e: 70 }, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
-      b: { t: 4, aN: { s: 30, e: 70 }, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7] } },
+      a: { t: 2, lN: { h: 93.5, k: 91.5, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [21, -62] } },
+      b: { t: 4, lN: { h: 91, k: 112, flat: true }, lF: { flat: false, a: 80 }, ik: { anF: [-44, -7], hdN: [40, -60] } },
     },
     rep: cyc(['b', 'a'], 1300, 500, 'iso'), muscles: ['calves'], uni: true, leadLimbs: ['lN'],
   };

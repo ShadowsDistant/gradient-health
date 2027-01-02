@@ -118,10 +118,15 @@
         "on": "hips",
         "hand": {
           "hips": 1
-        }
+        },
+        "elbow": [
+          0.9,
+          -0.5,
+          0.1
+        ]
       }
     },
-    "notes": "One dumbbell in the near hand; the other hand was open in the air beside his hip. Only this entry: with a kettlebell both hands are on it."
+    "notes": "One dumbbell in the near hand; the other hand was open in the air beside his hip. Only this entry: with a kettlebell both hands are on it. The elbow goes out to the side: back is the floor."
   },
   "latRaise1": {
     "source": "NSCA Exercise Technique Manual for Resistance Training 4th ed.: Dumbbell lateral raise, one arm, the other hand braced against an upright or a wall",

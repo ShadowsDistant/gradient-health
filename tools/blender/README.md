@@ -199,8 +199,9 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
     should rest on it is more than 1.5 cm over it.
   - **`own.py figure.blend in [name …]`**: his hands on himself. `own.json` names every move where a hand rests
     on or holds his own body, and what it's on (his thigh, his head, his other arm): wherever the rep stops it
-    has to be within 3 cm of that skin, with at most a quarter of it more than 1 cm in him. A move whose cue
-    puts a hand on him belongs in there. A third value excuses a hand and says why. `--all` measures every
+    has to be within 3 cm of that skin, with at most a quarter of it more than 1 cm in him. On the back of his
+    head it's his fingers that count: with his hand under his chin, the heel of it is near enough. A move whose
+    cue puts a hand on him belongs in there. A third value excuses a hand and says why. `--all` measures every
     hand of every move, those that only hang or swing too.
   - **`visible.py figure.blend in [name …]`**: the moves whose camera hides the muscle they're for, behind
     him or his kit, with a better camera to put in `views.json`; and those where his head comes within 3% of

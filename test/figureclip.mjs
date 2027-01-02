@@ -50,7 +50,7 @@ for (const [form, s] of Object.entries(sp)) {
 sum('every spine source names a real family and its poses, says where it\'s from, and stays in human ranges');
 
 section('His hands on himself');
-const ON = { thigh: 1, shin: 1, leg: 1, foot: 1, arm: 1, hand: 1, head: 0, trunk: 0 }; // own.py's, and whether a side goes with it
+const ON = { thigh: 1, shin: 1, leg: 1, foot: 1, arm: 1, hand: 1, head: 0, 'back of head': 0, trunk: 0, belly: 0 }; // own.py's, and whether a side goes with it
 for (const [n, on] of Object.entries(JSON.parse(readFileSync(join(root, 'tools/blender/own.json'), 'utf8')))) {
   ok(forms.get(n) || all.some((x) => x.name === n), `own.json: ${n} is no family or entry`);
   ok(Object.keys(on).length, `own.json: ${n} names no hand`);

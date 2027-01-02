@@ -30,7 +30,16 @@ import render  # noqa: E402
 
 OFF, DEEP, SUNK = 3.0, 1.0, 0.25
 # What a hand can be on: the parts of his skin (posing.py's bones).
-ON = {'thigh': ('th',), 'shin': ('sn',), 'foot': ('foot', 'toe'), 'head': ('head', 'neck'), 'trunk': ('pelvis', 'spine', 'ribs', 'clav', 'neck'), 'arm': ('ua', 'fa'), 'leg': ('th', 'sn')}
+ON = {'thigh': ('th',), 'shin': ('sn',), 'leg': ('th', 'sn'), 'foot': ('foot', 'toe'), 'arm': ('ua', 'fa'), 'belly': ('spine', 'ribs'),
+      'trunk': ('pelvis', 'spine', 'ribs', 'clav', 'neck'), 'head': ('head', 'neck'), 'back of head': ('head', 'neck')}
+FINGERS = ('index', 'middle', 'ring', 'pinky')
+
+
+def behind(skin):
+    """What of his skin is behind the middle of his head as he stands: his chin isn't the back of it."""
+    y = skin.P[:, 1]  # (the figure's own axes: he looks along -y)
+    head = y[skin.part == 'head']
+    return y > (head.min() + head.max()) / 2
 
 
 def load_own():
@@ -51,23 +60,26 @@ def measure(d, g, skin, on=None):
         P = skin.at(g.pose(i))
         for s in on or 'NF':
             mine = skin.hand & (skin.side == g.side(s))
-            X = P[mine]
+            X = near = P[mine]
             part, side = (on or {}).get(s, (None, None))[:2]
             if part == 'hand':  # (on his other one)
                 to = skin.hand & (skin.side == g.side(side))
             elif part:
                 to = np.isin(skin.part, ON[part]) & (skin.side == g.side(side) if side else True)
+                if part == 'back of head':
+                    to &= behind(skin)
+                    near = P[mine & np.isin(skin.part, FINGERS)]  # (the heel of a hand under his chin is near it too)
             else:
                 to = ~(skin.hand | skin.arm)
             _tri = skin.tri[to[skin.tri].all(1)]
-            loc, _, _ = garments.nearest(BVHTree.FromPolygons(P.tolist(), _tri.tolist()), X)
+            loc, _, _ = garments.nearest(BVHTree.FromPolygons(P.tolist(), _tri.tolist()), near)
             body = skin.tri[~((skin.hand | skin.arm) & (skin.side == g.side(s)))[skin.tri].any(1)]
             at, nor, _ = garments.nearest(BVHTree.FromPolygons(P.tolist(), body.tolist()), X)
             k = -((X - at) * nor).sum(1)
             deep = np.nonzero(k > DEEP)[0]
             if len(deep):  # (the nearest skin can face away in a fold and not have the point inside it)
                 k[deep[~kit_check.inside(X[deep], P, skin.tri[~(skin.hand & (skin.side == g.side(s)))[skin.tri].any(1)])]] = -9
-            off, sunk = float(np.linalg.norm(X - loc, axis=1).min()), float((k > DEEP).mean())
+            off, sunk = float(np.linalg.norm(near - loc, axis=1).min()), float((k > DEEP).mean())
             a = out.get(s, (-1, -1, {}))
             out[s] = (max(a[0], off), max(a[1], sunk), {'off': i if off > a[0] else a[2]['off'], 'sunk': i if sunk > a[1] else a[2]['sunk']})
     return out

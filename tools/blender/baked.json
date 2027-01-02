@@ -14,8 +14,8 @@
   "bytes": 773
  },
  "ankleRock": {
-  "hash": "2fofxjeeeb",
-  "inputs": "1ly6kd0nae",
+  "hash": "7dxb8mo6i2",
+  "inputs": "1rqislqv3jc",
   "form": "ankleRock",
   "moves": [
    "mob_ankle"
@@ -23,9 +23,9 @@
   "keys": "a>b:9",
   "off": [
    0.04,
-   0.7
+   0.8
   ],
-  "bytes": 583
+  "bytes": 599
  },
  "archer": {
   "hash": "kdsorpmzgc",
@@ -2944,7 +2944,7 @@
  },
  "seatChestOpen": {
   "hash": "2b6zj4ixt4j",
-  "inputs": "m5lenck71l",
+  "inputs": "23vx84qtftk",
   "form": "seatChestOpen",
   "moves": [
    "mob_seat_chest"
@@ -2954,7 +2954,7 @@
    0.01,
    0.7
   ],
-  "bytes": 205
+  "bytes": 235
  },
  "seatCircles": {
   "hash": "kx05lo4pct",
