@@ -2,22 +2,25 @@
 where there should be cloth, and a top that's spiked, stands off his neck or is folded through itself.
 
   python clothes.py <figure.blend> <entries dir> [name …] [--frames=<dir of renders>] [--poses=4]
-                    [--all] [--json=<out.json>]
+                    [--every] [--all] [--json=<out.json>]
 
 It sets up each picture just as render.py does (the same body, drape and camera) and looks at it from the
 clip's own camera, so what it counts is what the picture's skin mask will hold. Where a move's clothes are
-already worked out (<frames>/<name>/drape.npz) it looks at every picture; otherwise at a few poses across
-the rep, which finds what's wrong with a pose but not every picture of it. Run it before a move's pictures
-are rendered: the clothes cost a tenth of them. It looks for
+already worked out (<frames>/<name>/drape.npz), or with --every, which works them out, it looks at every
+picture as the clip will have it; otherwise at a few poses across the rep, which finds what's wrong with a
+pose but not every picture of it. Run it before a move's pictures are rendered: the clothes cost a tenth of
+them. It looks for
 
   skin     more than SKIN pixels (of the clip's 960 by 720) of skin that belongs under the top or the shorts
-           and isn't seen past an edge of them or in through one
-  gray     more than GRAY pixels of the shorts showing through the top
+           and isn't seen past an edge of them or in through one, or pressed into the mat
+  gray     more than GRAY pixels of the shorts showing through the top, in a gap with the top all round it
+           (what's seen of it in through a leg of the shorts doesn't count as round it)
   corner   the top's outline turning a corner sharper than CORNER degrees within a couple of centimetres,
            away from its edges: something under it pushes one fold out
   collar   the back of the collar standing more than COLLAR mm off the neck, a dark gap behind it
   spike    a hem that comes to a point sharper than SPIKE degrees over 2.5 cm
   folded   more than FOLDED points of cloth turned inside out, after render.py's iron()
+           (the last two only where the top is outside: what of it is folded in under the shorts isn't seen)
 
 How far the cloth is stretched is in the numbers too (torn, hidden, loose, sleeve), to read beside these: a
 knit top does stretch round an arm that goes up, and it's a fault only where something shows through it.
@@ -27,6 +30,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 import bpy
 import numpy as np
@@ -95,7 +99,7 @@ class Top:
 
     def measure(self, X, bvh, side=None):
         """X: the top's points, ironed; bvh: his whole skin under it; side: below 0 for what of it is
-        folded in under the shorts, so that nobody sees it (garments.meet())."""
+        folded in under the shorts, so that nobody sees it (render.meet())."""
         seen = np.ones(len(X), bool) if side is None else side > -0.3
         L = np.linalg.norm(X[self.E[:, 0]] - X[self.E[:, 1]], axis=1)
         # Only the part of a long stitch that's outside him shows: in the crease of a deep bend the cloth
@@ -299,8 +303,8 @@ def skin_faces(st):
     return F
 
 
-def rows(blend, src, names, frames=None, poses=4):
-    """Each move's worst picture for everything faults() looks at."""
+def rows(blend, src, names, frames=None, poses=4, every=False):
+    """Each move's worst picture for everything faults() looks at, and which pictures it finds fault with."""
     for name in names:
         d = json.load(open(os.path.join(src, name + '.json')))
         st = render.Stage(blend, d)
@@ -308,6 +312,10 @@ def rows(blend, src, names, frames=None, poses=4):
         order, ring = render.drape_order(d)
         if frames and os.path.exists(os.path.join(frames, name, 'drape.npz')):
             render.drape_all(st, os.path.join(frames, name))
+            picks = range(len(d['unique']))
+        elif every:
+            with tempfile.TemporaryDirectory() as tmp:
+                render.drape_all(st, tmp)
             picks = range(len(d['unique']))
         else:
             picks = list(dict.fromkeys(order[int(j * (len(order) - 1) / max(poses - 1 + ring, 1))] for j in range(poses)))
@@ -333,7 +341,7 @@ def main(argv):
     opt = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '1') for a in argv if a.startswith('--'))
     names = pos[2:] or [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(pos[1], '*.json')))]
     got = {}
-    for name, r in rows(pos[0], pos[1], names, opt.get('frames'), int(opt.get('poses', 4))):
+    for name, r in rows(pos[0], pos[1], names, opt.get('frames'), int(opt.get('poses', 4)), 'every' in opt):
         got[name] = r
         bad = faults(r)
         if bad or 'all' in opt:

@@ -1,6 +1,6 @@
 """What has to be right about a move before its pictures are worth rendering, checked without rendering.
 
-  python gates.py <figure.blend> <entries dir> <out.json> [name …] [--clothes] [--jobs=4]
+  python gates.py <figure.blend> <entries dir> <out.json> [name …] [--clothes[=every]] [--jobs=4]
 
   kit      all the kit it uses is modelled (equipment.py)
   hold     his hands are on what they hold, his feet on something, and no kit is in him (kit_check.py)
@@ -8,7 +8,8 @@
   jump     nothing of him jumps from one picture to the next (continuity.py)
   camera   the camera shows the muscle the move is for, and all of him (visible.py)
   clothes  his top isn't torn, spiked, folded through itself or off his neck (clothes.py; slow, so
-           only with --clothes, over a few poses. render_entry.py checks every picture of it anyway)
+           only with --clothes, over a few poses, or --clothes=every, at every picture as the clip will have
+           it. render_entry.py does that too, before it renders one)
 
 Writes {name: {gate: what's wrong}} with a line for every move, empty for one that's ready, and with
 --clothes the cloth's own numbers beside it (<out.json>.csv: the move, then clothes.py's MEASURES).
@@ -50,10 +51,10 @@ def check(blend, src, names, clothes_too, numbers):
         if seen and visible.hidden(seen):
             out[n]['camera'] = visible.hidden(seen)
     if clothes_too:
-        got = dict(clothes.rows(blend, src, names))
+        got = dict(clothes.rows(blend, src, names, every=clothes_too == 'every'))
         for n, r in got.items():
             if clothes.faults(r):
-                out[n]['clothes'] = '; '.join(clothes.faults(r))
+                out[n]['clothes'] = '; '.join(clothes.faults(r)) + f" ({len(r['failing'])} of {r['pictures']} pictures)"
         with open(numbers, 'w') as f:
             f.write(clothes.table(got))
     return out
@@ -66,7 +67,7 @@ def main(argv):
     names = pos[3:] or sorted(f[:-5] for f in os.listdir(src) if f.endswith('.json'))
     jobs = min(int(opt.get('jobs', 1)), len(names))
     if jobs <= 1:
-        got = check(blend, src, names, 'clothes' in opt, dest + '.csv')
+        got = check(blend, src, names, opt.get('clothes'), dest + '.csv')
     else:
         env = {**os.environ, 'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'}
         # Blender holds on to some of every move it has looked at, so each run takes 40 at most.
@@ -74,7 +75,7 @@ def main(argv):
         sets = [s[i:i + 40] for i in range(0, max(map(len, sets)), 40) for s in sets if s[i:]]
         parts = [f'{dest}.{k}' for k in range(len(sets))]
         for i in range(0, len(sets), jobs):
-            runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), blend, src, part, *s, *(['--clothes'] if 'clothes' in opt else [])], env=env) for part, s in zip(parts[i:i + jobs], sets[i:i + jobs])]
+            runs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), blend, src, part, *s, *([f"--clothes={opt['clothes']}"] if 'clothes' in opt else [])], env=env) for part, s in zip(parts[i:i + jobs], sets[i:i + jobs])]
             if any([r.wait() for r in runs]):  # (a list, so every one is waited for)
                 raise SystemExit('gates.py: a part of the checks failed')
         got = {}
