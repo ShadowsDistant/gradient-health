@@ -1,5 +1,5 @@
 {
-  "label": "check-all-6",
+  "label": "check-all-7",
   "check": "all",
   "render": ["burpee", "deepSquat", "pallof", "openBook", "climbers"],
   "force": [],
