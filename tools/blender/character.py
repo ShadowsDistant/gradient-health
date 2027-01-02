@@ -410,7 +410,8 @@ def dress(body, eyes, rig, R):
     hide_covered(body, shirt, shorts, R)
 
 
-UNDER = 0.025  # skin further than this inside a hem, a collar or a sleeve's end isn't drawn (m)
+UNDER = 0.025  # skin further than this inside the top's hem, its collar or a sleeve's end isn't drawn (m)
+UP_LEG = 0.060  # nor this far up a leg of the shorts, which stands off a bent thigh: you can see in (m)
 
 
 def hide_covered(body, shirt, shorts, R):
@@ -427,7 +428,7 @@ def hide_covered(body, shirt, shorts, R):
             if loc is None:
                 continue
             e = np.mean([edge[v] for v in g.polygons[f].vertices])
-            if (Vector(p) - loc).dot(nor) < 0.001 and e > UNDER:
+            if (Vector(p) - loc).dot(nor) < 0.001 and e > (UP_LEG if ob is shorts else UNDER):
                 far[i] = 1
     # Where the top and the shorts meet his skin is all there: the two can part as he bends.
     far[(co[:, 2] > R.hip_mid.z + 0.03) & (co[:, 2] < R.hip_mid.z + 0.15)] = 0
