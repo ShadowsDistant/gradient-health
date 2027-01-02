@@ -79,7 +79,7 @@ for (const [, k, mm, , why] of looked) ok(all.some((e) => e.name === k) && Numbe
 ok(looked.length === (py('continuity.py').match(/^ {4}'[^']+': \(/gm) || []).length, 'continuity.py: LOOKED isn\'t {move: (mm, why)}');
 ok(num('continuity.py', 'LIMIT') <= 1.5 && num('continuity.py', 'SEEN') <= 12 && num('continuity.py', 'SEEN_SMALL') <= 16, 'continuity.py lets a jump through that shows');
 ok(num('visible.py', 'UNDER') >= 0.35 && num('visible.py', 'CLEAR') >= 0.03, 'visible.py lets a camera hide the muscle or cut him off');
-ok(num('resting.py', 'DEEP') <= 1.5, 'resting.py lets him sink into the floor');
+ok(num('resting.py', 'DEEP') <= 1.5 && num('resting.py', 'OVER') <= 1.5 && /resting\.sunk\(g\) or resting\.over\(g\)/.test(py('gates.py')), 'resting.py lets him sink into the floor or hang over it');
 ok(num('clothes.py', 'SKIN') <= 24 && num('clothes.py', 'GRAY') <= 60 && num('clothes.py', 'CORNER') >= 145 && num('clothes.py', 'HOLE') <= 12, 'clothes.py lets skin or shorts through the top, or a fold stick out');
 ok(num('render.py', 'TOP') <= 1 - 2 * 0.03 && num('render.py', 'EDGE') <= 1 - 2 * 0.01, 'render.py frames him nearer the edge than visible.py lets him be');
 sum('a camera or a jump that is let through says why, and the limits stay where the eye is');

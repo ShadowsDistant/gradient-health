@@ -36,21 +36,6 @@
       ]
     }
   },
-  "situp": {
-    "rig": {
-      "edits": [
-        {
-          "op": "ankle",
-          "side": "*",
-          "deg": -28,
-          "pose": "*"
-        }
-      ]
-    },
-    "open": {
-      "jumps": "a joint jumps between two frames: elF 12.8 cm in a frame@833ms (7.5 past) in situp@ball"
-    }
-  },
   "squatThrust": {
     "rig": {
       "edits": [

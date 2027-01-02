@@ -1,9 +1,9 @@
 {
-  "label": "check-all-3",
+  "label": "check-all-7",
   "check": "all",
-  "render": [],
+  "render": ["burpee", "deepSquat", "pallof", "openBook", "climbers"],
   "force": [],
   "samples": 8,
   "size": "960x720",
-  "shards": 1
+  "shards": 5
 }

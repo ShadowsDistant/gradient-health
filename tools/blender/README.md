@@ -184,14 +184,16 @@ behind, for a dark one), then `compose.mjs still … out.webp --clear`.
   goes (`ways`, `spread`): a picture the rep passes twice stays one picture, a planted foot stays down, and a
   limb that's nearly straight stretches a few millimetres instead of whipping its knee or elbow round.
 - **`resting.py`** then lifts him until his own skin rests on the floor and not in it (he has more chest,
-  thigh and hand than the bakes' figure: face down he was 5 cm deep), and lays a hand that comes down there
-  flat, palm down.
+  thigh and hand than the bakes' figure: face down he was 5 cm deep), and lowers what should rest there and
+  hangs over it: the hips he sits or lies on, the knees he kneels on, a foot or a free hand that stays put
+  (`OVER`, `NEAR`). A hand that comes down there is laid flat, palm down.
 - **Checks.** Nobody looks at every picture of 310 moves at full size; these do, without rendering, on him
   as he'll be drawn with his kit in his hands. `gates.py` runs them all, and a move that fails isn't rendered.
   - **`continuity.py figure.blend in [name …]`**: the moves where a bone jumps from one picture to the next.
     Fix the cause (here, or in the bake). Its limits are what shows at phone size (`SEEN`); a move that was
     looked at picture by picture and doesn't show goes in `LOOKED`, with how much it may change and why.
-  - **`resting.py`'s `sunk`**: the moves where more than 1.5 cm of him is under the floor.
+  - **`resting.py`'s `sunk` and `over`**: the moves where more than 1.5 cm of him is under the floor, or what
+    should rest on it is more than 1.5 cm over it.
   - **`visible.py figure.blend in [name …]`**: the moves whose camera hides the muscle they're for, behind
     him or his kit, with a better camera to put in `views.json`; and those where his head comes within 3% of
     the top of the picture, or any of him within 1% of another edge.
@@ -303,14 +305,14 @@ started by pushing a change to `render-set.json` on a `claude/**` branch. `rende
 settings: which moves to check, which to render, how many samples, how many machines (20 at most).
 
 1. **prep** builds the figure once, so every machine draws the same one, and runs `gates.py` on the moves
-   to render: is their kit modelled and properly in his hands, is he on the floor and not in it, does
+   to render: is their kit modelled and properly in his hands, is he on the floor, not in it or over it, does
    anything jump, does the camera show the muscle. A move that fails is skipped and listed, unless `force`
    names it. The rest are shared out by how long they should take.
 2. **render**: each machine takes its moves one at a time (`render_entry.py`): the clothes first, checked
    at every picture, then the pictures, then the clip. Each finished move is uploaded at once as
    `move-<name>`: a near-lossless `master.mp4` to encode the app's clips from, `rest.png` and `peak.png`,
    `strip.jpg` to look at, the camera and the timings. Running the failed jobs again skips what's uploaded.
-3. **check** runs every gate over the moves in `check`, on ten machines, with the clothes looked at in every
+3. **check** runs every gate over the moves in `check`, on 15 machines, with the clothes looked at in every
    picture, and **summary** writes what finished, what didn't and why, with the sizes, on the run's page and
    in `report-<label>`.
 
