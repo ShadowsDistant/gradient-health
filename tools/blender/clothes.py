@@ -138,6 +138,13 @@ class Top:
         }
 
 
+def triangles(me):
+    me.calc_loop_triangles()
+    t = np.empty(len(me.loop_triangles) * 3, int)
+    me.loop_triangles.foreach_get('vertices', t)
+    return t.reshape(-1, 3)
+
+
 class Look:
     """What the clip's camera sees of the skin his clothes cover."""
 
@@ -212,16 +219,14 @@ class Look:
         bpy.context.view_layer.update()
         ev = st.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
         me = ev.to_mesh()
-        whole = BVHTree.FromPolygons(character.verts(me).tolist(), [tuple(p.vertices) for p in me.polygons])
+        # (Cut into the same triangles as what's drawn of him: a bent quad has two surfaces to choose from.)
+        whole = BVHTree.FromPolygons(character.verts(me).tolist(), triangles(me).tolist())
         ev.to_mesh_clear()
         mods[1].show_viewport = True
         bpy.context.view_layer.update()
         ev = st.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
         me = ev.to_mesh()
-        me.calc_loop_triangles()
-        tri = np.empty(len(me.loop_triangles) * 3, int)
-        me.loop_triangles.foreach_get('vertices', tri)
-        tri = tri.reshape(-1, 3)
+        tri = triangles(me)
         body = BVHTree.FromPolygons(character.verts(me).tolist(), tri.tolist())
         under = [character.read(me, f'under{k}')[tri].min(1) for k in (0, 1)]
         ev.to_mesh_clear()
